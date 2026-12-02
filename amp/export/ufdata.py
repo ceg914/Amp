@@ -7,7 +7,8 @@
 - pitch = {ticks, values, isAbsolute}. values는 반음 단위(센트 아님). 절대값이면 null이 '앞 값 끝'(무성).
   값이 바뀌는 점만 적는다.
 
-JSON(UTF-8)이라 MIDI 가사 메타처럼 인코딩 문제가 없다. 음원 0초 = 0틱이므로 원래 음원을 0에 두면 시각이 맞는다.
+JSON(UTF-8)이라 MIDI 가사 메타처럼 인코딩 문제가 없다. 기본은 음원 0초 = 0틱이라 원래 음원을 0에 두면 시각이 맞는다.
+보컬 합성용 정리(options.synth, synth_prep.py)를 켜면 음표를 정리하고 곡의 첫 박을 마디선에 둔다(음원 0초 위치는 보고에 적음).
 같은 음절을 이어 부르는 음표의 가사는 받는 프로그램마다 표기가 다르다(옵션 extend_lyric, 기본 '-').
 보이스뱅크·가수 정보는 형식에 없다. 발음 기호(phoneme)는 넣지 않는다(받는 프로그램이 가사에서 만든다).
 """
@@ -65,10 +66,13 @@ def _pitch(curve, tm: TickMap, offset: float, span: tuple[float, float] | None) 
 
 
 def build(project, options: ExportOptions, name: str = "SONATLAS") -> tuple[dict, ExportReport]:
+    from amp.export.synth_prep import for_export
+
     notes, warnings = pick_notes(project, options)
     rep = ExportReport("UFData", warnings=list(warnings), source=options.source, range=options.range)
-    pts, bpb, unit = tempo_points(project)
-    tm = TickMap(pts, unit)
+    _pts, bpb, unit = tempo_points(project)
+    notes, tm, prep_lines = for_export(project, notes, options)
+    rep.info += prep_lines
     out = []
     prev = None
     for n in sorted(notes, key=lambda x: (x.start, x.pitch)):

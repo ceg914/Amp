@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -30,6 +31,7 @@ from amp.export import formats as F
 from amp.export import ufdata as UF
 from amp.export import ustx as U
 from amp.export.common import ExportOptions, note_range, range_text
+from amp.export.synth_prep import GRID_CHOICES, SynthPrep
 
 FORMATS = {
     "ustx": ("OpenUtau 프로젝트 (.ustx)", ".ustx", "OpenUtau USTX (*.ustx)"),
@@ -46,7 +48,8 @@ NOTES_ABOUT = {
     "ustx": "OpenUtau 0.6 형식(최신 OpenUtau가 열 때 올림). 가수·phonemizer는 OpenUtau에서 고르세요. 같은 음절의 다음 음표는 '+~'(이어 부르기).",
     "ufdata": "음표·시각·템포·박자·가사(JSON, UTF-8). 보컬 합성 프로그램 사이 변환 형식(UtaFormatix). MIDI 가사가 깨지거나 "
               "빠지는 프로그램에 쓰세요. 이어 부르는 음표의 가사 표기는 받는 프로그램에 맞게 고르세요.",
-    "midi": "음표·시각·템포·박자·가사(메타 이벤트, 인코딩 선택). 피치를 넣으면 피치 벤드(±12반음).",
+    "midi": "음표·시각·템포·박자·가사(메타 이벤트, 인코딩 선택). 피치를 넣으면 피치 벤드(±12반음). "
+            "VOX Factory 등 보컬 합성 프로그램에 넣을 때는 '보컬 합성용 정리'를 켜 두세요.",
     "musicxml": "16분음표 격자로 맞춘 악보(마디·붙임줄·쉼표·가사·멜리스마 이음줄). 실제 시각·피치 곡선은 담지 못합니다.",
     "json": "음표(상태·신뢰도)·가사·발음·분석 정보 전부. 피치를 넣으면 프레임별 피치 곡선 포함.",
     "csv": "음표별 표와 음절별 표(-syllables.csv) 두 파일. Excel에서 한글이 보이도록 UTF-8 BOM.",
@@ -56,6 +59,8 @@ NOTES_ABOUT = {
 
 SYNTH_FORMATS = ("ustx", "ufdata", "midi", "musicxml")  # 조옮김을 쓰는 형식
 EXTEND_CHOICES = (("-", "'-' (Synthesizer V·ACE Studio 등)"), ("+", "'+'"), ("", "빈칸"))
+EXTEND_DEFAULT = {"ufdata": "-", "midi": ""}  # MIDI 빈칸 = 가사 이벤트를 넣지 않음 (이전 동작)
+PREP_FORMATS = ("midi", "ufdata")  # 보컬 합성용 정리를 쓰는 형식
 
 
 class DataExportDialog(QDialog):
@@ -103,6 +108,40 @@ class DataExportDialog(QDialog):
         self.extend_lyric = QComboBox()
         for k, v in EXTEND_CHOICES:
             self.extend_lyric.addItem(v, k)
+        self.extend_lyric.setToolTip("같은 음절을 이어 부르는(멜리스마) 음표의 가사. MIDI에서 '빈칸'이면 가사 이벤트를 넣지 않습니다.")
+        self._extend_choice = dict(EXTEND_DEFAULT)  # 형식별로 고른 값을 기억
+        self._last_format = None
+        self.extend_lyric.activated.connect(self._remember_extend)
+        self.prep = QGroupBox("보컬 합성용 정리 (VOX Factory 등)")
+        self.prep.setCheckable(True)
+        self.prep.setChecked(True)
+        self.prep.setToolTip("내보내는 복사본만 정리합니다. 프로젝트 음표는 바뀌지 않습니다.")
+        pf = QFormLayout(self.prep)
+        self.prep_gap = QSpinBox()
+        self.prep_gap.setRange(0, 1000)
+        self.prep_gap.setSingleStep(50)
+        self.prep_gap.setValue(int(SynthPrep.legato_gap_s * 1000))
+        self.prep_gap.setSuffix(" ms 이하")
+        self.prep_gap.setToolTip("음표 사이 빈틈이 이 길이 이하면 앞 음표 끝을 다음 음표 시작까지 늘여 붙입니다. 0 = 메우지 않음.")
+        self.prep_min = QSpinBox()
+        self.prep_min.setRange(0, 300)
+        self.prep_min.setSingleStep(10)
+        self.prep_min.setValue(int(SynthPrep.min_note_s * 1000))
+        self.prep_min.setSuffix(" ms 미만")
+        self.prep_min.setToolTip("가사가 없는 이 길이 미만 음표(피치 흔들림 조각)를 이어진 이웃 음표에 합칩니다. "
+                                 "가사가 있는 음표는 합치지 않습니다. 0 = 합치지 않음.")
+        self.prep_grid = QComboBox()
+        for v, label in GRID_CHOICES:
+            self.prep_grid.addItem(label, v)
+        self.prep_grid.setToolTip("음표 시작·끝을 박 격자에 맞춥니다. 프로젝트 템포·첫 박이 곡과 맞지 않으면 음표가 밀립니다.")
+        self.prep_bars = QCheckBox("곡의 첫 박을 마디선에 맞추기")
+        self.prep_bars.setChecked(True)
+        self.prep_bars.setToolTip("끄면 음원 0초가 0틱(마디 1 시작)입니다. 켜면 음표가 박 격자에 맞게 보이고, "
+                                  "음원 0초 위치는 내보낸 뒤 알려 드립니다.")
+        pf.addRow("빈틈 메우기", self.prep_gap)
+        pf.addRow("짧은 조각 합치기", self.prep_min)
+        pf.addRow("박 격자 맞춤", self.prep_grid)
+        pf.addRow("", self.prep_bars)
         self.path = QLineEdit()
         browse = QPushButton("찾아보기…")
         browse.clicked.connect(self._browse)
@@ -121,6 +160,7 @@ class DataExportDialog(QDialog):
         form.addRow("", self.lrc_words)
         form.addRow("저장 위치", row)
         lay.addLayout(form)
+        lay.addWidget(self.prep)
         self.about = QLabel("")
         self.about.setWordWrap(True)
         self.about.setProperty("role", "secondary")
@@ -149,7 +189,11 @@ class DataExportDialog(QDialog):
         self.pitch.setEnabled(k in ("ustx", "ufdata", "midi", "json"))
         self.transpose.setEnabled(k in SYNTH_FORMATS)
         self.midi_encoding.setEnabled(k == "midi")
-        self.extend_lyric.setEnabled(k == "ufdata")
+        self.extend_lyric.setEnabled(k in EXTEND_DEFAULT)
+        if k in EXTEND_DEFAULT and k != self._last_format:
+            self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
+        self._last_format = k
+        self.prep.setVisible(k in PREP_FORMATS)
         self._show_range()
         self.lrc_words.setEnabled(k == "lrc")
         self.lyrics.setEnabled(k not in ("lrc",))
@@ -158,6 +202,17 @@ class DataExportDialog(QDialog):
         ext = FORMATS[k][1]
         if not cur or os.path.dirname(cur) == self.export_dir:
             self.path.setText(os.path.join(self.export_dir, DEFAULT_NAMES[k] + ext))
+
+    def _remember_extend(self, *_a) -> None:
+        k = self.format.currentData()
+        if k in self._extend_choice:
+            self._extend_choice[k] = self.extend_lyric.currentData()
+
+    def synth_prep(self) -> SynthPrep | None:
+        if self.format.currentData() not in PREP_FORMATS or not self.prep.isChecked():
+            return None
+        return SynthPrep(min_note_s=self.prep_min.value() / 1000.0, legato_gap_s=self.prep_gap.value() / 1000.0,
+                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked())
 
     def _browse(self) -> None:
         k = self.format.currentData()
@@ -173,7 +228,10 @@ class DataExportDialog(QDialog):
         return k, self.path.text().strip(), ExportOptions(
             source=self.source.currentData(), range=self.range.currentData(), lyrics=self.lyrics.isChecked(), pitch=pitch,
             lrc_words=self.lrc_words.isChecked(), transpose=self.transpose.value() if k in SYNTH_FORMATS else 0,
-            midi_lyric_encoding=self.midi_encoding.currentData(), extend_lyric=self.extend_lyric.currentData())
+            midi_lyric_encoding=self.midi_encoding.currentData(),
+            extend_lyric=self._extend_choice["ufdata"] if k != "ufdata" else self.extend_lyric.currentData(),
+            midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
+            synth=self.synth_prep())
 
 
 class ExportController(QObject):

@@ -6,7 +6,12 @@
 from __future__ import annotations
 
 import bisect
+import math
 from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from amp.export.synth_prep import SynthPrep
 
 TICKS_PER_BEAT = 480
 EXTEND = "+~"  # OpenUtau: 앞 음절을 이어 부르는 음 (OpenUtau MusicXML 가져오기와 같은 표기)
@@ -23,6 +28,8 @@ class ExportOptions:
     transpose: int = 0  # 조옮김(반음). 음표 높이와 피치 곡선을 함께 옮긴다. 보컬 합성 프로그램 가수 음역에 맞출 때
     midi_lyric_encoding: str = "utf-8"  # MIDI 가사 메타 이벤트 인코딩: utf-8 / cp949 (프로그램마다 읽는 인코딩이 다르다)
     extend_lyric: str = "-"  # UFData: 앞 음절을 이어 부르는 음표의 가사 표기 ("-", "+", "" 빈칸)
+    midi_extend_lyric: str = ""  # MIDI: 같은 표기. "" = 가사 이벤트를 넣지 않음(이전 동작)
+    synth: SynthPrep | None = None  # 보컬 합성용 정리(MIDI·UFData). None = 분석 시각 그대로
 
 
 @dataclass
@@ -171,7 +178,8 @@ def first_note_info(notes: list[ExportNote], tm, beats_per_bar: int, beat_unit: 
         return None
     first = min(notes, key=lambda n: n.start)
     tk = tm.tick(first.start)
-    return f"첫 음: {first.start:.2f}초 = {bar_beat(tk, beats_per_bar, beat_unit)} (틱 {tk}). 음원 0초가 마디 1 시작입니다."
+    tail = "" if isinstance(tm, BeatTickMap) else " 음원 0초가 마디 1 시작입니다."
+    return f"첫 음: {first.start:.2f}초 = {bar_beat(tk, beats_per_bar, beat_unit)} (틱 {tk}).{tail}"
 
 
 def _in_range(notes: list[ExportNote], rng) -> list[ExportNote]:
@@ -218,6 +226,50 @@ class TickMap:
 
     def tempo_ticks(self) -> list[tuple[int, float]]:
         return [(int(round(tk)), b) for tk, (_t, b) in zip(self.ticks, self.points)]
+
+
+class BeatTickMap:
+    """곡의 첫 박(템포 맵의 박 0)을 마디선에 두는 초 ↔ 틱 변환 (4분음표 = 480틱, 템포 한 박 = 480틱).
+
+    TickMap은 음원 0초를 0틱으로 둬서, 첫 박이 0.15초에 있으면 모든 음표가 박 격자에서 그만큼 어긋나 보인다.
+    여기서는 첫 박 앞에 마디 단위 여유(lead)를 두고 박 b를 (b + lead) × 480틱에 놓는다. 음원 0초는 lead보다 조금 앞이다.
+    """
+
+    def __init__(self, tempo) -> None:
+        self.tempo = tempo
+        bar = max(1, int(tempo.beats_per_bar))
+        b0 = tempo.beat_at(0.0)
+        self.lead_beats = 0 if b0 >= -1e-9 else math.ceil(-b0 / bar - 1e-9) * bar
+
+    def tick_float(self, t: float) -> float:
+        return (self.tempo.beat_at(t) + self.lead_beats) * TICKS_PER_BEAT
+
+    def tick(self, t: float) -> int:
+        return max(0, round(self.tick_float(t)))
+
+    def seconds(self, tick: float) -> float:
+        return self.tempo.time_at(tick / TICKS_PER_BEAT - self.lead_beats)
+
+    def tempo_ticks(self) -> list[tuple[int, float]]:
+        pts = self.tempo.points
+        out = [(0, float(pts[0].bpm))]
+        for p in pts[1:]:
+            tk = self.tick(p.time)
+            if tk == out[-1][0]:
+                out[-1] = (tk, float(p.bpm))
+            elif abs(float(p.bpm) - out[-1][1]) > 1e-9:
+                out.append((tk, float(p.bpm)))
+        return out
+
+
+def audio_start_info(tm, beats_per_bar: int, beat_unit: int = 4) -> str | None:
+    """BeatTickMap일 때 음원 0초가 놓이는 위치 (반주를 같이 놓을 때 기준)."""
+    if not isinstance(tm, BeatTickMap) or tm.lead_beats == 0:
+        return None
+    tk = tm.tick(0.0)
+    sec = tk / TICKS_PER_BEAT * 60.0 / tm.tempo.points[0].bpm
+    return (f"첫 박을 마디선에 맞췄습니다: 곡의 첫 박 = 마디 {tm.lead_beats // max(1, beats_per_bar) + 1} 시작. "
+            f"음원 0초는 {bar_beat(tk, beats_per_bar, beat_unit)} (틱 {tk}, 파일 시작에서 {sec:.3f}초)에 옵니다.")
 
 
 def tempo_points(project) -> tuple[list[tuple[float, float]], int, int]:

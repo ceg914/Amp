@@ -93,3 +93,51 @@ def test_export_dialog_ufdata_transpose_encoding_and_range(qtbot, window, song, 
     assert [n["key"] for n in d["project"]["tracks"][0]["notes"]] == [54, 61, 73]
     assert "첫 음:" in shown[0] and "음역:" in shown[0]
     assert w.errors == []
+
+
+def test_export_dialog_synth_prep_for_midi_and_ufdata(qtbot, window, song, monkeypatch):
+    """보컬 합성용 정리: MIDI·UFData에서만 보이고 기본으로 켜짐, 이어 부르는 음표 가사는 형식별로 기억."""
+    from amp.export.synth_prep import SynthPrep
+
+    w = window
+    folder = create(qtbot, w, song)
+    dlg = DataExportDialog(str(folder.paths.exports), False, None, None)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    assert not dlg.prep.isVisible() and dlg.values()[2].synth is None  # USTX에는 쓰지 않음
+    dlg.format.setCurrentIndex(dlg.format.findData("midi"))
+    assert dlg.prep.isVisible() and dlg.prep.isChecked()
+    kind, _p, opts = dlg.values()
+    assert kind == "midi" and opts.synth == SynthPrep() and opts.midi_extend_lyric == ""  # MIDI 기본: 가사 이벤트 없음
+    dlg.extend_lyric.setCurrentIndex(dlg.extend_lyric.findData("-"))
+    dlg.extend_lyric.activated.emit(dlg.extend_lyric.currentIndex())
+    dlg.prep_gap.setValue(200)
+    dlg.prep_min.setValue(0)
+    dlg.prep_grid.setCurrentIndex(dlg.prep_grid.findData(0.25))
+    dlg.prep_bars.setChecked(False)
+    opts = dlg.values()[2]
+    assert opts.synth == SynthPrep(min_note_s=0.0, legato_gap_s=0.2, grid_beats=0.25, align_bars=False)
+    assert opts.midi_extend_lyric == "-" and opts.extend_lyric == "-"
+    dlg.format.setCurrentIndex(dlg.format.findData("ufdata"))
+    dlg.extend_lyric.setCurrentIndex(dlg.extend_lyric.findData("+"))
+    dlg.extend_lyric.activated.emit(dlg.extend_lyric.currentIndex())
+    assert dlg.values()[2].extend_lyric == "+" and dlg.values()[2].midi_extend_lyric == "-"
+    dlg.format.setCurrentIndex(dlg.format.findData("midi"))
+    assert dlg.extend_lyric.currentData() == "-"  # MIDI에서 고른 값으로 돌아감
+    dlg.prep.setChecked(False)
+    assert dlg.values()[2].synth is None
+    dlg.format.setCurrentIndex(dlg.format.findData("csv"))
+    assert not dlg.prep.isVisible() and dlg.values()[2].synth is None
+    # 실제 작업 스레드로 정리된 MIDI 저장
+    notes = [note("a", 1.0, 1.5, 60), note("b", 1.58, 2.0, 62)]
+    w.doc.set_analysis(AnalysisResult(6.0, TempoMap.constant(120, 0.15), tuple(notes)))
+    shown = []
+    from PySide6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: shown.append(a[2]))
+    path = str(folder.paths.exports / "보컬.mid")
+    h = w.exporter.export("midi", path, ExportOptions(synth=SynthPrep()))
+    qtbot.waitSignal(h.ended, timeout=20_000)
+    qtbot.waitUntil(lambda: bool(shown), timeout=5000)
+    assert "보컬 합성용 정리" in shown[0] and "빈틈 1곳" in shown[0]
+    assert [(n.start, n.end) for n in w.doc.score.notes()] == [(1.0, 1.5), (1.58, 2.0)]  # 프로젝트는 그대로
+    assert w.errors == []

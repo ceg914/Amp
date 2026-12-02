@@ -27,7 +27,6 @@ from amp.export.common import (
     TICKS_PER_BEAT,
     ExportOptions,
     ExportReport,
-    TickMap,
     first_note_info,
     note_range,
     pick_notes,
@@ -48,10 +47,13 @@ BEND_RANGE = 12
 def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     import mido
 
+    from amp.export.synth_prep import for_export
+
     notes, warnings = pick_notes(project, options)
+    _pts, bpb, unit = tempo_points(project)
+    notes, tm, prep_lines = for_export(project, notes, options)
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
-    pts, bpb, unit = tempo_points(project)
-    tm = TickMap(pts, unit)
+    rep.info += prep_lines
     mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
     meta = mido.MidiTrack()
     mid.tracks.append(meta)
@@ -69,15 +71,20 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     if bend:  # 피치 벤드 범위 ±12반음 (RPN 0)
         for cc, val in ((101, 0), (100, 0), (6, BEND_RANGE), (38, 0), (101, 127), (100, 127)):
             ev.append((0, mido.Message("control_change", control=cc, value=val)))
+    ext = options.midi_extend_lyric if options.midi_extend_lyric in ("-", "+") else ""
     for n in notes:
         on, off = tm.tick(n.start), max(tm.tick(n.end), tm.tick(n.start) + 1)
-        if options.lyrics and n.lyric:
+        text = n.lyric if options.lyrics and n.lyric else (ext if options.lyrics and n.extend and ext else None)
+        if text:
             # mido는 메타 텍스트를 latin-1로 쓴다: 고른 인코딩(UTF-8 / CP949)의 바이트를 그대로 넣는다
-            raw = n.lyric.encode(enc, errors="replace")
-            if enc != "utf-8" and raw.decode(enc, errors="replace") != n.lyric:
+            raw = text.encode(enc, errors="replace")
+            if enc != "utf-8" and raw.decode(enc, errors="replace") != text:
                 bad_lyrics += 1
             ev.append((on, mido.MetaMessage("lyrics", text=raw.decode("latin-1"))))
-            rep.lyrics += 1
+            if n.lyric:
+                rep.lyrics += 1
+            else:
+                rep.extended += 1
         ev.append((on, mido.Message("note_on", note=int(n.pitch), velocity=90)))
         ev.append((off, mido.Message("note_off", note=int(n.pitch), velocity=0)))
         if bend:
@@ -93,7 +100,10 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     mid.save(file=buf)
     atomic_write_bytes(path, buf.getvalue())
     rep.path = path
-    rep.omitted += ["음표 신뢰도·수정 여부", "발음 표기·IPA", "멜리스마 판정 (같은 음절 음표는 가사 없이 이어짐)"]
+    if rep.extended:
+        rep.info.append(f"같은 음절을 이어 부르는 음표 {rep.extended}개의 가사: {ext!r}")
+    melisma = "멜리스마 판정" + ("" if ext else " (같은 음절 음표는 가사 없이 이어짐)")
+    rep.omitted += ["음표 신뢰도·수정 여부", "발음 표기·IPA", melisma]
     if not bend:
         rep.omitted.append("실제 피치 곡선")
     else:
