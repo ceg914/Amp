@@ -6,7 +6,8 @@
 모든 파일은 같은 8음(C4 D4 E4 F4 G4 A4 B4 C5, 4분음표, 빈틈 0, 120 BPM, 4/4)이고
 첫 음은 마디 2의 1박(틱 1920)이다. 가사를 싣는 방법만 다르다.
 한글 가사는 '가 나 다 마 바 사 자 차'다. 'la'와 헷갈리지 않게 '라'는 넣지 않았다.
-절차와 판정: docs/VOX_FACTORY_LYRICS_PROBE_SPEC.md
+P1~P8은 2차 시험(가사 경로), P9~P12는 3차 시험(UFData의 이어 부르는 음표 표기, 피치 곡선)이다.
+절차와 판정: docs/VOX_FACTORY_LYRICS_PROBE_SPEC.md, docs/VOX_FACTORY_UFDATA_SPEC.md
 """
 
 from __future__ import annotations
@@ -47,15 +48,41 @@ def _midi(path: str, *, lyrics=None, enc="utf-8", kind="lyrics", track_name="Voc
     mid.save(path)
 
 
-def _ufdata(path: str) -> None:
-    notes = [{"key": p, "tickOn": FIRST + i * TPB, "tickOff": FIRST + (i + 1) * TPB, "lyric": KO[i], "phoneme": None}
+def _ufdata(path: str, lyrics=KO, pitch=None) -> None:
+    notes = [{"key": p, "tickOn": FIRST + i * TPB, "tickOff": FIRST + (i + 1) * TPB, "lyric": lyrics[i], "phoneme": None}
              for i, p in enumerate(PITCHES)]
+    name = os.path.splitext(os.path.basename(path))[0]
     doc = {"formatVersion": 1, "project": {
-        "name": "P8 ufdata", "tracks": [{"name": "Vocal", "notes": notes, "pitch": None}],
+        "name": name, "tracks": [{"name": "Vocal", "notes": notes, "pitch": pitch}],
         "timeSignatures": [{"measurePosition": 0, "numerator": 4, "denominator": 4}],
         "tempos": [{"tickPosition": 0, "bpm": 120.0}], "measurePrefix": 0}}
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
+
+
+def _pitch_curve() -> dict:
+    """절대 반음 곡선(SONATLAS UFData와 같은 꼴). 1번 음은 반음 아래에서 끌어 올리고, 5~8번 음은 ±0.8반음 비브라토."""
+    ticks: list[int] = []
+    values: list[float | None] = []
+    for i, p in enumerate(PITCHES):
+        on = FIRST + i * TPB
+        if i == 0:
+            pts = [(on, p - 1.0), (on + 60, p - 0.5), (on + 120, float(p))]
+        elif i >= 4:
+            pts = [(on + k * 30, p + (0.8, 0.0, -0.8, 0.0)[k % 4]) for k in range(16)]
+        else:
+            pts = [(on, float(p))]
+        for t, v in pts:
+            ticks.append(t)
+            values.append(round(v, 2))
+    ticks.append(FIRST + len(PITCHES) * TPB)
+    values.append(None)  # 마지막 음 뒤는 무성
+    return {"ticks": ticks, "values": values, "isAbsolute": True}
+
+
+def _ext(mark: str) -> list[str]:
+    """가 ~ 나 ~ 다 마 ~ 바: 2·4·7번 음은 앞 음절을 다른 높이로 이어 부르는 음표(멜리스마)."""
+    return ["가", mark, "나", mark, "다", "마", mark, "바"]
 
 
 PROBES = [
@@ -70,6 +97,15 @@ PROBES = [
     ("P7_type0_lyrics_utf8.mid", "type 0(트랙 1개), lyrics 메타 UTF-8", {"lyrics": KO, "type0": True}),
 ]
 
+# 3차: UFData에서 이어 부르는 음표 표기와 피치 곡선
+UF_PROBES = [
+    ("P8_ufdata.ufdata", "UFData(JSON, UTF-8), 음표마다 lyric", {}),
+    ("P9_ufdata_ext_dash.ufdata", "UFData, 이어 부르는 음표 3개 가사 '-' (SONATLAS UFData 기본)", {"lyrics": _ext("-")}),
+    ("P10_ufdata_ext_plus.ufdata", "UFData, 이어 부르는 음표 3개 가사 '+'", {"lyrics": _ext("+")}),
+    ("P11_ufdata_ext_empty.ufdata", "UFData, 이어 부르는 음표 3개 가사 빈칸", {"lyrics": _ext("")}),
+    ("P12_ufdata_pitch.ufdata", "UFData, P8 + 피치 곡선(1번 음 끌어올림, 5~8번 음 비브라토)", {"pitch": _pitch_curve()}),
+]
+
 
 def main() -> None:
     if len(sys.argv) != 2:
@@ -79,8 +115,9 @@ def main() -> None:
     for name, desc, kw in PROBES:
         _midi(os.path.join(out, name), **kw)
         print(f"{name:<26} {desc}")
-    _ufdata(os.path.join(out, "P8_ufdata.ufdata"))
-    print(f"{'P8_ufdata.ufdata':<26} UFData(JSON, UTF-8), 음표마다 lyric")
+    for name, desc, kw in UF_PROBES:
+        _ufdata(os.path.join(out, name), **kw)
+        print(f"{name:<26} {desc}")
 
 
 if __name__ == "__main__":

@@ -106,5 +106,19 @@ def test_lyric_probes(tmp_path, monkeypatch, capsys):
         assert got[name] == ([None] * 8, ["가나다마바사자차"])
     raw = mido.MidiFile(tmp_path / "P6_trackname_cp949.mid").tracks[1][0].name.encode("latin-1")
     assert raw == "가나다마바사자차".encode("cp949")
-    doc = json.loads((tmp_path / "P8_ufdata.ufdata").read_text(encoding="utf-8"))
-    assert [n["lyric"] for n in doc["project"]["tracks"][0]["notes"]] == ko
+    def uf(name):
+        doc = json.loads((tmp_path / name).read_bytes().decode("utf-8"))
+        (track,) = doc["project"]["tracks"]
+        assert [(n["tickOn"], n["tickOff"]) for n in track["notes"]] == [(1920 + 480 * i, 2400 + 480 * i) for i in range(8)]
+        return [n["lyric"] for n in track["notes"]], track["pitch"]
+
+    assert uf("P8_ufdata.ufdata") == (ko, None)
+    for name, mark in (("P9_ufdata_ext_dash.ufdata", "-"), ("P10_ufdata_ext_plus.ufdata", "+"),
+                       ("P11_ufdata_ext_empty.ufdata", "")):
+        assert uf(name) == (["가", mark, "나", mark, "다", "마", mark, "바"], None)
+    lyrics, pitch = uf("P12_ufdata_pitch.ufdata")
+    assert lyrics == ko and pitch["isAbsolute"] is True and pitch["values"][-1] is None
+    assert pitch["ticks"] == sorted(set(pitch["ticks"])) and len(pitch["ticks"]) == len(pitch["values"])
+    assert all(a != b for a, b in zip(pitch["values"], pitch["values"][1:]))  # 바뀌는 점만 (SONATLAS UFData와 같은 꼴)
+    vals = [v for v in pitch["values"] if v is not None]
+    assert min(vals) == 59.0 and max(vals) == 72.8
