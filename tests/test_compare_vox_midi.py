@@ -1,6 +1,7 @@
 """scripts/compare_vox_midi.py: 원본과 VOX Factory 재내보내기 MIDI 비교."""
 
 import importlib.util
+import json
 import pathlib
 
 import mido
@@ -81,3 +82,29 @@ def test_no_notes(tmp_path):
     mido.MidiFile(type=1).save(path)
     with pytest.raises(SystemExit):
         _load().load(str(path))
+
+
+def test_lyric_probes(tmp_path, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("make_vox_lyric_probes", SCRIPT.with_name("make_vox_lyric_probes.py"))
+    probes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probes)
+    monkeypatch.setattr("sys.argv", ["x", str(tmp_path)])
+    probes.main()
+    mod = _load()
+    got = {}
+    for f in sorted(tmp_path.glob("*.mid")):
+        mid = mido.MidiFile(f)
+        names = [m.name for tr in mid.tracks for m in tr if m.type == "track_name"]
+        f_ = mod.load(str(f))
+        assert [n[0] for n in f_["notes"]] == [1920 + 480 * i for i in range(8)]
+        got[f.name] = ([n[3] for n in f_["notes"]], [mod.meta_text(n) for n in names])
+    ko = ["가", "나", "다", "마", "바", "사", "자", "차"]
+    for name in ("P1_lyrics_utf8.mid", "P2_lyrics_cp949.mid", "P4_text_utf8.mid", "P7_type0_lyrics_utf8.mid"):
+        assert got[name] == (ko, ["Vocal"])
+    assert got["P3_lyrics_english.mid"][0][0] == "sun"
+    for name in ("P5_trackname_utf8.mid", "P6_trackname_cp949.mid"):
+        assert got[name] == ([None] * 8, ["가나다마바사자차"])
+    raw = mido.MidiFile(tmp_path / "P6_trackname_cp949.mid").tracks[1][0].name.encode("latin-1")
+    assert raw == "가나다마바사자차".encode("cp949")
+    doc = json.loads((tmp_path / "P8_ufdata.ufdata").read_text(encoding="utf-8"))
+    assert [n["lyric"] for n in doc["project"]["tracks"][0]["notes"]] == ko
