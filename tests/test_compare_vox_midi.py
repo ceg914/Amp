@@ -1,0 +1,83 @@
+"""scripts/compare_vox_midi.py: 원본과 VOX Factory 재내보내기 MIDI 비교."""
+
+import importlib.util
+import pathlib
+
+import mido
+import pytest
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "compare_vox_midi.py"
+SYLLABLES = [(62, "슬"), (64, "픈"), (65, "노"), (67, "래")] * 3
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("compare_vox_midi", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _write(path, tpb=480, shift=0, lyric=lambda s: s, bend=True, shorten=0):
+    """첫 음 틱 2344, 137 BPM, 12음. 8번째 음 뒤에만 2박 쉼, 나머지는 빈틈 0."""
+    mid = mido.MidiFile(type=1, ticks_per_beat=tpb)
+    meta = mido.MidiTrack()
+    meta.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(137)))
+    meta.append(mido.MetaMessage("time_signature", numerator=4, denominator=4))
+    tr = mido.MidiTrack()
+    mid.tracks += [meta, tr]
+    k, ev, t = tpb / 480, [], 2344
+    for i, (p, s) in enumerate(SYLLABLES):
+        on, off = t, t + 240
+        tk_on, tk_off = round((on + shift) * k), round((off + shift - shorten) * k)
+        ev.append((tk_on, 1, mido.MetaMessage("lyrics", text=lyric(s).encode().decode("latin-1"))))
+        ev.append((tk_on, 2, mido.Message("note_on", note=p, velocity=90)))
+        ev.append((tk_off, 0, mido.Message("note_off", note=p, velocity=0)))
+        if bend:
+            ev.append((tk_on, 3, mido.Message("pitchwheel", pitch=100)))
+        t = off + (960 if i == 7 else 0)
+    ev.sort(key=lambda e: (e[0], e[1]))
+    last = 0
+    for tick, _, msg in ev:
+        tr.append(msg.copy(time=tick - last))
+        last = tick
+    mid.save(path)
+    return str(path)
+
+
+def test_shifted_resolution_and_la(tmp_path, capsys, monkeypatch):
+    a = _write(tmp_path / "a.mid")
+    b = _write(tmp_path / "b.mid", tpb=960, shift=8 * 4 * 480, bend=False,
+               lyric=lambda s: "la" if s == "노" else s)
+    mod = _load()
+    sa, sb = mod.summary(mod.load(a)), mod.summary(mod.load(b))
+    assert sa["첫 음"].startswith("틱 2344 (마디 2의 1.88박)")
+    assert "마디 10의 1.88박" in sb["첫 음"]
+    assert (sa["빈틈 0인 쌍"], sb["빈틈 0인 쌍"]) == (10, 10)
+    assert (sa["300ms 넘는 쉼"], sb["300ms 넘는 쉼"]) == (1, 1)
+    assert (sa["피치 벤드"], sb["피치 벤드"]) == (12, 0)
+    assert sb["가사 'la'류"] == 3
+    monkeypatch.setattr("sys.argv", ["x", a, b])
+    mod.main()
+    out = capsys.readouterr().out
+    assert "짝지은 음표: 12 / 원본 12 / VOX 12" in out
+    assert "시작 차이(틱@480): 0인 음 12, 최대 |0|" in out
+    assert "가사 같음: 9 / 12" in out
+    assert "'노'→'la'×3" in out
+    assert "유지 10, 깨짐 0" in out
+
+
+def test_gaps_broken(tmp_path, capsys, monkeypatch):
+    a = _write(tmp_path / "a.mid")
+    b = _write(tmp_path / "b.mid", shorten=30)
+    monkeypatch.setattr("sys.argv", ["x", a, b])
+    _load().main()
+    out = capsys.readouterr().out
+    assert "길이 차이(틱@480): 0인 음 0, 최대 |30|" in out
+    assert "유지 0, 깨짐 10" in out
+
+
+def test_no_notes(tmp_path):
+    path = tmp_path / "empty.mid"
+    mido.MidiFile(type=1).save(path)
+    with pytest.raises(SystemExit):
+        _load().load(str(path))
