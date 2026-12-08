@@ -122,3 +122,31 @@ def test_lyric_probes(tmp_path, monkeypatch, capsys):
     assert all(a != b for a, b in zip(pitch["values"], pitch["values"][1:]))  # 바뀌는 점만 (SONATLAS UFData와 같은 꼴)
     vals = [v for v in pitch["values"] if v is not None]
     assert min(vals) == 59.0 and max(vals) == 72.8
+
+
+def test_split_notes_are_recognised(tmp_path, capsys, monkeypatch):
+    """원본 한 음을 같은 높이 조각 여럿으로 나눈 파일: 시작은 같고 길이만 다르며, 조각이 원래 구간을 덮는다."""
+    a = _write(tmp_path / "a.mid")
+    mid = mido.MidiFile(a)
+    tr, out, t, done = mid.tracks[1], mido.MidiTrack(), 0, False
+    for msg in tr:  # 첫 음(240틱)을 120 + 120으로 나눈다
+        t += msg.time
+        out.append(msg)
+        if not done and msg.type == "note_on" and msg.velocity:
+            out += [mido.Message("note_off", note=msg.note, velocity=0, time=120),
+                    mido.Message("note_on", note=msg.note, velocity=90, time=0)]
+            done = True
+            next_shift = 120
+            continue
+        if done and next_shift and msg.type == "note_off":
+            out[-1] = msg.copy(time=msg.time - next_shift)
+            next_shift = 0
+    mid.tracks[1] = out
+    b = str(tmp_path / "b.mid")
+    mid.save(b)
+    monkeypatch.setattr("sys.argv", ["x", a, b])
+    _load().main()
+    text = capsys.readouterr().out
+    assert "음표             | 12 | 13" in text
+    assert "길이가 다른 음 1개 중 같은 높이 음표 여러 개로 원래 구간을 빈틈없이 덮는 음(나눈 음표) 1개, 조각으로 늘어난 음 1개" in text
+    assert "유지 10, 깨짐 0" in text

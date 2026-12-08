@@ -143,7 +143,12 @@ class DataExportDialog(QDialog):
         pf.addRow("빈틈 메우기", self.prep_gap)
         pf.addRow("짧은 조각 합치기", self.prep_min)
         pf.addRow("박 격자 맞춤", self.prep_grid)
+        self.prep_split = QCheckBox("음절마다 음표 나누기 (한 음표에 한 음절)")
+        self.prep_split.setChecked(True)
+        self.prep_split.setToolTip("음절이 둘 이상 붙은 음표('다에')를 음절 시각에서 나눕니다(시각이 없으면 같은 길이로). "
+                                   "VOX Factory는 남는 음절을 다음 음표에 넣어 그 음표의 가사를 지웁니다.")
         pf.addRow("", self.prep_bars)
+        pf.addRow("", self.prep_split)
         self.path = QLineEdit()
         browse = QPushButton("찾아보기…")
         browse.clicked.connect(self._browse)
@@ -214,7 +219,8 @@ class DataExportDialog(QDialog):
         if self.format.currentData() not in PREP_FORMATS or not self.prep.isChecked():
             return None
         return SynthPrep(min_note_s=self.prep_min.value() / 1000.0, legato_gap_s=self.prep_gap.value() / 1000.0,
-                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked())
+                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked(),
+                         split_syllables=self.prep_split.isChecked())
 
     def _browse(self) -> None:
         k = self.format.currentData()

@@ -115,8 +115,11 @@ def test_export_dialog_synth_prep_for_midi_and_ufdata(qtbot, window, song, monke
     dlg.prep_min.setValue(0)
     dlg.prep_grid.setCurrentIndex(dlg.prep_grid.findData(0.25))
     dlg.prep_bars.setChecked(False)
+    assert dlg.prep_split.isChecked()  # 음절마다 나누기: 기본 켜짐
+    dlg.prep_split.setChecked(False)
     opts = dlg.values()[2]
-    assert opts.synth == SynthPrep(min_note_s=0.0, legato_gap_s=0.2, grid_beats=0.25, align_bars=False)
+    assert opts.synth == SynthPrep(min_note_s=0.0, legato_gap_s=0.2, grid_beats=0.25, align_bars=False,
+                                   split_syllables=False)
     assert opts.midi_extend_lyric == "-" and opts.extend_lyric == "-"
     dlg.format.setCurrentIndex(dlg.format.findData("ufdata"))
     dlg.extend_lyric.setCurrentIndex(dlg.extend_lyric.findData("+"))

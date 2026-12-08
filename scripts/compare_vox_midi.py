@@ -162,13 +162,26 @@ def main() -> None:
     diff = Counter((ra[i][3], rb[j][3]) for i, j in pairs if ra[i][3] != rb[j][3])
     if diff:
         print("가사 달라진 예(원본 → VOX, 횟수):", ", ".join(f"{a!r}→{b!r}×{c}" for (a, b), c in diff.most_common(8)))
-    # 원본에서 빈틈 0이던 쌍이 VOX에서도 0인지
     ia = {i: j for i, j in pairs}
+
+    def covered(i: int, j: int) -> tuple[int, int]:
+        """VOX 음 j부터 같은 높이 음표가 빈틈 없이 이어져 원본 음 i의 끝까지 가면 (그 끝, 조각 수). 아니면 (j의 끝, 1)."""
+        goal, end, k = ra[i][0] + ra[i][1], rb[j][0] + rb[j][1], j + 1
+        while end < goal and k < len(rb) and rb[k][2] == ra[i][2] and rb[k][0] == end:
+            end, k = rb[k][0] + rb[k][1], k + 1
+        return (end, k - j) if end == goal else (rb[j][0] + rb[j][1], 1)
+
+    end_b = {i: covered(i, j) for i, j in pairs}
+    changed = [i for i, j in pairs if rb[j][1] != ra[i][1]]
+    split = [i for i in changed if end_b[i][1] > 1]
+    if changed:
+        print(f"길이가 다른 음 {len(changed)}개 중 같은 높이 음표 여러 개로 원래 구간을 빈틈없이 덮는 음(나눈 음표) "
+              f"{len(split)}개, 조각으로 늘어난 음 {sum(end_b[i][1] - 1 for i in split)}개")
+    # 원본에서 빈틈 0이던 쌍이 VOX에서도 0인지 (나눈 음표는 마지막 조각의 끝으로 본다)
     kept = broke = 0
     for i in range(len(ra) - 1):
         if ra[i][0] + ra[i][1] == ra[i + 1][0] and i in ia and i + 1 in ia:
-            j1, j2 = ia[i], ia[i + 1]
-            if rb[j1][0] + rb[j1][1] == rb[j2][0]:
+            if end_b[i][0] == rb[ia[i + 1]][0]:
                 kept += 1
             else:
                 broke += 1

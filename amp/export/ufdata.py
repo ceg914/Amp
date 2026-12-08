@@ -71,7 +71,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS") -> tuple[dict
     notes, warnings = pick_notes(project, options)
     rep = ExportReport("UFData", warnings=list(warnings), source=options.source, range=options.range)
     _pts, bpb, unit = tempo_points(project)
-    notes, tm, prep_lines = for_export(project, notes, options)
+    notes, tm, prep_lines = for_export(project, notes, options, rep.warnings)
     rep.info += prep_lines
     out = []
     prev = None

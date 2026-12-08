@@ -60,6 +60,9 @@ class ExportReport:
         return "\n".join(lines)
 
 
+MULTI_SYLLABLE_WARNING = "음절이 둘 이상 연결돼 한 음표 가사로 붙였습니다"
+
+
 @dataclass(frozen=True)
 class ExportNote:
     id: str
@@ -119,7 +122,7 @@ def pick_notes(project, options: ExportOptions) -> tuple[list[ExportNote], list[
                 extend.add(n.id)
         many = [k for k, v in lyric_of.items() if len(v) > 1]
         if many:
-            warnings.append(f"음표 {len(many)}개에 음절이 둘 이상 연결돼 한 음표 가사로 붙였습니다(예: '{''.join(lyric_of[many[0]])}').")
+            warnings.append(f"음표 {len(many)}개에 {MULTI_SYLLABLE_WARNING}(예: '{''.join(lyric_of[many[0]])}').")
     out = [ExportNote(n.id, n.start, n.end, n.pitch, "".join(lyric_of[n.id]) if n.id in lyric_of else None,
                       n.id in extend and n.id not in lyric_of, tuple(sids_of.get(n.id, ())), status.get(n.id, ""),
                       n.confidence) for n in notes]

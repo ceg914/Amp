@@ -189,3 +189,86 @@ def test_prepare_on_realistic_detector_output_removes_short_gaps():
     assert not any(1e-6 < g <= 0.3 for g in gaps) and st.gaps_filled > 50
     assert sum(1 for n in out if n.lyric) == 100  # 가사 음표는 하나도 빠지지 않는다
     assert all(b.start >= a.end - 1e-9 for a, b in pairwise(out))
+
+
+# --- 음절마다 나누기 (VOX Factory는 한 음표에 한 음절: 남는 음절을 다음 음표로 밀어 그 가사를 지운다) ---------
+
+
+def M(i, a, b, p, lyric, sids):
+    return ExportNote(i, a, b, p, lyric, False, tuple(sids))
+
+
+SYL = {"s1": ("다", 1.0), "s2": ("에", 1.35), "s3": ("가", 1.6),
+       "s4": ("얼", 3.0), "s5": ("원", None), "s6": ("한", 3.5)}
+
+
+def test_multi_syllable_note_is_split_at_syllable_times_and_keeps_its_span():
+    ns = [M("a", 1.0, 1.6, 60, "다에", ["s1", "s2"]), M("b", 1.6, 2.0, 62, "가", ["s3"])]
+    out, st = prepare(ns, T120, SynthPrep(), SYL)
+    assert spans(out) == [("a", 1.0, 1.35, 60), ("a#2", 1.35, 1.6, 60), ("b", 1.6, 2.0, 62)]
+    assert [(n.lyric, n.syllable_ids, n.extend) for n in out] == [("다", ("s1",), False), ("에", ("s2",), False),
+                                                                    ("가", ("s3",), False)]
+    assert (st.split, st.split_added, st.split_equal, st.after) == (1, 1, 0, 3)
+    assert any("음절이 둘 이상 붙은 음표 1개를 음절마다 나눔 (음표 1개 늘어남; 음절 시각으로 1개, 같은 길이로 0개)" in x
+               for x in st.lines())
+    assert ns[0].lyric == "다에" and ns[0].end == 1.6  # 입력은 그대로
+
+
+def test_split_falls_back_to_equal_lengths_when_syllable_times_do_not_fit():
+    # 둘째 음절 시각 없음 → 같은 길이로 셋
+    out, st = prepare([M("c", 3.0, 3.9, 64, "얼원한", ["s4", "s5", "s6"])], T120, SynthPrep(), SYL)
+    assert spans(out) == [("c", 3.0, 3.3, 64), ("c#2", 3.3, 3.6, 64), ("c#3", 3.6, 3.9, 64)]
+    assert [n.lyric for n in out] == ["얼", "원", "한"] and st.split_equal == 1
+    # 음절 시각이 음표 밖이거나 조각이 너무 짧아지면 같은 길이로
+    for t in (1.7, 1.01, 1.59):
+        out, st = prepare([M("a", 1.0, 1.6, 60, "다에", ["s1", "s2"])], T120, SynthPrep(),
+                          {**SYL, "s2": ("에", t)})
+        assert spans(out) == [("a", 1.0, 1.3, 60), ("a#2", 1.3, 1.6, 60)] and st.split_equal == 1
+    # 아주 짧은 음표도 한 음절씩 (조각 최소 길이를 음표 길이에 맞춰 줄임)
+    out, _ = prepare([M("a", 1.0, 1.06, 60, "다에", ["s1", "s2"])], T120, SynthPrep(min_note_s=0.0),
+                     {**SYL, "s2": ("에", 1.02)})
+    assert spans(out) == [("a", 1.0, 1.02, 60), ("a#2", 1.02, 1.06, 60)]
+
+
+def test_split_can_be_turned_off_and_needs_syllable_texts():
+    ns = [M("a", 1.0, 1.6, 60, "다에", ["s1", "s2"])]
+    assert spans(prepare(ns, T120, SynthPrep(split_syllables=False), SYL)[0]) == [("a", 1.0, 1.6, 60)]
+    assert spans(prepare(ns, T120, SynthPrep())[0]) == [("a", 1.0, 1.6, 60)]  # 음절 정보 없음
+    assert spans(prepare(ns, T120, SynthPrep(), {"s1": ("다", 1.0)})[0]) == [("a", 1.0, 1.6, 60)]  # 글자 모름
+
+
+def _two_syllable_project():
+    """'다에'가 한 음표(a)에, '가'가 다음 음표(b)에 연결된 곡. 120BPM, 첫 박 0초."""
+    auto = [note("a", 1.0, 1.6, 60), note("b", 1.6, 2.0, 62)]
+    an = AnalysisResult(4.0, TempoMap.constant(120.0), tuple(auto))
+    p = Project(analysis=an, score=Score.from_analysis(an))
+    st = ops.apply_text(LyricsState(), "다에 가")
+    ids = [s.id for s in st.text.syllables]
+    st = ops.set_times(st, {ids[0]: (1.0, 1.3), ids[1]: (1.3, 1.6), ids[2]: (1.6, 2.0)}, source="model")
+    links = {ids[0]: ["a"], ids[1]: ["a"], ids[2]: ["b"]}
+    p.lyrics = LyricsState(st.text, st.alignment.with_links({k: [NoteLink(n, 0.9, "user", True) for n in v]
+                                                             for k, v in links.items()}), st.recognition,
+                           st.history, st.pronunciation)
+    return p
+
+
+def test_ufdata_and_midi_exports_put_one_syllable_on_each_note(tmp_path):
+    p = _two_syllable_project()
+    doc, rep = UF.build(p, ExportOptions(synth=SynthPrep()))
+    ns = [(n["tickOn"], n["tickOff"], n["key"], n["lyric"]) for n in doc["project"]["tracks"][0]["notes"]]
+    t0 = ns[0][0]
+    assert [(a - t0, b - t0, k, ly) for a, b, k, ly in ns] == [(0, 288, 60, "다"), (288, 576, 60, "에"), (576, 960, 62, "가")]
+    assert rep.lyrics == 3
+    assert not any("한 음표 가사로 붙였습니다" in w for w in rep.warnings)
+    assert any("음절마다 나눔" in x for x in rep.info)
+    # 나누기를 끄거나 정리를 끄면 이전처럼 한 음표에 '다에'와 경고
+    for opts in (ExportOptions(synth=SynthPrep(split_syllables=False)), ExportOptions()):
+        doc, rep = UF.build(p, opts)
+        assert [n["lyric"] for n in doc["project"]["tracks"][0]["notes"]] == ["다에", "가"]
+        assert any("음표 1개에 음절이 둘 이상 연결돼 한 음표 가사로 붙였습니다(예: '다에')" in w for w in rep.warnings)
+    path = tmp_path / "split.mid"
+    rep = F.export_midi(p, str(path), ExportOptions(synth=SynthPrep()))
+    got = _midi_notes(path)
+    assert [(k, ly) for _a, _b, k, ly in got] == [(60, "다"), (60, "에"), (62, "가")]
+    assert all(a[1] == b[0] for a, b in pairwise(got)) and rep.notes == 3
+    assert not any("한 음표 가사로 붙였습니다" in w for w in rep.warnings)
