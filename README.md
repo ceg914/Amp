@@ -324,6 +324,9 @@ git clone -b claude/dazzling-mendel-mw3z4s https://github.com/ceg914/Amp.git && 
        - **SONATLAS 피치 곡선은 VOX에 넘어가지 않습니다.** MIDI 피치 벤드는 버려지고, UFData 피치 곡선도 따르지 않습니다.
          2026-12-09 시험('아' C4 한 음에 곡선만 도-미-솔-도): 상대값 곡선은 C4 한 음으로 불렀고, 절대값 곡선(SONATLAS 방식)은
          생성이 실패했습니다(테이크 없음, 한 번 다시 해도 같음). VOX Factory에는 피치 곡선을 '음표와 가사만'으로 내보내세요.
+       - 원곡 피치로 부르게 하는 다른 길(VOX '목소리로 시작하기', VOX 피치선 그리기, OpenUtau에 USTX 상세 피치)은
+         `docs/VOX_FACTORY_PITCH_ROUTES_SPEC.md`로 시험합니다(결과 전). 합성한 소리가 원곡 보컬(`stems/vocals.wav`)의 피치
+         곡선을 따랐는지는 `scripts/pitch_follow_compare.py compare <원곡 보컬> <합성 오디오>`로 잽니다.
        - 시험 절차와 결과: `docs/VOX_FACTORY_UFDATA_SPEC.md`, `docs/VOX_FACTORY_SPLIT_CHECK_SPEC.md`,
          `docs/VOX_FACTORY_PITCH_SPEC.md`.
 9. **보컬 다듬기** (v0.6):
