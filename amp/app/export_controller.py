@@ -47,7 +47,8 @@ DEFAULT_NAMES = {"ustx": "transcription", "ufdata": "transcription", "midi": "tr
 NOTES_ABOUT = {
     "ustx": "OpenUtau 0.6 형식(최신 OpenUtau가 열 때 올림). 가수·phonemizer는 OpenUtau에서 고르세요. 같은 음절의 다음 음표는 '+~'(이어 부르기).",
     "ufdata": "음표·시각·템포·박자·가사(JSON, UTF-8). 보컬 합성 프로그램 사이 변환 형식(UtaFormatix). MIDI 가사가 깨지거나 "
-              "빠지는 프로그램에 쓰세요. VOX Factory에 가사까지 넣으려면 이 형식을 쓰세요. "
+              "빠지는 프로그램에 쓰세요. VOX Factory에 가사까지 넣으려면 이 형식을 쓰세요(피치 곡선은 '음표와 가사만': "
+              "VOX는 UFData 피치를 따르지 않고, 피치를 넣은 파일은 생성이 실패한 적이 있습니다). "
               "이어 부르는 음표의 가사 표기는 받는 프로그램에 맞게 고르세요.",
     "midi": "음표·시각·템포·박자·가사(메타 이벤트, 인코딩 선택). 피치를 넣으면 피치 벤드(±12반음). "
             "VOX Factory 등 보컬 합성 프로그램에 넣을 때는 '보컬 합성용 정리'를 켜 두세요. "

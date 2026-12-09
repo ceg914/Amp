@@ -321,8 +321,11 @@ git clone -b claude/dazzling-mendel-mw3z4s https://github.com/ceg914/Amp.git && 
          그런 음표를 음절 시작 시각에서 나눕니다(시각이 없거나 조각이 40ms보다 짧아지면 같은 길이로). 나눈 음표들은 원래 음표와
          같은 구간을 덮습니다. 2026-12-09 확인(608음 곡): 34개 음표가 나뉘어 644음이 됐고, VOX에서 가사 밀림이 없었으며
          'la'도 0개였습니다. 위치·길이는 VOX와 0틱 차이였고, 나누기 전과 비교해 길이가 바뀐 음은 나눈 34개뿐이었습니다.
-       - UFData 피치 곡선이 VOX에 들어가는지는 확인하지 못했습니다(가수를 고르고 생성하기 전에는 피치선이 보이지 않음).
-       - 시험 절차와 결과: `docs/VOX_FACTORY_UFDATA_SPEC.md`, `docs/VOX_FACTORY_SPLIT_CHECK_SPEC.md`.
+       - **SONATLAS 피치 곡선은 VOX에 넘어가지 않습니다.** MIDI 피치 벤드는 버려지고, UFData 피치 곡선도 따르지 않습니다.
+         2026-12-09 시험('아' C4 한 음에 곡선만 도-미-솔-도): 상대값 곡선은 C4 한 음으로 불렀고, 절대값 곡선(SONATLAS 방식)은
+         생성이 실패했습니다(테이크 없음, 한 번 다시 해도 같음). VOX Factory에는 피치 곡선을 '음표와 가사만'으로 내보내세요.
+       - 시험 절차와 결과: `docs/VOX_FACTORY_UFDATA_SPEC.md`, `docs/VOX_FACTORY_SPLIT_CHECK_SPEC.md`,
+         `docs/VOX_FACTORY_PITCH_SPEC.md`.
 9. **보컬 다듬기** (v0.6):
    - **분석 > Hybrid 편집 모드** (Ctrl+Shift+H): 파형 위 Hybrid 레인에서 구간 경계를 끌고, 오른쪽 클릭으로 나누기·합치기·모델 지정을
      합니다. 왼쪽 'Hybrid 구간' 탭에서 시작·끝·음량·교차 길이를 숫자로 고칩니다. [Hybrid 트랙 만들기] → [전후 비교 듣기](Ctrl+B)
