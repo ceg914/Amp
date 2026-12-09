@@ -7,7 +7,8 @@
 첫 음은 마디 2의 1박(틱 1920)이다. 가사를 싣는 방법만 다르다.
 한글 가사는 '가 나 다 마 바 사 자 차'다. 'la'와 헷갈리지 않게 '라'는 넣지 않았다.
 P1~P8은 2차 시험(가사 경로), P9~P12는 3차 시험(UFData의 이어 부르는 음표 표기, 피치 곡선)이다.
-절차와 판정: docs/VOX_FACTORY_LYRICS_PROBE_SPEC.md, docs/VOX_FACTORY_UFDATA_SPEC.md
+P13~P15는 5차 시험(피치 곡선을 따라 부르는지)으로, 2마디짜리 '아' 한 음(C4)에 피치 곡선만 다르게 넣었다.
+절차와 판정: docs/VOX_FACTORY_LYRICS_PROBE_SPEC.md, docs/VOX_FACTORY_UFDATA_SPEC.md, docs/VOX_FACTORY_PITCH_SPEC.md
 """
 
 from __future__ import annotations
@@ -48,9 +49,10 @@ def _midi(path: str, *, lyrics=None, enc="utf-8", kind="lyrics", track_name="Voc
     mid.save(path)
 
 
-def _ufdata(path: str, lyrics=KO, pitch=None) -> None:
-    notes = [{"key": p, "tickOn": FIRST + i * TPB, "tickOff": FIRST + (i + 1) * TPB, "lyric": lyrics[i], "phoneme": None}
-             for i, p in enumerate(PITCHES)]
+def _ufdata(path: str, lyrics=KO, pitch=None, notes=None) -> None:
+    if notes is None:
+        notes = [{"key": p, "tickOn": FIRST + i * TPB, "tickOff": FIRST + (i + 1) * TPB, "lyric": lyrics[i],
+                  "phoneme": None} for i, p in enumerate(PITCHES)]
     name = os.path.splitext(os.path.basename(path))[0]
     doc = {"formatVersion": 1, "project": {
         "name": name, "tracks": [{"name": "Vocal", "notes": notes, "pitch": pitch}],
@@ -80,6 +82,17 @@ def _pitch_curve() -> dict:
     return {"ticks": ticks, "values": values, "isAbsolute": True}
 
 
+LONG = [{"key": 60, "tickOn": FIRST, "tickOff": FIRST + 8 * TPB, "lyric": "아", "phoneme": None}]  # 2마디 C4
+MELODY = [0, 4, 7, 12]  # 2박마다 C4 E4 G4 C5 (음표 높이 기준 반음)
+
+
+def _melody_curve(absolute: bool) -> dict:
+    """음표는 C4 하나인데 피치 곡선만 도-미-솔-도로 올라간다. 곡선을 따르면 멜로디, 무시하면 C4 한 음으로 들린다."""
+    ticks = [FIRST + k * 2 * TPB for k in range(len(MELODY))] + [FIRST + 8 * TPB]
+    base = 60.0 if absolute else 0.0
+    return {"ticks": ticks, "values": [base + v for v in MELODY] + [None], "isAbsolute": absolute}
+
+
 def _ext(mark: str) -> list[str]:
     """가 ~ 나 ~ 다 마 ~ 바: 2·4·7번 음은 앞 음절을 다른 높이로 이어 부르는 음표(멜리스마)."""
     return ["가", mark, "나", mark, "다", "마", mark, "바"]
@@ -104,6 +117,12 @@ UF_PROBES = [
     ("P10_ufdata_ext_plus.ufdata", "UFData, 이어 부르는 음표 3개 가사 '+'", {"lyrics": _ext("+")}),
     ("P11_ufdata_ext_empty.ufdata", "UFData, 이어 부르는 음표 3개 가사 빈칸", {"lyrics": _ext("")}),
     ("P12_ufdata_pitch.ufdata", "UFData, P8 + 피치 곡선(1번 음 끌어올림, 5~8번 음 비브라토)", {"pitch": _pitch_curve()}),
+    # 5차: 피치 곡선을 따라 부르는지 (생성해서 들어 봐야 가릴 수 있다)
+    ("P13_pitch_abs_melody.ufdata", "UFData, '아' C4 2마디 + 절대 피치 곡선 C4→E4→G4→C5 (SONATLAS 방식)",
+     {"notes": LONG, "pitch": _melody_curve(True)}),
+    ("P14_pitch_rel_melody.ufdata", "UFData, '아' C4 2마디 + 상대 피치 곡선 0→4→7→12반음",
+     {"notes": LONG, "pitch": _melody_curve(False)}),
+    ("P15_pitch_none.ufdata", "UFData, '아' C4 2마디, 피치 곡선 없음 (대조군)", {"notes": LONG}),
 ]
 
 

@@ -122,6 +122,17 @@ def test_lyric_probes(tmp_path, monkeypatch, capsys):
     assert all(a != b for a, b in zip(pitch["values"], pitch["values"][1:]))  # 바뀌는 점만 (SONATLAS UFData와 같은 꼴)
     vals = [v for v in pitch["values"] if v is not None]
     assert min(vals) == 59.0 and max(vals) == 72.8
+    # 5차: '아' C4 2마디 한 음, 피치 곡선만 도-미-솔-도
+    for name, values, absolute in (("P13_pitch_abs_melody.ufdata", [60.0, 64.0, 67.0, 72.0, None], True),
+                                   ("P14_pitch_rel_melody.ufdata", [0.0, 4.0, 7.0, 12.0, None], False),
+                                   ("P15_pitch_none.ufdata", None, None)):
+        doc = json.loads((tmp_path / name).read_bytes().decode("utf-8"))
+        (track,) = doc["project"]["tracks"]
+        assert [(n["key"], n["tickOn"], n["tickOff"], n["lyric"]) for n in track["notes"]] == [(60, 1920, 5760, "아")]
+        if values is None:
+            assert track["pitch"] is None
+        else:
+            assert track["pitch"] == {"ticks": [1920, 2880, 3840, 4800, 5760], "values": values, "isAbsolute": absolute}
 
 
 def test_split_notes_are_recognised(tmp_path, capsys, monkeypatch):
