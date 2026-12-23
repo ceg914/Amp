@@ -83,7 +83,7 @@ amp/
 │   ├── export.py               WAV/MP3 내보내기
 │   └── legacy.py               .ampproj → 프로젝트 폴더 변환 (+백업)
 ├── storage/                    STEP 1 단일 파일(.ampproj) 형식 — 이전 파일 읽기와 자동 복구 스냅샷에 사용
-├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
+├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). feature_check.py: v0.7.2 기능 점검(windows_check --run). acoustic_cases.py·acoustic_eval.py·separated_breath_eval.py: v0.7.2 비브라토·호흡 합성 평가. multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
 │   ├── synth.py                합성 노래·반주·숨소리 (시험·벤치마크·검증 도구 자가 점검)
 │   ├── evaluation.py           음표 F1·시작/끝 오차, 프레임 피치 cent 오차·옥타브 오류·무성 오경보
 │   ├── benchmark.py            v1↔v2 비교 (기본 사례 8개 + 변형 사례 8개)
@@ -323,3 +323,24 @@ stems/
 좁은 음역). 홀/짝 배음 비가 0.15 미만인 프레임(높은 목소리의 서브하모닉)은 버린다. 다시 찾은 프레임만 바꾸고 나머지는 원래 피치를 둔다.
 구간 결과는 `pitch_region` 단계로 따로 캐시한다(구간·음역·입력 결과 id가 키). 음표 재검출은 끼워 넣은 피치 곡선을 그대로 쓴다.
 
+## v0.7.2 목적별 피치 · 비브라토 v2 · 호흡 v2
+
+| 모듈 | 책임 |
+|---|---|
+| `engine/pitch_policy.py` | 분석 목적(음표·비브라토·발성 경계·피치 이동·음정 비교·성부·멜리스마)마다 쓸 피치 결과. `analysis/pitch_policy.json`. 음표와 성부는 고정(음표 검출 문턱이 pYIN 기준, 성부는 다중 피치). 기본은 모두 pYIN |
+| `engine/pitch_runs.py` | 모델별 결과 저장·재사용. 작업 프로세스의 최대 RAM·VRAM(`info["resources"]`)과 CPU로 바뀐 이유(`device_reason`) 기록 |
+| `engine/acoustics/refine.py` | 비브라토 구간의 원본 파형에서 배음 순간 주파수를 구해 속도·폭을 다시 잼. 실패하면 모델 곡선 값을 쓰고 `measured_from="curve"`로 적음 |
+| `engine/acoustics/breath2.py` | 8개 대역의 비주기 성분 크기, 크기까지 본 노래 판정, 대역별 잡음 바닥, 사건 규칙. 확률이 아니라 규칙 점수 |
+| `engine/acoustics/breath.py` | v1(고를 수 있음), 사용자 확정·제외를 번호가 아니라 시간으로 잇는 `user_marks`·`rematch` |
+| `engine/acoustics/run.py` | 목적별 곡선으로 분석, 고른 분석만 다시(`only`), 이전 결과 보관(`archive`), 다중 보컬이 겹친 비브라토는 불확실 |
+| `compare/pitch_check.py` | 모델끼리 다른 구간(유성 불일치·옥타브·짧은 튐·비브라토 폭)을 묶은 목록, 모델별 비브라토. `analysis/pitch_check.json` |
+| `compare/adaptive.py` | 구간별 추천과 근거(홀/짝 배음, 파형에서 다시 잰 값과의 거리), 추천하지 않는 이유, 사용자가 채택한 구간을 이은 복합 곡선(`composite`) |
+| `lyrics/timing_check.py` | 음절 시간과 발성 경계·숨·연결 음표를 견줘 교정 제안(`suggestions` 종류 `syllable`)과 검토 항목을 만듦. 직접 고친 음절은 건너뜀 |
+| `app/pitch_check_controller.py` | 보컬 정밀 → 목적별 / 교차 검증 화면 |
+| `app/widgets/guides.py` | 음절 제안의 바꾸기 전(점선)·뒤(실선)를 가사·파형·스펙트로그램 줄에 같이 그림 |
+| `engine/validation.py`, `app/validation_dialog.py` | 검증 자료의 정답 고치기(피치·비브라토·호흡·발성·음절). 고치지 않은 정답은 자동 분석 값이라고 적음 |
+
+- 무성 구간은 어느 단계에서도 이어 붙이지 않는다. 모델 결과를 공통 격자로 옮길 때도 빈 곳은 빈 채로 둔다.
+- 복합 곡선은 프로젝트의 분석 곡선을 바꾸지 않는다. 채택한 구간의 해시가 출처에 들어가 구간이 바뀌면 '재분석 필요'가 된다.
+- 평가 순서: 생성기 고정(`0b684dc`) → 개발 자료로 규칙 정함 → 규칙 커밋(`e705a70`, `e345c47`, `0a9dc3f`) → 최종 자료를 한 번 측정(`docs/eval_v072/`).
+  규칙을 바꾸면 최종 자료를 새로 만들어야 한다.

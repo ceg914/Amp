@@ -1,0 +1,330 @@
+{
+ "설명": "v0.7.2 호흡 검출을 htdemucs로 실제 분리한 보컬에서 잰 결과 (amp/devtools/separated_breath_eval.py). 규칙은 e345c47 그대로이고 이 결과로 바꾸지 않았다. 합성 노래 8곡×20초(숨 32개) 한 벌을 반주 크기 세 가지로 잰 것이라 독립 자료 세 벌이 아니다. htdemucs는 사람 목소리로 배운 모델이라 합성 목소리를 반주로 보내기도 한다. 실제 노래 성능이 아니다.",
+ "결과": [
+  {
+   "반주 크기(dB, 노래 기준)": 0.0,
+   "숨": 32,
+   "분리 뒤 남은 숨 중앙(dB)": -37.6,
+   "10dB 넘게 줄어든 숨": 31,
+   "프레이즈 보존율 중앙": 0.87,
+   "summary": {
+    "분리 전 원본": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 0,
+      "fp": 0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "iou_mean": null,
+      "start_abs_median": null,
+      "end_abs_median": null,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 0,
+      "fp": 3,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "iou_mean": null,
+      "start_abs_median": null,
+      "end_abs_median": null,
+      "fp_per_min": 1.12,
+      "fp_kinds": {
+       "consonant": 1,
+       "voice": 2
+      }
+     }
+    },
+    "htdemucs 보컬": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 1,
+      "fp": 0,
+      "recall": 0.031,
+      "precision": 1.0,
+      "f1": 0.061,
+      "iou_mean": 0.751,
+      "start_abs_median": 0.072,
+      "end_abs_median": 0.021,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 9,
+      "fp": 15,
+      "recall": 0.281,
+      "precision": 0.375,
+      "f1": 0.321,
+      "iou_mean": 0.737,
+      "start_abs_median": 0.036,
+      "end_abs_median": 0.023,
+      "fp_per_min": 5.62,
+      "fp_kinds": {
+       "consonant": 4,
+       "backing_only": 1,
+       "rest": 5,
+       "voice": 5
+      }
+     }
+    },
+    "깨끗한 목소리": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 30,
+      "fp": 2,
+      "recall": 0.938,
+      "precision": 0.938,
+      "f1": 0.938,
+      "iou_mean": 0.834,
+      "start_abs_median": 0.021,
+      "end_abs_median": 0.01,
+      "fp_per_min": 0.75,
+      "fp_kinds": {
+       "consonant": 2
+      }
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 31,
+      "fp": 0,
+      "recall": 0.969,
+      "precision": 1.0,
+      "f1": 0.984,
+      "iou_mean": 0.804,
+      "start_abs_median": 0.024,
+      "end_abs_median": 0.021,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     }
+    }
+   }
+  },
+  {
+   "반주 크기(dB, 노래 기준)": -10.0,
+   "숨": 32,
+   "분리 뒤 남은 숨 중앙(dB)": -33.0,
+   "10dB 넘게 줄어든 숨": 25,
+   "프레이즈 보존율 중앙": 0.97,
+   "summary": {
+    "분리 전 원본": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 0,
+      "fp": 0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "iou_mean": null,
+      "start_abs_median": null,
+      "end_abs_median": null,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 1,
+      "fp": 0,
+      "recall": 0.031,
+      "precision": 1.0,
+      "f1": 0.061,
+      "iou_mean": 0.534,
+      "start_abs_median": 0.088,
+      "end_abs_median": 0.043,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     }
+    },
+    "htdemucs 보컬": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 0,
+      "fp": 0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "iou_mean": null,
+      "start_abs_median": null,
+      "end_abs_median": null,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 12,
+      "fp": 12,
+      "recall": 0.375,
+      "precision": 0.5,
+      "f1": 0.429,
+      "iou_mean": 0.773,
+      "start_abs_median": 0.035,
+      "end_abs_median": 0.026,
+      "fp_per_min": 4.5,
+      "fp_kinds": {
+       "consonant": 2,
+       "backing_only": 2,
+       "rest": 5,
+       "voice": 3
+      }
+     }
+    },
+    "깨끗한 목소리": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 22,
+      "fp": 2,
+      "recall": 0.688,
+      "precision": 0.917,
+      "f1": 0.786,
+      "iou_mean": 0.885,
+      "start_abs_median": 0.007,
+      "end_abs_median": 0.011,
+      "fp_per_min": 0.75,
+      "fp_kinds": {
+       "consonant": 2
+      }
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 31,
+      "fp": 0,
+      "recall": 0.969,
+      "precision": 1.0,
+      "f1": 0.984,
+      "iou_mean": 0.804,
+      "start_abs_median": 0.024,
+      "end_abs_median": 0.021,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     }
+    }
+   }
+  },
+  {
+   "반주 크기(dB, 노래 기준)": -20.0,
+   "숨": 32,
+   "분리 뒤 남은 숨 중앙(dB)": -17.3,
+   "10dB 넘게 줄어든 숨": 23,
+   "프레이즈 보존율 중앙": 0.99,
+   "summary": {
+    "분리 전 원본": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 0,
+      "fp": 0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "iou_mean": null,
+      "start_abs_median": null,
+      "end_abs_median": null,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 14,
+      "fp": 9,
+      "recall": 0.438,
+      "precision": 0.609,
+      "f1": 0.509,
+      "iou_mean": 0.748,
+      "start_abs_median": 0.036,
+      "end_abs_median": 0.026,
+      "fp_per_min": 3.38,
+      "fp_kinds": {
+       "backing_only": 2,
+       "rest": 7
+      }
+     }
+    },
+    "htdemucs 보컬": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 5,
+      "fp": 2,
+      "recall": 0.156,
+      "precision": 0.714,
+      "f1": 0.256,
+      "iou_mean": 0.757,
+      "start_abs_median": 0.014,
+      "end_abs_median": 0.057,
+      "fp_per_min": 0.75,
+      "fp_kinds": {
+       "consonant": 2
+      }
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 18,
+      "fp": 9,
+      "recall": 0.562,
+      "precision": 0.667,
+      "f1": 0.61,
+      "iou_mean": 0.668,
+      "start_abs_median": 0.066,
+      "end_abs_median": 0.051,
+      "fp_per_min": 3.38,
+      "fp_kinds": {
+       "backing_only": 3,
+       "rest": 3,
+       "voice": 3
+      }
+     }
+    },
+    "깨끗한 목소리": {
+     "v1": {
+      "songs": 8,
+      "true": 32,
+      "tp": 22,
+      "fp": 2,
+      "recall": 0.688,
+      "precision": 0.917,
+      "f1": 0.786,
+      "iou_mean": 0.874,
+      "start_abs_median": 0.004,
+      "end_abs_median": 0.014,
+      "fp_per_min": 0.75,
+      "fp_kinds": {
+       "consonant": 2
+      }
+     },
+     "v2": {
+      "songs": 8,
+      "true": 32,
+      "tp": 31,
+      "fp": 0,
+      "recall": 0.969,
+      "precision": 1.0,
+      "f1": 0.984,
+      "iou_mean": 0.804,
+      "start_abs_median": 0.024,
+      "end_abs_median": 0.021,
+      "fp_per_min": 0.0,
+      "fp_kinds": {}
+     }
+    }
+   }
+  }
+ ]
+}
