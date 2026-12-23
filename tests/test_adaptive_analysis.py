@@ -250,6 +250,20 @@ def test_backing_only_gap_is_not_breath():
     assert B2.detect(y, SR, track_pitch(y, SR).f0_hz).breaths == []
 
 
+@pytest.mark.parametrize("breaths, found", [(((2.85, 3.3),), 1), ((), 0)])
+def test_breath_with_a_backing_level_that_keeps_changing(breaths, found):
+    """반주 잔여가 -45dB에서 -30dB로 커지는 동안에도 숨은 찾고, 숨이 없으면 커지는 반주를 숨으로 보지 않는다."""
+    y = _mix(None, breaths=breaths)
+    r = C.residual("backing", DUR, 4, 120.0)[: len(y)]
+    ref = C.rms(y[int(0.5 * SR):int(2.6 * SR)])
+    level = np.linspace(-45, -30, len(r))
+    y[: len(r)] += (r * ref / C.rms(r) * 10 ** (level / 20)).astype(np.float32)
+    res = B2.detect(y, SR, track_pitch(y, SR).f0_hz)
+    assert len(res.breaths) == found
+    if found:
+        assert min(res.breaths[0].end, 3.3) - max(res.breaths[0].start, 2.85) > 0.25
+
+
 def test_user_breath_marks_follow_time_not_number():
     mk = lambda i, a, b, st="candidate": B.Breath(f"b{i}", a, b, -40.0, 0.5, 0.5, 0.7, st)  # noqa: E731
     old = [mk(1, 1.0, 1.4), mk(2, 3.0, 3.4), mk(3, 5.0, 5.3)]

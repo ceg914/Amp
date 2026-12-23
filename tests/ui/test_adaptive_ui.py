@@ -212,6 +212,17 @@ def test_syllable_candidates_apply_and_undo(qtbot, ready):
     w.doc.undo_stack.undo()
     assert w.doc.lyrics.alignment.timing(ids[1]).end == pytest.approx(3.2)
     assert next(x for x in w.doc.project.suggestions.items if x.suggestion_id == s.suggestion_id).status == S.PENDING
+    # 적용한 뒤 저장하고 파일에서 다시 읽는다
+    w.doc.undo_stack.redo()
+    kept = w.doc.lyrics.alignment.timing(ids[1])
+    assert w.save()
+    from amp.project import workspace as W
+
+    again, _report = W.open_folder(w.session.folder.root)[0].load_project()
+    t = again.lyrics.alignment.timing(ids[1])
+    assert (t.start, t.end) == pytest.approx((kept.start, kept.end), abs=1e-4)
+    item = next(x for x in again.suggestions.items if x.suggestion_id == s.suggestion_id)
+    assert item.status == S.ACCEPTED and item.suggestion_type == "syllable" and item.evidence == s.evidence
 
 
 def test_truth_editor_dialog(qtbot, ready, monkeypatch):
