@@ -61,10 +61,10 @@ git pull --ff-only origin dino/zen-bardeen-xl2aii
 ```
 
 ```bat
-git log --oneline -1
+git log --oneline -30
 ```
 
-첫 줄이 "원곡 피치 따라 부르기 비교 스크립트와 6차 시험 지시서"로 시작하는지 확인한다. 아니면 멈추고 사용자에게 묻는다. 이 지시서의 명령은 SONATLAS 폴더에서 `.venv\Scripts\python.exe scripts\…`로 돌린다. 첨부 파일을 따로 받아 쓴다면 경로만 바꾼다.
+목록에 "원곡 피치 따라 부르기 비교 스크립트와 6차 시험 지시서" 커밋이 있는지 확인한다(맨 위가 아니어도 된다). 없으면 멈추고 사용자에게 묻는다. 이 지시서의 명령은 SONATLAS 폴더에서 `.venv\Scripts\python.exe scripts\…`로 돌린다. 첨부 파일을 따로 받아 쓴다면 경로만 바꾼다.
 
 ### 0-2. 원곡 보컬 찾기
 
