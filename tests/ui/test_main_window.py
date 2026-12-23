@@ -606,3 +606,23 @@ def test_roformer_bad_model_file_shows_reason(qtbot, window, tmp_path):
     qtbot.waitUntil(lambda: panel.model_file_info.text().count("⚠") == 1, timeout=120_000)
     assert "읽지 못했습니다" in panel.model_file_info.text()
     assert window.errors and "읽지 못했습니다" in window.errors[0]
+
+
+def test_addons_menu_only_in_setup_install(qtbot, window, monkeypatch):
+    """추가 기능 설치 메뉴: 저장소 판에는 숨기고, Setup 판에서는 물어본 뒤 SONATLAS.exe --addons를 띄운다."""
+    from amp.app import main_window as M
+
+    assert not window.act_addons.isVisible()
+    started = []
+    monkeypatch.setattr(M, "install_launcher", lambda: "C:/SONATLAS/SONATLAS.exe")
+    monkeypatch.setattr(M.QProcess, "startDetached", lambda exe, args: started.append((exe, args)) or (True, 1))
+    monkeypatch.setattr(M.QMessageBox, "question", lambda *a, **k: M.QMessageBox.StandardButton.No)
+    window.open_addons()
+    assert started == []
+    monkeypatch.setattr(M.QMessageBox, "question", lambda *a, **k: M.QMessageBox.StandardButton.Yes)
+    window.open_addons()
+    assert started == [("C:/SONATLAS/SONATLAS.exe", ["--addons"])] and window.errors == []
+    monkeypatch.setattr(M, "install_launcher", lambda: None)
+    window.open_addons()
+    assert len(started) == 1 and window.errors  # 실행 파일이 없으면 알린다
+    window.errors.clear()

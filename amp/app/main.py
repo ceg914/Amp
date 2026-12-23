@@ -9,11 +9,27 @@ import sys
 import traceback
 
 from PySide6.QtCore import QStandardPaths, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from amp import APP_DISPLAY_NAME, APP_NAME, ORGANIZATION, __version__
 
 log = logging.getLogger("amp")
+
+# 작업 표시줄에서 python.exe가 아니라 SONATLAS로 묶이게 한다. installer/launcher.c의 APP_ID와 같아야 한다.
+APP_USER_MODEL_ID = "SONATLAS.SONATLAS"
+ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme", "icons", "sonatlas.ico")
+
+
+def set_app_user_model_id() -> None:
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(APP_USER_MODEL_ID))
+    except (AttributeError, OSError):  # 아이콘 묶음만 달라질 뿐 실행에는 지장이 없다
+        log.warning("작업 표시줄 ID를 정하지 못했습니다.", exc_info=True)
 
 
 def setup_logging() -> str:
@@ -57,7 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.setApplicationName(APP_NAME)
     QApplication.setApplicationDisplayName(APP_DISPLAY_NAME)
     QApplication.setApplicationVersion(__version__)
+    set_app_user_model_id()
     app = QApplication(argv)
+    app.setWindowIcon(QIcon(ICON_PATH))
 
     from amp.app.main_window import MainWindow
     from amp.app.theme import apply_theme

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from amp.core.install_hints import located as install_located
 from amp.core.install_hints import script as install_script
 import math
 import random
@@ -92,7 +93,7 @@ def cpu_fallback_hint(torch_version: str, gpu: dict | None) -> str:
     if not gpu:
         return ""
     return (f"NVIDIA GPU({gpu.get('name') or '이름 모름'})가 있지만 설치된 PyTorch({torch_version})가 GPU를 쓸 수 없어 "
-            "CPU로 분리했습니다. 저장소 폴더의 install_separation.bat을 다시 실행하면 GPU용 PyTorch를 설치합니다 "
+            f"CPU로 분리했습니다. {install_located('separation')}을 다시 실행하면 GPU용 PyTorch를 설치합니다 "
             "(GPU 드라이버가 오래되었으면 드라이버를 먼저 업데이트하세요).")
 
 
