@@ -60,7 +60,8 @@ OPTIONAL_IMPORTS = {("tbb12.dll", "lib/numba/np/ufunc/tbbpool")}
 # 설치 폴더에 꼭 있어야 하는 파일 (git에 등록하지 않은 새 파일은 app에 들어가지 않는다)
 MUST_HAVE = ("app/amp/__main__.py", "app/amp/engine/worker.py", "app/amp/app/theme/icons/sonatlas.ico", "app/scripts/addons.py",
              "app/scripts/install_separation.py", "app/scripts/install_lyrics.py", "app/scripts/install_pitch.py",
-             "app/scripts/windows_check.py", "app/requirements-separation.txt", "app/requirements-lyrics.txt", "app/bundled.txt",
+             "app/scripts/windows_check.py", "app/amp/devtools/feature_check.py", "app/amp/devtools/acoustic_cases.py",
+             "app/amp/engine/acoustics/refine.py", "app/amp/engine/acoustics/breath2.py", "app/requirements-separation.txt", "app/requirements-lyrics.txt", "app/bundled.txt",
              "runtime/python.exe", "runtime/Lib/site-packages/sonatlas.pth", "runtime/Lib/site-packages/pip/__main__.py",
              "runtime/msvcp140.dll", "lib/librosa/__init__.pyi", "lib/PySide6/plugins/platforms/qwindows.dll", "licenses/THIRD_PARTY_NOTICES.txt")
 TEST_DIRS_OF = ("numpy", "scipy", "sklearn", "numba", "llvmlite", "joblib")

@@ -127,6 +127,7 @@ class CheckPage(QWidget):
         lay.addWidget(self.stats)
         self.regions = QTreeWidget()
         self.regions.setHeaderLabels(["시작", "끝", "종류", "차이 중앙/95%", "유성 불일치", "추천(실험)", "검토"])
+        self.regions.header().moveSection(6, 2)  # 검토 상태는 가로로 밀지 않아도 보이게 앞에 둔다
         self.regions.setRootIsDecorated(False)
         self.regions.setAlternatingRowColors(True)
         lay.addWidget(self.regions, 2)

@@ -124,12 +124,15 @@ def pause(text: str) -> None:
         pass
 
 
+CHECKS = {"g": (), "t": ("--run",), "ts": ("--run", "--separate")}  # 점검 도구 (결과 파일 위치는 도구가 알려 준다)
+
+
 def menu() -> int:
     while True:
         print("\nSONATLAS 추가 기능 설치")
         for i, a in enumerate(ADDONS, 1):
             print(f"  {i}. {a.name} [{'설치됨' if installed(a) else '없음'}]  {a.about}")
-        print("  g. GPU 점검   0. 끝내기")
+        print("  g. GPU 점검   t. 기능 점검(합성 소리로 피치·비브라토·호흡·저장·재생)   ts. 분리까지   0. 끝내기")
         print("번호를 입력하세요. 여러 개는 띄어 씁니다(예: 1 2). GPU 자동 감지가 틀리면 1 cu126처럼 직접 고릅니다"
               f"({'·'.join(BUILDS)}).")
         try:
@@ -138,8 +141,8 @@ def menu() -> int:
             return 0
         if text in ("0", "q", "Q"):
             return 0
-        if text.lower() == "g":
-            subprocess.run([sys.executable, os.path.join(HERE, "windows_check.py")], check=False)
+        if text.lower() in CHECKS:
+            subprocess.run([sys.executable, os.path.join(HERE, "windows_check.py"), *CHECKS[text.lower()]], check=False)
             continue
         choice = parse_choice(text)
         if choice is None:

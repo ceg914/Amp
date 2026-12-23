@@ -111,6 +111,15 @@ def test_menu_input_and_commands():
     assert "--build" not in addons.command(addons.BY_KEY["lyrics"], "cu130", "py")
 
 
+def test_menu_runs_checks(monkeypatch, capsys):
+    typed, ran = iter(["g", "t", "TS", "0"]), []
+    monkeypatch.setattr("builtins.input", lambda _p="": next(typed))
+    monkeypatch.setattr(addons.subprocess, "run", lambda cmd, **_k: ran.append(cmd))
+    assert addons.menu() == 0
+    assert [c[2:] for c in ran] == [[], ["--run"], ["--run", "--separate"]]
+    assert all(c[1].endswith("windows_check.py") for c in ran) and "기능 점검" in capsys.readouterr().out
+
+
 def test_failed_prerequisite_skips_dependents_and_reports(capsys, monkeypatch):
     monkeypatch.setattr(addons, "installed", lambda a, *_: False)
     monkeypatch.setattr(addons, "plan", lambda keys: [addons.BY_KEY["separation"], addons.BY_KEY["lyrics"]])
