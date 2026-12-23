@@ -42,7 +42,8 @@ PRESETS = {"basic": {}, "vibrato": {"vibrato": ("fcpe", "crepe_full", "crepe_tin
            "boundary": {"onsets": ("fcpe", "crepe_full")}}
 PRESET_REASONS = {
     "basic": "모든 목적에 pYIN을 씁니다. 추가 설치가 필요 없습니다.",
-    "vibrato": "합성 자료에서 FCPE·CREPE 곡선이 pYIN보다 빠른 비브라토의 폭을 덜 줄였습니다. 실제 노래에서는 확인하지 않았습니다.",
+    "vibrato": "외부 모델 곡선으로 비브라토를 찾습니다. 폭은 어느 모델이든 파형에서 다시 재므로, 합성 평가에서는 pYIN과 차이가 거의 없었습니다. "
+               "실제 노래에서는 확인하지 않았습니다.",
     "boundary": "발성 경계를 외부 모델의 유성 판정으로 다시 봅니다. 어느 쪽이 정확한지는 평가하지 않았습니다 (비교용).",
 }
 
