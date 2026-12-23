@@ -480,6 +480,7 @@ def test_import_external_stems_backs_up_and_reanalyses_without_separating(qtbot,
     qtbot.waitSignal(h.ended, timeout=30_000)
     qtbot.waitUntil(lambda: window.errors != [], timeout=5_000)
     assert "맞지 않습니다" in window.errors[0]
+    qtbot.waitUntil(lambda: not window.session.busy, timeout=5_000)  # 오류 알림 다음에 끝남 신호가 온다. 그 전에는 새 작업을 받지 않는다
     assert stem_hashes() == old_hash
     assert not list(folder.paths.stems.glob("models/external-*"))
     window.errors.clear()
@@ -491,7 +492,7 @@ def test_import_external_stems_backs_up_and_reanalyses_without_separating(qtbot,
     window.session.stemsImported.connect(imported.append)
     analyses_before = window.doc.project.analysis
     h = window.session.import_stems(str(tmp_path / "vox.wav"), None, "시험 도구")
-    assert window.session.busy
+    assert h is not None and window.session.busy
     qtbot.waitUntil(lambda: imported != [], timeout=30_000)
     rep = imported[0]
     assert rep.lag_ms == pytest.approx(-20.0, abs=0.05) and rep.instrumental == "original_minus_vocals"
