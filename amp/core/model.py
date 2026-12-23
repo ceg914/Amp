@@ -28,6 +28,7 @@ from amp.lyrics.model import LyricsState
 if TYPE_CHECKING:  # STEP 5 (Qt 비의존 모듈, 순환 import를 피해 실행 때는 늦게 불러온다)
     from amp.compare.reference import ReferenceScore
     from amp.engine.bass import BassState
+    from amp.engine.harmony.state import HarmonyState
     from amp.compare.review import ReviewState
 
 DEFAULT_BPM = 120.0
@@ -287,6 +288,8 @@ class Project:
     suggestions: "SuggestionState | None" = None
     # v0.6.3: 베이스 TAB (amp.engine.bass.BassState). None이면 베이스를 분석하지 않음
     bass: "BassState | None" = None
+    # v0.7.4: 화음 구간 (amp.engine.harmony.state.HarmonyState). None이면 화음을 분석하지 않음. 위의 음표·가사와 섞지 않는다
+    harmony: "HarmonyState | None" = None
 
     def note_status(self, note: Note) -> str:
         """'original'(원본 그대로), 'modified'(수정됨), 'user'(사용자 추가) 중 하나."""

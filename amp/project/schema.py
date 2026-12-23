@@ -22,13 +22,17 @@ REFERENCE = "sonatlas.reference_score"  # STEP 5: 가져온 참조 악보와 정
 HYBRID = "sonatlas.hybrid"  # v0.6: Hybrid 보컬 구간 계획
 SUGGESTIONS = "sonatlas.suggestions"  # v0.6: 교정 제안
 BASS = "sonatlas.bass"  # v0.6.3: 베이스 TAB (옵션·자동 분석·작업본)
+HARMONY = "sonatlas.harmony"  # v0.7.4: 화음 구간 목록
+HARMONY_REGION = "sonatlas.harmony_region"  # v0.7.4: 구간 하나의 작업본 (성부·음표·가사·검토 표시)
+HARMONY_RESULT = "sonatlas.harmony_result"  # v0.7.4: 구간 자동 분석 결과 하나 (바꾸지 않음)
 
 CURRENT = {PROJECT: 1, PITCH: 1, NOTES: 2, TEMPO: 1, LYRICS: 2, ALIGNMENT: 3, REVIEW: 1, REFERENCE: 1, HYBRID: 1,
-           SUGGESTIONS: 1, BASS: 1}
+           SUGGESTIONS: 1, BASS: 1, HARMONY: 1, HARMONY_REGION: 1, HARMONY_RESULT: 1}
 
 LABELS = {PROJECT: "프로젝트 파일", PITCH: "피치 분석 파일", NOTES: "음표 파일", TEMPO: "템포 파일",
           LYRICS: "가사 파일", ALIGNMENT: "가사 정렬 파일", REVIEW: "검토 상태 파일", REFERENCE: "참조 악보 파일",
-          HYBRID: "Hybrid 구간 파일", SUGGESTIONS: "교정 제안 파일", BASS: "베이스 TAB 파일"}
+          HYBRID: "Hybrid 구간 파일", SUGGESTIONS: "교정 제안 파일", BASS: "베이스 TAB 파일",
+          HARMONY: "화음 구간 목록 파일", HARMONY_REGION: "화음 구간 파일", HARMONY_RESULT: "화음 분석 결과 파일"}
 
 
 def _notes_v1_to_v2(d: dict) -> dict:

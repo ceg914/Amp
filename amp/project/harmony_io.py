@@ -1,0 +1,282 @@
+"""analysis/harmony/ 읽기·쓰기 (v0.7.4 화음 구간). Qt 비의존.
+
+    analysis/harmony/
+    ├── manifest.json                      구간 목록. 마지막에 쓴다
+    └── region_001/
+        ├── region.json                    작업본: 성부·음표·가사·검토 표시·고친 피치 궤적 (.bak 한 세대)
+        └── results/<결과 id>.npz, .json    자동 분석 결과. 한 번 쓰면 고치지 않는다 (json이 완료 표시)
+
+- 사용자가 고치는 내용은 모두 region.json 한 파일에 담는다. 성부·편집·검토를 파일 여러 개로 나누면 저장 도중 멈췄을 때 서로 맞지 않는
+  상태가 남을 수 있어 나누지 않았다
+- 자동 저장(복구 파일)도 같은 내용을 같은 상대 경로로 담는다
+- 읽지 못한 구간·결과는 경고만 남기고 건너뛴다. 파일을 지우지 않고, 목록에도 그대로 남겨 다시 저장해도 사라지지 않게 한다
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import math
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+from amp.core.errors import ProjectFormatError
+from amp.core.fileio import atomic_write_bytes, long_path
+from amp.core.model import PitchCurve
+from amp.engine.harmony.analysis import AutoVoice, HarmonySettings, NoteInfo, RegionResult
+from amp.engine.harmony.state import (MARKS, HarmonyRegion, HarmonyState, Voice, auto_voice_curve)
+from amp.lyrics import io as lyrics_io
+from amp.lyrics.model import LyricsState
+from amp.project import schema
+from amp.storage import serialization as ser
+
+MANIFEST = "manifest.json"
+
+
+def _clean(x):
+    """JSON에 못 쓰는 값(NaN·무한대·numpy 수)을 바꾼다."""
+    if isinstance(x, dict):
+        return {str(k): _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(x, float) and not math.isfinite(x):
+        return None
+    return x
+
+
+def _dump(obj) -> bytes:
+    return json.dumps(_clean(obj), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def _note(n, **extra) -> dict:
+    return {**ser.note_to_dict(n), "name": n.name, **extra}
+
+
+# --- 자동 결과 -----------------------------------------------------------------------------
+
+
+def result_to_bytes(r: RegionResult) -> tuple[bytes, bytes]:
+    """(npz, json). 결과는 바뀌지 않으므로 한 번 만든 내용을 다시 쓴다 (자동 저장 때마다 압축하지 않게)."""
+    cached = r.__dict__.get("_bytes")
+    if cached is not None:
+        return cached
+    buf = io.BytesIO()
+    T = r.frames
+    stack = lambda name, dtype: (np.stack([getattr(v, name) for v in r.voices]) if r.voices else np.zeros((0, T))).astype(dtype)  # noqa: E731
+    np.savez_compressed(buf, f0_hz=stack("f0_hz", np.float32), confidence=stack("confidence", np.float32), flags=stack("flags", np.uint8),
+                        start_frame=np.int64(r.start_frame), frame_rate=np.float64(r.frame_rate))
+    body = {"result_id": r.result_id, "start": r.start, "end": r.end, "start_frame": r.start_frame, "frame_rate": r.frame_rate,
+            "settings": r.settings.to_dict(), "meta": r.meta, "items": list(r.items),
+            "voices": [{"voice_id": v.voice_id, "name": v.name,
+                        "notes": [_note(n, info=v.info[n.id].to_dict() if n.id in v.info else None) for n in v.notes]} for v in r.voices]}
+    out = buf.getvalue(), _dump(schema.stamp(schema.HARMONY_RESULT, body))
+    object.__setattr__(r, "_bytes", out)
+    return out
+
+
+def result_from_bytes(npz: bytes, js: dict) -> RegionResult:
+    d, _ = schema.migrate(schema.HARMONY_RESULT, js)
+    with np.load(io.BytesIO(npz), allow_pickle=False) as z:
+        f0, conf, flags = z["f0_hz"], z["confidence"], z["flags"]
+    vs = d["voices"]
+    if not (len(f0) == len(conf) == len(flags) == len(vs)) or f0.shape != conf.shape or f0.shape != flags.shape:
+        raise ProjectFormatError("화음 분석 결과의 성부 수나 프레임 수가 서로 다릅니다.")
+    voices = []
+    for i, v in enumerate(vs):
+        notes, info = [], {}
+        for n in v.get("notes", ()):
+            note = ser.note_from_dict(n)
+            notes.append(note)
+            if n.get("info") is not None:
+                info[note.id] = NoteInfo.from_dict(n["info"])
+        voices.append(AutoVoice(str(v["voice_id"]), str(v.get("name", "")), f0[i], conf[i], flags[i], tuple(notes), info))
+    return RegionResult(str(d["result_id"]), float(d["start"]), float(d["end"]), int(d["start_frame"]), tuple(voices),
+                        tuple(dict(x) for x in d.get("items", ())), HarmonySettings.from_dict(d.get("settings")), dict(d.get("meta") or {}),
+                        float(d.get("frame_rate", 100.0)))
+
+
+# --- 작업본 --------------------------------------------------------------------------------
+
+
+def _curve_to_dict(c: PitchCurve) -> dict:
+    num = lambda x, nd: [round(float(v), nd) if math.isfinite(v) else None for v in x]  # noqa: E731
+    return {"start_time": c.start_time, "frame_rate": c.frame_rate, "f0_hz": num(c.f0_hz, 2), "confidence": num(c.confidence, 3)}
+
+
+def _curve_from(d: dict) -> PitchCurve:
+    arr = lambda k, fill: np.array([fill if v is None else v for v in d[k]], dtype=np.float32)  # noqa: E731
+    return PitchCurve(float(d["start_time"]), float(d["frame_rate"]), arr("f0_hz", np.nan), arr("confidence", 0.0))
+
+
+def region_to_dict(r: HarmonyRegion) -> dict:
+    voices = []
+    known = set()
+    for v in r.voices:
+        known |= {n.id for n in v.notes}
+        d = {"voice_id": v.voice_id, "name": v.name, "color": v.color, "locked": v.locked, "visible": v.visible, "solo": v.solo,
+             "mute": v.mute, "gain_db": v.gain_db, "sources": [{"result_id": a, "voice_id": b} for a, b in v.sources],
+             "notes": [_note(n, status=r.note_status(v, n), state=r.note_state(v, n)) for n in sorted(v.notes, key=lambda n: (n.start, n.pitch, n.id))]}
+        if v.curve is not None and (v.curve_edited or not v.sources or r.result(v.sources[0][0]) is None):
+            d["curve"] = _curve_to_dict(v.curve)
+        if not v.lyrics.is_empty or v.lyrics.pron_dictionary:
+            d["lyrics"] = schema.stamp(schema.LYRICS, lyrics_io.lyrics_to_dict(v.lyrics))
+            d["alignment"] = schema.stamp(schema.ALIGNMENT, lyrics_io.alignment_to_dict(v.lyrics))
+        voices.append(d)
+    marks = {k: m for k, m in r.marks.items() if k in known or ":" in k}
+    return schema.stamp(schema.HARMONY_REGION, {"region_id": r.region_id, "name": r.name, "start": r.start, "end": r.end,
+                                                "voices": voices, "results": [x.result_id for x in r.results] + list(r.missing),
+                                                "active_result": r.active_result, "marks": marks})
+
+
+Reader = Callable[[str], bytes]  # 상대 경로 → 내용. 없으면 FileNotFoundError·KeyError
+
+
+def _load_json(read: Reader, name: str) -> dict:
+    try:
+        return json.loads(read(name).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        try:  # 직전 백업
+            return json.loads(read(name + ".bak").decode("utf-8"))
+        except (OSError, KeyError, UnicodeDecodeError, json.JSONDecodeError):
+            raise ProjectFormatError(f"{name}이(가) 손상되었습니다: {e}") from e
+
+
+def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
+    d, _ = schema.migrate(schema.HARMONY_REGION, _load_json(read, f"{rid}/region.json"))
+    results, missing = [], []
+    for x in d.get("results", ()):
+        base = f"{rid}/results/{x}"
+        try:
+            results.append(result_from_bytes(read(base + ".npz"), json.loads(read(base + ".json").decode("utf-8"))))
+        except Exception as e:  # noqa: BLE001 - 자동 결과 하나가 깨져도 사용자 작업본은 연다
+            missing.append(str(x))
+            warnings.append(f"화음 분석 결과 {rid}/{x}을(를) 읽지 못했습니다 (음표·가사 작업본은 그대로 엽니다): {type(e).__name__}")
+    by_id = {r.result_id: r for r in results}
+    voices, seen = [], set()
+    for v in d["voices"]:
+        notes = tuple(ser.note_from_dict(n) for n in v.get("notes", ()))
+        dup = {n.id for n in notes} & seen
+        if dup or len({n.id for n in notes}) != len(notes):
+            raise ProjectFormatError("화음 구간의 음표 id가 겹칩니다.")
+        seen |= {n.id for n in notes}
+        sources = tuple((str(s["result_id"]), str(s["voice_id"])) for s in v.get("sources", ()))
+        curve = _curve_from(v["curve"]) if v.get("curve") else None
+        edited = curve is not None
+        if curve is None and sources and sources[0][0] in by_id:
+            curve = auto_voice_curve(by_id[sources[0][0]], sources[0][1])
+        lyrics = LyricsState()
+        if v.get("lyrics"):
+            ld, _ = schema.migrate(schema.LYRICS, v["lyrics"])
+            ad = schema.migrate(schema.ALIGNMENT, v["alignment"])[0] if v.get("alignment") else None
+            lyrics = lyrics_io.state_from_dicts(ld, ad, warnings)
+        voices.append(Voice(str(v["voice_id"]), str(v.get("name") or v["voice_id"]), str(v.get("color") or ""), notes, curve, lyrics,
+                            sources, edited, bool(v.get("locked")), bool(v.get("visible", True)), bool(v.get("solo")), bool(v.get("mute")),
+                            float(v.get("gain_db") or 0.0)))
+    marks = {str(k): str(m) for k, m in (d.get("marks") or {}).items() if m in MARKS}
+    return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), tuple(voices), tuple(results),
+                         str(d.get("active_result") or ""), marks, tuple(missing))
+
+
+# --- 전체 ----------------------------------------------------------------------------------
+
+
+def manifest_to_dict(state: HarmonyState) -> dict:
+    regs = [{"region_id": r.region_id, "name": r.name, "start": r.start, "end": r.end, "voices": len(r.voices),
+             "notes": sum(len(v.notes) for v in r.voices), "results": len(r.results)} for r in state.regions]
+    return schema.stamp(schema.HARMONY, {"active": state.active, "next_number": state.next_number, "regions": regs + [dict(x) for x in state.unread]})
+
+
+def to_members(state: HarmonyState) -> list[tuple[str, bytes]]:
+    """(analysis/harmony 기준 상대 경로, 내용) 목록. 쓰는 순서대로: 결과 → 작업본 → 목록."""
+    out = []
+    for r in state.regions:
+        for x in r.results:
+            npz, js = result_to_bytes(x)
+            out += [(f"{r.region_id}/results/{x.result_id}.npz", npz), (f"{r.region_id}/results/{x.result_id}.json", js)]
+        out.append((f"{r.region_id}/region.json", _dump(region_to_dict(r))))
+    out.append((MANIFEST, _dump(manifest_to_dict(state))))
+    return out
+
+
+def from_reader(read: Reader, warnings: list[str], folder_ids: list[str] | None = None) -> HarmonyState | None:
+    """없으면 None. folder_ids는 폴더에 실제로 있는 구간 (목록 파일이 깨졌을 때와 다음 번호를 정할 때 쓴다)."""
+    entries: list[dict] = []
+    active, nxt = "", 1
+    folder_ids = sorted(folder_ids or [])
+    try:
+        m, _ = schema.migrate(schema.HARMONY, _load_json(read, MANIFEST))
+        entries = [dict(x) for x in m.get("regions", ()) if isinstance(x, dict) and x.get("region_id")]
+        active, nxt = str(m.get("active") or ""), int(m.get("next_number") or 1)
+    except (FileNotFoundError, KeyError):
+        if not folder_ids:
+            return None
+        warnings.append("화음 구간 목록이 없어 폴더에 있는 구간을 모두 엽니다.")
+        entries = [{"region_id": x} for x in folder_ids]
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"화음 구간 목록을 읽지 못해 폴더에 있는 구간을 모두 엽니다: {e}")
+        entries = [{"region_id": x} for x in folder_ids]
+    regions, unread = [], []
+    for x in entries:
+        rid = str(x["region_id"])
+        try:
+            regions.append(region_from(read, rid, warnings))
+        except Exception as e:  # noqa: BLE001 - 구간 하나가 깨져도 나머지는 연다
+            unread.append(x)
+            warnings.append(f"화음 구간 {x.get('name') or rid}을(를) 읽지 못했습니다 (파일은 그대로 둡니다): {e}")
+    nums = [int(x.rsplit("_", 1)[1]) for x in [str(e["region_id"]) for e in entries] + folder_ids if x.rsplit("_", 1)[-1].isdigit()]
+    if active not in {r.region_id for r in regions}:
+        active = regions[0].region_id if regions else ""
+    return HarmonyState(tuple(sorted(regions, key=lambda r: (r.start, r.region_id))), active, max([nxt] + [n + 1 for n in nums]), tuple(unread))
+
+
+# --- 프로젝트 폴더 ---------------------------------------------------------------------------
+
+
+def region_folders(root: Path) -> list[str]:
+    return sorted(p.name for p in root.glob("region_*") if p.is_dir()) if root.exists() else []
+
+
+def next_number(root: Path) -> int:
+    return max([int(x.rsplit("_", 1)[1]) + 1 for x in region_folders(root) if x.rsplit("_", 1)[-1].isdigit()] + [1])
+
+
+def save(root: Path, state: HarmonyState) -> None:
+    for rel, data in to_members(state):
+        path = root / rel
+        if "/results/" in rel:
+            if (root / rel).with_suffix(".json").exists() and path.exists():
+                continue  # 자동 결과는 고치지 않는다
+            atomic_write_bytes(path, data)
+            continue
+        try:
+            with open(long_path(path), "rb") as f:
+                if f.read() == data:
+                    continue  # 바뀐 것이 없으면 백업도 밀어내지 않는다
+        except OSError:
+            pass
+        atomic_write_bytes(path, data, backup=True)
+
+
+def load(root: Path, warnings: list[str]) -> HarmonyState | None:
+    if not root.exists():
+        return None
+
+    def read(rel: str) -> bytes:
+        with open(long_path(root / rel), "rb") as f:
+            return f.read()
+
+    return from_reader(read, warnings, region_folders(root))
+
+
+def disk_files(root: Path) -> dict[str, Path]:
+    """저장 충돌 확인용: 사용자가 고치는 파일 (표시 이름 → 경로)."""
+    out = {}
+    if root.exists():
+        for p in [root / MANIFEST, *root.glob("region_*/region.json")]:
+            if p.exists():
+                out["harmony/" + p.relative_to(root).as_posix()] = p
+    return out

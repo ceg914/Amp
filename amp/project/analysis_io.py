@@ -193,6 +193,11 @@ def save_v06_files(paths: ProjectPaths, project: Project) -> None:
 
         atomic_write_json(paths.bass_json, bass_io.to_dict(project.bass), backup=True, indent=None)
 
+    if project.harmony is not None:  # v0.7.4. 화음 구간을 만들지 않았으면 폴더를 만들지 않는다 (지우지도 않는다)
+        from amp.project import harmony_io
+
+        harmony_io.save(paths.harmony, project.harmony)
+
 
 def load_bass_file(paths: ProjectPaths, report: "LoadReport"):
     """v0.6.3 베이스 TAB 상태 또는 None. 파일이 깨지면 .bak을 시도하고, 그래도 안 되면 경고만 남긴다(파일은 그대로 둔다)."""
@@ -204,6 +209,17 @@ def load_bass_file(paths: ProjectPaths, report: "LoadReport"):
         return bass_io.from_dict(_load(paths.bass_json, schema.BASS, report))
     except Exception as e:  # noqa: BLE001
         report.warnings.append(f"베이스 TAB 파일을 읽지 못해 베이스 없이 엽니다 (파일은 그대로 둡니다): {e}")
+        return None
+
+
+def load_harmony(paths: ProjectPaths, report: "LoadReport"):
+    """v0.7.4 화음 구간 상태 또는 None. 읽지 못한 부분은 경고만 남긴다 (파일은 그대로 둔다)."""
+    from amp.project import harmony_io
+
+    try:
+        return harmony_io.load(paths.harmony, report.warnings)
+    except Exception as e:  # noqa: BLE001
+        report.warnings.append(f"화음 구간을 읽지 못해 화음 없이 엽니다 (파일은 그대로 둡니다): {e}")
         return None
 
 

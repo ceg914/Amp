@@ -221,6 +221,30 @@ def cmd_multipitch(args: dict) -> dict:
     return info
 
 
+def cmd_harmony_region(args: dict) -> dict:
+    """v0.7.4: 선택 구간 화음 분석. args: input, start, end, settings, out_dir. 결과는 out_dir/result.npz·result.json."""
+    import time
+
+    from amp.engine.harmony import analysis as HA
+    from amp.project import harmony_io
+
+    settings = HA.HarmonySettings.from_dict(args.get("settings"))
+    settings.validate()  # 실행할 수 없는 백엔드면 소리를 읽기 전에 알린다
+    audio = _load(args["input"])
+    _progress(0.05, "오디오 디코딩 완료")
+    y, sr = audio.mono(), audio.sample_rate
+    del audio
+    t0 = time.perf_counter()
+    r = HA.analyze_array(y, sr, settings, float(args["start"]), float(args["end"]), lambda f, m: _progress(0.05 + 0.93 * f, m))
+    elapsed = round(time.perf_counter() - t0, 3)
+    r.meta.update(elapsed_s=elapsed, device="cpu", versions=_versions(), resources=_resources())
+    npz, js = harmony_io.result_to_bytes(r)
+    for name, data in (("result.npz", npz), ("result.json", js)):
+        with open(os.path.join(args["out_dir"], name), "wb") as f:
+            f.write(data)
+    return {"voices": len(r.voices), "notes": sum(len(v.notes) for v in r.voices), "elapsed_s": elapsed}
+
+
 def cmd_acoustic_features(args: dict) -> dict:
     """v0.7.0: 프레임 음향 지표 (RMS·스펙트럼 중심·평탄도·고역 비율·HNR·H1-H2). f0는 args["f0_npz"]의 f0_hz.
 
@@ -457,7 +481,7 @@ def cmd_probe(args: dict) -> dict:
 
 
 COMMANDS = {"separate": cmd_separate, "pitch": cmd_pitch, "pitch_region": cmd_pitch_region,
-            "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch,
+            "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch, "harmony_region": cmd_harmony_region,
             "acoustic_features": cmd_acoustic_features, "tempo": cmd_tempo, "probe": cmd_probe,
             "check_model": cmd_check_model, "asr": cmd_asr,
             "emissions": cmd_emissions, "ctc_align": cmd_ctc_align}

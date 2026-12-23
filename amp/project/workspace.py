@@ -235,7 +235,9 @@ class ProjectFolder:
         if self.paths.cache.exists():
             n = self.cache().remove_stale_temp(older_than_s=0)
             removed += [f"cache 임시 폴더 {n}개"] if n else []
-        for d in (self.root, self.paths.analysis, self.paths.exports, self.paths.stems):
+        harmony = self.paths.harmony
+        for d in (self.root, self.paths.analysis, self.paths.exports, self.paths.stems, harmony, *harmony.glob("region_*"),
+                  *harmony.glob("region_*/results")):
             if not d.exists():
                 continue
             for pattern in (".sonatlas-*.tmp", "*.part", ".*.part.*"):
@@ -263,6 +265,14 @@ class ProjectFolder:
             try:
                 st = p.stat()
                 out[p.name] = (st.st_size, st.st_mtime_ns)
+            except OSError:
+                pass
+        from amp.project import harmony_io
+
+        for name, p in harmony_io.disk_files(self.paths.harmony).items():  # v0.7.4: 구간마다 파일이 따로 있다
+            try:
+                st = p.stat()
+                out[name] = (st.st_size, st.st_mtime_ns)
             except OSError:
                 pass
         return out
@@ -352,13 +362,15 @@ class ProjectFolder:
                     report.warnings.append(f"마이그레이션 전 {name} 백업을 만들지 못했습니다: {e}")
         self._analysis_written = analysis
         self._known_state = self._disk_state()
-        from amp.project.analysis_io import load_bass_file, load_step5_files, load_v06_files
+        from amp.project.analysis_io import load_bass_file, load_harmony, load_step5_files, load_v06_files
 
         review, reference = load_step5_files(self.paths, report)
         hybrid_plan, suggestion_state = load_v06_files(self.paths, report)
         bass = load_bass_file(self.paths, report)
+        harmony = load_harmony(self.paths, report)
         return Project(audio=self.audio_ref(), analysis=analysis, score=score, lyrics=lyrics, review=review,
-                       reference=reference, hybrid=hybrid_plan, suggestions=suggestion_state, bass=bass), report
+                       reference=reference, hybrid=hybrid_plan, suggestions=suggestion_state, bass=bass,
+                       harmony=harmony), report
 
 
 def _relpath(target: Path, start: Path) -> str | None:

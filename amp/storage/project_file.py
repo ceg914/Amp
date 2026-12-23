@@ -93,6 +93,11 @@ def project_to_members(project: Project, project_path: str | None = None) -> dic
         from amp.project import bass_io
 
         members["analysis/bass.json"] = _dump(bass_io.to_dict(project.bass))
+    if project.harmony is not None:  # v0.7.4: 화음 구간의 작업본과 자동 결과
+        from amp.project import harmony_io
+
+        for name, data in harmony_io.to_members(project.harmony):
+            members["analysis/harmony/" + name] = data
     return members
 
 
@@ -159,6 +164,11 @@ def load_project(path: str) -> Project:
                     bass = bass_io.from_dict(schema.migrate(schema.BASS, read_json("analysis/bass.json"))[0])
                 except Exception:  # noqa: BLE001
                     bass = None
+            harmony = None
+            if "analysis/harmony/manifest.json" in names:
+                from amp.project import harmony_io
+
+                harmony = harmony_io.from_reader(lambda rel: z.read("analysis/harmony/" + rel), warnings)
     except FileNotFoundError:
         raise ProjectFormatError(f"파일을 찾을 수 없습니다: {path}") from None
     except zipfile.BadZipFile:
@@ -177,4 +187,4 @@ def load_project(path: str) -> Project:
             candidate = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(path)), rel))
             if os.path.exists(candidate):
                 audio = dataclasses.replace(audio, path=candidate)
-    return Project(audio=audio, analysis=analysis, score=score, lyrics=lyrics, bass=bass)
+    return Project(audio=audio, analysis=analysis, score=score, lyrics=lyrics, bass=bass, harmony=harmony)

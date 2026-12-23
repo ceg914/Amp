@@ -100,6 +100,11 @@ class ProjectPaths:
         return self.analysis / "bass.json"
 
     @property
+    def harmony(self) -> Path:
+        """v0.7.4: 화음 구간 분석 (manifest.json, region_NNN/region.json, region_NNN/results/)."""
+        return self.analysis / "harmony"
+
+    @property
     def scores(self) -> Path:
         """가져온 악보 파일 사본 (프로젝트를 옮겨도 다시 읽을 수 있게 복사해 둔다)."""
         return self.root / "scores"
