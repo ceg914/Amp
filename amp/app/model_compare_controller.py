@@ -16,7 +16,7 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -384,6 +384,7 @@ class ModelCompareController(QObject):
         self.active = False
         self.keys = {"a": None, "b": None}
         self.outputs: dict[str, object] = {}  # 결과 키 → TranscriptionOutput (이번 실행 동안)
+        self._oom_specs: list[ModelSpec] = []  # GPU 메모리가 모자랐던 모델. 실행이 끝나면 CPU로 다시 할지 묻는다
         self.audio: dict[tuple, object] = {}  # (결과 키, 트랙 종류) → AudioData. 지금 A/B의 고른 트랙만 메모리에 둔다
         self._saved_states: dict[str, dict] | None = {}  # 비교 모드 전 트랙 음량·음소거·솔로 (나올 때 되돌림)
         self._load_seq = 0
@@ -799,7 +800,9 @@ class ModelCompareController(QObject):
         if handle is None:
             return None
         self.panel.status.setText("비교 실행 중… (분석 > 분석 취소로 멈출 수 있음)")
+        self._oom_specs = []
         handle.finished.connect(self._on_run_done)
+        handle.ended.connect(self._on_run_ended)
         handle.cancelled.connect(lambda: self.panel.status.setText("취소했습니다. 끝난 분리 결과는 남아 있습니다."))
         handle.failed.connect(lambda msg, _d: self.panel.status.setText(f"실패: {msg}"))
         return handle
@@ -827,8 +830,14 @@ class ModelCompareController(QObject):
             self.refresh_entries()
         self._load_tracks()
         self._update_overlays()
-        if oom:  # 완료 처리 중에는 세션이 아직 '작업 중'이라 새 실행을 받지 않는다: 다음 이벤트 루프에서 묻는다
-            QTimer.singleShot(0, lambda specs=list(oom): self._ask_cpu_retry(specs))
+        self._oom_specs = oom  # 지금은 세션이 '작업 중'이라 새 실행을 받지 않는다: 풀린 뒤 _on_run_ended에서 묻는다
+
+    @Slot()
+    def _on_run_ended(self) -> None:
+        """세션의 '작업 중'이 풀린 뒤에 온다 (세션이 먼저 연결한다). 여기서 물어야 답이 바로 나와도 재실행이 빠지지 않는다."""
+        oom, self._oom_specs = self._oom_specs, []
+        if oom:
+            QTimer.singleShot(0, lambda: self._ask_cpu_retry(oom))
 
     def _assign_keys(self, ok: list[str]) -> None:
         """새로 끝난 결과를 A/B에 넣는다. 사용자가 고른 A/B는 되도록 지킨다: 같은 모델 자리를 바꾸거나 빈 자리를 채운다.

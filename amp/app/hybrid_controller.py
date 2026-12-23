@@ -626,10 +626,15 @@ class HybridController(QObject):
             self.compare.refresh_entries()
             self.refresh()
             w.statusBar().showMessage(f"Hybrid 트랙: {txt}", 8000)
-            if then is not None:  # 이 슬롯 안에서는 세션이 아직 바쁨 상태다: 작업이 끝난 뒤에 이어 간다
-                QTimer.singleShot(0, lambda k=res.entry.key: then(k))
+            made.append(res.entry.key)
 
+        def ended() -> None:  # 세션의 '작업 중'이 풀린 뒤에 온다 (세션이 먼저 연결한다)
+            if made and then is not None:
+                QTimer.singleShot(0, lambda: then(made[0]))
+
+        made: list[str] = []
         handle.finished.connect(done)
+        handle.ended.connect(ended)
 
     def _compare_rendered(self, key: str) -> None:
         a = self.active_entry()

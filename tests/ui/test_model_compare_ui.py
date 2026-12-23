@@ -10,8 +10,10 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import time
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QMessageBox
 
 from amp.app import model_compare_controller as MC
@@ -219,6 +221,16 @@ def test_gpu_oom_asks_before_cpu_and_keeps_other_result(qtbot, window, song, mon
     _compare(qtbot, w, [ModelSpec("_oom", device="auto")])
     qtbot.waitUntil(lambda: not w.session.busy and len(w.session.model_store().entries()) == 2, timeout=120_000)
     assert sorted(e.model for e in w.session.model_store().entries()) == ["_identity", "_oom"]
+
+
+def test_cpu_retry_waits_until_the_failed_run_is_released(qtbot, window, song, monkeypatch):
+    """결과 신호와 '작업 중' 해제 사이에 답이 나와도 CPU 재실행이 빠지지 않는다."""
+    w = window
+    create(qtbot, w, song)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    h = w.model_compare.run([ModelSpec("_oom", device="auto")])
+    h.finished.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)  # 작업 스레드를 신호와 해제 사이에 붙잡는다
+    qtbot.waitUntil(lambda: not w.session.busy and len(w.session.model_store().entries()) == 1, timeout=20_000)
 
 
 def test_old_project_with_flat_stems_opens_then_moves_into_store(qtbot, make_window, song):

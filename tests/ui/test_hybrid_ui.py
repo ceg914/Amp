@@ -145,6 +145,19 @@ def test_render_compare_and_use_as_source_keeps_user_edits(hybrid, qtbot, monkey
     assert reopened.hybrid == saved and not report.warnings
 
 
+def test_use_continues_after_the_render_is_released(hybrid, qtbot, monkeypatch):
+    """만들기 결과 신호와 '작업 중' 해제 사이가 벌어져도 이어지는 분석이 빠지지 않는다."""
+    w, folder, hc, keys = hybrid
+    monkeypatch.setattr(MC.SourceSwitchDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
+    hc.on_action("start")
+    w.seek(2.6)
+    hc.on_action("split")
+    hc.set_model([hc.plan.segments[1].segment_id], keys["_half"])
+    hc.on_action("use")
+    w.session.analysis_handle.finished.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)
+    qtbot.waitUntil(lambda: w.session.manifest is not None and w.session.manifest.model == H.HYBRID, timeout=20_000)
+
+
 def test_missing_source_marks_segment_and_blocks_render(hybrid, qtbot):
     w, folder, hc, keys = hybrid
     hc.on_action("start")
