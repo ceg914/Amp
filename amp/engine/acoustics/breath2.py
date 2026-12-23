@@ -78,8 +78,8 @@ class Event:
     def to_dict(self) -> dict:
         d = asdict(self)
         for k, v in d.items():
-            if isinstance(v, float):
-                d[k] = round(v, 3)
+            if isinstance(v, (float, np.floating)):
+                d[k] = round(float(v), 3)
         d["reasons"] = list(self.reasons)
         return d
 
@@ -91,6 +91,12 @@ class Result:
     floor_db: np.ndarray  # (프레임,) 중심 대역 잡음 바닥
     excess_db: np.ndarray  # (프레임,) 바닥보다 솟은 양
     settings: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        """작업 프로세스 → 앱. 노래·바닥 수준 프레임은 [시작, 끝) 묶음으로."""
+        quiet = ~self.vocal & (self.excess_db < Breath2Settings().low_db)
+        return {"events": [e.to_dict() for e in self.events], "vocal": [list(r) for r in _runs(self.vocal)],
+                "quiet": [list(r) for r in _runs(quiet)], "settings": self.settings}
 
     @property
     def breaths(self) -> list:

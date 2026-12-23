@@ -222,23 +222,45 @@ def cmd_multipitch(args: dict) -> dict:
 
 
 def cmd_acoustic_features(args: dict) -> dict:
-    """v0.7.0: 프레임 음향 지표 (RMS·스펙트럼 중심·평탄도·고역 비율·HNR·H1-H2). f0는 args["f0_npz"]의 f0_hz."""
+    """v0.7.0: 프레임 음향 지표 (RMS·스펙트럼 중심·평탄도·고역 비율·HNR·H1-H2). f0는 args["f0_npz"]의 f0_hz.
+
+    v0.7.2: args["jobs"]를 주면 소리가 필요한 분석도 함께 한다 → detail.json.
+    {"kind": "vibrato", "id", "f0_npz", "onsets"} 비브라토(파형 측정) · {"kind": "breath", "id", "f0_npz"} 호흡 v2"""
     import numpy as np
 
     from amp.engine.acoustics.features import VERSION, frame_features
     from amp.engine.dsp.pitch import to_pitch_sr
 
+    def curve(path):
+        with np.load(path, allow_pickle=False) as z:
+            return z["f0_hz"].astype(np.float64)
+
     audio = _load(args["input"])
-    y = to_pitch_sr(audio.mono(), audio.sample_rate)
+    mono, sr = audio.mono(), audio.sample_rate
     del audio
-    _progress(0.1, "음향 지표 계산 중")
-    f0 = None
-    if args.get("f0_npz"):
-        with np.load(args["f0_npz"], allow_pickle=False) as z:
-            f0 = z["f0_hz"].astype(np.float64)
-    feat = frame_features(y, f0)
-    np.savez_compressed(os.path.join(args["out_dir"], "features.npz"), **feat)
-    info = {"frames": int(len(feat["rms_db"])), "version": VERSION, "versions": _versions()}
+    y = to_pitch_sr(mono, sr)
+    jobs = list(args.get("jobs") or [])
+    info = {"version": VERSION, "versions": _versions()}
+    if args.get("features", True):
+        _progress(0.1, "음향 지표 계산 중")
+        feat = frame_features(y, curve(args["f0_npz"]) if args.get("f0_npz") else None)
+        np.savez_compressed(os.path.join(args["out_dir"], "features.npz"), **feat)
+        info["frames"] = int(len(feat["rms_db"]))
+    detail = {}
+    for i, j in enumerate(jobs):
+        _progress(0.4 + 0.55 * i / len(jobs), {"vibrato": "비브라토를 파형에서 재는 중", "breath": "호흡 찾는 중"}[j["kind"]])
+        f0 = curve(j["f0_npz"])
+        if j["kind"] == "vibrato":
+            from amp.engine.acoustics import vibrato as VB
+
+            detail[j["id"]] = [{k: v for k, v in s.to_dict().items() if k != "duration"} for s in VB.analyze(f0, y, onsets=j.get("onsets") or None)]
+        else:
+            from amp.engine.acoustics import breath2 as B2
+
+            detail[j["id"]] = B2.detect(mono, sr, f0).to_dict()
+    if jobs:
+        with open(os.path.join(args["out_dir"], "detail.json"), "w", encoding="utf-8") as f:
+            json.dump(detail, f, ensure_ascii=False)
     with open(os.path.join(args["out_dir"], "info.json"), "w", encoding="utf-8") as f:
         json.dump(info, f)
     _progress(1.0, "음향 지표 완료")

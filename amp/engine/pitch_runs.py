@@ -33,7 +33,8 @@ ANALYSIS_VERSION = "1"
 FRAME_RATE = 100.0
 DIR_NAME = "pitch_models"
 MODEL_IDS = ("pyin", "crepe_full", "crepe_tiny", "fcpe")
-MODEL_LABELS = {"pyin": "pYIN", "crepe_full": "CREPE full", "crepe_tiny": "CREPE tiny", "fcpe": "FCPE"}
+MODEL_LABELS = {"pyin": "pYIN", "crepe_full": "CREPE full", "crepe_tiny": "CREPE tiny", "fcpe": "FCPE",
+                "composite": "합성 곡선(실험)"}
 CONFIDENCE_KINDS = {"pyin": "pyin_voiced_prob", "crepe_full": "crepe_activation", "crepe_tiny": "crepe_activation",
                     "fcpe": "fcpe_latent_max"}
 CONFIDENCE_LABELS = {"pyin_voiced_prob": "pYIN 유성 확률", "crepe_activation": "CREPE 활성값",

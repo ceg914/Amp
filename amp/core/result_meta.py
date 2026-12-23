@@ -60,6 +60,8 @@ class ResultMeta:
     created_at: str = ""
     status: str = COMPLETED
     status_reason: str = ""
+    # v0.7.2: 이 결과가 기댄 다른 결과 (목적 → {model_id, pitch_run_id, …}). 이전 파일에는 없다
+    dependencies: dict = field(default_factory=dict)
 
     @property
     def analysis_source_id(self) -> str:
@@ -88,7 +90,7 @@ def make_meta(schema: str, schema_version: int, source_audio_hash: str, *, input
               input_id: str = "", input_hash: str = "", model_id: str = "", model_version: str = "",
               analysis_version: str = "", analysis_settings: dict | None = None,
               analysis_range: tuple[float, float] | None = None, status: str = COMPLETED,
-              status_reason: str = "") -> ResultMeta:
+              status_reason: str = "", dependencies: dict | None = None) -> ResultMeta:
     if input_kind not in INPUT_KINDS:
         raise ValueError(f"알 수 없는 입력 종류: {input_kind}")
     if status not in STATUSES:
@@ -96,7 +98,8 @@ def make_meta(schema: str, schema_version: int, source_audio_hash: str, *, input
     rng = None if analysis_range is None else (round(float(analysis_range[0]), 4), round(float(analysis_range[1]), 4))
     return ResultMeta(schema, int(schema_version), source_audio_hash[:16], source_audio_hash, input_kind, input_id,
                       input_hash or (source_audio_hash if input_kind == "original" else ""), model_id, model_version,
-                      analysis_version, dict(analysis_settings or {}), rng, now_iso(), status, status_reason)
+                      analysis_version, dict(analysis_settings or {}), rng, now_iso(), status, status_reason,
+                      dict(dependencies or {}))
 
 
 def meta_from_dict(d: dict | None) -> ResultMeta | None:
@@ -120,7 +123,8 @@ def meta_from_dict(d: dict | None) -> ResultMeta | None:
                       str(d.get("source_audio_hash") or ""), str(d.get("input_kind") or "original"),
                       str(d.get("input_id") or ""), str(d.get("input_hash") or ""), str(d.get("model_id") or ""),
                       str(d.get("model_version") or ""), str(d.get("analysis_version") or ""),
-                      dict(d.get("analysis_settings") or {}), rng, str(d.get("created_at") or ""), status, reason)
+                      dict(d.get("analysis_settings") or {}), rng, str(d.get("created_at") or ""), status, reason,
+                      dict(d.get("dependencies") or {}) if isinstance(d.get("dependencies"), dict) else {})
 
 
 def mark_stale_if_changed(meta: ResultMeta, source_audio_hash: str, analysis_source_id: str | None = None,

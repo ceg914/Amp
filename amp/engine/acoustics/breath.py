@@ -23,9 +23,9 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 
 ANALYSIS_VERSION = "1"
-CLASSES = ("silence", "voiced", "unvoiced", "breath_candidate", "unknown")
+CLASSES = ("silence", "voiced", "unvoiced", "breath_candidate", "noise_candidate", "unknown")
 CLASS_LABELS = {"silence": "무음", "voiced": "유성", "unvoiced": "무성(자음 등)", "breath_candidate": "호흡 후보",
-                "unknown": "모름"}
+                "noise_candidate": "잡음 후보", "unknown": "모름"}
 
 
 @dataclass(frozen=True)
@@ -52,11 +52,14 @@ class Breath:
     hf_ratio: float
     score: float  # 0~1 (규칙을 얼마나 넉넉히 만족하는지)
     status: str = "candidate"  # candidate · confirmed · rejected (사용자)
+    snr_db: float | None = None  # v2: 둘레 잡음 바닥보다 솟은 양
+    reasons: list = field(default_factory=list)  # v2: 판정 근거
 
     def to_dict(self) -> dict:
         d = asdict(self)
         for k in ("start", "end", "level_db", "flatness", "hf_ratio", "score"):
             d[k] = round(float(d[k]), 3)
+        d["snr_db"] = None if self.snr_db is None else round(float(self.snr_db), 2)
         return d
 
 
@@ -162,6 +165,42 @@ def phrases(cls: np.ndarray, breaths: list[Breath], frame_rate: float = 100.0,
             ph.syllables_per_s = k / ph.duration if ph.duration > 0 else None
         out.append(ph)
     return out
+
+
+def _overlap(a0, a1, b0, b1) -> float:
+    """두 구간이 겹친 길이 / 짧은 쪽 길이."""
+    return max(0.0, min(a1, b1) - max(a0, b0)) / max(1e-6, min(a1 - a0, b1 - b0))
+
+
+def user_marks(breaths: list[Breath], overrides: dict, unmatched: list | None = None) -> list[dict]:
+    """사용자가 확정·제외한 숨을 시간 구간으로 적은 목록. breaths는 그 번호(breath_status의 키)를 매길 때의 목록이어야 한다."""
+    st = overrides.get("breath_status") or {}
+    out = [{"start": round(float(b.start), 3), "end": round(float(b.end), 3), "status": st[b.breath_id]}
+           for b in breaths if b.breath_id in st]
+    return sorted([*out, *(dict(m) for m in unmatched or [])], key=lambda m: m["start"])
+
+
+def rematch(breaths: list[Breath], marks: list[dict]) -> tuple[dict, list[Breath], list[dict]]:
+    """다시 분석한 목록에 사용자 표시를 시간으로 다시 잇는다 → (번호→상태, 되살린 숨, 짝 없는 제외 표시).
+
+    번호는 검출 순서라 다시 분석하면 다른 숨을 가리킨다 (v0.7.1까지는 번호만으로 이어서 엉뚱한 숨이 확정될 수 있었다).
+    확정한 숨을 이번에 못 찾으면 확정한 구간 그대로 되살린다("m" 번호). 짝 없는 제외 표시는 다음 분석을 위해 들고 간다."""
+    status, restored, left = {}, [], []
+    used = set()
+    for m in marks:
+        a, b = float(m["start"]), float(m["end"])
+        hit = max((x for x in breaths if x.breath_id not in used), key=lambda x: _overlap(x.start, x.end, a, b), default=None)
+        if hit is not None and _overlap(hit.start, hit.end, a, b) >= 0.5:
+            status[hit.breath_id] = m["status"]
+            used.add(hit.breath_id)
+        elif m["status"] == "confirmed":
+            br = Breath(f"m{len(restored) + 1}", a, b, float("nan"), float("nan"), float("nan"), 1.0, "candidate",
+                        reasons=["사용자가 확정한 구간 (이번 자동 분석에서는 찾지 못함)"])
+            restored.append(br)
+            status[br.breath_id] = "confirmed"
+        else:
+            left.append(dict(m))
+    return status, restored, left
 
 
 def apply_overrides(breaths: list[Breath], plist: list[Phrase], overrides: dict) -> tuple[list[Breath], list[Phrase]]:

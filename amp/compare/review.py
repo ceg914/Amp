@@ -21,7 +21,7 @@ SCHEMA = "sonatlas.review"
 SCHEMA_VERSION = 1
 
 CATEGORIES = {"note": "음표", "lyrics": "가사", "pron": "발음", "melisma": "멜리스마", "separation": "보컬 분리",
-              "model": "모델 비교"}
+              "model": "모델 비교", "pitch": "피치 교차 검증"}
 SEVERITIES = {"high": "높음", "medium": "보통", "low": "낮음"}
 STATUSES = {"open": "검토 필요", "checked": "확인 완료", "fixed": "수정 완료", "ignored": "무시", "recheck": "재검토 필요"}
 KIND_LABELS = {
@@ -38,6 +38,10 @@ KIND_LABELS = {
     "model_only_a": "A 결과에만 있는 음표", "model_only_b": "B 결과에만 있는 음표", "model_pitch": "모델 간 음높이 차이",
     "model_octave": "모델 간 옥타브 차이 의심", "model_curve": "모델 간 피치 곡선 차이",
     "model_voiced_a": "A에서만 유성인 구간", "model_voiced_b": "B에서만 유성인 구간",
+    # 피치 교차 검증 (amp.compare.pitch_check, v0.7.2)
+    "pitch_octave": "옥타브 차이 의심 (피치 모델)", "pitch_pitch": "피치 모델 간 음높이 차이", "pitch_only_one": "한 피치 모델만 유성",
+    "pitch_voicing": "유성 판정 불일치", "pitch_spike": "순간 튐 (한 피치 모델)", "pitch_transition": "음 이동 시점 차이",
+    "pitch_vibrato": "비브라토 폭 차이 (피치 모델)",
     "model_repeat": "재발음 분할 차이", "model_novocal_a": "보컬 없는 구간의 A 음표", "model_novocal_b": "보컬 없는 구간의 B 음표",
 }
 

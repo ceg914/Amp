@@ -1,0 +1,2102 @@
+{
+ "설명": "v0.7.2 호흡 최종 평가. 합성 자료 42곡×20초, 규칙 커밋 e345c47 뒤 한 번 측정",
+ "summary": {
+  "v1": {
+   "all": {
+    "songs": 42,
+    "true": 158,
+    "tp": 68,
+    "fp": 59,
+    "recall": 0.43,
+    "precision": 0.535,
+    "f1": 0.477,
+    "iou_mean": 0.762,
+    "start_abs_median": 0.033,
+    "end_abs_median": 0.023,
+    "fp_per_min": 4.21,
+    "fp_kinds": {
+     "consonant": 17,
+     "backing_only": 11,
+     "rest": 31
+    }
+   },
+   "clean": {
+    "songs": 6,
+    "true": 19,
+    "tp": 11,
+    "fp": 6,
+    "recall": 0.579,
+    "precision": 0.647,
+    "f1": 0.611,
+    "iou_mean": 0.921,
+    "start_abs_median": 0.006,
+    "end_abs_median": 0.011,
+    "fp_per_min": 3.0,
+    "fp_kinds": {
+     "consonant": 4,
+     "rest": 2
+    }
+   },
+   "-40dB": {
+    "songs": 9,
+    "true": 35,
+    "tp": 23,
+    "fp": 12,
+    "recall": 0.657,
+    "precision": 0.657,
+    "f1": 0.657,
+    "iou_mean": 0.77,
+    "start_abs_median": 0.043,
+    "end_abs_median": 0.017,
+    "fp_per_min": 4.0,
+    "fp_kinds": {
+     "consonant": 2,
+     "backing_only": 2,
+     "rest": 8
+    }
+   },
+   "-30dB": {
+    "songs": 18,
+    "true": 72,
+    "tp": 27,
+    "fp": 27,
+    "recall": 0.375,
+    "precision": 0.5,
+    "f1": 0.429,
+    "iou_mean": 0.71,
+    "start_abs_median": 0.054,
+    "end_abs_median": 0.034,
+    "fp_per_min": 4.5,
+    "fp_kinds": {
+     "consonant": 9,
+     "backing_only": 6,
+     "rest": 12
+    }
+   },
+   "-20dB": {
+    "songs": 9,
+    "true": 32,
+    "tp": 7,
+    "fp": 14,
+    "recall": 0.219,
+    "precision": 0.333,
+    "f1": 0.264,
+    "iou_mean": 0.69,
+    "start_abs_median": 0.051,
+    "end_abs_median": 0.076,
+    "fp_per_min": 4.67,
+    "fp_kinds": {
+     "consonant": 2,
+     "backing_only": 3,
+     "rest": 9
+    }
+   },
+   "잡음:backing": {
+    "songs": 4,
+    "true": 16,
+    "tp": 2,
+    "fp": 0,
+    "recall": 0.125,
+    "precision": 1.0,
+    "f1": 0.222,
+    "iou_mean": 0.588,
+    "start_abs_median": 0.139,
+    "end_abs_median": 0.017,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "잡음:crash": {
+    "songs": 4,
+    "true": 16,
+    "tp": 2,
+    "fp": 1,
+    "recall": 0.125,
+    "precision": 0.667,
+    "f1": 0.211,
+    "iou_mean": 0.783,
+    "start_abs_median": 0.116,
+    "end_abs_median": 0.014,
+    "fp_per_min": 0.75,
+    "fp_kinds": {
+     "consonant": 1
+    }
+   },
+   "잡음:drums": {
+    "songs": 4,
+    "true": 16,
+    "tp": 14,
+    "fp": 32,
+    "recall": 0.875,
+    "precision": 0.304,
+    "f1": 0.452,
+    "iou_mean": 0.779,
+    "start_abs_median": 0.024,
+    "end_abs_median": 0.036,
+    "fp_per_min": 24.0,
+    "fp_kinds": {
+     "consonant": 4,
+     "backing_only": 11,
+     "rest": 17
+    }
+   },
+   "잡음:guitar": {
+    "songs": 4,
+    "true": 17,
+    "tp": 4,
+    "fp": 2,
+    "recall": 0.235,
+    "precision": 0.667,
+    "f1": 0.348,
+    "iou_mean": 0.818,
+    "start_abs_median": 0.043,
+    "end_abs_median": 0.013,
+    "fp_per_min": 1.5,
+    "fp_kinds": {
+     "consonant": 2
+    }
+   },
+   "잡음:hats": {
+    "songs": 4,
+    "true": 12,
+    "tp": 7,
+    "fp": 1,
+    "recall": 0.583,
+    "precision": 0.875,
+    "f1": 0.7,
+    "iou_mean": 0.64,
+    "start_abs_median": 0.018,
+    "end_abs_median": 0.184,
+    "fp_per_min": 0.75,
+    "fp_kinds": {
+     "consonant": 1
+    }
+   },
+   "잡음:hiss": {
+    "songs": 4,
+    "true": 11,
+    "tp": 4,
+    "fp": 4,
+    "recall": 0.364,
+    "precision": 0.5,
+    "f1": 0.421,
+    "iou_mean": 0.631,
+    "start_abs_median": 0.098,
+    "end_abs_median": 0.095,
+    "fp_per_min": 3.0,
+    "fp_kinds": {
+     "consonant": 1,
+     "rest": 3
+    }
+   },
+   "잡음:none": {
+    "songs": 6,
+    "true": 19,
+    "tp": 11,
+    "fp": 6,
+    "recall": 0.579,
+    "precision": 0.647,
+    "f1": 0.611,
+    "iou_mean": 0.921,
+    "start_abs_median": 0.006,
+    "end_abs_median": 0.011,
+    "fp_per_min": 3.0,
+    "fp_kinds": {
+     "consonant": 4,
+     "rest": 2
+    }
+   },
+   "잡음:organ": {
+    "songs": 4,
+    "true": 13,
+    "tp": 8,
+    "fp": 4,
+    "recall": 0.615,
+    "precision": 0.667,
+    "f1": 0.64,
+    "iou_mean": 0.805,
+    "start_abs_median": 0.034,
+    "end_abs_median": 0.019,
+    "fp_per_min": 3.0,
+    "fp_kinds": {
+     "consonant": 3,
+     "rest": 1
+    }
+   },
+   "잡음:riser": {
+    "songs": 4,
+    "true": 19,
+    "tp": 7,
+    "fp": 5,
+    "recall": 0.368,
+    "precision": 0.583,
+    "f1": 0.452,
+    "iou_mean": 0.607,
+    "start_abs_median": 0.078,
+    "end_abs_median": 0.043,
+    "fp_per_min": 3.75,
+    "fp_kinds": {
+     "rest": 5
+    }
+   },
+   "잡음:shaker": {
+    "songs": 4,
+    "true": 19,
+    "tp": 9,
+    "fp": 4,
+    "recall": 0.474,
+    "precision": 0.692,
+    "f1": 0.562,
+    "iou_mean": 0.79,
+    "start_abs_median": 0.055,
+    "end_abs_median": 0.029,
+    "fp_per_min": 3.0,
+    "fp_kinds": {
+     "consonant": 1,
+     "rest": 3
+    }
+   },
+   "숨 크기:-36": {
+    "songs": 10,
+    "true": 37,
+    "tp": 12,
+    "fp": 14,
+    "recall": 0.324,
+    "precision": 0.462,
+    "f1": 0.381,
+    "iou_mean": 0.724,
+    "start_abs_median": 0.025,
+    "end_abs_median": 0.081,
+    "fp_per_min": 4.2,
+    "fp_kinds": {
+     "consonant": 4,
+     "backing_only": 3,
+     "rest": 7
+    }
+   },
+   "숨 크기:-30": {
+    "songs": 10,
+    "true": 40,
+    "tp": 17,
+    "fp": 18,
+    "recall": 0.425,
+    "precision": 0.486,
+    "f1": 0.453,
+    "iou_mean": 0.729,
+    "start_abs_median": 0.051,
+    "end_abs_median": 0.016,
+    "fp_per_min": 5.4,
+    "fp_kinds": {
+     "consonant": 4,
+     "backing_only": 3,
+     "rest": 11
+    }
+   },
+   "숨 크기:-25": {
+    "songs": 11,
+    "true": 43,
+    "tp": 16,
+    "fp": 13,
+    "recall": 0.372,
+    "precision": 0.552,
+    "f1": 0.444,
+    "iou_mean": 0.751,
+    "start_abs_median": 0.037,
+    "end_abs_median": 0.028,
+    "fp_per_min": 3.55,
+    "fp_kinds": {
+     "consonant": 4,
+     "backing_only": 3,
+     "rest": 6
+    }
+   },
+   "숨 크기:-20": {
+    "songs": 11,
+    "true": 38,
+    "tp": 23,
+    "fp": 14,
+    "recall": 0.605,
+    "precision": 0.622,
+    "f1": 0.613,
+    "iou_mean": 0.816,
+    "start_abs_median": 0.033,
+    "end_abs_median": 0.016,
+    "fp_per_min": 3.82,
+    "fp_kinds": {
+     "consonant": 5,
+     "backing_only": 2,
+     "rest": 7
+    }
+   }
+  },
+  "v2": {
+   "all": {
+    "songs": 42,
+    "true": 158,
+    "tp": 129,
+    "fp": 14,
+    "recall": 0.816,
+    "precision": 0.902,
+    "f1": 0.857,
+    "iou_mean": 0.819,
+    "start_abs_median": 0.038,
+    "end_abs_median": 0.018,
+    "fp_per_min": 1.0,
+    "fp_kinds": {
+     "consonant": 1,
+     "backing_only": 3,
+     "rest": 10
+    }
+   },
+   "clean": {
+    "songs": 6,
+    "true": 19,
+    "tp": 18,
+    "fp": 0,
+    "recall": 0.947,
+    "precision": 1.0,
+    "f1": 0.973,
+    "iou_mean": 0.856,
+    "start_abs_median": 0.012,
+    "end_abs_median": 0.022,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "-40dB": {
+    "songs": 9,
+    "true": 35,
+    "tp": 33,
+    "fp": 1,
+    "recall": 0.943,
+    "precision": 0.971,
+    "f1": 0.957,
+    "iou_mean": 0.817,
+    "start_abs_median": 0.042,
+    "end_abs_median": 0.023,
+    "fp_per_min": 0.33,
+    "fp_kinds": {
+     "backing_only": 1
+    }
+   },
+   "-30dB": {
+    "songs": 18,
+    "true": 72,
+    "tp": 64,
+    "fp": 5,
+    "recall": 0.889,
+    "precision": 0.928,
+    "f1": 0.908,
+    "iou_mean": 0.819,
+    "start_abs_median": 0.04,
+    "end_abs_median": 0.018,
+    "fp_per_min": 0.83,
+    "fp_kinds": {
+     "backing_only": 1,
+     "rest": 4
+    }
+   },
+   "-20dB": {
+    "songs": 9,
+    "true": 32,
+    "tp": 14,
+    "fp": 8,
+    "recall": 0.438,
+    "precision": 0.636,
+    "f1": 0.519,
+    "iou_mean": 0.772,
+    "start_abs_median": 0.054,
+    "end_abs_median": 0.017,
+    "fp_per_min": 2.67,
+    "fp_kinds": {
+     "consonant": 1,
+     "backing_only": 1,
+     "rest": 6
+    }
+   },
+   "잡음:backing": {
+    "songs": 4,
+    "true": 16,
+    "tp": 13,
+    "fp": 1,
+    "recall": 0.812,
+    "precision": 0.929,
+    "f1": 0.867,
+    "iou_mean": 0.873,
+    "start_abs_median": 0.013,
+    "end_abs_median": 0.012,
+    "fp_per_min": 0.75,
+    "fp_kinds": {
+     "rest": 1
+    }
+   },
+   "잡음:crash": {
+    "songs": 4,
+    "true": 16,
+    "tp": 14,
+    "fp": 0,
+    "recall": 0.875,
+    "precision": 1.0,
+    "f1": 0.933,
+    "iou_mean": 0.827,
+    "start_abs_median": 0.038,
+    "end_abs_median": 0.021,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "잡음:drums": {
+    "songs": 4,
+    "true": 16,
+    "tp": 12,
+    "fp": 3,
+    "recall": 0.75,
+    "precision": 0.8,
+    "f1": 0.774,
+    "iou_mean": 0.785,
+    "start_abs_median": 0.043,
+    "end_abs_median": 0.021,
+    "fp_per_min": 2.25,
+    "fp_kinds": {
+     "backing_only": 1,
+     "rest": 2
+    }
+   },
+   "잡음:guitar": {
+    "songs": 4,
+    "true": 17,
+    "tp": 14,
+    "fp": 3,
+    "recall": 0.824,
+    "precision": 0.824,
+    "f1": 0.824,
+    "iou_mean": 0.749,
+    "start_abs_median": 0.044,
+    "end_abs_median": 0.037,
+    "fp_per_min": 2.25,
+    "fp_kinds": {
+     "rest": 3
+    }
+   },
+   "잡음:hats": {
+    "songs": 4,
+    "true": 12,
+    "tp": 7,
+    "fp": 1,
+    "recall": 0.583,
+    "precision": 0.875,
+    "f1": 0.7,
+    "iou_mean": 0.769,
+    "start_abs_median": 0.09,
+    "end_abs_median": 0.037,
+    "fp_per_min": 0.75,
+    "fp_kinds": {
+     "rest": 1
+    }
+   },
+   "잡음:hiss": {
+    "songs": 4,
+    "true": 11,
+    "tp": 7,
+    "fp": 1,
+    "recall": 0.636,
+    "precision": 0.875,
+    "f1": 0.737,
+    "iou_mean": 0.744,
+    "start_abs_median": 0.075,
+    "end_abs_median": 0.041,
+    "fp_per_min": 0.75,
+    "fp_kinds": {
+     "rest": 1
+    }
+   },
+   "잡음:none": {
+    "songs": 6,
+    "true": 19,
+    "tp": 18,
+    "fp": 0,
+    "recall": 0.947,
+    "precision": 1.0,
+    "f1": 0.973,
+    "iou_mean": 0.856,
+    "start_abs_median": 0.012,
+    "end_abs_median": 0.022,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "잡음:organ": {
+    "songs": 4,
+    "true": 13,
+    "tp": 13,
+    "fp": 0,
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0,
+    "iou_mean": 0.933,
+    "start_abs_median": 0.006,
+    "end_abs_median": 0.011,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "잡음:riser": {
+    "songs": 4,
+    "true": 19,
+    "tp": 18,
+    "fp": 5,
+    "recall": 0.947,
+    "precision": 0.783,
+    "f1": 0.857,
+    "iou_mean": 0.762,
+    "start_abs_median": 0.065,
+    "end_abs_median": 0.015,
+    "fp_per_min": 3.75,
+    "fp_kinds": {
+     "consonant": 1,
+     "backing_only": 2,
+     "rest": 2
+    }
+   },
+   "잡음:shaker": {
+    "songs": 4,
+    "true": 19,
+    "tp": 13,
+    "fp": 0,
+    "recall": 0.684,
+    "precision": 1.0,
+    "f1": 0.813,
+    "iou_mean": 0.839,
+    "start_abs_median": 0.052,
+    "end_abs_median": 0.019,
+    "fp_per_min": 0.0,
+    "fp_kinds": {}
+   },
+   "숨 크기:-36": {
+    "songs": 10,
+    "true": 37,
+    "tp": 28,
+    "fp": 3,
+    "recall": 0.757,
+    "precision": 0.903,
+    "f1": 0.824,
+    "iou_mean": 0.816,
+    "start_abs_median": 0.04,
+    "end_abs_median": 0.021,
+    "fp_per_min": 0.9,
+    "fp_kinds": {
+     "backing_only": 1,
+     "rest": 2
+    }
+   },
+   "숨 크기:-30": {
+    "songs": 10,
+    "true": 40,
+    "tp": 36,
+    "fp": 4,
+    "recall": 0.9,
+    "precision": 0.9,
+    "f1": 0.9,
+    "iou_mean": 0.827,
+    "start_abs_median": 0.037,
+    "end_abs_median": 0.017,
+    "fp_per_min": 1.2,
+    "fp_kinds": {
+     "backing_only": 2,
+     "rest": 2
+    }
+   },
+   "숨 크기:-25": {
+    "songs": 11,
+    "true": 43,
+    "tp": 34,
+    "fp": 4,
+    "recall": 0.791,
+    "precision": 0.895,
+    "f1": 0.84,
+    "iou_mean": 0.788,
+    "start_abs_median": 0.051,
+    "end_abs_median": 0.018,
+    "fp_per_min": 1.09,
+    "fp_kinds": {
+     "rest": 4
+    }
+   },
+   "숨 크기:-20": {
+    "songs": 11,
+    "true": 38,
+    "tp": 31,
+    "fp": 3,
+    "recall": 0.816,
+    "precision": 0.912,
+    "f1": 0.861,
+    "iou_mean": 0.845,
+    "start_abs_median": 0.028,
+    "end_abs_median": 0.017,
+    "fp_per_min": 0.82,
+    "fp_kinds": {
+     "consonant": 1,
+     "rest": 2
+    }
+   }
+  }
+ },
+ "rows_v2": [
+  {
+   "name": "final000 none None 숨-20",
+   "residual": "none",
+   "level": null,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.983,
+    0.93,
+    0.888,
+    0.875,
+    0.839
+   ],
+   "start_err": [
+    0.004,
+    -0.01,
+    -0.004,
+    -0.007,
+    -0.011
+   ],
+   "end_err": [
+    0.009,
+    0.022,
+    0.025,
+    0.023,
+    0.026
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final001 none None 숨-25 잔향 변화",
+   "residual": "none",
+   "level": null,
+   "breath_db": -25.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 3,
+   "found": 2,
+   "tp": 2,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.891,
+    0.64
+   ],
+   "start_err": [
+    0.029,
+    0.034
+   ],
+   "end_err": [
+    -0.01,
+    0.144
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final002 none None 숨-30",
+   "residual": "none",
+   "level": null,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 3,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.987,
+    0.966,
+    0.96
+   ],
+   "start_err": [
+    0.005,
+    0.006,
+    0.012
+   ],
+   "end_err": [
+    -0.003,
+    0.011,
+    0.012
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final003 none None 숨-36 변화",
+   "residual": "none",
+   "level": null,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.974,
+    0.959,
+    0.934,
+    0.637
+   ],
+   "start_err": [
+    0.012,
+    0.025,
+    0.002,
+    0.215
+   ],
+   "end_err": [
+    0.002,
+    0.003,
+    0.014,
+    -0.03
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final004 none None 숨-20 잔향",
+   "residual": "none",
+   "level": null,
+   "breath_db": -20.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.923,
+    0.768,
+    0.73,
+    0.517
+   ],
+   "start_err": [
+    0.017,
+    0.033,
+    0.079,
+    0.04
+   ],
+   "end_err": [
+    0.028,
+    0.028,
+    0.131,
+    0.356
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final005 none None 숨-25 변화",
+   "residual": "none",
+   "level": null,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": true,
+   "true": 0,
+   "found": 0,
+   "tp": 0,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final006 backing -40 숨-30",
+   "residual": "backing",
+   "level": -40,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.949,
+    0.935,
+    0.735,
+    0.681
+   ],
+   "start_err": [
+    0.004,
+    0.015,
+    0.116,
+    0.073
+   ],
+   "end_err": [
+    0.012,
+    -0.033,
+    -0.021,
+    -0.002
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final007 hats -40 숨-36 잔향 변화",
+   "residual": "hats",
+   "level": -40,
+   "breath_db": -36.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 2,
+   "found": 2,
+   "tp": 2,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.909,
+    0.768
+   ],
+   "start_err": [
+    0.028,
+    0.084
+   ],
+   "end_err": [
+    0.031,
+    -0.037
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final008 drums -40 숨-20",
+   "residual": "drums",
+   "level": -40,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 3,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.949,
+    0.805,
+    0.659
+   ],
+   "start_err": [
+    0.014,
+    0.117,
+    -0.101
+   ],
+   "end_err": [
+    0.016,
+    0.019,
+    0.015
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final009 organ -40 숨-25 변화",
+   "residual": "organ",
+   "level": -40,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 3,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.976,
+    0.969,
+    0.96
+   ],
+   "start_err": [
+    -0.002,
+    -0.005,
+    0.001
+   ],
+   "end_err": [
+    0.008,
+    0.007,
+    0.016
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final010 guitar -40 숨-30 잔향",
+   "residual": "guitar",
+   "level": -40,
+   "breath_db": -30.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.891,
+    0.803,
+    0.683,
+    0.672,
+    0.589
+   ],
+   "start_err": [
+    0.062,
+    0.041,
+    0.033,
+    0.033,
+    0.045
+   ],
+   "end_err": [
+    -0.013,
+    0.103,
+    0.079,
+    0.086,
+    0.171
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final011 hiss -40 숨-36 변화",
+   "residual": "hiss",
+   "level": -40,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.781,
+    0.753,
+    0.733,
+    0.732
+   ],
+   "start_err": [
+    0.075,
+    0.084,
+    0.151,
+    0.042
+   ],
+   "end_err": [
+    -0.037,
+    -0.096,
+    -0.042,
+    -0.013
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final012 crash -40 숨-20",
+   "residual": "crash",
+   "level": -40,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 3,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.915,
+    0.859,
+    0.832
+   ],
+   "start_err": [
+    0.028,
+    0.064,
+    -0.01
+   ],
+   "end_err": [
+    -0.011,
+    -0.023,
+    0.027
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final013 shaker -40 숨-25 잔향 변화",
+   "residual": "shaker",
+   "level": -40,
+   "breath_db": -25.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.891,
+    0.88,
+    0.833,
+    0.777
+   ],
+   "start_err": [
+    0.077,
+    0.013,
+    0.047,
+    0.055
+   ],
+   "end_err": [
+    -0.004,
+    0.039,
+    0.058,
+    0.073
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final014 riser -40 숨-30",
+   "residual": "riser",
+   "level": -40,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 6,
+   "tp": 5,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 1,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.97,
+    0.961,
+    0.83,
+    0.663,
+    0.629
+   ],
+   "start_err": [
+    0.003,
+    0.021,
+    0.03,
+    0.098,
+    0.157
+   ],
+   "end_err": [
+    0.006,
+    -0.006,
+    -0.015,
+    -0.024,
+    -0.032
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final015 backing -30 숨-36 변화",
+   "residual": "backing",
+   "level": -30,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.974,
+    0.965,
+    0.955,
+    0.934
+   ],
+   "start_err": [
+    0.009,
+    0.013,
+    0.008,
+    0.006
+   ],
+   "end_err": [
+    0.005,
+    0.005,
+    0.011,
+    0.018
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final016 hats -30 숨-20 잔향",
+   "residual": "hats",
+   "level": -30,
+   "breath_db": -20.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": true,
+   "true": 0,
+   "found": 0,
+   "tp": 0,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final017 drums -30 숨-25 변화",
+   "residual": "drums",
+   "level": -30,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.974,
+    0.715,
+    0.71,
+    0.573
+   ],
+   "start_err": [
+    0.011,
+    0.061,
+    -0.024,
+    -0.127
+   ],
+   "end_err": [
+    0.006,
+    0.11,
+    -0.166,
+    -0.024
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final018 organ -30 숨-30",
+   "residual": "organ",
+   "level": -30,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.982,
+    0.95,
+    0.928,
+    0.901,
+    0.898
+   ],
+   "start_err": [
+    0.006,
+    0.009,
+    0.011,
+    0.002,
+    0.006
+   ],
+   "end_err": [
+    0.0,
+    -0.011,
+    -0.006,
+    0.02,
+    0.018
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final019 guitar -30 숨-36 잔향 변화",
+   "residual": "guitar",
+   "level": -30,
+   "breath_db": -36.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 6,
+   "tp": 4,
+   "fp": 2,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 2,
+    "voice": 0
+   },
+   "iou": [
+    0.864,
+    0.829,
+    0.743,
+    0.67
+   ],
+   "start_err": [
+    0.038,
+    -0.03,
+    0.044,
+    0.111
+   ],
+   "end_err": [
+    0.019,
+    0.042,
+    0.132,
+    -0.017
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final020 hiss -30 숨-20",
+   "residual": "hiss",
+   "level": -30,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 2,
+   "found": 2,
+   "tp": 2,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.896,
+    0.814
+   ],
+   "start_err": [
+    0.018,
+    0.041
+   ],
+   "end_err": [
+    -0.004,
+    -0.041
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final021 crash -30 숨-25 변화",
+   "residual": "crash",
+   "level": -30,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.899,
+    0.886,
+    0.881,
+    0.794,
+    0.687
+   ],
+   "start_err": [
+    0.007,
+    -0.007,
+    -0.005,
+    0.058,
+    0.063
+   ],
+   "end_err": [
+    0.017,
+    0.018,
+    0.02,
+    -0.043,
+    -0.01
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final022 shaker -30 숨-30 잔향",
+   "residual": "shaker",
+   "level": -30,
+   "breath_db": -30.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.914,
+    0.802,
+    0.787,
+    0.773,
+    0.74
+   ],
+   "start_err": [
+    0.016,
+    0.077,
+    0.09,
+    0.041,
+    0.052
+   ],
+   "end_err": [
+    0.006,
+    -0.044,
+    -0.013,
+    -0.065,
+    -0.071
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final023 riser -30 숨-36 변화",
+   "residual": "riser",
+   "level": -30,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 6,
+   "tp": 5,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 1,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.937,
+    0.923,
+    0.876,
+    0.727,
+    0.328
+   ],
+   "start_err": [
+    0.018,
+    0.017,
+    0.018,
+    0.11,
+    0.188
+   ],
+   "end_err": [
+    0.002,
+    0.009,
+    0.009,
+    0.084,
+    0.227
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final024 backing -20 숨-20",
+   "residual": "backing",
+   "level": -20,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 3,
+   "tp": 2,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 1,
+    "voice": 0
+   },
+   "iou": [
+    0.805,
+    0.632
+   ],
+   "start_err": [
+    -0.042,
+    -0.07
+   ],
+   "end_err": [
+    -0.006,
+    -0.029
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final025 hats -20 숨-25 잔향 변화",
+   "residual": "hats",
+   "level": -20,
+   "breath_db": -25.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 3,
+   "tp": 2,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 1,
+    "voice": 0
+   },
+   "iou": [
+    0.855,
+    0.594
+   ],
+   "start_err": [
+    -0.109,
+    0.127
+   ],
+   "end_err": [
+    0.01,
+    0.156
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final026 drums -20 숨-30",
+   "residual": "drums",
+   "level": -20,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 6,
+   "tp": 3,
+   "fp": 3,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 1,
+    "rest": 2,
+    "voice": 0
+   },
+   "iou": [
+    0.873,
+    0.822,
+    0.775
+   ],
+   "start_err": [
+    0.031,
+    0.041,
+    0.059
+   ],
+   "end_err": [
+    -0.004,
+    0.016,
+    -0.092
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final027 organ -20 숨-36 변화",
+   "residual": "organ",
+   "level": -20,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": true,
+   "true": 0,
+   "found": 0,
+   "tp": 0,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final028 guitar -20 숨-20 잔향",
+   "residual": "guitar",
+   "level": -20,
+   "breath_db": -20.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 3,
+   "found": 1,
+   "tp": 0,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 1,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final029 hiss -20 숨-25 변화",
+   "residual": "hiss",
+   "level": -20,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 2,
+   "tp": 1,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 1,
+    "voice": 0
+   },
+   "iou": [
+    0.5
+   ],
+   "start_err": [
+    0.138
+   ],
+   "end_err": [
+    -0.192
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final030 crash -20 숨-30",
+   "residual": "crash",
+   "level": -20,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.871,
+    0.829,
+    0.753
+   ],
+   "start_err": [
+    0.048,
+    0.022,
+    0.05
+   ],
+   "end_err": [
+    -0.035,
+    -0.013,
+    -0.045
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final031 shaker -20 숨-36 잔향 변화",
+   "residual": "shaker",
+   "level": -20,
+   "breath_db": -36.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 0,
+   "tp": 0,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final032 riser -20 숨-20",
+   "residual": "riser",
+   "level": -20,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 4,
+   "found": 4,
+   "tp": 3,
+   "fp": 1,
+   "fp_kinds": {
+    "consonant": 1,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.948,
+    0.816,
+    0.738
+   ],
+   "start_err": [
+    0.006,
+    0.064,
+    0.139
+   ],
+   "end_err": [
+    0.015,
+    -0.017,
+    -0.01
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final033 backing -30 숨-25 변화",
+   "residual": "backing",
+   "level": -30,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.967,
+    0.946,
+    0.865
+   ],
+   "start_err": [
+    0.017,
+    0.01,
+    -0.01
+   ],
+   "end_err": [
+    0.007,
+    0.018,
+    0.021
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final034 hats -30 숨-30 잔향",
+   "residual": "hats",
+   "level": -30,
+   "breath_db": -30.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.849,
+    0.778,
+    0.627
+   ],
+   "start_err": [
+    0.09,
+    -0.064,
+    0.127
+   ],
+   "end_err": [
+    0.002,
+    -0.046,
+    -0.075
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final035 drums -30 숨-36 변화",
+   "residual": "drums",
+   "level": -30,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 2,
+   "tp": 2,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.898,
+    0.673
+   ],
+   "start_err": [
+    0.044,
+    0.043
+   ],
+   "end_err": [
+    -0.023,
+    -0.059
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final036 organ -30 숨-20",
+   "residual": "organ",
+   "level": -30,
+   "breath_db": -20.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.976,
+    0.955,
+    0.947,
+    0.928,
+    0.753
+   ],
+   "start_err": [
+    -0.003,
+    0.008,
+    -0.006,
+    -0.002,
+    0.159
+   ],
+   "end_err": [
+    0.005,
+    0.016,
+    0.011,
+    0.019,
+    0.011
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final037 guitar -30 숨-25 잔향 변화",
+   "residual": "guitar",
+   "level": -30,
+   "breath_db": -25.0,
+   "reverb": true,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 5,
+   "tp": 5,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.84,
+    0.807,
+    0.763,
+    0.685,
+    0.651
+   ],
+   "start_err": [
+    0.029,
+    0.092,
+    0.107,
+    0.068,
+    0.086
+   ],
+   "end_err": [
+    -0.068,
+    -0.006,
+    -0.005,
+    -0.001,
+    -0.032
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final038 hiss -30 숨-30",
+   "residual": "hiss",
+   "level": -30,
+   "breath_db": -30.0,
+   "reverb": false,
+   "vary": false,
+   "no_breath": true,
+   "true": 0,
+   "found": 0,
+   "tp": 0,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [],
+   "start_err": [],
+   "end_err": [],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final039 crash -30 숨-36 변화",
+   "residual": "crash",
+   "level": -30,
+   "breath_db": -36.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 4,
+   "found": 3,
+   "tp": 3,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.947,
+    0.721,
+    0.706
+   ],
+   "start_err": [
+    0.01,
+    0.077,
+    0.138
+   ],
+   "end_err": [
+    0.008,
+    -0.074,
+    -0.037
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final040 shaker -30 숨-20 잔향",
+   "residual": "shaker",
+   "level": -30,
+   "breath_db": -20.0,
+   "reverb": true,
+   "vary": false,
+   "no_breath": false,
+   "true": 5,
+   "found": 4,
+   "tp": 4,
+   "fp": 0,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 0,
+    "voice": 0
+   },
+   "iou": [
+    0.911,
+    0.907,
+    0.858,
+    0.838
+   ],
+   "start_err": [
+    0.021,
+    0.042,
+    0.071,
+    0.062
+   ],
+   "end_err": [
+    0.011,
+    0.0,
+    0.006,
+    -0.019
+   ],
+   "minutes": 0.3333333333333333
+  },
+  {
+   "name": "final041 riser -30 숨-25 변화",
+   "residual": "riser",
+   "level": -30,
+   "breath_db": -25.0,
+   "reverb": false,
+   "vary": true,
+   "no_breath": false,
+   "true": 5,
+   "found": 7,
+   "tp": 5,
+   "fp": 2,
+   "fp_kinds": {
+    "consonant": 0,
+    "backing_only": 0,
+    "rest": 2,
+    "voice": 0
+   },
+   "iou": [
+    0.949,
+    0.797,
+    0.731,
+    0.548,
+    0.354
+   ],
+   "start_err": [
+    0.023,
+    0.065,
+    0.116,
+    0.103,
+    -0.339
+   ],
+   "end_err": [
+    0.008,
+    -0.019,
+    -0.013,
+    -0.029,
+    -0.028
+   ],
+   "minutes": 0.3333333333333333
+  }
+ ]
+}
