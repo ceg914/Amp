@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dictionaries-only", action="store_true", help="whisper 없이 발음 사전만 설치 (PyTorch 필요 없음)")
     args = ap.parse_args(argv)
     if not args.dry_run and not args.dictionaries_only and not has_torch():
-        print("[SONATLAS] PyTorch가 없습니다. install_separation.bat 을 먼저 실행해 주세요 (GPU판을 맞춰 설치합니다).")
+        print("[SONATLAS] PyTorch가 없습니다. install_separation.bat(Setup 판은 추가 기능 설치의 '보컬 분리')을 먼저 실행해 주세요 (GPU판을 맞춰 설치합니다).")
         print("[SONATLAS] 발음 사전만 설치하려면 --dictionaries-only 를 붙이세요.")
         return 1
     japanese_failed = False

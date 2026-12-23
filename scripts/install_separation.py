@@ -28,6 +28,7 @@ TORCH_INDEX = "https://download.pytorch.org/whl/"
 # (드라이버가 지원하는 최소 CUDA 버전, 인덱스 이름) — 위에서부터 고른다
 CUDA_BUILDS = [((13, 2), "cu132"), ((13, 0), "cu130"), ((12, 6), "cu126")]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUNDLED = os.path.isfile(os.path.join(ROOT, "bundled.txt"))  # Setup.exe로 설치한 판 (scripts/addons.py가 부른다)
 DEMUCS = "demucs>=4.1,<5"
 # demucs가 요구하지만 SONATLAS가 쓰는 길(demucs.apply·demucs.pretrained)에는 없어도 되는 패키지.
 # sphn: demucs.api의 파일 읽기, lameenc: MP3 저장, safetensors·huggingface-hub: Hugging Face에서 가중치 받기
@@ -165,7 +166,8 @@ def main(argv: list[str] | None = None) -> int:
         if not args.build:
             print("[SONATLAS] 'couldn't communicate with the NVIDIA driver' 같은 문구가 있으면 GPU 드라이버를 다시 설치하세요.")
             print("[SONATLAS] 명령 프롬프트에서 nvidia-smi를 실행해 'CUDA Version'이 보이면, 그 버전에 맞춰 직접 고를 수 있습니다:")
-            print("[SONATLAS]   install_separation.bat --build cu126   (CUDA 12.6 이상)  /  --build cu130 (13.0 이상)  /  --build cu132 (13.2 이상)")
+            how = "추가 기능 설치 메뉴에서 1 cu126" if BUNDLED else "install_separation.bat --build cu126"
+            print(f"[SONATLAS]   {how}   (CUDA 12.6 이상)  /  cu130 (13.0 이상)  /  cu132 (13.2 이상)")
     existing = installed_torch()
     if existing:
         print(f"[SONATLAS] 지금 설치된 PyTorch: {existing[0]} ({'CUDA ' + existing[1] if existing[1] else 'CPU판'})")

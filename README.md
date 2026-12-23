@@ -3,7 +3,7 @@
 MP3·WAV에서 보컬을 분리하고, 음높이·음 길이·BPM을 분석해 통합형 피아노 롤에서 자동 채보 결과를 검토·편집하는
 Windows용 데스크톱 프로그램입니다. Python과 PySide6로 만들고 있습니다. 저장소 이름은 `Amp`, 파이썬 패키지 이름은 `amp`입니다.
 
-**현재 버전: 0.7.0 "Vocal Precision"** — 범용 자동 채보가 아니라 보컬·음원 정밀 분석 쪽으로 방향을 바꿨습니다
+**현재 버전: 0.7.1** (0.7.0 "Vocal Precision" + 보컬 합성용 MIDI 정리 + Windows 설치 파일) — 범용 자동 채보가 아니라 보컬·음원 정밀 분석 쪽으로 방향을 바꿨습니다
 (피치 모델 선택·비교, 다중 피치·성부(실험), 비브라토·호흡·발성·발성 경계, 발음 사전, 베이스 박자 처리, 분석 선택·모델 관리·분석 레인,
 분석 결과 내보내기, 검증 자료). v0.7.0 결과와 미검증 항목은 [SONATLAS_V0_7_0_IMPLEMENTATION_REPORT.md](SONATLAS_V0_7_0_IMPLEMENTATION_REPORT.md)에 있습니다.
 그 아래에 STEP 1~5(편집기, 보컬 분리·자동 채보, 가사·음절 정렬, 발음·멜리스마, 청취·검토·내보내기·모델 비교)와
@@ -122,6 +122,27 @@ SONATLAS Projects/
 - 연 뒤에 다른 곳(잠금이 통하지 않는 공유 폴더 등)에서 프로젝트 파일이 바뀌었으면 저장 전에 덮어쓸지 묻습니다.
 
 ## 설치 (Windows)
+
+### Setup.exe로 설치 (권장)
+
+1. `SONATLAS-0.7.1-Setup.exe`를 실행합니다. Python을 따로 설치하지 않아도 되고 관리자 권한도 필요 없습니다.
+   서명하지 않은 파일이라 Windows가 "PC를 보호했습니다"를 띄울 수 있습니다. **추가 정보 > 실행**을 누르세요.
+2. 구성 요소에서 **보컬 분리**와 **가사 인식**을 켜 두면(처음 설치할 때 기본) 이어서 검은 창이 열리고 PyTorch 등을 인터넷에서 받습니다.
+   NVIDIA GPU에 맞는 판을 고르며 0.6~2.6GB입니다. 나중에 하려면 끄세요.
+3. 시작 메뉴나 바탕 화면의 **SONATLAS**(`SONATLAS.exe`)로 켭니다.
+
+- 추가 기능은 언제든 시작 메뉴의 **SONATLAS 추가 기능 설치**나 앱의 **도움말 > 추가 기능 설치…**에서 설치합니다.
+  GPU 자동 감지가 틀리면 `1 cu126`처럼 판을 직접 고를 수 있습니다.
+- 새 판은 덮어 설치합니다. 프로젝트, 설정, 내려받은 모델, 설치한 추가 기능은 그대로 남습니다.
+- 설치 위치는 `%LOCALAPPDATA%\Programs\SONATLAS`입니다. `SONATLAS.exe`만 다른 곳으로 옮기면 켜지지 않으니 바로가기를 쓰세요.
+- 제거는 Windows 설정의 앱 목록이나 시작 메뉴에서 합니다. 추가 기능도 함께 지워지고, 프로젝트·설정·모델(`%LOCALAPPDATA%\SONATLAS`)은 남습니다.
+- 켜지지 않으면 `%TEMP%\SONATLAS-launch.log`에 이유가 남습니다.
+- 예전에 `run.bat`으로 쓰던 폴더와 따로 설치됩니다. 프로젝트·설정·모델은 같은 것을 쓰고, PyTorch만 새로 받습니다.
+
+Setup.exe 만들기(리눅스): `installer/build_windows.py` 첫머리에 준비물과 명령이 있습니다. 넣는 패키지는 `installer/windows-lock.txt`에
+버전과 해시로 고정돼 있습니다. PyTorch와 모델 파일은 넣지 않습니다.
+
+아래는 소스 폴더에서 직접 실행하는 방법입니다.
 
 [python.org](https://www.python.org/downloads/windows/)에서 Windows용 Python 3.10 이상 64비트를 설치합니다(개발은 3.13, 사용자 Windows PC에서 3.14 + RTX 3070 Ti로 확인).
 MSYS2·Cygwin에 들어 있는 Python은 쓸 수 없습니다. 설치된 공식 Python 목록은 아래 명령으로 볼 수 있습니다.
@@ -449,6 +470,9 @@ python scripts/compare_runs.py "SONATLAS Projects\노래 이름" --list
 - 개발 환경: Linux 컨테이너, Python 3.13, PySide6 6.12, librosa 1.0.1, torch 2.15.0(CPU), demucs 4.1.0.
   **Windows 실행, NVIDIA GPU 경로, Windows 실제 사운드카드 재생은 이 환경에서 확인하지 못했습니다.**
 - 시험 결과는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 끝에 정리했습니다.
+- Setup.exe(v0.7.1)는 Windows가 아니라 **Wine 10**에서 확인했습니다: 한글 사용자 이름으로 설치, 화면 표시, 작업 프로세스 분석과 MIDI 내보내기,
+  추가 기능으로 PyTorch(CPU판)·demucs 설치, 덮어 설치, 제거. Wine에 없는 Windows 함수(`icuuc.dll`, C 런타임 복소수 함수, 색 프로필)는 시험용 대역으로 채웠습니다.
+  실제 Windows 실행, GPU판 PyTorch 설치, 설치한 판에서의 htdemucs 분리 계산은 확인하지 못했습니다.
 - 합성 노래(포먼트 목소리 + 반주, 13초)에서 htdemucs 분리부터 음표 10개 검출까지 정답과 일치했고, CPU 4코어에서 약 12초 걸렸습니다.
 - 실제 MP3 4곡(4분 36초~5분 47초)은 CPU 4코어에서 분리에 곡 길이의 약 0.4배, 피치 추출에 17~22초가 걸렸고,
   분리 작업 프로세스는 최대 약 2.1~2.3GB RAM을 썼습니다. 분석 중 UI 이벤트 루프 지연은 13ms 이하였습니다.

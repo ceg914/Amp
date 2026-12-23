@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import compileall
 import hashlib
-import os
 import re
 import shutil
 import subprocess
@@ -66,10 +65,14 @@ MUST_HAVE = ("app/amp/__main__.py", "app/amp/engine/worker.py", "app/amp/app/the
              "runtime/msvcp140.dll", "lib/librosa/__init__.pyi", "lib/PySide6/plugins/platforms/qwindows.dll", "licenses/THIRD_PARTY_NOTICES.txt")
 TEST_DIRS_OF = ("numpy", "scipy", "sklearn", "numba", "llvmlite", "joblib")
 # Windows에 원래 있는 DLL (Windows 10 1809 이상). 이 밖의 DLL이 설치 폴더 안에 없으면 빌드를 멈춘다
-SYSTEM_DLLS = set("""advapi32 authz avrt bcrypt bcryptprimitives cabinet cfgmgr32 combase comctl32 comdlg32 crypt32 cryptbase d3d11 d3d12
- d3d9 dbghelp dnsapi dwmapi dwrite dxgi dxva2 evr gdi32 icuuc imm32 iphlpapi kernel32 mf mfplat mfreadwrite mpr mscms msi msvcrt ncrypt
- netapi32 normaliz ntdll ole32 oleaut32 pdh powrprof propsys psapi rpcrt4 secur32 setupapi shell32 shlwapi ucrtbase uiautomationcore
- user32 userenv uxtheme version winhttp winmm wintrust ws2_32 wtsapi32""".split())
+SYSTEM_DLLS = {
+    "advapi32", "authz", "avrt", "bcrypt", "bcryptprimitives", "cabinet", "cfgmgr32", "combase", "comctl32",
+    "comdlg32", "crypt32", "cryptbase", "d3d11", "d3d12", "d3d9", "dbghelp", "dnsapi", "dwmapi", "dwrite", "dxgi",
+    "dxva2", "evr", "gdi32", "icuuc", "imm32", "iphlpapi", "kernel32", "mf", "mfplat", "mfreadwrite", "mpr", "mscms",
+    "msi", "msvcrt", "ncrypt", "netapi32", "normaliz", "ntdll", "ole32", "oleaut32", "pdh", "powrprof", "propsys",
+    "psapi", "rpcrt4", "secur32", "setupapi", "shell32", "shlwapi", "ucrtbase", "uiautomationcore", "user32",
+    "userenv", "uxtheme", "version", "winhttp", "winmm", "wintrust", "ws2_32", "wtsapi32",
+}
 
 
 def run(cmd: list, **kw) -> None:
@@ -104,7 +107,7 @@ def fetch_python(cache: Path) -> Path:
     dst = cache / f"python.{PYTHON_VERSION}.nupkg"
     if not dst.exists() or sha256(dst) != PYTHON_SHA256:
         print("Python 받는 중:", PYTHON_URL)
-        with urllib.request.urlopen(PYTHON_URL) as r, open(dst, "wb") as f:  # noqa: S310 - 고정 주소
+        with urllib.request.urlopen(PYTHON_URL) as r, open(dst, "wb") as f:
             shutil.copyfileobj(r, f)
     got = sha256(dst)
     if got != PYTHON_SHA256:
@@ -300,7 +303,7 @@ def stage_licenses(wheels: list[Path], stage: Path) -> None:
 
 def compile_python(stage: Path) -> None:
     """미리 컴파일해 첫 실행을 빠르게 한다. .pyc 형식은 3.13 안에서 같다. 해시 방식이라 파일 시각과 상관없다."""
-    if "%d.%d" % sys.version_info[:2] != PY_MINOR:
+    if f"{sys.version_info[0]}.{sys.version_info[1]}" != PY_MINOR:
         print(f"주의: Python {PY_MINOR}이 아니어서 미리 컴파일하지 않습니다 (첫 실행이 느려질 뿐입니다).")
         return
     from py_compile import PycInvalidationMode
@@ -362,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.stage_only:
         return 0
     exe = out / f"SONATLAS-{version}-Setup.exe"
-    defs = {"VERSION": version, "VERSION4": ".".join((version.split(".") + ["0"] * 4)[:4]), "STAGE": stage, "OUTFILE": exe, "ICON": ICON,
+    defs = {"VERSION": version, "VERSION4": ".".join((version.split(".") + ["0"] * 4)[:4]), "STAGE": stage, "OUTFILE": exe, "ICON": ICON, "SIDEBAR": HERE / "sidebar.bmp",
             "PYMINOR": PY_MINOR, "SIZE_KB": tree_kb(stage)}
     if a.fast:
         defs["FAST"] = 1

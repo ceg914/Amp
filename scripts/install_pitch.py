@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="실행할 명령만 보여 줌")
     args = ap.parse_args(argv)
     if not args.dry_run and not has_torch():
-        print("[SONATLAS] PyTorch가 없습니다. install_separation.bat 을 먼저 실행해 주세요 (GPU판을 맞춰 설치합니다).")
+        print("[SONATLAS] PyTorch가 없습니다. install_separation.bat(Setup 판은 추가 기능 설치의 '보컬 분리')을 먼저 실행해 주세요 (GPU판을 맞춰 설치합니다).")
         return 1
     for cmd in commands():
         print("  " + " ".join(f'"{c}"' if " " in c else c for c in cmd))

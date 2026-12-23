@@ -47,6 +47,8 @@ Var Addons
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "SONATLAS ${VERSION} 설치"
 !define MUI_WELCOMEPAGE_TEXT "보컬 분리·자동 채보·피아노 롤 편집기 SONATLAS를 설치합니다.$\r$\n$\r$\nPython을 따로 설치하지 않아도 됩니다. 관리자 권한도 필요 없습니다.$\r$\n$\r$\n이미 설치돼 있으면 프로그램만 새 판으로 바꿉니다. 프로젝트, 설정, 내려받은 모델과 추가 기능은 그대로 둡니다.$\r$\n$\r$\n설치하기 전에 SONATLAS를 닫아 주세요."
@@ -87,6 +89,12 @@ FunctionEnd
 
 ; 다른 파일이 든 폴더에 섞어 설치하지 않는다 (제거할 때 사용자 파일을 지우지 않게)
 Function CheckDir
+  StrLen $0 "$INSTDIR"
+  StrCpy $1 "$INSTDIR" 1 -1
+  ${If} $1 == "\"
+  ${AndIf} $0 > 3 ; "C:\"는 그대로
+    StrCpy $INSTDIR "$INSTDIR" -1
+  ${EndIf}
   ${If} ${FileExists} "$INSTDIR\${MARK}"
     Return
   ${EndIf}
