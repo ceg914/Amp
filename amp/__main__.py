@@ -36,6 +36,9 @@ def help_message(
     prefix: str = sys.prefix,
     repo_root: str = REPO_ROOT,
 ) -> str:
+    if os.path.isfile(os.path.join(repo_root, "bundled.txt")):  # Setup.exe로 설치한 판
+        return (f"[SONATLAS] 실행에 필요한 구성 요소가 없습니다: {', '.join(missing)}\n"
+                "설치된 파일이 지워졌거나 손상됐습니다. SONATLAS Setup을 다시 실행하면 고쳐집니다(프로젝트·설정은 그대로입니다).")
     req = os.path.join(repo_root, "requirements.txt")
     lines = [
         f"[SONATLAS] 실행에 필요한 패키지가 없습니다: {', '.join(missing)}",

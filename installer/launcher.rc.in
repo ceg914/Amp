@@ -1,0 +1,27 @@
+#include <windows.h>
+#pragma code_page(65001)
+1 ICON "@ICON@"
+1 24 "launcher.manifest"
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @VERSION_COMMA@
+PRODUCTVERSION @VERSION_COMMA@
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041204b0"
+    BEGIN
+      VALUE "FileDescription", "SONATLAS"
+      VALUE "FileVersion", "@VERSION@"
+      VALUE "InternalName", "SONATLAS"
+      VALUE "OriginalFilename", "SONATLAS.exe"
+      VALUE "ProductName", "SONATLAS"
+      VALUE "ProductVersion", "@VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x412, 1200
+  END
+END

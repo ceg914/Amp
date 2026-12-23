@@ -14,7 +14,7 @@ import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QSettings, Qt, QTimer, QUrl
+from PySide6.QtCore import QElapsedTimer, QProcess, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QKeySequence, QUndoGroup
 from PySide6.QtWidgets import (
     QComboBox,
@@ -34,6 +34,9 @@ from PySide6.QtWidgets import (
 )
 
 from amp import APP_DISPLAY_NAME, __version__
+from amp.core.install_hints import ADDONS_MENU
+from amp.core.install_hints import bundled as install_bundled
+from amp.core.install_hints import launcher as install_launcher
 from amp.core.install_hints import script as install_script
 from amp.app import theme
 from amp.app.autosave import AutosaveManager, RecoveryEntry
@@ -459,6 +462,8 @@ class MainWindow(QMainWindow):
         self.act_follow = A("재생 위치 따라가기", self._set_follow, checkable=True, checked=True)
         self.act_help = A("조작법 및 구현 현황", self.show_help, "F1", icon_name="info")
         self.act_about = A("정보", self.show_about)
+        self.act_addons = A(f"{ADDONS_MENU}…", self.open_addons)
+        self.act_addons.setVisible(install_bundled())  # Setup.exe로 설치한 판에만 (저장소 판은 .bat·셸 스크립트)
 
     def _build_menus(self) -> None:
         mb = self.menuBar()
@@ -512,6 +517,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("도움말(&H)")
         m.addAction(self.act_help)
         m.addAction(self.act_ui_stalls)
+        m.addAction(self.act_addons)
         m.addAction(self.act_about)
 
     def _build_toolbar(self) -> None:
@@ -1747,6 +1753,17 @@ class MainWindow(QMainWindow):
 
     def show_help(self) -> None:
         QMessageBox.information(self, "조작법 및 구현 현황", HELP_TEXT)
+
+    def open_addons(self) -> None:
+        """추가 기능 설치 창(SONATLAS.exe --addons)을 띄운다. 파일이 사용 중이면 설치가 실패할 수 있어 먼저 알린다."""
+        exe = install_launcher()
+        if exe is None:
+            self._show_error("추가 기능 설치", "SONATLAS.exe를 찾지 못했습니다. SONATLAS Setup을 다시 실행해 주세요.")
+            return
+        answer = QMessageBox.question(self, ADDONS_MENU, "보컬 분리·가사 인식 등을 설치하는 창을 엽니다. 인터넷에서 수백 MB~수 GB를 받습니다.\n"
+                                      "설치가 끝나면 SONATLAS를 다시 시작해야 쓸 수 있습니다. 계속할까요?")
+        if answer == QMessageBox.StandardButton.Yes and not QProcess.startDetached(exe, ["--addons"])[0]:
+            self._show_error("추가 기능 설치", f"설치 창을 열지 못했습니다.\n{exe}")
 
     def show_about(self) -> None:
         QMessageBox.about(self, "정보", f"<b>{APP_DISPLAY_NAME}</b> {__version__}<br>"
