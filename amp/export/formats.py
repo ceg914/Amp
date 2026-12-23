@@ -61,34 +61,13 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     ev += [(tk, mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(b))) for tk, b in tm.tempo_ticks()]
     ev.append((0, mido.MetaMessage("time_signature", numerator=bpb, denominator=unit)))
     _write_track(meta, ev)
-    tr = mido.MidiTrack()
-    mid.tracks.append(tr)
-    ev = [(0, mido.MetaMessage("track_name", name="Vocal"))]
     curve = project.analysis.pitch_curve if project.analysis is not None else None
     bend = options.pitch != "none" and curve is not None and options.source != "reference"
-    enc = options.midi_lyric_encoding if options.midi_lyric_encoding in ("utf-8", "cp949") else "utf-8"
-    bad_lyrics = 0
-    if bend:  # 피치 벤드 범위 ±12반음 (RPN 0)
-        for cc, val in ((101, 0), (100, 0), (6, BEND_RANGE), (38, 0), (101, 127), (100, 127)):
-            ev.append((0, mido.Message("control_change", control=cc, value=val)))
+    enc = lyric_encoding(options)
     ext = options.midi_extend_lyric if options.midi_extend_lyric in ("-", "+") else ""
-    for n in notes:
-        on, off = tm.tick(n.start), max(tm.tick(n.end), tm.tick(n.start) + 1)
-        text = n.lyric if options.lyrics and n.lyric else (ext if options.lyrics and n.extend and ext else None)
-        if text:
-            # mido는 메타 텍스트를 latin-1로 쓴다: 고른 인코딩(UTF-8 / CP949)의 바이트를 그대로 넣는다
-            raw = text.encode(enc, errors="replace")
-            if enc != "utf-8" and raw.decode(enc, errors="replace") != text:
-                bad_lyrics += 1
-            ev.append((on, mido.MetaMessage("lyrics", text=raw.decode("latin-1"))))
-            if n.lyric:
-                rep.lyrics += 1
-            else:
-                rep.extended += 1
-        ev.append((on, mido.Message("note_on", note=int(n.pitch), velocity=90)))
-        ev.append((off, mido.Message("note_off", note=int(n.pitch), velocity=0)))
-        if bend:
-            ev += _bends(n, curve, tm, options.transpose)
+    tr = mido.MidiTrack()
+    mid.tracks.append(tr)
+    ev, bad_lyrics = midi_events(notes, curve if bend else None, tm, options, rep, "Vocal")
     _write_track(tr, ev)
     if bad_lyrics:
         rep.warnings.append(f"가사 {bad_lyrics}개에 {enc.upper()}로 쓸 수 없는 글자가 있어 '?'로 바꿨습니다.")
@@ -111,7 +90,44 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     return rep
 
 
-def _bends(n, curve, tm, offset: float = 0.0) -> list:
+def lyric_encoding(options: ExportOptions) -> str:
+    return options.midi_lyric_encoding if options.midi_lyric_encoding in ("utf-8", "cp949") else "utf-8"
+
+
+def midi_events(notes, curve, tm, options: ExportOptions, rep: ExportReport, name: str, channel: int = 0) -> tuple[list, int]:
+    """한 트랙의 (틱, 메시지) 목록과 인코딩하지 못한 가사 수. curve가 None이면 피치 벤드를 넣지 않는다.
+    벤드 범위 설정(RPN)·벤드·음표는 모두 이 트랙의 채널에만 쓴다."""
+    import mido
+
+    enc = lyric_encoding(options)
+    ext = options.midi_extend_lyric if options.midi_extend_lyric in ("-", "+") else ""
+    raw_name = name.encode(enc, errors="replace").decode("latin-1")  # mido는 메타 텍스트를 latin-1로 쓴다: 가사와 같은 인코딩의 바이트를 넣는다
+    ev = [(0, mido.MetaMessage("track_name", name=raw_name))]
+    bad_lyrics = 0
+    if curve is not None:  # 피치 벤드 범위 ±12반음 (RPN 0)
+        for cc, val in ((101, 0), (100, 0), (6, BEND_RANGE), (38, 0), (101, 127), (100, 127)):
+            ev.append((0, mido.Message("control_change", channel=channel, control=cc, value=val)))
+    for n in notes:
+        on, off = tm.tick(n.start), max(tm.tick(n.end), tm.tick(n.start) + 1)
+        text = n.lyric if options.lyrics and n.lyric else (ext if options.lyrics and n.extend and ext else None)
+        if text:
+            # 고른 인코딩(UTF-8 / CP949)의 바이트를 그대로 넣는다
+            raw = text.encode(enc, errors="replace")
+            if enc != "utf-8" and raw.decode(enc, errors="replace") != text:
+                bad_lyrics += 1
+            ev.append((on, mido.MetaMessage("lyrics", text=raw.decode("latin-1"))))
+            if n.lyric:
+                rep.lyrics += 1
+            else:
+                rep.extended += 1
+        ev.append((on, mido.Message("note_on", channel=channel, note=int(n.pitch), velocity=90)))
+        ev.append((off, mido.Message("note_off", channel=channel, note=int(n.pitch), velocity=0)))
+        if curve is not None:
+            ev += _bends(n, curve, tm, options.transpose, channel)
+    return ev, bad_lyrics
+
+
+def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0) -> list:
     import mido
 
     out = []
@@ -127,9 +143,9 @@ def _bends(n, curve, tm, offset: float = 0.0) -> list:
         semi = 69 + 12 * math.log2(f / 440.0) + offset - n.pitch
         val = int(round(max(-1.0, min(1.0, semi / BEND_RANGE)) * 8191))
         if val != last:
-            out.append((tm.tick(curve.start_time + i / fr), mido.Message("pitchwheel", pitch=val)))
+            out.append((tm.tick(curve.start_time + i / fr), mido.Message("pitchwheel", channel=channel, pitch=val)))
             last = val
-    out.append((max(tm.tick(n.end), tm.tick(n.start) + 1), mido.Message("pitchwheel", pitch=0)))
+    out.append((max(tm.tick(n.end), tm.tick(n.start) + 1), mido.Message("pitchwheel", channel=channel, pitch=0)))
     return out
 
 
@@ -155,22 +171,18 @@ def _split_value(d: int) -> list[int]:
     return out
 
 
-def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
-    notes, warnings = pick_notes(project, options)
-    rep = ExportReport("MusicXML", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
-    tm = project.score.tempo
-    bpb, unit = int(tm.beats_per_bar), int(getattr(tm, "beat_unit", 4) or 4)
-    bar_div = bpb * DIV * 4 // unit
-    q = []  # (시작 div, 끝 div, 음높이, 가사, 이어짐)
+def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport) -> list[list]:
+    """음표를 16분음표 격자의 단성부로: [시작 div, 끝 div, 음높이, 가사, 이어짐]. 박 0 = 0 div."""
+    q = []
     for n in sorted(notes, key=lambda x: (x.start, x.pitch)):
-        a = int(round(tm.beat_at(n.start) * DIV))
-        b = int(round(tm.beat_at(n.end) * DIV))
+        a = int(round(tempo.beat_at(n.start) * DIV))
+        b = int(round(tempo.beat_at(n.end) * DIV))
         if b <= a:
             b = a + 1
             rep.warnings.append(f"{n.start:.2f}초 음표가 16분음표보다 짧아 16분음표로 늘렸습니다.")
         q.append([a, b, n.pitch, n.lyric if options.lyrics else None, n.extend and options.lyrics])
     # 단성부: 겹치면 앞 음표를 줄이고, 같은 자리에서 시작하면 뒤 음표를 버린다
-    mono = []
+    mono: list[list] = []
     for item in q:
         if mono and item[0] <= mono[-1][0]:
             rep.warnings.append("16분음표 격자에서 같은 자리에 시작하는 음표가 있어 하나만 남겼습니다.")
@@ -178,10 +190,35 @@ def export_musicxml(project, path: str, options: ExportOptions, title: str = "SO
         if mono and item[0] < mono[-1][1]:
             mono[-1][1] = item[0]
         mono.append(item)
-    start_div = min((x[0] for x in mono), default=0)
-    first_bar = math.floor(start_div / bar_div)
-    end_div = max((x[1] for x in mono), default=bar_div)
-    n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
+    return mono
+
+
+def xml_bar_div(tempo) -> int:
+    """마디 하나의 길이(div)."""
+    return int(tempo.beats_per_bar) * DIV * 4 // int(getattr(tempo, "beat_unit", 4) or 4)
+
+
+def xml_tempo_marks(tempo, first_bar: int, n_bars: int) -> dict[int, str]:
+    """{마디 번호(0부터): 그 마디 처음에 넣을 템포 지시}. 마디 중간의 템포 변화는 <offset>으로 적는다. 첫 템포는 빼고."""
+    out: dict[int, str] = {}
+    bar_div = xml_bar_div(tempo)
+    for p in tempo.points[1:]:
+        d = int(round(tempo.beat_at(p.time) * DIV))
+        bar = d // bar_div - first_bar
+        if 0 <= bar < n_bars:
+            off = d - (d // bar_div) * bar_div
+            out[bar] = out.get(bar, "") + (
+                f'<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{p.bpm:.1f}</per-minute>'
+                f'</metronome></direction-type>{f"""<offset sound="yes">{off}</offset>""" if off else ""}<sound tempo="{p.bpm:.2f}"/></direction>')
+    return out
+
+
+def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: ExportReport, marks: dict[int, str] | None = None) -> str:
+    """한 파트의 <measure>들. 여러 성부는 같은 first_bar·n_bars로 불러야 마디가 맞는다.
+    marks(xml_tempo_marks)를 주면 템포 변화를 마디 처음에 적는다. 없으면 이전처럼 그 자리에서 음표가 시작할 때만 적는다."""
+    tm = tempo
+    bpb, unit = int(tm.beats_per_bar), int(getattr(tm, "beat_unit", 4) or 4)
+    bar_div = xml_bar_div(tm)
     melisma_open = False
     bars: list[list[str]] = [[] for _ in range(n_bars)]
 
@@ -191,7 +228,7 @@ def export_musicxml(project, path: str, options: ExportOptions, title: str = "SO
             bars[bar].append(f"<note><rest/><duration>{v}</duration><voice>1</voice><type>{t}</type>{'<dot/>' * dot}</note>")
 
     cursor = first_bar * bar_div
-    tempo_marks = {int(round(tm.beat_at(p.time) * DIV)): p.bpm for p in tm.points}
+    tempo_marks = {int(round(tm.beat_at(p.time) * DIV)): p.bpm for p in tm.points} if marks is None else {}
     for i, (a, b, pitch, lyric, ext) in enumerate(mono):
         nxt_ext = i + 1 < len(mono) and mono[i + 1][4]
         while cursor < a:  # 쉼표 (마디 경계에서 나눔)
@@ -262,22 +299,44 @@ def export_musicxml(project, path: str, options: ExportOptions, title: str = "SO
                      f"</attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit>"
                      f"<per-minute>{first_bpm:.1f}</per-minute></metronome></direction-type><sound tempo=\"{first_bpm:.2f}\"/>"
                      f"</direction>")
+        attrs += (marks or {}).get(i, "")
         parts.append(f'<measure number="{i + 1}">{attrs}{"".join(content)}</measure>')
-    xml = ('<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'
-           '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" '
-           '"http://www.musicxml.org/dtds/partwise.dtd">\n'
-           f'<score-partwise version="3.1"><work><work-title>{escape(title)}</work-title></work>'
-           '<identification><encoding><software>SONATLAS</software>'
-           f'<encoding-date>{datetime.now().date().isoformat()}</encoding-date></encoding></identification>'
-           '<part-list><score-part id="P1"><part-name>Vocal</part-name>'
-           '<score-instrument id="P1-I1"><instrument-name>Voice</instrument-name></score-instrument>'
-           '<midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>54</midi-program></midi-instrument>'
-           '</score-part></part-list>'
-           f'<part id="P1">{"".join(parts)}</part></score-partwise>\n')
+    return "".join(parts)
+
+
+def xml_document(parts: list[tuple[str, str]], title: str) -> str:
+    """(파트 이름, 마디 XML) 목록 → 문서."""
+    plist = "".join(f'<score-part id="P{i}"><part-name>{escape(name)}</part-name>'
+                    f'<score-instrument id="P{i}-I1"><instrument-name>Voice</instrument-name></score-instrument>'
+                    f'<midi-instrument id="P{i}-I1"><midi-channel>{min(16, i + (i >= 10))}</midi-channel><midi-program>54</midi-program></midi-instrument>'
+                    '</score-part>' for i, (name, _m) in enumerate(parts, 1))
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'
+            '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" '
+            '"http://www.musicxml.org/dtds/partwise.dtd">\n'
+            f'<score-partwise version="3.1"><work><work-title>{escape(title)}</work-title></work>'
+            '<identification><encoding><software>SONATLAS</software>'
+            f'<encoding-date>{datetime.now().date().isoformat()}</encoding-date></encoding></identification>'
+            f'<part-list>{plist}</part-list>'
+            + "".join(f'<part id="P{i}">{m}</part>' for i, (_n, m) in enumerate(parts, 1)) + '</score-partwise>\n')
+
+
+XML_OMITTED = ["실제 시각 (16분음표 격자로 맞춤)", "피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA", "이명동음 표기 (모두 ♯로 적음)"]
+
+
+def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
+    notes, warnings = pick_notes(project, options)
+    rep = ExportReport("MusicXML", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
+    tm = project.score.tempo
+    bar_div = xml_bar_div(tm)
+    mono = xml_grid(notes, tm, options, rep)
+    start_div = min((x[0] for x in mono), default=0)
+    first_bar = math.floor(start_div / bar_div)
+    end_div = max((x[1] for x in mono), default=bar_div)
+    n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
+    xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep))], title)
     atomic_write_bytes(path, xml.encode("utf-8"))
     rep.path = path
-    rep.omitted += ["실제 시각 (16분음표 격자로 맞춤)", "피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA",
-                    "이명동음 표기 (모두 ♯로 적음)"]
+    rep.omitted += XML_OMITTED
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))

@@ -1,0 +1,722 @@
+"""성부별·다중 트랙 내보내기 (v0.7.4). Qt 비의존.
+
+- 시간축은 한 번만 정하고(``Axis``) 모든 성부·모든 형식·WAV가 함께 쓴다. 성부마다 첫 음표를 0초로 당기지 않는다
+    원곡 기준: 음원 0초 = 0초(0틱) · 구간 기준: 고른 구간의 시작 = 0초(0틱)
+- 미리보기는 저장할 바이트를 먼저 만들고 그것을 다시 읽어 만든다. 저장은 그 바이트를 그대로 쓴다. 그래서 미리보기와 파일이 다를 수 없다
+- 형식마다 기존 단일 보컬 내보내기(ustx·ufdata·formats)의 작성 코드를 성부마다 부른 뒤 트랙을 합친다. 문서에 없는 필드는 넣지 않는다
+- '제외' 표시한 음표와 빈 성부는 넣지 않는다. 원본 프로젝트는 바꾸지 않는다
+- WAV는 음표·피치로 만든 합성 가이드다. 원래 가수의 성부를 분리한 소리가 아니다
+- 파일은 임시 폴더에 모두 쓴 뒤 이름을 바꿔 확정한다. 실패하거나 취소하면 아무것도 남지 않는다
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import math
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from amp.audio import voice_guide as VG
+from amp.core.errors import AnalysisCancelled
+from amp.core.fileio import atomic_write_bytes
+from amp.core.model import AnalysisResult, PitchCurve, Project, Score
+from amp.core.tempo import TempoMap, TempoPoint
+from amp.engine.harmony import intervals as IV
+from amp.engine.harmony import state as ST
+from amp.engine.harmony.analysis import REASONS
+from amp.engine.harmony.match import cents
+from amp.export import formats as F
+from amp.export import ufdata, ustx
+from amp.export.common import TICKS_PER_BEAT, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
+from amp.export.synth_prep import SynthPrep, for_export
+from amp.project.layout import sanitize_name
+
+ORIGINAL, REGION = "original", "region"
+TIMELINE_LABELS = {ORIGINAL: "원곡 기준 (음원 0초 = 0초)", REGION: "구간 기준 (구간 시작 = 0초)"}
+EDITED = "edited"
+EXT = {"midi": ".mid", "ustx": ".ustx", "ufdata": ".ufdata", "musicxml": ".musicxml", "json": ".json", "csv": ".csv", "wav": ".wav"}
+LABELS = {"midi": "MIDI", "ustx": "USTX (OpenUtau)", "ufdata": "UFData (UtaFormatix)", "musicxml": "MusicXML", "json": "JSON", "csv": "CSV", "wav": "WAV (합성 가이드)"}
+CSV_TABLES = {"notes": "음표", "pitch": "프레임별 피치", "activity": "활동 구간", "intervals": "음정 간격", "vibrato": "비브라토", "review": "검토 필요 구간"}
+MIDI_CHANNELS = tuple(c for c in range(16) if c != 9)  # 10번 채널은 타악기
+SCHEMA, SCHEMA_VERSION = "sonatlas.harmony_export", 1
+IDENTITY_NOTE = "성부 번호와 이름은 표시용입니다. 실제 가수가 몇 명인지, 누구인지, 다른 구간의 같은 번호 성부와 같은 사람인지는 판정하지 않았습니다."
+COMPAT_NOTE = "이 파일을 받는 프로그램에서 직접 열어 확인하지 않았습니다. 형식 문서와 다시 읽기로만 확인했습니다."
+
+
+@dataclass(frozen=True)
+class HarmonyExportOptions:
+    voices: tuple[str, ...] = ()  # 성부 id. 비우면 전부
+    version: str = EDITED  # edited = 사용자 편집 반영, 아니면 자동 결과 id
+    timeline: str = ORIGINAL
+    span: tuple[float, float] | None = None  # 구간 안에서 이 범위에 시작하는 음표만
+    lyrics: bool = True
+    pitch: str = "none"  # none / simple / detailed
+    transpose: int = 0
+    midi_lyric_encoding: str = "utf-8"
+    extend_lyric: str = "-"
+    midi_extend_lyric: str = ""
+    synth: SynthPrep | None = None
+    csv_tables: tuple[str, ...] = tuple(CSV_TABLES)
+    csv_bom: bool = True
+    guide_mode: str = "pitch"
+    timbre: str = "soft"
+    sample_rate: int = 44100
+
+    def base(self) -> ExportOptions:
+        return ExportOptions(lyrics=self.lyrics, pitch=self.pitch, csv_bom=self.csv_bom, transpose=self.transpose,
+                             midi_lyric_encoding=self.midi_lyric_encoding, extend_lyric=self.extend_lyric,
+                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth)
+
+
+@dataclass(frozen=True)
+class Axis:
+    """출력 시각 = 곡 시각 − offset. tempo는 출력 시각 기준."""
+
+    timeline: str
+    offset: float
+    tempo: TempoMap
+    length: float  # WAV 길이(초)
+
+
+def make_axis(tempo: TempoMap, timeline: str, start: float, end: float, duration: float) -> Axis:
+    if timeline == ORIGINAL:
+        return Axis(timeline, 0.0, tempo, max(duration, end))
+    if timeline != REGION:
+        raise ValueError(f"알 수 없는 시간축: {timeline}")
+    bpm = 60.0 / tempo.seconds_per_beat_at(start)
+    phase = tempo.beat_at(start) % tempo.beats_per_bar  # 구간 시작이 마디의 몇 번째 박인지 지킨다 (마디선·격자가 원곡과 같게)
+    pts = (TempoPoint(-phase * 60.0 / bpm, bpm),) + tuple(TempoPoint(p.time - start, p.bpm) for p in tempo.points if p.time > start + 1e-9)
+    return Axis(timeline, start, TempoMap(pts, tempo.beats_per_bar, tempo.beat_unit), end - start)
+
+
+@dataclass(frozen=True)
+class VoiceOut:
+    voice: ST.Voice
+    folder: str  # 파일·폴더 이름 (서로 겹치지 않음)
+    project: Project  # 출력 시각으로 옮긴 음표·피치·템포 + 가사
+    notes: tuple[ExportNote, ...]  # 출력 시각, 조옮김 적용, 합성용 정리 전
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Prepared:
+    region: ST.HarmonyRegion  # 내보낼 내용 (자동 결과를 고르면 그 결과로 만든 구간)
+    options: HarmonyExportOptions
+    axis: Axis
+    span: tuple[float, float]  # 곡 시각
+    voices: tuple[VoiceOut, ...]
+    skipped: tuple[str, ...] = ()  # 음표가 없어 뺀 성부
+    title: str = "SONATLAS"
+
+
+@dataclass(frozen=True)
+class Track:
+    """미리보기 한 트랙: 저장할 파일을 다시 읽은 음표 (출력 시각)."""
+
+    name: str
+    notes: tuple[tuple[float, float, int, str], ...]
+
+
+@dataclass(frozen=True)
+class OutFile:
+    path: str  # 상대 경로
+    fmt: str
+    data: bytes
+    report: ExportReport
+    tracks: tuple[Track, ...] = ()
+    voices: tuple[str, ...] = ()
+
+
+def _unique(names: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out = []
+    for n in names:
+        base = sanitize_name(n)
+        c, k = base, 2
+        while c.casefold() in seen:  # Windows는 대소문자를 가리지 않는다
+            c, k = f"{base} ({k})", k + 1
+        seen.add(c.casefold())
+        out.append(c)
+    return out
+
+
+def _shift_curve(c: PitchCurve | None, offset: float) -> PitchCurve | None:
+    return None if c is None else PitchCurve(c.start_time - offset, c.frame_rate, c.f0_hz, c.confidence)
+
+
+def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOptions, duration: float, title: str = "SONATLAS") -> Prepared:
+    """내보낼 성부를 고르고 하나의 시간축으로 옮긴다. duration: 원곡 길이(초)."""
+    if options.version != EDITED:
+        r = region.result(options.version)
+        if r is None:
+            raise ValueError("고른 자동 분석 결과가 없습니다.")
+        region = ST.region_from_result(region.region_id, r, region.name)
+        options = replace(options, voices=())  # 자동 결과의 성부는 작업본 성부와 id가 다르다
+    span = (region.start, region.end) if options.span is None else (max(region.start, min(options.span)), min(region.end, max(options.span)))
+    if span[1] - span[0] < 0.02:
+        raise ValueError("내보낼 범위가 이 화음 구간과 겹치지 않습니다.")
+    axis = make_axis(tempo, options.timeline, span[0], span[1], duration)
+    wanted = [v for v in region.voices if not options.voices or v.voice_id in options.voices]
+    if not wanted:
+        raise ValueError("내보낼 성부를 고르세요.")
+    out, skipped = [], []
+    base = options.base()
+    folders = _unique([v.name for v in wanted])
+    for v, folder in zip(wanted, folders):
+        warn = []
+        notes = []
+        cut = 0
+        for n in region.used_notes(v):
+            limit = options.span is not None or options.timeline == REGION
+            if limit and not span[0] - 1e-6 <= n.start < span[1]:
+                cut += n.end > span[0] and n.start < span[1]
+                continue
+            notes.append(n.with_(start=max(0.0, n.start - axis.offset), end=n.end - axis.offset))
+        if cut:
+            warn.append(f"{v.name}: 범위 앞에서 시작해 걸쳐 있는 음표 {cut}개는 넣지 않았습니다.")
+        excluded = len(v.notes) - len(region.used_notes(v))
+        if excluded:
+            warn.append(f"{v.name}: '제외'로 표시한 음표 {excluded}개는 넣지 않았습니다.")
+        if not notes:
+            skipped.append(v.name)
+            continue
+        an = AnalysisResult(duration=axis.length, tempo=axis.tempo, notes=(), pitch_curve=_shift_curve(v.curve, axis.offset))
+        proj = Project(analysis=an, score=Score(axis.tempo, notes), lyrics=v.lyrics)
+        picked, w = pick_notes(proj, base)
+        status = {n.id: region.note_status(v, n) for n in v.notes}
+        picked = [replace(n, status=status.get(n.id, "")) for n in picked]
+        out.append(VoiceOut(v, folder, proj, tuple(picked), tuple(warn + [f"{v.name}: {x}" for x in w])))
+    if not out:
+        raise ValueError("내보낼 음표가 없습니다.")
+    return Prepared(region, options, axis, span, tuple(out), tuple(skipped), title)
+
+
+# --- 보고 ----------------------------------------------------------------------------------
+
+
+def _report(p: Prepared, fmt: str, voices, extra: list[ExportReport] = ()) -> ExportReport:
+    rep = ExportReport(LABELS[fmt], source="user" if p.options.version == EDITED else "auto",
+                       range=None if p.options.span is None else p.span)
+    for v in voices:
+        rep.warnings += v.warnings
+    for r in extra:
+        rep.lyrics += r.lyrics
+        rep.extended += r.extended
+        rep.gaps_closed += r.gaps_closed
+    rep.info.append(f"시간축: {TIMELINE_LABELS[p.options.timeline]}")
+    if p.options.timeline == REGION:
+        rep.info.append(f"구간 시작은 원곡 {p.span[0]:.3f}초이고, 그 마디의 {p.axis.tempo.bar_beat(0.0)[1]:.2f}박 자리입니다.")
+    if p.skipped and len(voices) == len(p.voices):
+        rep.warnings.append("음표가 없어 넣지 않은 성부: " + ", ".join(p.skipped))
+    return rep
+
+
+def _merge_reports(rep: ExportReport, named: list[tuple[str, ExportReport]]) -> ExportReport:
+    for name, r in named:
+        rep.warnings += [f"{name}: {w}" for w in r.warnings]
+        rep.info += [f"{name}: {x}" for x in r.info]
+        rep.omitted += [x for x in r.omitted if x not in rep.omitted]
+    rep.warnings = list(dict.fromkeys(rep.warnings))
+    return rep
+
+
+# --- MIDI ----------------------------------------------------------------------------------
+
+
+def _overlaps(notes) -> int:
+    ns = sorted(notes, key=lambda n: (n.start, n.pitch))
+    return sum(1 for a, b in zip(ns, ns[1:]) if b.start < a.end - 1e-6)
+
+
+def _trim_same_pitch(notes) -> tuple[list[ExportNote], int]:
+    """같은 채널에서 같은 음이 겹치면 앞 음의 note_off가 뒤 음을 끊는다. 앞 음을 뒤 음 시작에서 끝낸다."""
+    out: list[ExportNote] = []
+    last: dict[int, int] = {}
+    cut = 0
+    for n in sorted(notes, key=lambda n: (n.start, n.pitch)):
+        i = last.get(n.pitch)
+        if i is not None and out[i].end > n.start:
+            cut += 1
+            if n.start - out[i].start < 1e-3:  # 같은 때 시작한 같은 음: 긴 쪽 하나만
+                out[i] = replace(out[i], end=max(out[i].end, n.end), lyric=out[i].lyric or n.lyric)
+                continue
+            out[i] = replace(out[i], end=n.start)
+        last[n.pitch] = len(out)
+        out.append(n)
+    return out, cut
+
+
+def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    import mido
+
+    o = p.options.base()
+    rep = _report(p, "midi", voices)
+    _pts, bpb, unit = tempo_points(voices[0].project)
+    mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
+    meta = mido.MidiTrack()
+    mid.tracks.append(meta)
+    tm = None
+    bad = 0
+    enc = F.lyric_encoding(o)
+    for v, ch in zip(voices, MIDI_CHANNELS):
+        notes, tm, lines = for_export(v.project, list(v.notes), o)
+        rep.info += [f"{v.voice.name}: {x}" for x in lines]
+        notes, cut = _trim_same_pitch(notes)
+        if cut:
+            rep.warnings.append(f"{v.voice.name}: 같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다.")
+        curve = v.project.analysis.pitch_curve if o.pitch != "none" else None
+        if curve is not None and (k := _overlaps(notes)):
+            rep.warnings.append(f"{v.voice.name}: 겹친 음표가 {k}쌍 있어 피치 벤드를 넣지 않았습니다 (벤드는 채널의 모든 음을 함께 움직입니다).")
+            curve = None
+        tr = mido.MidiTrack()
+        mid.tracks.append(tr)
+        ev, b = F.midi_events(notes, curve, tm, o, rep, v.voice.name, ch)
+        bad += b
+        F._write_track(tr, ev)
+        rep.notes += len(notes)
+    ev = [(0, mido.MetaMessage("track_name", name=p.title.encode(enc, errors="replace").decode("latin-1")))]
+    ev += [(tk, mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(b))) for tk, b in tm.tempo_ticks()]
+    ev.append((0, mido.MetaMessage("time_signature", numerator=bpb, denominator=unit)))
+    F._write_track(meta, ev)
+    if bad:
+        rep.warnings.append(f"가사 {bad}개에 {enc.upper()}로 쓸 수 없는 글자가 있어 '?'로 바꿨습니다.")
+    rep.info.append(f"성부마다 트랙과 채널을 따로 씁니다 (채널 {', '.join(str(c + 1) for _v, c in zip(voices, MIDI_CHANNELS))}).")
+    rep.info.append(f"트랙 이름·가사 인코딩: {enc.upper()}")
+    if o.pitch != "none":
+        rep.info.append(f"피치 벤드 범위 ±{F.BEND_RANGE}반음 (채널마다 RPN으로 설정, 음표 끝마다 0으로 되돌림)")
+    else:
+        rep.omitted.append("실제 피치 곡선")
+    rep.omitted += ["음표 점수·검토 상태·수정 여부", "발음 표기·IPA"]
+    buf = io.BytesIO()
+    mid.save(file=buf)
+    data = buf.getvalue()
+    return data, rep, read_midi(data, tm, enc)
+
+
+def read_midi(data: bytes, tm, encoding: str = "utf-8") -> tuple[Track, ...]:
+    """MIDI 바이트 → 트랙별 음표 (초)."""
+    import mido
+
+    out = []
+    for tr in mido.MidiFile(file=io.BytesIO(data)).tracks:
+        t, name, lyric, on, notes = 0, "", None, {}, []
+        for m in tr:
+            t += m.time
+            if m.type == "track_name":
+                name = m.name.encode("latin-1").decode(encoding, errors="replace")
+            elif m.type == "lyrics":
+                lyric = m.text.encode("latin-1").decode(encoding, errors="replace")
+            elif m.type == "note_on" and m.velocity > 0:
+                on[m.note] = (t, lyric or "")
+                lyric = None
+            elif m.type in ("note_off", "note_on") and m.note in on:
+                a, ly = on.pop(m.note)
+                notes.append((tm.seconds(a), tm.seconds(t), int(m.note), ly))
+        if notes:
+            out.append(Track(name, tuple(sorted(notes))))
+    return tuple(out)
+
+
+# --- USTX·UFData ---------------------------------------------------------------------------
+
+
+def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    from amp.export.common import TickMap
+
+    o = replace(p.options.base(), synth=None)
+    doc, reps = None, []
+    for i, v in enumerate(voices):
+        d, r = ustx.build(v.project, o, p.title)
+        reps.append((v.voice.name, r))
+        track = {**d["tracks"][0], "track_name": v.voice.name}
+        part = {**d["voice_parts"][0], "name": v.voice.name, "track_no": i}
+        if doc is None:
+            doc = {**d, "tracks": [track], "voice_parts": [part]}
+        else:
+            doc["tracks"].append(track)
+            doc["voice_parts"].append(part)
+    rep = _merge_reports(_report(p, "ustx", voices, [r for _n, r in reps]), reps)
+    if p.options.synth is not None:
+        rep.info.append("USTX에는 '보컬 합성용 정리'를 쓰지 않습니다 (같은 음절의 빈틈만 메웁니다).")
+    rep.notes = sum(len(x["notes"]) for x in doc["voice_parts"])
+    pts, _b, unit = tempo_points(voices[0].project)
+    tm = TickMap(pts, unit)
+    data = ustx.dumps(doc).encode("utf-8")
+    import yaml
+
+    back = yaml.safe_load(data.decode("utf-8"))
+    names = [t["track_name"] for t in back["tracks"]]
+    tracks = tuple(Track(names[x["track_no"]], tuple((tm.seconds(x["position"] + n["position"]), tm.seconds(x["position"] + n["position"] + n["duration"]),
+                                                      int(n["tone"]), str(n["lyric"])) for n in x["notes"])) for x in back["voice_parts"])
+    return data, rep, tracks
+
+
+def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    o = p.options.base()
+    doc, reps = None, []
+    for v in voices:
+        d, r = ufdata.build(v.project, o, p.title)
+        reps.append((v.voice.name, r))
+        track = {**d["project"]["tracks"][0], "name": v.voice.name}
+        if doc is None:
+            doc = d
+            doc["project"]["tracks"] = [track]
+        else:
+            doc["project"]["tracks"].append(track)
+    rep = _merge_reports(_report(p, "ufdata", voices, [r for _n, r in reps]), reps)
+    rep.notes = sum(len(t["notes"]) for t in doc["project"]["tracks"])
+    _n, tm, _l = for_export(voices[0].project, [], o)
+    data = ufdata.dumps(doc).encode("utf-8")
+    back = json.loads(data.decode("utf-8"))
+    tracks = tuple(Track(t["name"], tuple((tm.seconds(n["tickOn"]), tm.seconds(n["tickOff"]), int(n["key"]), n["lyric"]) for n in t["notes"]))
+                   for t in back["project"]["tracks"])
+    return data, rep, tracks
+
+
+# --- MusicXML ------------------------------------------------------------------------------
+
+
+def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    tempo = p.axis.tempo
+    rep = _report(p, "musicxml", voices)
+    o = p.options.base()
+    grids, reps = [], []
+    for v in voices:
+        r = ExportReport("MusicXML")
+        grids.append(F.xml_grid(list(v.notes), tempo, o, r))
+        reps.append((v.voice.name, r))
+    bar = F.xml_bar_div(tempo)
+    first = min(0, min(math.floor(g[0][0] / bar) for g in grids))  # 마디 1 = 곡의 첫 마디(원곡 기준) 또는 구간이 시작하는 마디
+    n_bars = max(math.ceil(g[-1][1] / bar) for g in grids) - first
+    marks = F.xml_tempo_marks(tempo, first, n_bars)
+    parts, tracks = [], []
+    for i, (v, g, (_n, r)) in enumerate(zip(voices, grids, reps)):
+        parts.append((v.voice.name, F.xml_measures(g, tempo, first, n_bars, r, marks if i == 0 else {})))
+        tracks.append(Track(v.voice.name, tuple((tempo.time_at(a / F.DIV), tempo.time_at(b / F.DIV), int(k), ly or "") for a, b, k, ly, _e in g)))
+        rep.lyrics += r.lyrics
+        rep.extended += r.extended
+    _merge_reports(rep, reps)
+    rep.notes = sum(len(g) for g in grids)
+    rep.info.append("모든 성부의 마디 수와 시작 위치를 같게 맞췄습니다.")
+    rep.omitted += F.XML_OMITTED
+    return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks)
+
+
+# --- JSON·CSV ------------------------------------------------------------------------------
+
+
+def _note_rows(p: Prepared, v: VoiceOut) -> list[dict]:
+    reg = p.region
+    by_id = {n.id: n for n in v.voice.notes}
+    rows = []
+    for x in v.notes:
+        n = by_id[x.id]
+        i = reg.info(n)
+        rows.append({"id": x.id, "voice_id": v.voice.voice_id, "voice": v.voice.name, "start": round(x.start, 4), "end": round(x.end, 4),
+                     "song_start": round(n.start, 4), "song_end": round(n.end, 4), "pitch": x.pitch, "lyric": x.lyric, "extend": x.extend,
+                     "syllable_ids": list(x.syllable_ids), "status": reg.note_status(v.voice, n), "state": reg.note_state(v.voice, n),
+                     "state_label": ST.STATE_LABELS[reg.note_state(v.voice, n)], "rule_score": None if i is None else i.score,
+                     "reasons": [] if i is None else list(i.reasons), "clipped": "" if i is None else i.clipped,
+                     "estimated_start": None if i is None else i.est_start, "estimated_end": None if i is None else i.est_end})
+    return rows
+
+
+def _curve_window(p: Prepared, v: VoiceOut):
+    """(출력 시각, 곡 시각, f0, 점수) — 내보낼 범위의 프레임만."""
+    c = v.voice.curve
+    if c is None:
+        return np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0)
+    t = c.start_time + np.arange(len(c)) / c.frame_rate
+    ok = (t >= p.span[0] - 1e-6) & (t <= p.span[1] + 1e-6)
+    return t[ok] - p.axis.offset, t[ok], np.asarray(c.f0_hz, dtype=float)[ok], np.asarray(c.confidence, dtype=float)[ok]
+
+
+def _activity(p: Prepared, v: VoiceOut) -> list[tuple[float, float]]:
+    t, _s, f, _c = _curve_window(p, v)
+    if not len(t):
+        return []
+    d = np.diff(np.r_[0, np.isfinite(f).astype(np.int8), 0])
+    step = 1.0 / v.voice.curve.frame_rate
+    return [(round(float(t[a]), 4), round(float(t[b - 1]) + step, 4)) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1))]
+
+
+def _syllables(p: Prepared, v: VoiceOut) -> list[dict]:
+    ly = v.voice.lyrics
+    known = {n.id for n in v.notes}
+    out = []
+    for s in ly.text.syllables:
+        t = ly.alignment.timing(s.id)
+        notes = [x for x in ly.alignment.linked_notes(s.id) if x in known]
+        if p.options.span is not None and not notes and not (t.aligned and p.span[0] <= t.start < p.span[1]):
+            continue
+        e = ly.pronunciation.get(s.id)
+        out.append({"id": s.id, "text": s.text, "start": round(t.start - p.axis.offset, 4) if t.aligned else None,
+                    "end": round(t.end - p.axis.offset, 4) if t.aligned else None, "notes": notes,
+                    "links_confirmed": bool(ly.alignment.links.get(s.id)) and all(k.confirmed for k in ly.alignment.links[s.id]),
+                    "pronunciation": None if e is None else {"text": e.text, "ipa": e.ipa, "status": e.status, "source": e.source, "user_edited": e.user_edited}})
+    return out
+
+
+def _result_meta(r) -> dict:
+    m = r.meta
+    return {"result_id": r.result_id, "range": [r.start, r.end], "settings": r.settings.to_dict(), "model": m.get("model"), "input": m.get("input"),
+            "versions": m.get("versions_code"), "algorithm": (m.get("info") or {}).get("algorithm"), "created": m.get("created"),
+            "elapsed_s": m.get("elapsed_s"), "device": m.get("device"), "resources": m.get("resources")}
+
+
+def _json(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    from amp import __version__
+
+    rep = _report(p, "json", voices)
+    vs = []
+    for v in voices:
+        t, _s, f, c = _curve_window(p, v)
+        if p.options.transpose:
+            f = f * 2 ** (p.options.transpose / 12)
+        rows = _note_rows(p, v)
+        syl = _syllables(p, v) if p.options.lyrics else []
+        rep.notes += len(rows)
+        rep.lyrics += sum(1 for x in rows if x["lyric"])
+        vs.append({"voice_id": v.voice.voice_id, "name": v.voice.name, "color": p.region.color(v.voice.voice_id),
+                   "sources": [{"result_id": a, "voice_id": b} for a, b in v.voice.sources], "curve_edited": v.voice.curve_edited, "notes": rows,
+                   "pitch": {"start": round(float(t[0]), 4) if len(t) else None, "frame_rate": v.voice.curve.frame_rate if v.voice.curve else None,
+                             "f0_hz": [round(float(x), 3) if np.isfinite(x) else None for x in f],
+                             "rule_score": [round(float(x), 3) for x in c]},
+                   "activity": [list(x) for x in _activity(p, v)],
+                   "lyrics": {"text": v.voice.lyrics.text.text, "syllables": syl} if syl else None})
+    shown = {v.voice.voice_id for v in voices}
+    items = [{**it, "start": round(it["start"] - p.axis.offset, 4), "end": round(it["end"] - p.axis.offset, 4)} for it in review_items(p, shown)]
+    doc = {"schema": SCHEMA, "schema_version": SCHEMA_VERSION, "app_version": __version__, "created": _now(), "title": p.title,
+           "region": {"region_id": p.region.region_id, "name": p.region.name, "start": p.region.start, "end": p.region.end},
+           "version": p.options.version, "timeline": {"kind": p.options.timeline, "offset_s": p.axis.offset, "span": list(p.span),
+                                                      "note": "출력 시각 + offset_s = 원곡 시각"},
+           "tempo": [{"time": round(t.time, 6), "bpm": t.bpm} for t in p.axis.tempo.points], "beats_per_bar": p.axis.tempo.beats_per_bar,
+           "transpose": p.options.transpose, "voices": vs, "review_items": items, "results": [_result_meta(r) for r in p.region.results],
+           "notes_on_data": {"rule_score": "SONATLAS 규칙으로 계산한 점수입니다. 확률이 아닙니다.", "identity": IDENTITY_NOTE,
+                             "pronunciation": "가사 글자에서 규칙으로 추정한 발음이며 실제 부른 발음을 인식한 값이 아닙니다."}}
+    data = json.dumps(doc, ensure_ascii=False, indent=1, allow_nan=False, default=F._json_default).encode("utf-8")
+    back = json.loads(data.decode("utf-8"))
+    tracks = tuple(Track(v["name"], tuple((n["start"], n["end"], n["pitch"], n["lyric"] or "") for n in v["notes"])) for v in back["voices"])
+    return data, rep, tracks
+
+
+def review_items(p: Prepared, voices: set[str]) -> list[dict]:
+    """검토가 필요한 음표와 구간 (곡 시각)."""
+    out = []
+    for v in p.region.voices:
+        if v.voice_id not in voices:
+            continue
+        for n in p.region.used_notes(v):
+            st = p.region.note_state(v, n)
+            if st in (ST.REVIEW, ST.UNCERTAIN, ST.REDO) and p.span[0] - 1e-6 <= n.start < p.span[1]:
+                i = p.region.info(n)
+                out.append({"kind": "note", "start": n.start, "end": n.end, "voice_ids": [v.voice_id], "note_id": n.id, "state": st,
+                            "reasons": [REASONS[k][0] for k in (i.reasons if i else ())]})
+    r = p.region.result()
+    for it in (r.items if r else ()):
+        if it["end"] > p.span[0] and it["start"] < p.span[1]:
+            out.append({"kind": it["kind"], "start": it["start"], "end": it["end"], "voice_ids": list(it.get("voice_ids", ())), "note_id": None,
+                        "state": ST.UNCERTAIN if REASONS[it["kind"]][1] >= 2 else ST.REVIEW, "reasons": [REASONS[it["kind"]][0]]})
+    return sorted(out, key=lambda x: (x["start"], x["kind"]))
+
+
+def _csv_bytes(header, rows, bom: bool) -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(header)
+    w.writerows(rows)
+    return buf.getvalue().encode("utf-8-sig" if bom else "utf-8")
+
+
+def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tuple[Track, ...]]]:
+    from amp.engine.acoustics import vibrato as VB
+
+    out = []
+    names = {v.voice.voice_id: v.voice.name for v in voices}
+    bom = p.options.csv_bom
+    fmt = lambda x, nd=4: "" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x:.{nd}f}"  # noqa: E731
+    off = p.axis.offset
+    for table in CSV_TABLES:
+        if table not in p.options.csv_tables:
+            continue
+        rep = _report(p, "csv", voices)
+        rep.format = f"CSV · {CSV_TABLES[table]}"
+        tracks: tuple[Track, ...] = ()
+        if table == "notes":
+            rows = [r for v in voices for r in _note_rows(p, v)]
+            rows.sort(key=lambda r: (r["start"], r["voice"]))
+            rep.notes = len(rows)
+            data = _csv_bytes(["voice_id", "voice", "note_id", "start_s", "end_s", "duration_s", "song_start_s", "pitch_midi", "lyric", "extend", "status",
+                               "state", "rule_score", "reasons"],
+                              [[r["voice_id"], r["voice"], r["id"], fmt(r["start"]), fmt(r["end"]), fmt(r["end"] - r["start"]), fmt(r["song_start"]), r["pitch"],
+                                r["lyric"] or "", int(r["extend"]), r["status"], r["state_label"], fmt(r["rule_score"], 3),
+                                " / ".join(REASONS[k][0] for k in r["reasons"])] for r in rows], bom)
+            tracks = tuple(Track(v.voice.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in v.notes)) for v in voices)
+        elif table == "pitch":
+            rows = []
+            for v in voices:
+                t, s, f, c = _curve_window(p, v)
+                m = cents(f) / 100 + p.options.transpose
+                rows += [[v.voice.voice_id, v.voice.name, fmt(float(a), 3), fmt(float(b), 3), fmt(float(x) * 2 ** (p.options.transpose / 12), 3), fmt(float(y), 3), fmt(float(z), 3)]
+                         for a, b, x, y, z in zip(t, s, f, m, c) if np.isfinite(x)]
+            data = _csv_bytes(["voice_id", "voice", "time_s", "song_time_s", "f0_hz", "midi", "rule_score"], rows, bom)
+        elif table == "activity":
+            data = _csv_bytes(["voice_id", "voice", "start_s", "end_s", "duration_s"],
+                              [[v.voice.voice_id, v.voice.name, fmt(a), fmt(b), fmt(b - a)] for v in voices for a, b in _activity(p, v)], bom)
+        elif table == "intervals":
+            rows = []
+            for i, a in enumerate(voices):
+                for b in voices[i + 1:]:
+                    for s in IV.segments(p.region, a.voice.voice_id, b.voice.voice_id):
+                        if p.span[0] - 1e-6 <= s.start < p.span[1]:
+                            rows.append([a.voice.name, b.voice.name, fmt(s.start - off), fmt(s.end - off), fmt(s.duration), s.semitones, fmt(s.cents, 1), s.name, int(s.uncertain)])
+            rows.sort(key=lambda r: float(r[2]))
+            data = _csv_bytes(["voice_a", "voice_b", "start_s", "end_s", "duration_s", "semitones", "cents", "interval", "uncertain"], rows, bom)
+        elif table == "vibrato":
+            rows = []
+            for v in voices:
+                t, s, f, _c = _curve_window(p, v)
+                if len(f) < 20:
+                    continue
+                for g in VB.analyze(f, None, v.voice.curve.frame_rate, float(s[0]), onsets=[n.start for n in v.voice.notes]):
+                    rows.append([v.voice.name, fmt(g.start - off), fmt(g.end - off), fmt(g.rate_hz, 2), fmt(g.extent_cents, 1), fmt(g.cycles, 1), g.status, g.reason])
+            rep.info.append("비브라토는 성부 피치 궤적으로만 쟀습니다 (겹친 소리에서는 파형으로 다시 재지 않습니다).")
+            data = _csv_bytes(["voice", "start_s", "end_s", "rate_hz", "extent_cents", "cycles", "status", "reason"], rows, bom)
+        else:
+            data = _csv_bytes(["start_s", "end_s", "song_start_s", "voices", "kind", "state", "reasons", "note_id"],
+                              [[fmt(x["start"] - off), fmt(x["end"] - off), fmt(x["start"]), " / ".join(names[i] for i in x["voice_ids"] if i in names),
+                                x["kind"], ST.STATE_LABELS[x["state"]], " / ".join(x["reasons"]), x["note_id"] or ""] for x in review_items(p, set(names))], bom)
+        out.append((table, data, rep, tracks))
+    return out
+
+
+# --- WAV -----------------------------------------------------------------------------------
+
+
+def _render(p: Prepared, v: VoiceOut) -> np.ndarray:
+    sr = p.options.sample_rate
+    curve = v.project.analysis.pitch_curve  # 이미 출력 시각
+    if p.options.transpose and curve is not None:
+        curve = PitchCurve(curve.start_time, curve.frame_rate, curve.f0_hz * 2 ** (p.options.transpose / 12), curve.confidence)
+    return VG.render_voice(v.notes, curve, int(round(p.axis.length * sr)), sr, timbre=p.options.timbre, mode=p.options.guide_mode)
+
+
+def _wav(p: Prepared, voices, mixdown: bool) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
+    rep = _report(p, "wav", voices)
+    rep.notes = sum(len(v.notes) for v in voices)
+    y, cut = VG.mix([_render(p, v) for v in voices], [v.voice.gain_db for v in voices] if mixdown else None)
+    rep.info += [VG.NOTICE, f"{VG.TIMBRES[p.options.timbre]}, {VG.MODES[p.options.guide_mode]}, {p.options.sample_rate}Hz 모노 24비트, 길이 {len(y) / p.options.sample_rate:.3f}초"]
+    if cut:
+        rep.info.append(f"소리가 넘치지 않게 전체를 {cut:.1f}dB 줄였습니다.")
+    title = f"{p.title} - {'합성 가이드 믹스' if len(voices) > 1 else voices[0].voice.name + ' 합성 가이드'}"
+    tracks = tuple(Track(v.voice.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in v.notes)) for v in voices)
+    return VG.wav_bytes(y, p.options.sample_rate, title), rep, tracks
+
+
+# --- 묶기 ----------------------------------------------------------------------------------
+
+_BUILD = {"midi": _midi, "ustx": _ustx, "ufdata": _ufdata, "musicxml": _musicxml, "json": _json}
+COMBINED_NAMES = {"midi": "multitrack", "ustx": "multitrack", "ufdata": "multitrack", "musicxml": "score", "json": "harmony", "csv": "harmony", "wav": "guide_mix"}
+
+
+def build(p: Prepared, fmt: str, voices: tuple[VoiceOut, ...] | None = None, stem: str | None = None) -> list[OutFile]:
+    """한 형식의 파일. voices를 비우면 모든 성부를 한 파일(다중 트랙)로 만든다. CSV는 표마다 파일이 하나씩 나온다."""
+    if fmt not in EXT:
+        raise ValueError(f"알 수 없는 형식: {fmt}")
+    vs = p.voices if voices is None else voices
+    stem = stem or (COMBINED_NAMES[fmt] if voices is None or len(vs) > 1 else vs[0].folder)
+    ids = tuple(v.voice.voice_id for v in vs)
+    if fmt == "csv":
+        return [OutFile(f"{stem}_{t}.csv", fmt, d, r, tr, ids) for t, d, r, tr in _csv_tables(p, vs)]
+    if fmt == "wav":
+        d, r, tr = _wav(p, vs, len(vs) > 1)
+        return [OutFile(f"{stem}_guide.wav" if len(vs) == 1 else f"{stem}.wav", fmt, d, r, tr, ids)]
+    if fmt == "midi" and len(vs) > len(MIDI_CHANNELS):  # 채널이 모자라면 파일을 나눈다
+        out = []
+        k = len(MIDI_CHANNELS)
+        for n, i in enumerate(range(0, len(vs), k), 1):
+            d, r, tr = _midi(p, vs[i:i + k])
+            r.warnings.append(f"MIDI 채널이 모자라 성부 {len(vs)}개를 파일 여러 개로 나눴습니다 ({n}번째).")
+            out.append(OutFile(f"{stem}{'' if n == 1 else f'_{n}'}.mid", fmt, d, r, tr, ids[i:i + k]))
+        return out
+    d, r, tr = _BUILD[fmt](p, vs)
+    if fmt != "json":
+        r.info.append(COMPAT_NOTE)
+    return [OutFile(stem + EXT[fmt], fmt, d, r, tr, ids)]
+
+
+def build_package(p: Prepared, formats, combined: bool = True, individual: bool = True, progress=None, is_cancelled=None) -> list[OutFile]:
+    """여러 형식을 한 번에. 다중 트랙 파일은 맨 위에, 성부별 파일은 성부 폴더에. 마지막은 목록 파일(manifest.json)."""
+    report = progress or (lambda f, m: None)
+    jobs = [(f, None) for f in formats if combined] + [(f, v) for v in p.voices for f in formats if individual]
+    files: list[OutFile] = []
+    for i, (fmt, v) in enumerate(jobs):
+        if is_cancelled and is_cancelled():
+            raise AnalysisCancelled("내보내기를 취소했습니다.")
+        report(i / max(1, len(jobs)), f"{LABELS[fmt]} 만드는 중" + (f" ({v.voice.name})" if v else ""))
+        got = build(p, fmt, None if v is None else (v,))
+        files += [replace(x, path=f"{v.folder}/{x.path}") for x in got] if v is not None else got
+    files.append(OutFile("manifest.json", "json", _manifest(p, files), ExportReport("목록")))
+    report(1.0, f"파일 {len(files)}개")
+    return files
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _manifest(p: Prepared, files: list[OutFile]) -> bytes:
+    from amp import __version__
+
+    doc = {"schema": SCHEMA + "_manifest", "schema_version": SCHEMA_VERSION, "app_version": __version__, "created": _now(), "title": p.title,
+           "region": {"region_id": p.region.region_id, "name": p.region.name, "start": p.region.start, "end": p.region.end},
+           "version": p.options.version, "timeline": p.options.timeline, "timeline_label": TIMELINE_LABELS[p.options.timeline], "offset_s": p.axis.offset,
+           "span": list(p.span), "voices": [{"voice_id": v.voice.voice_id, "name": v.voice.name, "folder": v.folder, "notes": len(v.notes)} for v in p.voices],
+           "skipped_voices": list(p.skipped),
+           "files": [{"path": f.path, "format": f.fmt, "voices": list(f.voices), "notes": f.report.notes, "sha256": hashlib.sha256(f.data).hexdigest(),
+                      "warnings": f.report.warnings, "omitted": f.report.omitted} for f in files],
+           "about": [IDENTITY_NOTE, COMPAT_NOTE, "WAV 파일은 " + VG.NOTICE + "입니다."]}
+    return json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
+
+
+def write_file(f: OutFile, path: str) -> ExportReport:
+    """파일 하나를 고른 자리에 (원자적으로)."""
+    atomic_write_bytes(path, f.data)
+    f.report.path = path
+    return f.report
+
+
+def write_package(files: list[OutFile], parent: str | os.PathLike, name: str, is_cancelled=None) -> Path:
+    """parent 아래 새 폴더에 모두 쓴다. 있던 폴더는 건드리지 않고 이름 뒤에 번호를 붙인다."""
+    from amp.core.fileio import storage_error
+    from amp.project.layout import unique_folder
+
+    parent = Path(parent)
+    tmp = None
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=".sonatlas-export-", dir=parent))
+        for f in files:
+            if is_cancelled and is_cancelled():
+                raise AnalysisCancelled("내보내기를 취소했습니다.")
+            atomic_write_bytes(tmp / f.path, f.data)
+        final = unique_folder(parent, name)
+        os.replace(tmp, final)
+    except OSError as e:
+        raise storage_error(e, parent) from e
+    finally:
+        if tmp is not None and tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+    for f in files:
+        f.report.path = str(final / f.path)
+    return final
+
