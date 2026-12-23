@@ -14,6 +14,7 @@ import time
 from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction, QActionGroup
 
+from amp.app import syllable_actions as SA
 from amp.lyrics import pronunciation, vocal
 
 log = logging.getLogger(__name__)
@@ -222,43 +223,10 @@ class VocalDetailController(QObject):
         if not ids:
             self.w._show_status_error("음절을 먼저 고르세요.")
             return
-        notes_by_id = {n.id: n for n in self.doc.score.notes()}
-        sid = ids[0]
         try:
             if kind == "pron_to_dict":
-                self._add_to_dictionary(st, sid)
-            elif kind == "pron_confirm":
-                self._push(pronunciation.confirm(st, ids), "발음 확정")
-            elif kind == "pron_reset":
-                self._push(pronunciation.reset(st, ids), "기본 발음으로 되돌림")
-            elif kind == "pron_regen":
-                new, n, kept = pronunciation.regenerate(st, ids)
-                self._push(new, "발음 다시 생성")
-                status.showMessage(f"자동 발음 {n}개를 다시 만들었습니다"
-                                   + (f". 직접 고친 발음 {kept}개는 그대로 두었습니다('기본 발음으로'로 되돌릴 수 있음)." if kept else "."),
-                                   8000)
-            elif kind == "mel_set":
-                chosen = self._selected_notes()
-                if len(chosen) < 2:
-                    g = self.groups.get(sid)
-                    chosen = list(g.note_ids) if g is not None else []
-                if len(chosen) < 2:
-                    self.w._show_status_error("멜리스마로 정하려면 음표가 2개 이상 필요합니다. 피아노 롤에서 음표를 고르세요.")
-                    return
-                self._push(vocal.set_melisma(st, sid, chosen, notes_by_id), "멜리스마 지정")
-            elif kind == "mel_not":
-                self._push(vocal.set_not_melisma(st, sid), "멜리스마 해제")
-            elif kind == "mel_clear":
-                self._push(vocal.clear_decision(st, ids), "멜리스마 자동 판정으로")
-            elif kind in ("mel_add", "mel_remove"):
-                chosen = self._selected_notes()
-                if not chosen:
-                    self.w._show_status_error("피아노 롤에서 더하거나 뺄 음표를 고르세요.")
-                    return
-                fn = vocal.add_notes if kind == "mel_add" else vocal.remove_notes
-                self._push(fn(st, sid, chosen, notes_by_id, self.groups.get(sid)),
-                           "멜리스마 음표 추가" if kind == "mel_add" else "멜리스마 음표 빼기")
-            elif kind == "mel_reviewed":
-                self._push(vocal.mark_reviewed(st, ids), "멜리스마 판정 확인")
+                self._add_to_dictionary(st, ids[0])
+            else:  # 화음 성부와 같은 코드
+                SA.vocal_action(self.doc, self.groups, self._selected_notes(), kind, ids, self.w._show_status_error, status)
         except ValueError as e:
             self.w._show_status_error(str(e))

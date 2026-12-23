@@ -617,6 +617,24 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
+    def run_harmony(self, start: float, end: float, settings, force: bool = False) -> TaskHandle | None:
+        """v0.7.4: 선택 구간만 다중 성부 분석. 결과(RegionResult)만 돌려주고 프로젝트에는 아무것도 넣지 않는다. 보컬을 다시 분리하지 않는다."""
+        if self.busy:
+            return None
+        make = self._pitch_input_job()
+        if make is None:
+            return None
+        from amp.engine.harmony import run as HR
+
+        cache = str(self.folder.paths.cache)
+
+        def job(progress, token):
+            return HR.run_region(make(), start, end, settings, run_worker, cache, progress, token, app_data_dir("numba"), force)
+
+        handle = self._submit("화음 구간 분석", job)
+        self._track_analysis(handle)
+        return handle
+
     def run_voice_band(self, vs, vid: str, t0: float, t1: float, fmin: float, fmax: float) -> TaskHandle | None:
         if self.busy:
             return None

@@ -246,8 +246,8 @@ class ListeningController(QObject):
         self.set_region(start, t)
 
     def loop_selected_notes(self) -> None:
-        ids = self.w.view.roll.selected_ids()
-        notes = [self.w.doc.score.get(i) for i in ids]
+        ids, doc = self.w.roll_view().selected_ids(), self.w.roll_doc()
+        notes = [doc.score.get(i) for i in ids if i in doc.score]
         notes = [n for n in notes if n is not None]
         if not notes:
             self.w.statusBar().showMessage("반복할 음표를 먼저 고르세요.", 4000)
@@ -260,7 +260,7 @@ class ListeningController(QObject):
 
     def _on_loop_toggled(self, on: bool) -> None:
         if on and self.player.loop_region is None:
-            self.loop_selected_notes() if self.w.view.roll.selected_ids() else self.set_start_here()
+            self.loop_selected_notes() if self.w.roll_view().selected_ids() else self.set_start_here()
         self.player.set_loop_enabled(on)
         self._sync_widgets()
 
@@ -311,7 +311,8 @@ class ListeningController(QObject):
         self.preview.play_note(pitch)
 
     def play_selected_notes(self) -> None:
-        notes = sorted((self.w.doc.score.get(i) for i in self.w.view.roll.selected_ids()), key=lambda n: n.start)
+        doc = self.w.roll_doc()
+        notes = sorted((doc.score.get(i) for i in self.w.roll_view().selected_ids() if i in doc.score), key=lambda n: n.start)
         notes = [n for n in notes if n is not None]
         if not notes:
             self.w.statusBar().showMessage("들어 볼 음표를 먼저 고르세요.", 4000)

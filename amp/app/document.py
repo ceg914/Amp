@@ -153,11 +153,13 @@ class ProjectDocument(QObject):
     dirtyChanged = Signal(bool)
     filePathChanged = Signal(str)
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None, stack: QUndoStack | None = None) -> None:
+        """stack: v0.7.4 화음 성부 문서들이 함께 쓰는 실행 취소 기록. 넘기면 이 문서는 그 기록을 지우지 않는다."""
         super().__init__(parent)
         self.project = Project()
         self.file_path: str | None = None
-        self.undo_stack = QUndoStack(self)
+        self._shared_stack = stack is not None
+        self.undo_stack = stack if stack is not None else QUndoStack(self)
         self.revision = 0  # 내용이 바뀔 때마다 증가. 자동 저장이 변경 여부를 판단할 때 쓴다.
         self._extra_dirty = False  # 실행 취소 기록 밖의 변경 (분석 결과 적용 등)
         self._last_dirty = False
@@ -198,8 +200,9 @@ class ProjectDocument(QObject):
 
     def reset(self, project: Project, file_path: str | None = None, *, dirty: bool = False) -> None:
         self.project = project
-        self.undo_stack.clear()
-        self.undo_stack.setClean()
+        if not self._shared_stack:
+            self.undo_stack.clear()
+            self.undo_stack.setClean()
         self._extra_dirty = dirty
         self._touch()
         self._set_path(file_path)
@@ -216,7 +219,8 @@ class ProjectDocument(QObject):
         self.project.score = Score.from_analysis(result)
         lyrics, _ = linking.prune(self.project.lyrics, [n.id for n in self.project.score.notes()])
         self.project.lyrics = _adopt_sample_lyrics(lyrics, result)
-        self.undo_stack.clear()
+        if not self._shared_stack:
+            self.undo_stack.clear()
         self._extra_dirty = True
         self._touch()
         self.projectReset.emit()

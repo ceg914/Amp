@@ -17,6 +17,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from amp.core.install_hints import script as install_script
+from amp.app import syllable_actions as SA
 from amp.app.document import ProjectDocument
 from amp.app.player import PlaybackState
 from amp.core.errors import EditError
@@ -200,6 +201,8 @@ class LyricsController(QObject):
         self.scene.set_lyrics_visible(on)
         self.lane.setVisible(on)
         self.w.lyric_label.setVisible(on)
+        if hasattr(self.w, "harmony"):  # v0.7.4 성부 화면이 켜져 있으면 성부의 가사 레인을 켜고 끈다
+            self.w.harmony.set_layers_visible(lyrics=on)
 
     def on_position(self, t: float) -> None:
         sid = self.lane.set_playhead(t)
@@ -607,56 +610,10 @@ class LyricsController(QObject):
                 a, b = self.loop
                 self.w.statusBar().showMessage(f"구간 반복 {a:.2f}~{b:.2f}초 (앞뒤 여유 {self.w.listening.padding:g}초 포함, "
                                                "끄기: Alt+L)", 6000)
-        elif kind in ("link_replace", "link_add"):
-            if len(ids) != 1 or not notes_sel:
-                self.w._show_status_error("음절 하나와 피아노 롤의 음표(여러 개 가능)를 함께 고르세요.")
-                return
-            mode = "replace" if kind == "link_replace" else "add"
-            self._push(lambda s: linking.set_links(s, ids[0], [n.id for n in notes_sel], mode=mode), "음표 연결 편집")
-        elif kind == "link_sequential":
-            if not notes_sel:
-                self.w._show_status_error("피아노 롤에서 이을 음표를 고르세요.")
-                return
-
-            def seq(s):
-                new = linking.link_sequential(s, ids, notes_sel, set_times=False)
-                untimed = [i for i in ids if not s.alignment.timing(i).aligned and new.alignment.links.get(i)]
-                if untimed:
-                    new = linking.times_from_links(new, untimed, {n.id: n for n in notes_sel})
-                return new
-
-            self._push(seq, "음표와 순서대로 연결")
-        elif kind == "toggle_approach":
-            links = st.alignment.links.get(ids[0], ())
-            marked = [lk.note_id for lk in links if lk.role == "approach"]
-            if marked:
-                self._push(lambda s: linking.set_approach(s, ids[0], marked[0], False), "접근음 표시 해제")
-            else:
-                notes = sorted((self.doc.score.get(lk.note_id) for lk in links if lk.note_id in self.doc.score),
-                               key=lambda n: n.start)
-                if len(notes) < 2:
-                    self.w._show_status_error("음표가 두 개 이상 연결된 음절에서만 접근음을 지정할 수 있습니다.")
-                    return
-                self._push(lambda s: linking.set_approach(s, ids[0], notes[0].id, True), "접근음 표시")
-        elif kind == "confirm":
-            self._push(lambda s: linking.confirm_links(s, ids), "연결 확정")
-        elif kind == "unlink":
-            self._push(lambda s: linking.clear_links(s, ids), "음표 연결 지우기")
-        elif kind == "times_from_notes":
-            notes = {n.id: n for n in self.doc.score.notes()}
-            self._push(lambda s: linking.times_from_links(s, ids, notes), "음표 시간 가져오기")
-        elif kind == "split":
-            syl = st.text.syllable(ids[0])
-            pos, ok = QInputDialog.getInt(self.w, "음절 나누기", f"'{syl.text}'에서 앞 음절의 글자 수:", max(1, len(syl.text) // 2),
-                                          1, max(1, len(syl.text) - 1))
-            if ok:
-                self._push(lambda s: ops.split_syllable(s, ids[0], pos)[0], "음절 나누기")
-        elif kind == "merge":
-            self._push(lambda s: ops.merge_syllables(s, ids)[0], "음절 합치기")
         elif kind == "realign":
             self.align("selected", ids)
-        elif kind == "clear_times":
-            self._push(lambda s: ops.clear_times(s, ids), "음절 시간 지우기")
+        else:  # 연결·나누기·합치기·시간 (화음 성부와 같은 코드)
+            SA.link_action(self.doc, notes_sel, kind, ids, self.w, self.w._show_status_error)
 
     def open_models(self) -> None:
         path = self.session.lyrics_install_status()["models_dir"]

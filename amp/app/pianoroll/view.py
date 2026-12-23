@@ -46,13 +46,15 @@ class PianoRollView(QGraphicsView):
     hoverInfoChanged = Signal(str)  # 마우스 위치의 음높이·시간
     noVocalRangeRequested = Signal(float, float)  # 선택 음표 구간 (시작초, 끝초)
     notePreviewRequested = Signal(int)  # 음표를 누르거나 위아래로 옮길 때 그 음높이를 들려준다
+    harmonyRequested = Signal(float, float)  # v0.7.4 이 구간 화음 분석 (시작초, 끝초)
+    scene_class = PianoRollScene
 
     def __init__(self, doc: ProjectDocument, timeline: TimelineState, parent=None) -> None:
         super().__init__(parent)
         self.doc = doc
         self.timeline = timeline
         self.mapper = PianoRollMapper(timeline.px_per_sec, 16.0)
-        self.roll = PianoRollScene(doc, self.mapper, self)
+        self.roll = self.scene_class(doc, self.mapper, self)
         self.setScene(self.roll)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -65,6 +67,7 @@ class PianoRollView(QGraphicsView):
         self.follow_playhead = True
         # v0.6.3: 피아노 롤이 둘(보컬·베이스)이라 보이는 쪽만 눈금자·파형과 시간축을 주고받는다
         self.timeline_owner = True
+        self.offers_harmony = False  # v0.7.4 오른쪽 클릭 메뉴에 화음 분석을 넣는다 (보컬 피아노 롤만)
 
         self._drag = _Drag.NONE
         self._press_scene = QPointF()
@@ -390,6 +393,8 @@ class PianoRollView(QGraphicsView):
                 nv.setToolTip("이 구간에서는 음표를 만들지 않고 음표를 다시 검출합니다. 직접 고친 음표는 남습니다.")
                 nv.triggered.connect(lambda: self.noVocalRangeRequested.emit(span[0], span[1]))
                 menu.addAction(nv)
+                if self.offers_harmony:
+                    self._harmony_action(menu, "선택한 음표 구간 화음 분석…", span)
             delete = QAction("삭제", menu)
             delete.triggered.connect(lambda: self._guard(lambda: self.doc.delete_notes(self.selected_ids())))
             menu.addAction(delete)
@@ -397,7 +402,14 @@ class PianoRollView(QGraphicsView):
             add = QAction("여기에 음표 추가", menu)
             add.triggered.connect(lambda: self.add_note_at(scene_pos))
             menu.addAction(add)
+            if self.offers_harmony and self.roll.loop_region is not None:
+                self._harmony_action(menu, "반복 구간 화음 분석…", self.roll.loop_region)
         menu.exec(event.globalPos())
+
+    def _harmony_action(self, menu: QMenu, text: str, span: tuple[float, float]) -> None:
+        a = QAction(text, menu)
+        a.triggered.connect(lambda: self.harmonyRequested.emit(float(span[0]), float(span[1])))
+        menu.addAction(a)
 
     def _selected_span(self) -> tuple[float, float] | None:
         notes = [self.roll.items_by_id[i].note for i in self.selected_ids() if i in self.roll.items_by_id]

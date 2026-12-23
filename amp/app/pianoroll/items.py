@@ -141,6 +141,7 @@ class PitchCurveItem(QGraphicsItem):
         self._midi: np.ndarray | None = None
         self._sure: np.ndarray | None = None
         self._bounds = QRectF()
+        self.color: QColor | None = None  # v0.7.4 성부 색. None이면 기본 피치 곡선 색
         self.setZValue(Z_CURVE)
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption, True)
@@ -208,13 +209,13 @@ class PitchCurveItem(QGraphicsItem):
             prev = (x, y)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        faint = QColor(theme.PITCH_CURVE)
+        faint = QColor(self.color or theme.PITCH_CURVE)
         faint.setAlphaF(0.45)
         pen = QPen(faint, 1.4, Qt.PenStyle.DashLine)
         pen.setCosmetic(True)
         painter.setPen(pen)
         painter.drawPath(paths[False])
-        pen = QPen(theme.PITCH_CURVE, 1.8)
+        pen = QPen(self.color or theme.PITCH_CURVE, 1.8)
         pen.setCosmetic(True)
         painter.setPen(pen)
         painter.drawPath(paths[True])

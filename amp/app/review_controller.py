@@ -188,6 +188,7 @@ class ReviewController(QObject):
         self.panel = ReviewPanel()
         self.items: list[R.ReviewItem] = []
         self._extra: dict[str, list[R.ReviewItem]] = {}  # 다른 기능(모델 비교·피치 교차 검증 등)이 넣는 항목, 기능마다 따로
+        self._stated: dict[str, tuple[object, list]] = {}  # v0.7.4 처리 상태를 스스로 가진 항목: 종류 → (컨트롤러, [(항목, 상태)])
         self.leak_items: list[R.ReviewItem] = []
         self.kind_filter: frozenset[str] | None = None  # v0.6: 품질 탭 숫자 → 종류 필터
         self._timer = QTimer(self)
@@ -259,10 +260,28 @@ class ReviewController(QObject):
         self._extra[group] = list(items)
         self._show()
 
+    def register(self, category: str, owner) -> None:
+        """v0.7.4: 처리 상태가 project.review가 아니라 owner에 있는 분류 (화음 성부). owner가 이동·표시를 맡는다."""
+        self._stated[category] = (owner, [])
+
+    def set_harmony_items(self, rows: list) -> None:
+        owner, old = self._stated["harmony"]
+        if rows != old:
+            self._stated["harmony"] = (owner, rows)
+            self._show()
+
+    def _owner(self, it: R.ReviewItem):
+        return self._stated[it.category][0] if it.category in self._stated else None
+
+    def _all_rows(self) -> list[tuple[R.ReviewItem, str]]:
+        rows = R.merge_states(self.all_items(), self.w.doc.project.review)
+        extra = [x for _o, xs in self._stated.values() for x in xs]
+        return sorted(rows + extra, key=lambda x: x[0].start) if extra else rows
+
     def _filtered(self) -> list[tuple[R.ReviewItem, str]]:
         p = self.panel
         cat, sev, only = p.category.currentData(), p.severity.currentData(), p.unreviewed.isChecked()
-        rows = R.merge_states(self.all_items(), self.w.doc.project.review)
+        rows = self._all_rows()
         kinds = self.kind_filter
         return [(it, st) for it, st in rows if (not cat or it.category == cat) and (not sev or it.severity == sev)
                 and (not only or st in ("open", "recheck")) and (not kinds or it.kind in kinds)]
@@ -279,7 +298,7 @@ class ReviewController(QObject):
 
     def _show(self, *_a) -> None:
         rows = self._filtered()
-        allrows = R.merge_states(self.all_items(), self.w.doc.project.review)
+        allrows = self._all_rows()
         n_open = sum(1 for _i, s in allrows if s in ("open", "recheck"))
         by_cat = {}
         for it, _s in allrows:
@@ -295,6 +314,9 @@ class ReviewController(QObject):
             return
         it = rows[r][0]
         w = self.w
+        if self._owner(it) is not None:
+            self._owner(it).review_reveal(it)
+            return
         if it.end > 0:
             w.reveal_time(it.start)
         ids = [n for n in it.note_ids if n in w.doc.score]
@@ -319,7 +341,12 @@ class ReviewController(QObject):
             return
         it = items[0]
         if key in ("checked", "fixed", "ignored", "open"):
-            w.doc.set_review_state(R.mark(w.doc.project.review, items, key), f"검토: {R.STATUSES[key]}")
+            own = [x for x in items if self._owner(x) is not None]
+            rest = [x for x in items if self._owner(x) is None]
+            if rest:
+                w.doc.set_review_state(R.mark(w.doc.project.review, rest, key), f"검토: {R.STATUSES[key]}")
+            if own:
+                self._owner(own[0]).review_mark(own, key)
             return
         if key in ("loop", "slow_loop") and it.end > it.start:
             if key == "slow_loop":  # 음높이를 유지한 채 0.5배 (v0.6: 음절 정렬 검토)
@@ -327,9 +354,12 @@ class ReviewController(QObject):
             w.listening.set_region(it.start - 0.3, it.end + 0.3, enable=True, play=True)
         elif key == "zoom" and it.end > it.start:
             span = max(it.end - it.start + 2.0, 1.0)
-            target = w.view.viewport().width() / span
-            w.view.zoom_time(target / w.view.mapper.px_per_sec)
+            view = w.timeline_view()
+            target = view.viewport().width() / span
+            view.zoom_time(target / view.mapper.px_per_sec)
             w.reveal_time(max(0.0, it.start - 1.0))
+        elif key in ("notes", "lyrics") and self._owner(it) is not None:
+            self._owner(it).review_edit(it, key == "lyrics")
         elif key == "notes":
             ids = [n for n in it.note_ids if n in w.doc.score]
             if ids:

@@ -258,6 +258,7 @@ class TrackPanel(QWidget):
             rows_lay.addWidget(row)
             row.selected.connect(self.select)
         rows_lay.addStretch(1)
+        self._rows_lay = rows_lay
         for group, b in (("all", self.mute_all), ("main", self.mute_main), ("inst", self.mute_inst)):
             b.toggled.connect(lambda on, g=group: self.groupMuteToggled.emit(g, on))
         self.set_instruments(())
@@ -269,6 +270,10 @@ class TrackPanel(QWidget):
         lay.addWidget(scroll, 1)
         self.selected_track = "original"
         self.select("original")
+
+    def add_section(self, widget: QWidget) -> None:
+        """트랙 줄 아래에 다른 목록을 붙인다 (v0.7.4 화음 성부)."""
+        self._rows_lay.insertWidget(self._rows_lay.count() - 1, widget)
 
     def select(self, name: str) -> None:
         self.selected_track = name

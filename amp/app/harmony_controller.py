@@ -1,0 +1,1497 @@
+"""화음 구간 화면 (v0.7.4 Polyphonic Vocals): 구간 분석, 성부별 피아노 롤, 성부 관리, 재분석 반영, 음정·비교, 성부별 가사.
+
+- 저장되는 내용은 project.harmony의 불변 구간뿐이다. 성부 문서(VoiceDocument)는 그것을 열어 둔 화면용 문서이고, 고칠 때마다 되쓴다
+- 메인 보컬의 음표·가사·실행 취소 기록과 섞지 않는다. 성부 피아노 롤을 켜면 가운데가 성부 화면으로 바뀌고, 끄면 원래 피아노 롤로 돌아온다
+- 구간마다 실행 취소 기록이 하나다. 성부를 넘나드는 일은 구간 전체를 바꾸는 명령 하나로 넣는다
+- 분석에 실패하거나 취소하면 아무것도 바꾸지 않는다. 단일 피치 결과로 대신하지 않는다
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+from PySide6.QtCore import QObject, Qt, QTimer
+from PySide6.QtGui import QAction, QColor, QKeySequence, QUndoStack
+from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QHBoxLayout, QInputDialog, QLabel, QMenu, QMessageBox, QPushButton, QSplitter, QTabWidget,
+                               QToolButton, QVBoxLayout, QWidget)
+
+from shiboken6 import isValid
+
+from amp.app import syllable_actions as SA
+from amp.app.harmony_dialogs import ApplyDialog, MergeDialog, SwapDialog
+from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
+from amp.app.harmony_guide import HarmonyGuide
+from amp.app.pianoroll.voices import Ghost, ReadOnlyView, VoiceView, curve_layer
+from amp.app.widgets.harmony_panel import AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
+from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
+from amp.app.widgets.lyric_lane import LyricLane
+from amp.compare.review import ReviewItem
+from amp.core import editing
+from amp.core.errors import EditError
+from amp.engine.harmony import compare as CMP
+from amp.engine.harmony import edits as E
+from amp.engine.harmony import intervals as IV
+from amp.engine.harmony import lyrics_move as LM
+from amp.engine.harmony import review as HREV
+from amp.engine.harmony import state as ST
+from amp.engine.harmony.analysis import check_region
+from amp.lyrics import linking, ops, pronunciation, vocal
+
+OPEN_SHORTCUT, EDIT_SHORTCUT = "Shift+F8", "Ctrl+Shift+V"
+OVERLAY, SPLIT, FOCUS, COMPARE = "overlay", "split", "focus", "compare"
+VIEW_MODES = {OVERLAY: "겹쳐 보기", SPLIT: "나눠 보기", FOCUS: "한 성부만", COMPARE: "원래 보컬과 비교"}
+_DOUBTFUL = (ST.REVIEW, ST.UNCERTAIN, ST.REDO)
+
+
+class RollRow(QWidget):
+    """이름 줄 + 건반 + 피아노 롤 + 가사 레인 한 벌."""
+
+    def __init__(self, view, lane: LyricLane | None = None) -> None:
+        super().__init__()
+        self.view = view
+        self.lane = lane
+        self.head = QLabel()
+        self.head.setContentsMargins(KEYBOARD_WIDTH + 6, 1, 4, 1)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(self.head)
+        r = QHBoxLayout()
+        r.setSpacing(0)
+        self.keyboard = PianoKeyboard(view, view.mapper)
+        r.addWidget(self.keyboard)
+        r.addWidget(view, 1)
+        lay.addLayout(r, 1)
+        if lane is not None:
+            r = QHBoxLayout()
+            r.setSpacing(0)
+            self.lane_label = QLabel("가사")
+            self.lane_label.setFixedWidth(KEYBOARD_WIDTH)
+            self.lane_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lane_label.setProperty("role", "secondary")
+            r.addWidget(self.lane_label)
+            r.addWidget(lane, 1)
+            lay.addLayout(r)
+
+    def set_head(self, text: str, color: str, active: bool) -> None:
+        weight = 700 if active else 400
+        self.head.setText(f"<span style='color:{color}'>■</span> <span style='font-weight:{weight}'>{text}</span>" + ("  · 편집 중" if active else ""))
+
+    def show_lane(self, on: bool) -> None:
+        if self.lane is not None:
+            self.lane.setVisible(on)
+            self.lane_label.setVisible(on)
+
+
+class RegionSpace:
+    """구간 하나의 실행 취소 기록과 성부 문서·화면. 성부를 지워도 문서는 없애지 않는다 (기록 속 명령이 가리킨다)."""
+
+    def __init__(self, region_id: str) -> None:
+        self.region_id = region_id
+        self.stack = QUndoStack()
+        self.docs: dict[str, VoiceDocument] = {}
+        self.rows: dict[str, RollRow] = {}
+
+
+class HarmonyController(QObject):
+    def __init__(self, window) -> None:
+        super().__init__(window)
+        w = self.w = window
+        self.active = False
+        self.voice_id = ""
+        self.mode = OVERLAY
+        self.clip: list[tuple[float, float, int]] = []  # 복사한 음표 (첫 음표 기준 시작, 길이, 음높이)
+        self._project = None
+        self._spaces: dict[str, RegionSpace] = {}
+        self._loading = False
+        self._owner = None  # 지금 시간축을 움직이는 뷰
+        self._main_row: RollRow | None = None
+        self._compare = None  # (A 쪽, B 쪽, 결과)
+        self._curves: dict[int, tuple] = {}
+        self._build_panel()
+        self._build_host()
+        self._build_actions()
+        self.guide = HarmonyGuide(self)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(120)
+        self._timer.timeout.connect(self.refresh_details)
+        self._connect()
+        self.load_from_project()
+
+    # --- 구성 ---------------------------------------------------------------------------
+
+    def _build_panel(self) -> None:
+        self.tabs = QTabWidget()  # 오른쪽 '화음' 탭. 처음 열 때 붙인다
+        self.tabs.setDocumentMode(True)
+        self.analyze_page, self.voices_page = AnalyzePage(), VoicesPage()
+        self.interval_page, self.lyrics_page = IntervalPage(), LyricsPage()
+        for page, name in ((self.analyze_page, "구간 분석"), (self.voices_page, "성부"), (self.interval_page, "음정·비교"), (self.lyrics_page, "성부 가사")):
+            self.tabs.addTab(page, name)
+        self.voice_list = VoiceList()
+        self.w.tracks.add_section(self.voice_list)
+        self.voice_list.hide()
+
+    def _build_host(self) -> None:
+        w = self.w
+        self.host = QWidget()
+        lay = QVBoxLayout(self.host)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(6, 3, 6, 3)
+        self.bar_label = QLabel("화음")
+        self.view_mode, self.voice_combo = QComboBox(), QComboBox()
+        for k, label in VIEW_MODES.items():
+            self.view_mode.addItem(label, k)
+        self.voice_combo.setToolTip("편집할 성부")
+        self.close_button = QPushButton("원래 피아노 롤로")
+        bar.addWidget(self.bar_label, 1)
+        for x in (QLabel("보기"), self.view_mode, QLabel("편집할 성부"), self.voice_combo, self.close_button):
+            bar.addWidget(x)
+        lay.addLayout(bar)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setChildrenCollapsible(False)
+        lay.addWidget(self.splitter, 1)
+        self.host.hide()
+        w.center_grid.addWidget(self.host, 4, 0, 1, 2)
+        self.mode_label = QLabel("화음 성부 편집 중  ? 검토 필요 · ?? 불확실 · ✓ 확정 · ✕ 제외 · ↻ 재분석")
+        self.mode_label.setProperty("role", "accent")
+        self.mode_label.hide()
+        w.statusBar().addPermanentWidget(self.mode_label)
+
+    def _build_actions(self) -> None:
+        w = self.w
+        self.act_open = w._action("화음 분석…", self.open_panel, OPEN_SHORTCUT, icon_name="list-music")
+        self.act_open.setToolTip(f"고른 구간을 여러 성부로 채보합니다 ({OPEN_SHORTCUT})")
+        self.act_edit = w._action("성부 피아노 롤", self.set_active, EDIT_SHORTCUT, checkable=True)
+        self.act_export = w._action("화음 성부 내보내기…", self.export_dialog)
+        m = w.menu_analysis
+        m.addSeparator()
+        m.addAction(self.act_open)
+        m.addAction(self.act_edit)
+        w.menu_export.addSeparator()
+        w.menu_export.addAction(self.act_export)
+        b = QToolButton()
+        b.setDefaultAction(self.act_open)
+        b.setText("화음")
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.act_open.setIconText("화음")
+        w.main_toolbar.addWidget(b)
+        for text, seq, slot in (("복사", QKeySequence.StandardKey.Copy, self.copy_selected), ("붙여넣기", QKeySequence.StandardKey.Paste, self.paste_at_playhead)):
+            a = QAction(text, self.host)
+            a.setShortcut(QKeySequence(seq))
+            a.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # 글 입력란의 복사·붙여넣기를 가로채지 않게
+            a.triggered.connect(slot)
+            self.host.addAction(a)
+
+    def _connect(self) -> None:
+        w, a, v, i, y = self.w, self.analyze_page, self.voices_page, self.interval_page, self.lyrics_page
+        w.doc.projectReset.connect(self.load_from_project)
+        w.doc.tempoChanged.connect(self._on_main_tempo)
+        w.doc.notesReplaced.connect(lambda *_: self.active and self.mode == COMPARE and self._refresh_ghosts())
+        w.timeline.changed.connect(self._follow_timeline)
+        w.player.playbackChanged.connect(self._sync_loop)
+        w.session.tracksChanged.connect(self._refresh_source)
+        w.view.offers_harmony = True
+        w.view.harmonyRequested.connect(self.request_span)
+        a.region.activated.connect(lambda _i: self.select_region(a.region.currentData()))
+        a.delete_region.clicked.connect(self.delete_region)
+        a.edit.toggled.connect(self.set_active)
+        a.use_loop.clicked.connect(self._use_loop)
+        a.use_notes.clicked.connect(self._use_notes)
+        a.use_region.clicked.connect(self._use_region)
+        a.run_new.clicked.connect(lambda: self.analyze(False))
+        a.run_again.clicked.connect(lambda: self.analyze(True))
+        a.results.currentIndexChanged.connect(self._show_result_info)
+        a.apply_result.clicked.connect(lambda: self.apply_stored(a.results.currentData()))
+        v.actionRequested.connect(self.on_action)
+        v.markRequested.connect(self.mark_selected)
+        v.guide.toggled.connect(self.guide.set_on)
+        v.guideChanged.connect(self._on_guide_options)
+        i.changed.connect(self._refresh_intervals)
+        i.compareRequested.connect(self.run_compare)
+        i.rowActivated.connect(self._go)
+        y.applyRequested.connect(self.apply_lyrics)
+        y.copyRequested.connect(self.copy_main_lyrics)
+        y.actionRequested.connect(lambda k: self.on_syllable_action(k, y.selected()))
+        y.syllablesSelected.connect(self._on_table_syllables)
+        self.voice_list.voiceChanged.connect(self.set_voice_fields)
+        self.voice_list.voiceChosen.connect(self.select_voice)
+        self.voice_list.colorRequested.connect(self.pick_color)
+        self.view_mode.currentIndexChanged.connect(lambda _i: self.set_mode(self.view_mode.currentData()))
+        self.voice_combo.activated.connect(lambda _i: self.select_voice(self.voice_combo.currentData()))
+        self.close_button.clicked.connect(lambda: self.set_active(False))
+        w.review.register("harmony", self)
+
+    # --- 상태 읽기 -------------------------------------------------------------------------
+
+    @property
+    def state(self) -> ST.HarmonyState | None:
+        return self.w.doc.project.harmony
+
+    def region(self, rid: str) -> ST.HarmonyRegion | None:
+        return self.state.region(rid) if self.state is not None and rid else None
+
+    def current(self) -> ST.HarmonyRegion | None:
+        return self.region(self.state.active) if self.state is not None else None
+
+    def space(self) -> RegionSpace | None:
+        r = self.current()
+        return self._spaces.get(r.region_id) if r is not None else None
+
+    @property
+    def doc(self) -> VoiceDocument | None:
+        """지금 편집하는 성부 문서."""
+        s = self.space()
+        return s.docs.get(self.voice_id) if s is not None else None
+
+    @property
+    def row(self) -> RollRow | None:
+        s = self.space()
+        return s.rows.get(self.voice_id) if s is not None else None
+
+    @property
+    def view(self) -> VoiceView | None:
+        return self.row.view if self.row is not None else None
+
+    def _tempo(self):
+        return self.w.doc.score.tempo
+
+    def _duration(self) -> float:
+        audio = self.w.session.audio
+        r = self.current()
+        return float(audio.duration) if audio is not None else (r.end if r is not None else 0.0)
+
+    def error(self, text: str) -> None:
+        self.w._show_status_error(text)
+
+    def message(self, text: str, ms: int = 8000) -> None:
+        self.w.statusBar().showMessage(text, ms)
+
+    # --- 프로젝트 ↔ 문서 ---------------------------------------------------------------------
+
+    def load_from_project(self) -> None:
+        project = self.w.doc.project
+        if project is self._project:  # 메인 보컬 분석을 처음 넣을 때도 projectReset이 온다. 화음 기록은 그대로 둔다
+            return
+        self._project = project
+        self.guide.clear()
+        if self.active:
+            self.set_active(False)
+        for rid in list(self._spaces):
+            self._drop_space(rid)
+        self.voice_id = ""
+        self._compare = None
+        self._curves.clear()
+        r = self.current()
+        if r is not None:
+            self._open_space(r)
+            self.analyze_page.set_span(r.start, r.end)
+            self.voice_id = r.voices[0].voice_id if r.voices else ""
+            self._attach_tab()
+        self.refresh()
+
+    def _drop_space(self, rid: str) -> None:
+        s = self._spaces.pop(rid)
+        self.w.undo_group.removeStack(s.stack)
+        for row in s.rows.values():
+            row.hide()
+            row.setParent(None)
+            row.deleteLater()
+        for d in s.docs.values():
+            d.deleteLater()
+
+    def _open_space(self, region: ST.HarmonyRegion) -> RegionSpace:
+        s = self._spaces.get(region.region_id)
+        if s is None:
+            s = self._spaces[region.region_id] = RegionSpace(region.region_id)
+            self.w.undo_group.addStack(s.stack)
+        self._sync_docs(region)
+        return s
+
+    def _sync_docs(self, region: ST.HarmonyRegion) -> None:
+        """구간의 성부를 문서에 맞춘다. 내용이 같은 문서는 건드리지 않는다."""
+        s = self._spaces[region.region_id]
+        self._loading = True
+        try:
+            for v in region.voices:
+                d = s.docs.get(v.voice_id)
+                if d is None:
+                    d = s.docs[v.voice_id] = VoiceDocument(self, region.region_id, v.voice_id, s.stack)
+                    d.reset(ST.voice_project(region, v, self.w.doc.project.audio, self._tempo(), self._duration()))
+                    d.notesReplaced.connect(lambda *_a, d=d: self._store(d))
+                    d.lyricsChanged.connect(lambda d=d: self._store(d))
+                    d.synced = v
+                    continue
+                o = d.synced
+                if o is None or o.notes != v.notes or o.curve is not v.curve or o.lyrics is not v.lyrics or o.sources != v.sources:
+                    d._apply_analysis_state(ST.voice_analysis(region, v, self._tempo(), self._duration()), [n.id for n in d.score.notes()], list(v.notes),
+                                            self._tempo(), v.lyrics)
+                d.synced = v
+        finally:
+            self._loading = False
+
+    def _store(self, d: VoiceDocument) -> None:
+        """성부 문서에서 고친 내용을 저장되는 구간에 되쓴다."""
+        v = d.voice()
+        if self._loading or v is None:
+            return
+        notes = tuple(sorted(d.score.notes(), key=lambda n: (n.start, n.pitch, n.id)))
+        d.synced = replace(v, notes=notes, lyrics=d.lyrics)
+        self._set_region(d.region().with_voice(d.synced))
+
+    def _set_region(self, region: ST.HarmonyRegion, activate: bool = False) -> None:
+        st = self.state or ST.HarmonyState()
+        self.w.doc.project.harmony = st.with_region(region, activate or not st.active)
+        self.w.doc.mark_modified()
+        self._light_refresh()
+
+    def apply_snapshot(self, region: ST.HarmonyRegion, select: tuple[str, ...] = ()) -> None:
+        """RegionCommand가 부른다. 보기 설정·잠금·색과 그 뒤에 쌓인 자동 결과는 지금 것을 지킨다."""
+        merged = carry_over(self.region(region.region_id), region)
+        self.w.doc.project.harmony = (self.state or ST.HarmonyState()).with_region(merged, self.state is None)
+        self._sync_docs(merged)
+        self.w.doc.mark_modified()
+        s = self._spaces[merged.region_id]
+        for v in merged.voices:
+            ids = [i for i in select if i in s.docs[v.voice_id].score]
+            if ids:
+                s.docs[v.voice_id].selectionRequested.emit(ids)
+            if v.voice_id in s.rows:
+                s.rows[v.voice_id].view.roll.refresh_looks()
+        self.refresh()
+
+    def push(self, new: ST.HarmonyRegion, text: str, select=()) -> None:
+        s = self.space()
+        s.stack.push(RegionCommand(self, self.current(), new, text, tuple(select)))
+
+    def _guard(self, fn):
+        try:
+            return fn()
+        except (EditError, ValueError) as e:
+            self.error(str(e))
+            return None
+
+    def _on_main_tempo(self) -> None:
+        for s in self._spaces.values():
+            for d in s.docs.values():
+                d._apply_tempo(self._tempo())
+        self.guide.schedule()
+
+    # --- 구간 ------------------------------------------------------------------------------
+
+    def select_region(self, rid: str) -> None:
+        r = self.region(rid)
+        if r is None:
+            return
+        if self.state.active != rid:
+            self.w.doc.project.harmony = replace(self.state, active=rid)
+        self._open_space(r)
+        self._compare = None
+        self.voice_id = self.voice_id if r.index(self.voice_id) >= 0 else (r.voices[0].voice_id if r.voices else "")
+        self.analyze_page.set_span(r.start, r.end)
+        if self.active:
+            if r.voices:
+                self.w.undo_group.setActiveStack(self._spaces[rid].stack)
+                self._layout()
+                self._show_region()
+            else:
+                self.set_active(False)
+        self.refresh()
+        self.guide.schedule()
+
+    def delete_region(self) -> None:
+        r = self.current()
+        if r is None:
+            return
+        n = sum(len(v.notes) for v in r.voices)
+        ans = QMessageBox.question(self.w, "화음 구간 삭제", f"'{r.name}'({r.start:.2f}~{r.end:.2f}초, 성부 {len(r.voices)}개, 음표 {n}개)을 프로젝트에서 뺍니다. "
+                                   f"고친 음표와 가사도 함께 빠지며 실행 취소할 수 없습니다.\n\n이미 저장한 파일(analysis/harmony/{r.region_id})과 원본·분리한 소리는 "
+                                   "지우지 않습니다. 계속할까요?")
+        if ans == QMessageBox.StandardButton.Yes:
+            self.remove_region(r.region_id)
+
+    def remove_region(self, rid: str) -> None:
+        if self.active and self.state.active == rid:
+            self.set_active(False)
+        self.w.doc.project.harmony = self.state.without_region(rid)
+        if rid in self._spaces:
+            self._drop_space(rid)
+        self.w.doc.mark_modified()
+        self.voice_id = ""
+        if self.current() is not None:
+            self.select_region(self.state.active)
+        self.refresh()
+        self.guide.schedule()
+
+    # --- 분석 --------------------------------------------------------------------------------
+
+    def _attach_tab(self) -> None:
+        if self.w.right_tabs.indexOf(self.tabs) < 0:
+            self.w.right_tabs.addTab(self.tabs, "화음")
+
+    def show_page(self, page: QWidget) -> None:
+        self._attach_tab()
+        self.w.show_side_panel(page)
+
+    def open_panel(self) -> None:
+        loop = self.w.player.loop_region
+        if loop is not None and (self.current() is None or not self.active):
+            self.analyze_page.set_span(*loop)
+        self._refresh_source()
+        self.show_page(self.analyze_page)
+
+    def request_span(self, a: float, b: float) -> None:
+        self.analyze_page.set_span(a, b)
+        self._refresh_source()
+        self.show_page(self.analyze_page)
+
+    def _use_loop(self) -> None:
+        r = self.w.player.loop_region
+        if r is None:
+            self.error("반복 구간이 없습니다. 파형에서 끌어 구간을 정하세요.")
+        else:
+            self.analyze_page.set_span(*r)
+
+    def _use_notes(self) -> None:
+        view, doc = self.w.roll_view(), self.w.roll_doc()
+        notes = [doc.score.get(i) for i in view.selected_ids() if i in doc.score]
+        if not notes:
+            self.error("피아노 롤에서 음표를 먼저 고르세요.")
+        else:
+            self.analyze_page.set_span(min(n.start for n in notes), max(n.end for n in notes))
+
+    def _use_region(self) -> None:
+        r = self.current()
+        if r is not None:
+            self.analyze_page.set_span(r.start, r.end)
+
+    def analyze(self, again: bool) -> None:
+        w, page = self.w, self.analyze_page
+        if w.session.audio is None or w.session.folder is None:
+            self.error("프로젝트와 오디오를 먼저 여세요.")
+            return
+        if w.session.busy:
+            self.error("다른 분석이 끝난 뒤에 실행하세요.")
+            return
+        region = self.current() if again else None
+        a, b = page.span()
+        try:
+            if again:
+                if region is None:
+                    raise ValueError("다시 분석할 화음 구간이 없습니다.")
+                a, b = max(a, region.start), min(b, region.end)
+                if b - a < 0.01:
+                    raise ValueError(f"다시 분석할 범위가 '{region.name}'({region.start:.2f}~{region.end:.2f}초) 밖입니다.")
+            a, b = check_region(a, b, float(w.session.audio.duration))
+            settings = page.settings()
+            settings.validate()
+        except ValueError as e:
+            page.status.setText(str(e))
+            self.error(str(e))
+            return
+        handle = w.session.run_harmony(a, b, settings, page.force.isChecked())
+        if handle is None:
+            return
+        rid, project = (region.region_id if region is not None else None), w.doc.project
+        page.status.setText(f"{a:.2f}~{b:.2f}초를 분석하는 중… (상태 표시줄의 '취소'로 멈출 수 있습니다)")
+        handle.finished.connect(lambda res: self._on_result(res, rid, project))
+        handle.failed.connect(lambda msg, _d: page.status.setText(f"분석하지 못했습니다: {msg}\n이전 결과와 음표는 그대로입니다."))
+        handle.cancelled.connect(lambda: page.status.setText("분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
+
+    def _on_result(self, result, rid: str | None, project) -> None:
+        if self.w.doc.project is not project:  # 분석하는 동안 다른 프로젝트를 열었다
+            return
+        self.analyze_page.status.setText(self._result_text(result))
+        if not result.voices:
+            self.analyze_page.status.setText("이 구간에서 성부를 찾지 못했습니다. 구간을 바꾸거나 민감도를 '높음'으로 해 보세요. 아무것도 바꾸지 않았습니다.")
+            return
+        region = self.region(rid) if rid else None
+        if region is None:
+            self.add_region(result)
+        else:
+            self.offer_result(region, result)
+
+    def add_region(self, result) -> ST.HarmonyRegion:
+        """분석 결과를 새 구간으로 넣고 성부 피아노 롤을 연다."""
+        st = self.state
+        if st is not None and any(r.result(result.result_id) for r in st.regions):
+            result = ST.reissue(result)  # 같은 분석을 다른 구간에서 쓰고 있다. id가 겹치지 않게 새로 매긴다
+        if st is not None:
+            rid = st.new_region_id()
+        else:
+            from amp.project import harmony_io
+
+            folder = self.w.session.folder
+            rid = f"region_{harmony_io.next_number(folder.paths.harmony) if folder is not None else 1:03d}"
+        region = ST.region_from_result(rid, result)
+        self.w.doc.project.harmony = (st or ST.HarmonyState()).with_region(region)
+        self.w.doc.mark_modified()
+        self._attach_tab()
+        self.select_region(rid)
+        self.set_active(True)
+        self.message(f"{region.name}: 성부 {len(region.voices)}개, 음표 {sum(len(v.notes) for v in region.voices)}개를 찾았습니다. 자동 추정이므로 확인이 필요합니다.")
+        return region
+
+    def offer_result(self, region: ST.HarmonyRegion, result) -> None:
+        dlg = ApplyDialog(region, result, self.w)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            self.apply(region, E.apply_result(region, result, E.SEPARATE))
+            self.message("작업본에 반영하지 않았습니다. 새 결과는 '보관한 자동 결과'에 남겨 두었습니다.")
+            return
+        self.apply(region, dlg.plan())
+
+    def apply(self, region: ST.HarmonyRegion, plan: E.ApplyPlan) -> None:
+        if plan.mode == E.SEPARATE:  # 작업본은 그대로, 결과만 쌓는다
+            if plan.region is not region:
+                self._set_region(plan.region)
+            self.refresh()
+            self.message(plan.text())
+            return
+        if self.state.active != region.region_id:
+            self.select_region(region.region_id)
+        self.push(plan.region, "화음 재분석 반영")
+        self.message(plan.text().replace("\n", " "), 12000)
+
+    def apply_stored(self, result_id: str) -> None:
+        r = self.current()
+        res = r.result(result_id) if r is not None and result_id else None
+        if res is None:
+            return
+        dlg = ApplyDialog(r, res, self.w)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.apply(r, dlg.plan())
+
+    @staticmethod
+    def _result_text(res) -> str:
+        m = res.meta
+        rs = m.get("resources") or {}
+        t = [f"{(m.get('model') or {}).get('name', res.settings.backend)} · {res.start:.2f}~{res.end:.2f}초 · 성부 {len(res.voices)}개 · 음표 "
+             f"{sum(len(v.notes) for v in res.voices)}개"]
+        src = (m.get("input") or {}).get("label")
+        if src:
+            t.append(f"분석한 소리: {src}")
+        cost = []
+        if m.get("elapsed_s") is not None:
+            cost.append(f"{m['elapsed_s']:.1f}초")
+        if rs.get("peak_rss_mb"):
+            cost.append(f"최대 RAM {rs['peak_rss_mb']:.0f}MB")
+        cost.append(f"장치 {str(m.get('device', 'cpu')).upper()}" + (f" (VRAM {rs['gpu_peak_mb']:.0f}MB)" if rs.get("gpu_peak_mb") else ""))
+        t.append(" · ".join(cost) + (" · 저장해 둔 결과를 다시 씀" if m.get("reused") else ""))
+        return "\n".join(t)
+
+    def _result_label(self, region: ST.HarmonyRegion, res) -> str:
+        i = [r.result_id for r in region.results].index(res.result_id) + 1
+        n = "자동" if res.settings.expected_voices is None else f"{res.settings.expected_voices}성부"
+        name = (res.meta.get("model") or {}).get("name", res.settings.backend)
+        part = "" if res.start <= region.start + 0.02 and res.end >= region.end - 0.02 else f" · {res.start:.1f}~{res.end:.1f}초"
+        return f"결과 {i}: {name} · {n}{part}" + (" (작업본의 바탕)" if res.result_id == region.active_result else "")
+
+    # --- 보기 --------------------------------------------------------------------------------
+
+    def set_active(self, on: bool) -> None:
+        """성부 피아노 롤을 켜고 끈다. 메인 보컬의 피아노 롤은 숨기기만 하고 바꾸지 않는다."""
+        on, w = bool(on), self.w
+        r = self.current()
+        if on and (r is None or not r.voices):
+            self.error("먼저 '화음 분석'으로 구간을 분석하세요." if r is None else "이 구간에 성부가 없습니다. '빈 성부 추가'로 만들 수 있습니다.")
+            on = False
+            if r is None and not self.active:
+                self.show_page(self.analyze_page)
+        if on == self.active:
+            self._sync_toggles()
+            return
+        if on and w.bass.active:
+            w.bass.set_active(False)
+        self.active = on
+        for x in (w.view, w.keyboard):
+            x.setVisible(not on)
+        show_lyrics = w.lyrics.act_show.isChecked()
+        w.lyric_lane.setVisible(show_lyrics and not on)
+        w.lyric_label.setVisible(show_lyrics and not on)
+        self.host.setVisible(on)
+        self.mode_label.setVisible(on)
+        if on:
+            w.view.timeline_owner = False
+            s = self._open_space(r)
+            if r.index(self.voice_id) < 0:
+                self.voice_id = r.voices[0].voice_id
+            w.undo_group.setActiveStack(s.stack)
+            self._layout()
+            QTimer.singleShot(0, self._show_region)
+            self.view.setFocus()
+        else:
+            if self._owner is not None:
+                self._owner.timeline_owner = False
+                self._owner = None
+            self._drop_main_row()
+            w.view.timeline_owner = True
+            w.view.match_timeline()
+            w.view.set_playhead(w.current_time())
+            w.undo_group.setActiveStack(w.doc.undo_stack)
+            w.view.setFocus()
+        self._sync_toggles()
+        self.refresh()
+        w._update_actions()
+
+    def _sync_toggles(self) -> None:
+        for b in (self.analyze_page.edit, self.act_edit):
+            if b.isChecked() != self.active:
+                b.blockSignals(True)
+                b.setChecked(self.active)
+                b.blockSignals(False)
+
+    def set_mode(self, mode: str) -> None:
+        self.mode = mode
+        i = self.view_mode.findData(mode)
+        if self.view_mode.currentIndex() != i:
+            self.view_mode.setCurrentIndex(i)
+            return
+        if self.active:
+            self._layout()
+            QTimer.singleShot(0, self._center_rows)  # 줄 높이가 정해진 뒤 음표가 보이는 높이로
+
+    def _center_rows(self) -> None:
+        for v in self.shown_views():
+            notes = v.doc.score.notes()
+            v.center_on_pitch((min(n.pitch for n in notes) + max(n.pitch for n in notes)) / 2) if notes else v.center_on_content()
+
+    def select_voice(self, vid: str) -> None:
+        r = self.current()
+        if r is None or r.index(vid) < 0:
+            return
+        if vid != self.voice_id:
+            old = self.view if self.active else None
+            self.voice_id = vid
+            if self.active:
+                self._layout(old)
+            self.refresh()
+            self.w._update_actions()
+
+    def _make_row(self, space: RegionSpace, vid: str) -> RollRow:
+        w = self.w
+        d = space.docs[vid]
+        view = VoiceView(d, w.timeline, self)
+        lane = LyricLane(d, w.timeline)
+        lane.empty_text = "이 성부의 가사 없음 — '성부 가사' 탭에서 넣거나 메인 가사를 복사하세요"
+        lane.can_realign = False
+        lane.duration = self._duration()
+        row = space.rows[vid] = RollRow(view, lane)
+        view.roll.refresh_looks(self.region(space.region_id).color(vid))
+        if w.session.audio is not None:
+            view.roll.set_audio_duration(w.session.audio.duration)
+        view.set_snap_beats(w.view.snap_beats)
+        view.mapper.row_height = w.view.mapper.row_height
+        view.roll.relayout()
+        view.roll.set_notes_visible(w.act_show_notes.isChecked())
+        view.roll.curve_item.setVisible(w.act_show_curve.isChecked())
+        view.roll.set_loop_region(w.player.loop_region if w.player.loop_enabled else None)
+        view.entered.connect(self._own)
+        view.chosen.connect(lambda _v, vid=vid: self.select_voice(vid))
+        view.editFailed.connect(self.error)
+        view.notePreviewRequested.connect(w.listening.preview_pitch)
+        view.selectionInfoChanged.connect(lambda s, vid=vid: self.active and vid == self.voice_id and w.selection_label.setText(s))
+        view.hoverInfoChanged.connect(lambda s: self.active and w.hover_label.setText(s))
+        view.roll.selectionChanged.connect(self._on_selection)
+        lane.syllablesSelected.connect(lambda ids, vid=vid: self._on_lane_syllables(vid, ids))
+        lane.seekRequested.connect(w.seek)
+        lane.playFromRequested.connect(w.lyrics.play_from)
+        lane.actionRequested.connect(self.on_syllable_action)
+        lane.editFailed.connect(self.error)
+        self.splitter.addWidget(row)
+        view.center_on_content()
+        return row
+
+    def _shown_ids(self, region: ST.HarmonyRegion) -> list[str]:
+        if self.mode == SPLIT:
+            return [v.voice_id for v in region.voices if v.visible or v.voice_id == self.voice_id]
+        return [self.voice_id]
+
+    def _layout(self, old_view: VoiceView | None = None) -> None:
+        """보기 방식에 맞춰 보일 줄을 고른다."""
+        r, s = self.current(), self.space()
+        if r is None or s is None or not self.active:
+            return
+        shown = self._shown_ids(r)
+        for vid in shown:
+            if vid not in s.rows:
+                self._make_row(s, vid)
+        if self.mode == COMPARE and self._main_row is None:
+            view = ReadOnlyView(self.w.doc, self.w.timeline)
+            view.timeline_owner = False
+            view.mapper.row_height = self.w.view.mapper.row_height
+            view.roll.relayout()
+            view.set_snap_beats(self.w.view.snap_beats)
+            view.entered.connect(self._own)
+            view.hoverInfoChanged.connect(self.w.hover_label.setText)
+            self._main_row = RollRow(view)
+            self._main_row.set_head("원래 보컬 (단일 피치 분석 · 여기서는 보기만)", "#A29BAB", False)
+            self.splitter.insertWidget(0, self._main_row)
+            if self.w.session.audio is not None:
+                view.roll.set_audio_duration(self.w.session.audio.duration)
+        elif self.mode != COMPARE:
+            self._drop_main_row()
+        lyrics = self.w.lyrics.act_show.isChecked()
+        for sp in self._spaces.values():
+            for vid, row in sp.rows.items():
+                row.setVisible(sp is s and vid in shown)
+        for i, vid in enumerate(shown):
+            row = s.rows[vid]
+            self.splitter.insertWidget(i + (1 if self._main_row is not None else 0), row)
+            row.show_lane(lyrics and vid == self.voice_id)
+        self.splitter.setSizes([1000 if not self.splitter.widget(i).isHidden() else 0 for i in range(self.splitter.count())])
+        view = self.view
+        if old_view is not None and old_view is not view and self.mode in (OVERLAY, FOCUS):  # 성부를 바꿔도 세로 위치·배율이 그대로 보이게
+            view.mapper.row_height = old_view.mapper.row_height
+            view.roll.relayout()
+            view.verticalScrollBar().setValue(old_view.verticalScrollBar().value())
+        self._own(view)
+        t = self.w.current_time()
+        for vw in self.shown_views():
+            vw.match_timeline()
+            vw.roll.set_playhead(t)
+        self._refresh_list()
+        self._refresh_ghosts()
+
+    def _drop_main_row(self) -> None:
+        if self._main_row is not None:
+            if self._owner is self._main_row.view:
+                self._owner = None
+            self._main_row.hide()
+            self._main_row.setParent(None)
+            self._main_row.deleteLater()
+            self._main_row = None
+
+    def shown_views(self) -> list:
+        s, r = self.space(), self.current()
+        if not self.active or s is None or r is None:
+            return []
+        out = [s.rows[v].view for v in self._shown_ids(r) if v in s.rows]
+        return out + ([self._main_row.view] if self._main_row is not None else [])
+
+    def _own(self, view) -> None:
+        """가로 위치·배율은 한 뷰만 바꾼다. 마우스가 올라간 뷰가 주인이 되고 나머지는 따라간다."""
+        if not self.active or view is self._owner:
+            return
+        if self._owner is not None:
+            self._owner.timeline_owner = False
+        view.match_timeline()
+        self._owner = view
+        view.timeline_owner = True
+        self.sync_follow()
+
+    def timeline_view(self):
+        return self._owner or self.view
+
+    def sync_follow(self) -> None:
+        on = self.w.act_follow.isChecked()
+        for v in self.shown_views():
+            v.follow_playhead = on and v is self._owner
+
+    def _follow_timeline(self) -> None:
+        for v in self.shown_views():
+            if v is not self._owner:
+                v.match_timeline()
+
+    def set_playhead(self, t: float) -> None:
+        for v in self.shown_views():
+            v.set_playhead(t)
+        row = self.row
+        if row is not None and row.lane.isVisible():
+            sid = row.lane.set_playhead(t)
+            row.view.roll.set_highlights(current=set(row.view.doc.lyrics.alignment.linked_notes(sid)) if sid else set())
+
+    def set_snap(self, beats: float) -> None:
+        for s in self._spaces.values():
+            for row in s.rows.values():
+                row.view.set_snap_beats(beats)
+
+    def set_layers_visible(self, notes: bool | None = None, curve: bool | None = None, lyrics: bool | None = None) -> None:
+        """보기 메뉴의 음표·피치 곡선·가사 표시를 성부 화면에도 적용한다."""
+        for s in self._spaces.values():
+            for vid, row in s.rows.items():
+                if notes is not None:
+                    row.view.roll.set_notes_visible(notes)
+                if curve is not None:
+                    row.view.roll.curve_item.setVisible(curve)
+                if lyrics is not None:
+                    row.view.roll.set_lyrics_visible(lyrics)
+                    row.show_lane(lyrics and vid == self.voice_id)
+        if lyrics and self.active:  # 성부 화면이 켜져 있으면 메인 가사 레인은 계속 숨긴다
+            self.w.lyric_lane.hide()
+            self.w.lyric_label.hide()
+
+    def set_audio_duration(self, seconds: float) -> None:
+        for s in self._spaces.values():
+            for row in s.rows.values():
+                row.view.roll.set_audio_duration(seconds)
+                row.lane.duration = seconds
+
+    def _sync_loop(self) -> None:
+        p = self.w.player
+        r = p.loop_region if p.loop_enabled else None
+        for s in self._spaces.values():
+            for row in s.rows.values():
+                row.view.roll.set_loop_region(r)
+
+    def _show_region(self) -> None:
+        r = self.current()
+        if self.active and r is not None:
+            pad = max(0.3, 0.05 * (r.end - r.start))
+            self.w.zoom_to_span(r.start - pad, r.end + pad)
+            self._center_rows()
+
+    def _go(self, a: float, b: float) -> None:
+        self.w.reveal_time(a)
+        self.w.seek(a)
+
+    def _curve_layer(self, curve):
+        """피치 곡선 → 겹쳐 그릴 MIDI 배열. 같은 곡선이면 다시 계산하지 않는다."""
+        if curve is None:
+            return None
+        hit = self._curves.get(id(curve))
+        if hit is None or hit[0] is not curve:
+            if len(self._curves) > 32:
+                self._curves.clear()
+            hit = self._curves[id(curve)] = (curve, curve_layer(curve))
+        return hit[1]
+
+    def _refresh_ghosts(self) -> None:
+        r, s = self.current(), self.space()
+        if not self.active or r is None or s is None:
+            return
+        base = r.result()
+        region_items = [it for it in (base.items if base is not None else ()) if r.marks.get(HREV.region_item_key(r, it)) not in (ST.CONFIRMED, ST.IGNORED)]
+        for vid in self._shown_ids(r):
+            ghosts = []
+            if vid == self.voice_id:
+                if self.mode == OVERLAY:
+                    for i, v in enumerate(r.voices):
+                        if v.voice_id != vid and v.visible:
+                            ghosts.append(Ghost(v.voice_id, f"{i + 1}", r.color(v.voice_id), tuple((n.start, n.end, n.pitch) for n in r.used_notes(v)),
+                                                self._curve_layer(v.curve) if self.w.act_show_curve.isChecked() else None))
+                elif self.mode == COMPARE:
+                    ghosts.append(Ghost("main", "원", "#A29BAB", tuple((n.start, n.end, n.pitch) for n in self.w.doc.score.notes()
+                                                                      if n.end > r.start and n.start < r.end), None, True))
+                if self._compare is not None and self.interval_page.overlay.isChecked():
+                    b = self._compare[1]
+                    for i, notes in enumerate(b.notes):
+                        ghosts.append(Ghost(f"cmp{i}", f"B{i + 1}", "#F0ECF6", tuple((n.start, n.end, n.pitch) for n in notes), None, True))
+            roll = s.rows[vid].view.roll
+            roll.set_ghosts(ghosts)
+            roll.set_region_items(region_items)
+
+    # --- 화면 갱신 -----------------------------------------------------------------------------
+
+    def _light_refresh(self) -> None:
+        """음표 하나를 고칠 때마다 부르는 가벼운 갱신. 나머지는 잠깐 뒤 한 번에."""
+        self._refresh_list()
+        self._refresh_ghosts()
+        self._timer.start()
+
+    def refresh(self) -> None:
+        r = self.current()
+        if r is not None and r.index(self.voice_id) < 0:
+            self.voice_id = r.voices[0].voice_id if r.voices else ""
+            if self.active:
+                if not r.voices:
+                    self.set_active(False)
+                    return
+                self._layout()
+        p = self.analyze_page
+        p.region.blockSignals(True)
+        p.region.clear()
+        for x in (self.state.regions if self.state is not None else ()):
+            p.region.addItem(f"{x.name} · {fmt_time(x.start)}~{fmt_time(x.end)} · 성부 {len(x.voices)}개", x.region_id)
+        if r is not None:
+            p.region.setCurrentIndex(p.region.findData(r.region_id))
+        else:
+            p.region.addItem("분석한 화음 구간이 없습니다")
+        p.region.setEnabled(r is not None)
+        p.region.blockSignals(False)
+        keep = p.results.currentData()
+        p.results.blockSignals(True)
+        p.results.clear()
+        for x in (r.results if r is not None else ()):
+            p.results.addItem(self._result_label(r, x), x.result_id)
+        i = p.results.findData(keep)
+        p.results.setCurrentIndex(i if i >= 0 else p.results.count() - 1)
+        p.results.blockSignals(False)
+        self._show_result_info()
+        voices = [(v.name, v.voice_id) for v in (r.voices if r is not None else ())]
+        for c, keep in ((self.voice_combo, self.voice_id), (self.voices_page.target, None), (self.interval_page.a, None), (self.interval_page.b, None)):
+            keep = keep or c.currentData()
+            c.blockSignals(True)
+            c.clear()
+            for name, vid in voices:
+                c.addItem(name, vid)
+            c.setCurrentIndex(max(0, c.findData(keep)) if voices else -1)
+            c.blockSignals(False)
+        ip = self.interval_page
+        if len(voices) > 1 and ip.a.currentIndex() == ip.b.currentIndex():
+            ip.b.blockSignals(True)
+            ip.b.setCurrentIndex(1 if ip.a.currentIndex() == 0 else 0)
+            ip.b.blockSignals(False)
+        sides = [("작업본 (편집 반영)", "work")] + [(self._result_label(r, x), x.result_id) for x in (r.results if r is not None else ())]
+        for c, default in ((ip.side_a, 1), (ip.side_b, 0)):
+            keep = c.currentData()
+            c.clear()
+            for name, key in sides if r is not None else ():
+                c.addItem(name, key)
+            i = c.findData(keep)
+            c.setCurrentIndex(i if i >= 0 else min(default, c.count() - 1))
+        self._refresh_source()
+        self._refresh_list()
+        self._refresh_ghosts()
+        self.refresh_details()
+        self.w._update_actions()
+
+    def _refresh_list(self) -> None:
+        r = self.current()
+        counts = {v.voice_id: sum(1 for n in v.notes if r.note_state(v, n) in _DOUBTFUL) for v in (r.voices if r is not None else ())}
+        self.voice_list.set_region(r, self.voice_id, counts)
+        if r is None:
+            return
+        self.bar_label.setText(f"{r.name} · {r.start:.2f}~{r.end:.2f}초 · 자동 추정, 확인 필요 {sum(counts.values())}곳")
+        s = self.space()
+        for vid, row in (s.rows if s is not None else {}).items():
+            if r.index(vid) >= 0:
+                row.set_head(r.voice(vid).name + (" (잠김)" if r.voice(vid).locked else ""), r.color(vid), vid == self.voice_id)
+                if row.view.roll.voice_color.name().lower() != r.color(vid).lower():
+                    row.view.roll.refresh_looks(r.color(vid))
+
+    def _refresh_source(self) -> None:
+        """지금 보컬이 분석할 때와 다르면 알린다. 결과는 지우지 않는다."""
+        src = self.w.session.pitch_source()
+        p = self.analyze_page
+        p.source.setText(f"분석할 소리: {src['label']}" if src else "프로젝트를 먼저 여세요.")
+        r = self.current()
+        res = r.result() if r is not None else None
+        inp = (res.meta.get("input") or {}) if res is not None else {}
+        old = src is not None and bool(inp) and (inp.get("kind"), inp.get("id")) != (src["kind"], src["input_id"])
+        text = f"이 구간은 다른 소리({inp.get('label', '?')})로 분석한 결과입니다. 지금 소리는 {src['label']}입니다. 필요하면 다시 분석하세요." if old else ""
+        if r is not None and r.missing:
+            text += ("\n" if text else "") + f"읽지 못한 자동 결과가 {len(r.missing)}개 있습니다. 파일은 그대로 두었습니다."
+        set_warning(p.stale, text)
+
+    def _show_result_info(self, *_a) -> None:
+        r, p = self.current(), self.analyze_page
+        res = r.result(p.results.currentData()) if r is not None and p.results.currentData() else None
+        p.apply_result.setEnabled(res is not None)
+        p.result_info.setText(self._result_text(res) + (f"\n만든 때: {res.meta['created'][:19].replace('T', ' ')} UTC" if res.meta.get("created") else "")
+                              if res is not None else "")
+
+    def refresh_details(self) -> None:
+        self._refresh_groups()
+        self._refresh_selection()
+        self._refresh_intervals()
+        self._refresh_lyrics()
+        self.w.review.set_harmony_items(HREV.items(self.state))
+        self.guide.schedule()
+
+    def update_actions(self, has_audio: bool, is_open: bool, busy: bool) -> None:
+        p, r = self.analyze_page, self.current()
+        self.act_open.setEnabled(is_open)
+        p.run_new.setEnabled(has_audio and is_open and not busy)
+        p.run_again.setEnabled(has_audio and is_open and not busy and r is not None)
+        for b in (p.delete_region, p.edit, p.use_region, self.act_edit, self.act_export):
+            b.setEnabled(r is not None)
+        if self.active:
+            self.w.act_revert.setEnabled(False)  # 메인 보컬에 하는 일이다. 성부는 '보관한 자동 결과'에서 되돌린다
+        self.voices_page.setEnabled(r is not None)
+        self.interval_page.setEnabled(r is not None and bool(r.voices))
+        self.lyrics_page.setEnabled(self.doc is not None)
+
+    # --- 고른 음표 ------------------------------------------------------------------------------
+
+    def selected(self) -> list:
+        d, v = self.doc, self.view
+        if d is None or v is None:
+            return []
+        try:
+            return sorted((d.score.get(i) for i in v.selected_ids() if i in d.score), key=lambda n: n.start)
+        except RuntimeError:  # 창을 닫는 중
+            return []
+
+    def selected_ids(self) -> list[str]:
+        return [n.id for n in self.selected()]
+
+    def _on_selection(self) -> None:
+        if self.active and isValid(self.voices_page.note_info):  # 창을 닫을 때 장면이 지워지며 오는 신호는 넘긴다
+            self._refresh_selection()
+            self.w._update_actions()
+            notes = self.selected()
+            row = self.row
+            if notes and row is not None:
+                n2s = row.view.doc.lyrics.alignment.note_to_syllables
+                sids = list(dict.fromkeys(s for n in notes for s in n2s.get(n.id, ())))
+                if sids:
+                    row.lane.select(sids, emit=False)
+                    self.lyrics_page.select(sids)
+
+    def _refresh_selection(self) -> None:
+        from amp.app.pianoroll.voices import note_tip
+        from amp.core.pitch import note_name
+
+        notes, d, r = self.selected(), self.doc, self.current()
+        p = self.voices_page
+        has = bool(notes)
+        for b in (*p.marks.values(), p.buttons["move"], p.buttons["split"], p.target):
+            b.setEnabled(has)
+        if r is None or not has:
+            p.note_info.setText("음표를 고르면 상태와 이유를 보여 줍니다.")
+        elif len(notes) == 1:
+            n, info = notes[0], d.note_info(notes[0])
+            score = f"\n규칙 점수 {info.score:.2f} (0~1, 배음 크기로 만든 값이며 확률이 아님)" if info is not None and info.score is not None else ""
+            p.note_info.setText(f"{note_name(n.pitch)} · {n.start:.3f}~{n.end:.3f}초\n{note_tip(d, n)}{score}")
+        else:
+            states = {}
+            for n in notes:
+                k = ST.STATE_LABELS[d.note_state(n)]
+                states[k] = states.get(k, 0) + 1
+            p.note_info.setText(f"음표 {len(notes)}개: " + ", ".join(f"{k} {c}" for k, c in states.items()))
+        text = "음표 두 개를 고르면 두 음의 간격을 보여 줍니다. 한 음만 고르면 함께 울리는 다른 성부와의 간격을 보여 줍니다."
+        if r is not None and len(notes) == 2:
+            x = IV.of_notes(r, notes[0].id, notes[1].id)
+            text = self._interval_text(x)
+        elif r is not None and len(notes) == 1:
+            lines = []
+            for v in r.voices:
+                if v.voice_id == self.voice_id:
+                    continue
+                for m in v.notes:
+                    if min(m.end, notes[0].end) - max(m.start, notes[0].start) >= IV.MIN_OVERLAP_S:
+                        lines.append(self._interval_text(IV.of_notes(r, notes[0].id, m.id)))
+            text = "\n".join(lines) or "함께 울리는 다른 성부의 음이 없습니다."
+        self.interval_page.selected.setText(text)
+
+    @staticmethod
+    def _interval_text(x: dict | None) -> str:
+        if x is None:
+            return ""
+        c = f"{x['semitones']:+d}반음" + (f", 실제 {x['cents']:+.0f}센트" if x["cents"] is not None else "")
+        return f"{x['voice_a']} → {x['voice_b']}: {x['name']} ({c}), 함께 울림 {x['overlap_s']:.2f}초"
+
+    def mark_selected(self, mark: str | None) -> None:
+        ids = self.selected_ids()
+        if not ids:
+            self.error("표시할 음표를 먼저 고르세요.")
+            return
+        self.mark({i: mark for i in ids}, ids)
+
+    def mark(self, updates: dict, select=()) -> None:
+        r = self.current()
+        new = self._guard(lambda: r.with_marks(updates))
+        if new is not None and new.marks != r.marks:
+            label = next((ST.STATE_LABELS[m] for m in updates.values() if m), "표시 지움")
+            self.push(new, f"성부 음표 표시: {label}", select)
+
+    # --- 성부 관리 --------------------------------------------------------------------------------
+
+    def set_voice_fields(self, vid: str, fields: dict) -> None:
+        """보기·재생 설정, 잠금, 색. 음표를 바꾸지 않으므로 실행 취소 기록에 넣지 않는다."""
+        r = self.current()
+        if r is None or r.index(vid) < 0:
+            return
+        new = replace(r.voice(vid), **fields)
+        s = self.space()
+        if vid in s.docs:
+            s.docs[vid].synced = new
+        self.w.doc.project.harmony = self.state.with_region(r.with_voice(new))
+        self.w.doc.mark_modified()
+        if "visible" in fields and self.active and self.mode == SPLIT:
+            self._layout()
+        self._refresh_list()
+        self._refresh_ghosts()
+        self.guide.apply_mix()
+
+    def pick_color(self, vid: str) -> None:
+        c = QColorDialog.getColor(QColor(self.current().color(vid)), self.w, "성부 색")
+        if c.isValid():
+            self.set_voice_fields(vid, {"color": c.name()})
+
+    def on_action(self, key: str) -> None:
+        r = self.current()
+        if r is None:
+            return
+        vid = self.voice_id
+        if key == "add":
+            new, nid = E.add_voice(r)
+            self.push(new, "성부 추가")
+            self.select_voice(nid)
+        elif not vid:
+            self.error("성부가 없습니다. '빈 성부 추가'로 만드세요.")
+        elif key == "rename":
+            name, ok = QInputDialog.getText(self.w, "성부 이름", "이름:", text=r.voice(vid).name)
+            if ok:
+                self.rename(vid, name)
+        elif key == "delete":
+            v = r.voice(vid)
+            ans = QMessageBox.question(self.w, "성부 삭제", f"'{v.name}'(음표 {len(v.notes)}개)을 작업본에서 뺍니다. 실행 취소로 되살릴 수 있습니다. 계속할까요?")
+            if ans == QMessageBox.StandardButton.Yes:
+                self._do(lambda: E.delete_voice(r, vid), "성부 삭제")
+        elif key == "link":
+            self.link_dialog()
+        elif key == "split":
+            self.split_selected()
+        elif key == "move":
+            self.move_selected(self.voices_page.target.currentData())
+        elif len(r.voices) < 2:
+            self.error("성부가 둘 이상 있어야 합니다.")
+        elif key == "merge":
+            dlg = MergeDialog(r, vid, self.w)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                self.merge(*dlg.values())
+        elif key == "swap":
+            dlg = SwapDialog(r, vid, self._swap_span(r), self.w)
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                self.swap(*dlg.values())
+
+    def _swap_span(self, r: ST.HarmonyRegion) -> tuple[float, float]:
+        notes, loop = self.selected(), self.w.player.loop_region
+        if loop is not None and loop[1] > r.start and loop[0] < r.end:
+            return max(loop[0], r.start), min(loop[1], r.end)
+        return (notes[0].start, max(n.end for n in notes)) if notes else (r.start, r.end)
+
+    def _do(self, fn, text: str, select=()) -> bool:
+        """새 구간을 만들어 기록에 넣는다. 만들지 못하면(잠금 등) 이유만 알리고 바꾸지 않는다."""
+        new = self._guard(fn)
+        if new is None:
+            return False
+        self.push(new, text, select)
+        return True
+
+    def link_candidates(self) -> list[tuple[str, str, str]]:
+        """다른 구간의 성부 (표시할 글, 구간 id, 성부 id). 가운데 음높이가 가까운 것부터. 순서는 제안일 뿐이고 같은 사람이라는 뜻이 아니다."""
+        from amp.core.pitch import note_name
+
+        r = self.current()
+        mid = lambda v: float(np.median([n.pitch for n in v.notes])) if v.notes else None  # noqa: E731
+        me = mid(r.voice(self.voice_id))
+        out = []
+        for x in self.state.regions:
+            for v in x.voices if x.region_id != r.region_id else ():
+                m = mid(v)
+                far = abs(m - me) if m is not None and me is not None else 999.0
+                out.append((far, f"{x.name} · {v.name}" + (f" (가운데 음 {note_name(round(m))})" if m is not None else ""), x.region_id, v.voice_id))
+        return [(label, rid, vid) for _far, label, rid, vid in sorted(out, key=lambda t: t[0])]
+
+    def link_dialog(self) -> None:
+        cands = self.link_candidates()
+        if not cands:
+            self.error("성부가 있는 다른 화음 구간이 없습니다.")
+            return
+        label, ok = QInputDialog.getItem(self.w, "다른 구간의 성부와 잇기",
+                                         f"'{self.current().voice(self.voice_id).name}'에 이름과 색을 그대로 쓸 성부를 고르세요. 음높이가 가까운 순서로 보여 주며, 같은 사람인지는 판정하지 않습니다. "
+                                         "음표는 합치지 않습니다.", [c[0] for c in cands], 0, False)
+        if ok:
+            _l, rid, vid = next(c for c in cands if c[0] == label)
+            self.link_voice(rid, vid)
+
+    def link_voice(self, rid: str, vid: str) -> bool:
+        """다른 구간의 성부와 같은 이름·색을 쓴다 (사용자가 고른 경우에만). 두 구간의 음표는 각각 그대로다."""
+        src, me = self.region(rid), self.voice_id
+        ok = src.voice(vid).name == self.current().voice(me).name or self.rename(me, src.voice(vid).name)
+        if ok:
+            self.set_voice_fields(me, {"color": src.color(vid)})
+        return ok
+
+    def rename(self, vid: str, name: str) -> bool:
+        return self._do(lambda: E.rename_voice(self.current(), vid, name), "성부 이름")
+
+    def move_selected(self, target: str | None) -> bool:
+        ids = self.selected_ids()
+        if not ids or not target:
+            self.error("옮길 음표를 먼저 고르세요.")
+            return False
+        return self._do(lambda: E.move_notes(self.current(), ids, target), f"음표 {len(ids)}개 성부 옮기기", ids)
+
+    def split_selected(self) -> bool:
+        ids = self.selected_ids()
+        made = self._guard(lambda: E.split_voice(self.current(), self.voice_id, ids))
+        if made is None:
+            return False
+        self.push(made[0], "새 성부로 나누기", ids)
+        self.select_voice(made[1])
+        return True
+
+    def merge(self, target: str, other: str) -> bool:
+        r = self.current()
+        dup = E.merge_preview(r, target, other).duplicates
+        moved = [n.id for n in r.voice(other).notes]
+        ok = self._do(lambda: E.merge_voices(r, target, other), "성부 합치기", moved)
+        if ok:
+            self.select_voice(target)
+            if dup:
+                self.message(f"같은 음 {len(dup)}쌍을 지우지 않고 남겼습니다. 필요 없는 쪽을 지우거나 '제외'로 표시하세요.", 10000)
+        return ok
+
+    def swap(self, a: str, b: str, t0: float, t1: float) -> bool:
+        return self._do(lambda: E.swap_voices(self.current(), a, b, t0, t1), "구간에서 성부 바꾸기")
+
+    # --- 복사·붙여넣기 -------------------------------------------------------------------------------
+
+    def copy_selected(self) -> None:
+        notes = self.selected()
+        if not notes:
+            self.error("복사할 음표를 먼저 고르세요.")
+            return
+        self.clip = [(n.start - notes[0].start, n.duration, n.pitch) for n in notes]
+        self.message(f"음표 {len(notes)}개를 복사했습니다. Ctrl+V로 재생 위치에 붙여넣습니다.", 4000)
+
+    def paste_at_playhead(self) -> None:
+        self.paste(self.w.current_time())
+
+    def paste(self, t: float) -> bool:
+        """t초부터 지금 성부에 붙여넣는다. 붙여넣은 음표는 직접 추가한 음표가 된다."""
+        if not self.clip or self.doc is None:
+            self.error("붙여넣을 음표가 없습니다. 음표를 골라 복사하세요.")
+            return False
+        t = max(0.0, t)
+        return self._guard(lambda: (self.doc.paste_notes([editing.create_note(t + s, t + s + d, p) for s, d, p in self.clip]), True)[1]) or False
+
+    # --- 오른쪽 클릭 메뉴 ------------------------------------------------------------------------------
+
+    def fill_menu(self, menu: QMenu, view: VoiceView, note, pos) -> None:
+        r, d = self.current(), view.doc
+        t = view.mapper.x_to_time(pos.x())
+
+        def add(m, text, slot, enabled=True):
+            a = m.addAction(text)
+            a.setEnabled(bool(enabled))
+            a.triggered.connect(lambda _c=False: slot())
+            return a
+
+        if note is not None:
+            at = view._snap(t, False)
+            if not note.start + editing.MIN_NOTE_DURATION <= at <= note.end - editing.MIN_NOTE_DURATION:
+                at = t
+            add(menu, "여기서 분할", lambda: view._guard(lambda: d.split_note(note.id, at)))
+            add(menu, "선택한 음표 병합", lambda: view._guard(lambda: d.merge_notes(view.selected_ids())), len(view.selected_ids()) >= 2)
+            menu.addSeparator()
+            sub = menu.addMenu("다른 성부로 옮기기")
+            for v in r.voices:
+                if v.voice_id != d.voice_id:
+                    add(sub, v.name, lambda vid=v.voice_id: self.move_selected(vid), not v.locked)
+            add(menu, "새 성부로 나누기", self.split_selected)
+            sub = menu.addMenu("표시")
+            for key, label in ((ST.CONFIRMED, "확정"), (ST.IGNORED, "검토 안 함(무시)"), (ST.EXCLUDED, "제외"), (ST.REDO, "재분석 필요"), (None, "표시 지우기")):
+                add(sub, label, lambda k=key: self.mark_selected(k))
+            menu.addSeparator()
+            add(menu, "복사", self.copy_selected)
+            add(menu, "이 음표 반복 재생", self.w.listening.loop_selected_notes)
+            add(menu, "이 음표 구간 다시 분석…", self._reanalyze_selected)
+            menu.addSeparator()
+            add(menu, "삭제", self.w.delete_selected)
+        else:
+            add(menu, "여기에 음표 추가", lambda: view.add_note_at(pos))
+            add(menu, "여기에 붙여넣기", lambda: self.paste(view._snap(t, False)), self.clip)
+            menu.addSeparator()
+            add(menu, "구간에서 성부 서로 바꾸기…", lambda: self.on_action("swap"), len(r.voices) > 1)
+            if view.roll.loop_region is not None:
+                add(menu, "반복 구간 다시 분석…", lambda: self.request_span(*view.roll.loop_region))
+
+    def _reanalyze_selected(self) -> None:
+        notes = self.selected()
+        if notes:
+            self.request_span(notes[0].start, max(n.end for n in notes))
+
+    # --- 음정·비교 ------------------------------------------------------------------------------------
+
+    def _refresh_intervals(self) -> None:
+        r, p = self.current(), self.interval_page
+        a, b = p.a.currentData(), p.b.currentData()
+        segs = IV.segments(r, a, b) if r is not None and a and b and a != b else []
+        fill(p.segments, [(fmt_time(s.start), s.name, "—" if s.cents is None else f"{s.cents:+.0f}", f"{s.duration:.2f}초", "불확실" if s.uncertain else "") for s in segs],
+             [(s.start, s.end) for s in segs])
+        dist = IV.distribution(segs)
+        p.dist.setText("구간 분포: " + " · ".join(f"{name} {t:.1f}초" + (f"(불확실 {u:.1f})" if u >= 0.05 else "") for name, t, u in dist[:8]) if dist else
+                       "두 성부가 함께 울리는 곳이 없습니다." if a and b and a != b else "서로 다른 성부 둘을 고르세요.")
+
+    def _side(self, key: str):
+        r = self.current()
+        return CMP.side_of_region(r) if key == "work" else CMP.side_of_result(r.result(key), self._result_label(r, r.result(key)))
+
+    def run_compare(self) -> None:
+        p, r = self.interval_page, self.current()
+        if r is None or not p.side_a.currentData() or not p.side_b.currentData():
+            return
+        try:
+            a, b = self._side(p.side_a.currentData()), self._side(p.side_b.currentData())
+            out = CMP.compare(a, b)
+        except ValueError as e:
+            p.result.setText(str(e))
+            return
+        self._compare = (a, b, out)
+        p.result.setText(self.compare_text(out))
+        fill(p.diffs, [(fmt_time(d["start"]), f"{d['end'] - d['start']:.2f}초", CMP.KIND_LABELS[d["kind"]], d["voices"]) for d in out["differences"]],
+             [(d["start"], d["end"]) for d in out["differences"]])
+        self._refresh_ghosts()
+
+    @staticmethod
+    def compare_text(c: dict) -> str:
+        def cost(s: dict) -> str:
+            out = [f"{s['elapsed_s']:.1f}초"] if s.get("elapsed_s") is not None else []
+            out += [f"RAM {s['peak_rss_mb']:.0f}MB"] if s.get("peak_rss_mb") else []
+            out += [f"VRAM {s['gpu_peak_mb']:.0f}MB"] if s.get("gpu_peak_mb") else []
+            return " · 처리 " + ", ".join(out) if out else ""
+
+        lines = [f"{k}: 성부 {s['voices']}개, 음표 {s['notes']}개, 교차 {len(s['crossings'])}곳, 불확실 {s['uncertain_s']:.1f}초{cost(s)}"
+                 for k, s in (("A", c["a"]), ("B", c["b"]))]
+        for p in c["pairs"]:
+            med = "—" if p["median_abs_cents"] is None else f"{p['median_abs_cents']:.0f}센트"
+            lines.append(f"{p['a']} ↔ {p['b']}: 같은 음표 {p['notes_same']}개, A에만 {p['notes_only_a']}, B에만 {p['notes_only_b']}, 피치 차이 중앙값 {med}")
+        for key, names in (("A에만 있는 성부", c["only_a"]), ("B에만 있는 성부", c["only_b"])):
+            if names:
+                lines.append(f"{key}: {', '.join(names)}")
+        if c["onset_diff_ms"] is not None:
+            lines.append(f"같은 음표의 시작 차이 중앙값 {c['onset_diff_ms']:.0f}ms, 끝 차이 {c['offset_diff_ms']:.0f}ms")
+        if not c["same_input"]:
+            lines.append("두 결과는 분석한 소리가 다릅니다.")
+        return "\n".join(lines + ["성부는 번호가 아니라 음높이가 이어지는 모양으로 짝지었습니다. 어느 쪽이 맞는지는 판단하지 않습니다."])
+
+    # --- 성부별 가사 -----------------------------------------------------------------------------------
+
+    def _refresh_groups(self) -> None:
+        """멜리스마 판정은 보컬과 같은 규칙을 성부의 음표·곡선에 쓴다. 겹친 소리의 시작 세기는 성부별 근거가 아니므로 넣지 않는다."""
+        row, d = self.row, self.doc
+        if row is None or d is None:
+            return
+        a = d.project.analysis
+        d.groups = vocal.analyze(d.lyrics, d.score.notes(), a.pitch_curve if a is not None else None) if not d.lyrics.is_empty else {}
+        row.lane.set_vocal_groups(d.groups)
+        row.view.roll.set_vocal_groups(d.groups)
+
+    def _refresh_lyrics(self) -> None:
+        d, r = self.doc, self.current()
+        if d is None or r is None:
+            self.lyrics_page.title.setText("성부를 고르세요")
+            return
+        same = getattr(self, "_lyrics_shown", None) == self.voice_id
+        self._lyrics_shown = self.voice_id
+        self.lyrics_page.set_lyrics(r.voice(self.voice_id).name, d.lyrics, keep_editor=same)
+
+    def apply_lyrics(self, text: str) -> bool:
+        d = self.doc
+        if d is None:
+            return False
+        ok = SA.push(d, lambda s: ops.apply_text(s, text), "성부 가사 수정", self.error)
+        self._refresh_lyrics()
+        return ok
+
+    def copy_main_lyrics(self) -> None:
+        r, d = self.current(), self.doc
+        if d is None:
+            return
+        new = LM.copy_range(self.w.doc.lyrics, r.start, r.end)
+        if new.is_empty:
+            self.error("이 구간에 시간이 정렬된 메인 가사가 없습니다. 먼저 메인 가사를 정렬하거나 직접 입력하세요.")
+            return
+        n = len(new.text.syllables)
+        text = f"메인 가사 {n}음절을 '{r.voice(self.voice_id).name}'에 복사하고 이 성부의 음표에 이을까요?\n\n이 성부가 실제로 같은 가사를 부르는지는 확인하지 않았습니다."
+        if not d.lyrics.is_empty:
+            text += "\n지금 있는 성부 가사는 바뀝니다. 실행 취소할 수 있습니다."
+        if QMessageBox.question(self.w, "메인 가사 복사", text) == QMessageBox.StandardButton.Yes:
+            self._guard(lambda: d.push_lyrics(linking.auto_link(new, d.score.notes()), "메인 가사 복사"))
+            self._refresh_lyrics()
+
+    def on_syllable_action(self, kind: str, ids: list) -> None:
+        d = self.doc
+        ids = [i for i in ids if d is not None and i in d.lyrics.text.index]
+        if not ids:
+            self.error("음절을 먼저 고르세요.")
+            return
+        if kind == "loop":
+            ts = [d.lyrics.alignment.timing(i) for i in ids if d.lyrics.alignment.timing(i).aligned]
+            if ts:
+                self.w.listening.loop_range(min(t.start for t in ts), max(t.end for t in ts))
+            else:
+                self.error("시간이 있는 음절이 아니라 반복할 구간이 없습니다.")
+        elif kind == "pron":
+            e = d.lyrics.pronunciation.get(ids[0])
+            text, ok = QInputDialog.getText(self.w, "발음 고치기", f"'{d.lyrics.text.syllable(ids[0]).text}'의 발음:", text=e.text if e is not None else "")
+            if ok:
+                self.set_pronunciation(ids[0], text)
+        else:
+            try:
+                if not SA.link_action(d, self.selected(), kind, ids, self.w, self.error):
+                    SA.vocal_action(d, getattr(d, "groups", {}), self.selected_ids(), kind, ids, self.error, self.w.statusBar())
+            except ValueError as e:
+                self.error(str(e))
+
+    def set_pronunciation(self, sid: str, text: str) -> None:
+        self._guard(lambda: self.doc.push_lyrics(pronunciation.set_user(self.doc.lyrics, sid, text.strip()), "성부 발음 수정"))
+
+    def _highlight(self, ids: list) -> None:
+        d, v = self.doc, self.view
+        if d is not None and v is not None:
+            v.roll.set_highlights(notes={n for s in ids for n in d.lyrics.alignment.linked_notes(s)})
+
+    def _on_lane_syllables(self, vid: str, ids: list) -> None:
+        if vid == self.voice_id:
+            self.lyrics_page.select(ids)
+            self._highlight(ids)
+
+    def _on_table_syllables(self, ids: list) -> None:
+        if self.row is not None:
+            self.row.lane.select(ids, emit=False)
+            self._highlight(ids)
+            t = self.doc.lyrics.alignment.timing(ids[0]) if ids else None
+            if t is not None and t.aligned and self.active:
+                self.w.reveal_time(t.start)
+
+    # --- 검토 목록 (ReviewController.register) ----------------------------------------------------------------
+
+    def review_mark(self, items: list[ReviewItem], status: str) -> None:
+        by_region: dict[str, list[ReviewItem]] = {}
+        for it in items:
+            hit = HREV.find(self.state, it)
+            if hit is not None:
+                by_region.setdefault(hit[0].region_id, []).append(it)
+        for rid, its in by_region.items():
+            if self.state.active != rid:
+                self.select_region(rid)
+            self.mark(HREV.mark_updates(its, status))
+
+    def review_reveal(self, it: ReviewItem) -> None:
+        hit = HREV.find(self.state, it)
+        if hit is None:
+            return
+        region, voice = hit
+        if self.state.active != region.region_id:
+            self.select_region(region.region_id)
+        self.set_active(True)
+        if voice is not None:
+            self.select_voice(voice.voice_id)
+            self.view.roll.select_ids(list(it.note_ids))
+            self.view.center_on_pitch(self.doc.score.get(it.note_ids[0]).pitch)
+        self.w.reveal_time(it.start)
+
+    def review_edit(self, it: ReviewItem, lyrics: bool) -> None:
+        self.review_reveal(it)
+        self.show_page(self.lyrics_page if lyrics else self.voices_page)
+        if self.view is not None:
+            self.view.setFocus()
+
+    # --- 가이드·내보내기 --------------------------------------------------------------------------------------
+
+    def _on_guide_options(self) -> None:
+        self.guide.apply_mix()
+        self.guide.schedule()
+
+    def project_closed(self) -> None:
+        self.voices_page.guide.setChecked(False)
+        self.guide.clear()
+
+    def export_dialog(self) -> None:
+        r = self.current()
+        if r is None or self.w.session.folder is None:
+            self.error("내보낼 화음 구간이 없습니다.")
+            return
+        from amp.app.harmony_export_dialog import HarmonyExportDialog
+
+        HarmonyExportDialog(self, self.w).exec()
+
+

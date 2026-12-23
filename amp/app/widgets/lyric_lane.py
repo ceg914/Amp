@@ -77,6 +77,8 @@ class LyricLane(QWidget):
         self.timeline = timeline
         self.snap_enabled = True
         self.relink_mode = "time"
+        self.empty_text = "가사 없음 — 오른쪽 '노래 분석 > 가사' 탭에서 입력하거나 자동 인식하세요"
+        self.can_realign = True  # v0.7.4 화음 성부의 레인에서는 끈다 (성부별 자동 정렬을 하지 않음)
         self.drag_info = ""  # 끄는 중 표시 글 (시험·상태 표시줄용)
         self.selected: list[str] = []
         self.current: str | None = None
@@ -204,8 +206,7 @@ class LyricLane(QWidget):
         text, al = ly.text, ly.alignment
         if text.is_empty:
             p.setPen(theme.TEXT_DIM)
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                       "가사 없음 — 오른쪽 '노래 분석 > 가사' 탭에서 입력하거나 자동 인식하세요")
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.empty_text)
             return
         font = theme.ui_font(13)
         small = theme.ui_font(10)
@@ -521,7 +522,8 @@ class LyricLane(QWidget):
         can_split = one and len(ly.text.syllable(sel[0]).text) >= 2 if one else False
         add("음절 나누기", "split", can_split)
         add("음절 합치기", "merge", len(sel) >= 2)
-        add("선택 음절만 다시 정렬", "realign", bool(sel))
+        if self.can_realign:
+            add("선택 음절만 다시 정렬", "realign", bool(sel))
         add("시간 지우기 (미정렬로)", "clear_times", bool(sel))
         menu.addSeparator()
         decided = one and sel[0] in ly.alignment.melisma

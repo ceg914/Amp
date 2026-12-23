@@ -26,6 +26,8 @@ MIN_GRID_PX = 7.0  # 격자선 간격이 이보다 좁으면 그리지 않는다
 
 
 class PianoRollScene(QGraphicsScene):
+    item_class = NoteItem
+
     def __init__(self, doc: ProjectDocument, mapper: PianoRollMapper, parent=None) -> None:
         super().__init__(parent)
         self.doc = doc
@@ -110,7 +112,7 @@ class PianoRollScene(QGraphicsScene):
         self.invalidate(self.sceneRect(), QGraphicsScene.SceneLayer.BackgroundLayer)
 
     def _add_item(self, note: Note) -> NoteItem:
-        item = NoteItem(note, self.doc.note_status(note), self.mapper)
+        item = self.item_class(note, self.doc.note_status(note), self.mapper)
         item.setVisible(getattr(self, "notes_visible", True))
         self.items_by_id[note.id] = item
         self.addItem(item)

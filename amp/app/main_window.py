@@ -265,6 +265,9 @@ class MainWindow(QMainWindow):
 
         self.precision = VocalPrecisionController(self)  # v0.7.0 노래 분석 → 보컬 정밀 (피치 모델 등)
         self._connect()
+        from amp.app.harmony_controller import HarmonyController
+
+        self.harmony = HarmonyController(self)  # v0.7.4 화음 구간 (성부별 피아노 롤). '화음' 탭은 처음 열 때 붙는다
         self.inspector.analysis.set_settings(AnalysisSettings.from_dict(self._stored_settings()))
         self._set_model_files(self._stored_model_files())
         self.lite = lite_mode()
@@ -449,16 +452,16 @@ class MainWindow(QMainWindow):
         self.act_stop = A("정지", self.stop, "Esc", icon_name="square")
         self.act_home = A("처음으로", lambda: self.seek(0.0), "Home", icon_name="skip-back")
 
-        self.act_zoom_in = A("가로 확대", lambda: self.roll_view().zoom_time(1.25), ["Ctrl+=", "Ctrl++"], icon_name="zoom-in")
-        self.act_zoom_out = A("가로 축소", lambda: self.roll_view().zoom_time(0.8), "Ctrl+-", icon_name="zoom-out")
-        self.act_zoom_fit = A("전체 보기", lambda: self.roll_view().zoom_to_fit(), "Ctrl+0", icon_name="maximize-2")
+        self.act_zoom_in = A("가로 확대", lambda: self.timeline_view().zoom_time(1.25), ["Ctrl+=", "Ctrl++"], icon_name="zoom-in")
+        self.act_zoom_out = A("가로 축소", lambda: self.timeline_view().zoom_time(0.8), "Ctrl+-", icon_name="zoom-out")
+        self.act_zoom_fit = A("전체 보기", lambda: self.timeline_view().zoom_to_fit(), "Ctrl+0", icon_name="maximize-2")
         self.act_bass_analyze = A("베이스 분석 (TAB)", lambda: self.bass.analyze(), "F8", icon_name="wand-sparkles")
         self.act_bass_edit = A("베이스 편집 모드", lambda on: self.bass.set_active(on), "Ctrl+Shift+B", checkable=True)
         self.act_bass_gp5 = A("베이스 TAB 내보내기 (GP5)…", lambda: self.bass.export_gp5())
         self.act_bass_text = A("베이스 TAB 내보내기 (텍스트)…", lambda: self.bass.export_text())
         self.act_bass_audio = A("베이스 소리 내보내기 (WAV·MP3)…", lambda: self.bass.export_audio())
-        self.act_show_notes = A("음표 표시", self.view.roll.set_notes_visible, checkable=True, checked=True)
-        self.act_show_curve = A("피치 곡선 표시", self.view.roll.curve_item.setVisible, checkable=True, checked=True)
+        self.act_show_notes = A("음표 표시", self._show_notes, checkable=True, checked=True)
+        self.act_show_curve = A("피치 곡선 표시", self._show_curve, checkable=True, checked=True)
         self.act_follow = A("재생 위치 따라가기", self._set_follow, checkable=True, checked=True)
         self.act_help = A("조작법 및 구현 현황", self.show_help, "F1", icon_name="info")
         self.act_about = A("정보", self.show_about)
@@ -486,6 +489,7 @@ class MainWindow(QMainWindow):
             m.addAction(a)
         self.menu_play = m
         m = mb.addMenu("분석(&A)")
+        self.menu_analysis = m
         for a in (self.act_analyze, self.act_analysis_select, self.act_redetect, self.act_reseparate, self.act_import_stems,
                   self.act_cancel_analysis, None, self.act_no_vocal, self.act_pitch_regions, self.act_compare_runs,
                   self.act_probe, self.act_models, self.act_clear_cache, None, self.act_validation, self.act_sample, None,
@@ -495,6 +499,7 @@ class MainWindow(QMainWindow):
         self.hybrid.build_menu(m)
         self.lyrics.build_menu(mb)
         m = mb.addMenu("내보내기(&X)")
+        self.menu_export = m
         m.addAction(self.act_export)
         m.addAction(self.exporter.act)
         m.addAction(self.act_analysis_export)
@@ -522,6 +527,7 @@ class MainWindow(QMainWindow):
 
     def _build_toolbar(self) -> None:
         tb = self.addToolBar("도구")
+        self.main_toolbar = tb
         tb.setObjectName("main")
         tb.setMovable(False)
         tb.setIconSize(ICON_SIZE)
@@ -577,7 +583,7 @@ class MainWindow(QMainWindow):
         for label, value in SNAP_CHOICES:
             self.snap_combo.addItem(label, value)
         self.snap_combo.setCurrentIndex(3)
-        self.snap_combo.currentIndexChanged.connect(lambda _i: self.view.set_snap_beats(float(self.snap_combo.currentData())))
+        self.snap_combo.currentIndexChanged.connect(lambda _i: self._set_snap(float(self.snap_combo.currentData())))
         tb.addWidget(self.snap_combo)
         tb.addSeparator()
         self.analyze_button = QToolButton()
@@ -766,13 +772,37 @@ class MainWindow(QMainWindow):
                         page.setCurrentIndex(j)
 
     def roll_view(self):
-        """지금 보이는 피아노 롤 (보컬 또는 v0.6.3 베이스 편집 모드의 베이스)."""
-        bass = getattr(self, "bass", None)
+        """지금 편집하는 피아노 롤 (보컬, v0.6.3 베이스 편집 모드의 베이스, v0.7.4 화음의 고른 성부)."""
+        bass, harmony = getattr(self, "bass", None), getattr(self, "harmony", None)
+        if harmony is not None and harmony.active and harmony.view is not None:
+            return harmony.view
         return bass.view if bass is not None and bass.active else self.view
 
     def roll_doc(self):
-        bass = getattr(self, "bass", None)
+        bass, harmony = getattr(self, "bass", None), getattr(self, "harmony", None)
+        if harmony is not None and harmony.active and harmony.doc is not None:
+            return harmony.doc
         return bass.doc if bass is not None and bass.active else self.doc
+
+    def timeline_view(self):
+        """가로 위치·배율을 움직이는 뷰. 화음 나눠 보기에서는 편집하는 뷰와 다를 수 있다."""
+        harmony = getattr(self, "harmony", None)
+        return harmony.timeline_view() if harmony is not None and harmony.active else self.roll_view()
+
+    def _set_snap(self, beats: float) -> None:
+        self.view.set_snap_beats(beats)
+        if hasattr(self, "harmony"):
+            self.harmony.set_snap(beats)
+
+    def _show_notes(self, on: bool) -> None:
+        self.view.roll.set_notes_visible(on)
+        if hasattr(self, "harmony"):
+            self.harmony.set_layers_visible(notes=on)
+
+    def _show_curve(self, on: bool) -> None:
+        self.view.roll.curve_item.setVisible(on)
+        if hasattr(self, "harmony"):
+            self.harmony.set_layers_visible(curve=on)
 
     def _update_actions(self) -> None:
         n_sel = len(self.roll_view().selected_ids())
@@ -816,6 +846,8 @@ class MainWindow(QMainWindow):
             self.act_bass_text.setEnabled(has_bass)
             self.act_bass_audio.setEnabled(is_open and not busy)
             self.bass.panel.export_audio.setEnabled(is_open and not busy)
+        if hasattr(self, "harmony"):
+            self.harmony.update_actions(has_audio, is_open, busy)
 
     def _update_analysis_label(self) -> None:
         a = self.doc.project.analysis
@@ -891,6 +923,8 @@ class MainWindow(QMainWindow):
 
     def _set_follow(self, on: bool) -> None:
         self.view.follow_playhead = on
+        if hasattr(self, "harmony"):
+            self.harmony.sync_follow()
 
     # --- 프로젝트·트랙 패널 ----------------------------------------------------------------
 
@@ -1031,7 +1065,10 @@ class MainWindow(QMainWindow):
 
     def _on_position(self, t: float) -> None:
         self._time = t
-        self.roll_view().set_playhead(t)
+        if self.harmony.active:
+            self.harmony.set_playhead(t)
+        else:
+            self.roll_view().set_playhead(t)
         self.waveform.set_playhead(t)
         if self.spectrogram.isVisible():
             self.spectrogram.set_playhead(t)
@@ -1165,6 +1202,7 @@ class MainWindow(QMainWindow):
             self.recent_menu.addAction(p, lambda p=p: self.maybe_save() and self.open_project(p))
 
     def _on_session_opened(self) -> None:
+        self.harmony.project_closed()
         self.listening.project_closed()  # 이전 프로젝트의 미리 듣기·늘린 오디오·음표 소리 트랙 정리
         f = self.session.folder
         self._pending_ui = dict(f.meta.ui) if f else {}
@@ -1183,14 +1221,15 @@ class MainWindow(QMainWindow):
 
     def reveal_time(self, t: float) -> None:
         """t가 화면 밖이면 가로로 스크롤해 보이게 한다."""
-        a, b = self.view.visible_time_range()
+        view = self.timeline_view() if self.harmony.active else self.view
+        a, b = view.visible_time_range()
         if not (a <= t <= b):
-            bar = self.view.horizontalScrollBar()
-            bar.setValue(int(self.view.mapper.time_to_x(t) - self.view.viewport().width() / 3))
+            bar = view.horizontalScrollBar()
+            bar.setValue(int(view.mapper.time_to_x(t) - view.viewport().width() / 3))
 
     def zoom_to_span(self, a: float, b: float) -> None:
         """[a, b]초가 화면 너비를 채우게 확대하고 그곳으로 옮긴다."""
-        view = self.view
+        view = self.timeline_view() if self.harmony.active else self.view
         a, b = max(0.0, a), max(a + 0.2, b)
         view.zoom_time(view.viewport().width() / (b - a) / max(1e-6, self.timeline.px_per_sec), a)
         view.horizontalScrollBar().setValue(int(view.mapper.time_to_x(a)))
@@ -1199,6 +1238,7 @@ class MainWindow(QMainWindow):
         audio = self.session.audio
         self.view.roll.set_audio_duration(audio.duration)
         self.bass.set_audio_duration(audio.duration)
+        self.harmony.set_audio_duration(audio.duration)
         self.lyric_lane.duration = audio.duration
         for name, st in (self._pending_playback.get("tracks") or {}).items():
             self.player.set_track_state(name, gain=float(st.get("gain", 1.0)), mute=bool(st.get("mute", False)),

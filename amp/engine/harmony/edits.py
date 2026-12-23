@@ -15,6 +15,7 @@ from typing import Iterable
 import numpy as np
 
 from amp.core.errors import EditError
+from amp.core.ids import new_id
 from amp.core.model import Note
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import match as MT
@@ -297,7 +298,13 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
     protected: dict[str, set[str]] = {}
     for v in region.voices:
         protected[v.voice_id] = {n.id for n in v.notes if not inside(n) or v.locked or (mode != REPLACE and region.is_protected(v, n))}
-    fresh_of = {i: [working_note(n) for n in result.voices[j].notes] for i, j in pair.items()}
+    taken = {n.id for v in region.voices for n in v.notes}
+
+    def fresh(notes) -> list[Note]:
+        """새 결과의 작업 음표. 같은 결과를 다시 반영할 때 지킨 음표와 id가 겹치지 않게 새 id를 준다."""
+        return [working_note(n) if n.id not in taken else working_note(n).with_(id=new_id()) for n in notes]
+
+    fresh_of = {i: fresh(result.voices[j].notes) for i, j in pair.items()}
     moved_away = []  # 사용자가 다른 성부로 옮겨 둔 자동 음표: 새 결과가 같은 음을 원래 성부에 또 넣지 않게 한다
     for i, v in enumerate(region.voices):
         for n in v.notes:
@@ -309,9 +316,9 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
     c = dict(removed=0, removed_edited=0, added=0, kept=0, dropped=0)
     voices, dead_marks, gone, unmatched, locked = [], [], [], [], []
 
-    def fit(vid, fresh, kept):
+    def fit(vid, candidates, kept):
         out = []
-        for n in fresh:
+        for n in candidates:
             clash = any(_ov(n, k) > OVERLAP_LIMIT * n.duration for k in kept)
             if clash or any(w != vid and same_note(n, k) for w, k in moved_away):
                 c["dropped"] += 1
@@ -370,7 +377,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             skipped += 1
             continue
         vid = new_voice_id()
-        add = fit(vid, [working_note(n) for n in av.notes], ())
+        add = fit(vid, fresh(av.notes), ())
         if not add:
             continue
         c["added"] += len(add)

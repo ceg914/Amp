@@ -484,6 +484,8 @@ class BassController(QObject):
         if on == self.active:
             self._sync_toggles()
             return
+        if on and w.harmony.active:  # 화음 성부 화면과 함께 켤 수 없다
+            w.harmony.set_active(False)
         self.active = on
         w.view.setVisible(not on)
         w.keyboard.setVisible(not on)

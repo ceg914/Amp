@@ -21,7 +21,7 @@ SCHEMA = "sonatlas.review"
 SCHEMA_VERSION = 1
 
 CATEGORIES = {"note": "음표", "lyrics": "가사", "pron": "발음", "melisma": "멜리스마", "separation": "보컬 분리",
-              "model": "모델 비교", "pitch": "피치 교차 검증"}
+              "model": "모델 비교", "pitch": "피치 교차 검증", "harmony": "화음 성부"}
 SEVERITIES = {"high": "높음", "medium": "보통", "low": "낮음"}
 STATUSES = {"open": "검토 필요", "checked": "확인 완료", "fixed": "수정 완료", "ignored": "무시", "recheck": "재검토 필요"}
 KIND_LABELS = {
@@ -44,6 +44,10 @@ KIND_LABELS = {
     "pitch_voicing": "유성 판정 불일치", "pitch_spike": "순간 튐 (한 피치 모델)", "pitch_transition": "음 이동 시점 차이",
     "pitch_vibrato": "비브라토 폭 차이 (피치 모델)",
     "model_repeat": "재발음 분할 차이", "model_novocal_a": "보컬 없는 구간의 A 음표", "model_novocal_b": "보컬 없는 구간의 B 음표",
+    # 화음 성부 (amp.engine.harmony.review, v0.7.4). 앞의 hm_를 떼면 analysis.REASONS의 열쇠
+    "hm_low_score": "점수 낮은 성부 음표", "hm_crossing": "성부 교차 근처", "hm_unison": "유니즌", "hm_unison_gap": "유니즌으로 가려졌을 수 있음",
+    "hm_octave": "옥타브 혼동 의심", "hm_ambiguous": "성부 배정 애매함", "hm_short": "아주 짧은 성부 음표", "hm_leap": "한 옥타브 넘는 도약",
+    "hm_boundary": "음표 경계 근거 약함", "hm_unassigned": "성부에 넣지 못한 음", "hm_count_change": "성부 수 변화", "hm_redo": "재분석 필요",
 }
 
 # 기준값 (사유에 그대로 적는다)
