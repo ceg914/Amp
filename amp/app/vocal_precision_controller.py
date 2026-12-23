@@ -155,6 +155,12 @@ class VocalPrecisionPanel(QWidget):
 
         self.acoustics = AcousticPage()
         self.sections.addTab(self.acoustics, "음향 분석")
+        from amp.app.pitch_check_controller import CheckPage, PurposePage
+
+        self.purpose = PurposePage()
+        self.sections.insertTab(1, self.purpose, "목적별")
+        self.check = CheckPage()
+        self.sections.addTab(self.check, "검토")
         lay.addWidget(self.sections)
 
 
@@ -175,6 +181,9 @@ class VocalPrecisionController(QObject):
         self.statuses: list = []
         self.usable: set[str] = {"pyin"}
         self.runs: list[PR.PitchRun] = []
+        from amp.app.pitch_check_controller import PitchCheckController
+
+        self.check = PitchCheckController(w, self, self.panel.purpose, self.panel.check)
         self._scan_handle = None
         self._shown_once = False
         p.mode.currentIndexChanged.connect(lambda _i: self._apply_mode())
@@ -198,6 +207,7 @@ class VocalPrecisionController(QObject):
         self.page.regions.clear()
         self.voices.reset()
         self.acoustics.reset()
+        self.check.reset()
         self.refresh()
 
     def set_layers(self, group: str, layers: dict) -> None:
@@ -248,6 +258,7 @@ class VocalPrecisionController(QObject):
             self.page.model_state[mid].setText(text)
             self.page.model_state[mid].setToolTip(st.reason if st else "")
         self._apply_mode()
+        self.check.refresh()
 
     def _apply_mode(self) -> None:
         p = self.page
@@ -306,6 +317,7 @@ class VocalPrecisionController(QObject):
         self._update_range()
         self.voices.refresh()
         self.acoustics.refresh()
+        self.check.refresh()
 
     def _fill_runs(self) -> None:
         from amp.core.result_meta import STATUS_LABELS

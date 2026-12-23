@@ -131,8 +131,9 @@ class VocalDetailController(QObject):
         ranges = self.w.inspector.analysis.settings().no_vocal_ranges
         try:
             prec = getattr(self.w, "precision", None)
+            alt = prec.check.purpose_curve("melisma") if prec is not None else None  # v0.7.2 목적별 피치 소스
             vib = prec.acoustics.vibrato_spans() if prec is not None else []
-            self.groups = vocal.analyze(ly, notes, curve, onset, ranges, vibrato=vib)
+            self.groups = vocal.analyze(ly, notes, alt if alt is not None else curve, onset, ranges, vibrato=vib)
             self.durations = vocal.all_durations(ly, {n.id: n for n in notes}, curve, ranges)
         except Exception:  # noqa: BLE001 - 판정이 실패해도 편집 화면은 살린다 (데이터는 바꾸지 않았다)
             log.exception("멜리스마·길이 분석 실패")

@@ -225,7 +225,8 @@ def cmd_acoustic_features(args: dict) -> dict:
     """v0.7.0: 프레임 음향 지표 (RMS·스펙트럼 중심·평탄도·고역 비율·HNR·H1-H2). f0는 args["f0_npz"]의 f0_hz.
 
     v0.7.2: args["jobs"]를 주면 소리가 필요한 분석도 함께 한다 → detail.json.
-    {"kind": "vibrato", "id", "f0_npz", "onsets"} 비브라토(파형 측정) · {"kind": "breath", "id", "f0_npz"} 호흡 v2"""
+    {"kind": "vibrato", "id", "f0_npz", "onsets"} 비브라토(파형 측정) · {"kind": "breath", "id", "f0_npz"} 호흡 v2 ·
+    {"kind": "evidence", "id", "f0_npz", "regions"} 피치 모델 불일치 구간의 파형 근거"""
     import numpy as np
 
     from amp.engine.acoustics.features import VERSION, frame_features
@@ -248,12 +249,17 @@ def cmd_acoustic_features(args: dict) -> dict:
         info["frames"] = int(len(feat["rms_db"]))
     detail = {}
     for i, j in enumerate(jobs):
-        _progress(0.4 + 0.55 * i / len(jobs), {"vibrato": "비브라토를 파형에서 재는 중", "breath": "호흡 찾는 중"}[j["kind"]])
+        _progress(0.4 + 0.55 * i / len(jobs), {"vibrato": "비브라토를 파형에서 재는 중", "breath": "호흡 찾는 중",
+                                              "evidence": "피치 후보를 파형과 견주는 중"}[j["kind"]])
         f0 = curve(j["f0_npz"])
         if j["kind"] == "vibrato":
             from amp.engine.acoustics import vibrato as VB
 
             detail[j["id"]] = [{k: v for k, v in s.to_dict().items() if k != "duration"} for s in VB.analyze(f0, y, onsets=j.get("onsets") or None)]
+        elif j["kind"] == "evidence":  # v0.7.2 교차 검증: f0_hz는 (모델, 프레임)
+            from amp.compare import adaptive as AD
+
+            detail[j["id"]] = AD.evidence(y, f0, [tuple(r) for r in j["regions"]])
         else:
             from amp.engine.acoustics import breath2 as B2
 

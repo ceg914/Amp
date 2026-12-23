@@ -303,7 +303,7 @@ class ProjectDocument(QObject):
         ready = []
         for s in items:  # 지금 상태로 적용할 수 있는 것이 하나도 없으면 빈 실행 취소 기록을 만들지 않는다
             try:
-                S.plan_apply(self.project, s)
+                (S.plan_lyrics if s.suggestion_type == "syllable" else S.plan_apply)(self.project, s)
                 ready.append(s)
             except EditError as e:
                 skipped.append(f"{s.type_label} {s.start_time:.2f}s: {e}")
@@ -314,11 +314,14 @@ class ProjectDocument(QObject):
         try:
             for s in items:
                 try:
-                    removed, added = S.plan_apply(self.project, s)
+                    if s.suggestion_type == "syllable":  # v0.7.2: 음표가 아니라 음절 시간을 바꾼다
+                        self.push_lyrics(S.plan_lyrics(self.project, s), f"교정 제안: {s.type_label}")
+                    else:
+                        removed, added = S.plan_apply(self.project, s)
+                        self._push(removed, added, f"교정 제안: {s.type_label}")
                 except EditError as e:
                     skipped.append(f"{s.type_label} {s.start_time:.2f}s: {e}")
                     continue
-                self._push(removed, added, f"교정 제안: {s.type_label}")
                 done.append(s.suggestion_id)
                 applied += 1
             if done:

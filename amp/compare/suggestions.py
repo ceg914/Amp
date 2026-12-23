@@ -24,7 +24,7 @@ from amp.core.pitch import note_name as midi_to_name
 
 DETECTOR_VERSION = "1"
 TYPES = {"split": "나누기", "merge": "합치기", "pitch": "음높이", "boundary": "시작·끝", "missing": "빠진 음",
-         "approach": "접근음 합치기"}
+         "approach": "접근음 합치기", "syllable": "음절 시간"}
 PENDING, ACCEPTED, REJECTED, DISMISSED, OUTDATED = "pending", "accepted", "rejected", "dismissed", "outdated"
 STATUS_LABELS = {PENDING: "대기", ACCEPTED: "적용함", REJECTED: "무시함", DISMISSED: "숨김", OUTDATED: "지난 제안"}
 SCORE_NOTE = "근거 점수: 근거의 세기를 0~1로 나타낸 규칙 값입니다. 확률이 아닙니다."
@@ -84,6 +84,9 @@ class Suggestion:
             return f"{c['start']:.2f}–{c['end']:.2f}초 {midi_to_name(c['pitch'])} 추가"
         if t == "approach":
             return f"짧은 음을 뒤 음({midi_to_name(c['pitch'])})에 합치기"
+        if t == "syllable":
+            a, b = c["from"]
+            return f"'{c.get('text', '')}' {a:.2f}–{b:.2f} → {c['start']:.2f}–{c['end']:.2f}초 ({(c['start'] - a) * 1000:+.0f}/{(c['end'] - b) * 1000:+.0f}ms)"
         return t
 
 
@@ -181,6 +184,36 @@ def _make(kind: str, targets, a: float, b: float, changes: dict, evidence: list[
     sid = hashlib.sha1(key.encode()).hexdigest()[:12]
     return Suggestion(sid, kind, ids, round(a, 4), round(b, 4), changes, tuple(evidence),
                       round(float(min(1.0, max(0.0, score))), 3), fingerprint(fp_notes if fp_notes is not None else targets))
+
+
+def _syllable_fp(t) -> str:
+    return hashlib.sha1(json.dumps([None if t.start is None else round(t.start, 4), None if t.end is None else round(t.end, 4), t.user_edited])
+                        .encode()).hexdigest()[:12]
+
+
+def make_syllable(sid: str, text: str, timing, start: float, end: float, evidence: list[str], score: float) -> Suggestion:
+    """v0.7.2: 음절 시간 교정 후보 (lyrics.timing_check). 음표는 바꾸지 않는다."""
+    changes = {"syllable_id": sid, "text": text, "from": [round(timing.start, 4), round(timing.end, 4)], "start": start, "end": end}
+    key = json.dumps(["syllable", sid, changes], sort_keys=True)
+    return Suggestion(hashlib.sha1(key.encode()).hexdigest()[:12], "syllable", (), round(min(timing.start, start), 4), round(max(timing.end, end), 4),
+                      changes, tuple(evidence), round(float(min(1.0, max(0.0, score))), 3), _syllable_fp(timing))
+
+
+def plan_lyrics(project, s: Suggestion):
+    """음절 시간 후보를 적용한 새 가사 상태. 그 사이 음절이 바뀌었거나 사용자가 고친 음절이면 EditError."""
+    from amp.lyrics import ops
+
+    if s.status != PENDING:
+        raise EditError(f"처리한 제안입니다 ({STATUS_LABELS.get(s.status, s.status)}).")
+    sid = s.proposed_changes["syllable_id"]
+    if project.lyrics is None or sid not in project.lyrics.text.index:
+        raise EditError("음절이 없어졌습니다.")
+    if project.lyrics.alignment.timing(sid).user_edited:
+        raise EditError("직접 고친 음절은 제안으로 바꾸지 않습니다.")
+    if is_outdated(s, project):
+        raise EditError("제안을 만든 뒤 음절 시간이 바뀌어 적용할 수 없습니다. 다시 찾으세요.")
+    return ops.set_times(project.lyrics, {sid: (float(s.proposed_changes["start"]), float(s.proposed_changes["end"]))},
+                         action="음절 시간 교정 제안 적용")
 
 
 # --- 검출기 ---------------------------------------------------------------------------
@@ -404,6 +437,11 @@ def is_outdated(s: Suggestion, project) -> bool:
     if s.suggestion_type == "missing":
         a, b = s.start_time, s.end_time
         return fingerprint([n for n in score.notes() if n.start < b and n.end > a]) != s.fingerprint
+    if s.suggestion_type == "syllable":
+        sid = s.proposed_changes.get("syllable_id")
+        if project.lyrics is None or sid not in project.lyrics.text.index:
+            return True
+        return _syllable_fp(project.lyrics.alignment.timing(sid)) != s.fingerprint
     if any(t not in score for t in s.target_note_ids):
         return True
     return fingerprint([score.get(t) for t in s.target_note_ids]) != s.fingerprint
@@ -424,8 +462,20 @@ def merge_detected(old: SuggestionState, fresh: list[Suggestion], created: str =
         p = prev.get(s.suggestion_id)
         items.append(replace(s, status=p.status) if p is not None and p.status in (REJECTED, DISMISSED, ACCEPTED) else s)
     kept_ids = {s.suggestion_id for s in items}
-    items += [s for s in old.items if s.suggestion_id not in kept_ids and s.status in (ACCEPTED, REJECTED)]
+    # 음절 시간 후보는 따로 찾는다(보컬 정밀 → 검토): 음표 제안을 다시 찾아도 남긴다
+    items += [s for s in old.items if s.suggestion_id not in kept_ids
+              and (s.status in (ACCEPTED, REJECTED) or s.suggestion_type == "syllable")]
     return SuggestionState(tuple(sorted(items, key=lambda s: (s.start_time, s.suggestion_type))), created)
+
+
+def merge_syllables(old: SuggestionState, fresh: list[Suggestion], created: str = "") -> SuggestionState:
+    """음절 후보만 새로 바꾼다. 처리한 후보의 상태와 음표 제안은 그대로 둔다."""
+    prev = {s.suggestion_id: s for s in old.items}
+    new = [replace(s, status=prev[s.suggestion_id].status) if s.suggestion_id in prev and prev[s.suggestion_id].status in (REJECTED, DISMISSED, ACCEPTED)
+           else s for s in fresh]
+    ids = {s.suggestion_id for s in new}
+    keep = [s for s in old.items if s.suggestion_id not in ids and (s.suggestion_type != "syllable" or s.status in (ACCEPTED, REJECTED))]
+    return SuggestionState(tuple(sorted(new + keep, key=lambda s: (s.start_time, s.suggestion_type))), created or old.created)
 
 
 def plan_apply(project, s: Suggestion):
@@ -437,6 +487,8 @@ def plan_apply(project, s: Suggestion):
     if is_outdated(s, project):
         raise EditError("제안을 만든 뒤 음표가 바뀌어 적용할 수 없습니다. [다시 찾기]를 누르세요.")
     score = project.score
+    if s.suggestion_type == "syllable":
+        raise EditError("음절 시간 제안은 가사에 적용합니다.")
     targets = [score.get(t) for t in s.target_note_ids]
     if any(project.note_status(n) != "original" for n in targets):
         raise EditError("사용자가 고친 음표는 제안으로 바꾸지 않습니다.")

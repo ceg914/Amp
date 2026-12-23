@@ -326,6 +326,11 @@ class CompareController(QObject):
         self._sync_panel()
         self.schedule()
 
+    def recompute_intonation(self) -> None:
+        """v0.7.2: 음정 비교의 피치 소스가 바뀌었다 (보컬 정밀 → 목적별)."""
+        if self.ref is not None:
+            self.schedule()
+
     def recompute(self) -> None:
         ref = self.ref
         an = self.w.doc.project.analysis
@@ -334,7 +339,9 @@ class CompareController(QObject):
             self._show_report()
             return
         notes = list(self.w.doc.score.notes())
-        curve, dur = an.pitch_curve, an.duration
+        prec = getattr(self.w, "precision", None)
+        alt = prec.check.purpose_curve("intonation") if prec is not None else None  # v0.7.2 목적별 피치 소스
+        curve, dur = alt if alt is not None else an.pitch_curve, an.duration
         self._seq += 1
         seq = self._seq
         handle = self.w.runner.submit("음정 비교", lambda p, t: INT.analyse(ref, curve, notes, dur))

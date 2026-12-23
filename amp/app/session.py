@@ -632,9 +632,10 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
-    def run_acoustics(self, snap) -> TaskHandle | None:
+    def run_acoustics(self, snap, policy=None, breath_version: str = "2", only: tuple | None = None, device: str = "auto") -> TaskHandle | None:
         """v0.7.0: 비브라토·호흡·프레이즈·발성·발성 경계 분석. snap은 acoustics.run.Snapshot (음표·가사 스냅샷).
-        결과는 analysis/에 따로 저장하고 음표·가사는 바꾸지 않는다."""
+        결과는 analysis/에 따로 저장하고 음표·가사는 바꾸지 않는다.
+        v0.7.2: policy(목적별 피치 모델), breath_version(호흡 분석 방식), only(다시 할 분석만)."""
         if self.busy:
             return None
         make = self._pitch_input_job()
@@ -648,9 +649,27 @@ class ProjectSession(QObject):
             inp = make()
             AR.mark_stale(folder.paths.analysis, f"{inp.kind}:{inp.input_id}:{inp.input_hash[:16]}", inp.source_sha256)
             return AR.run(inp, folder.paths.analysis, run_worker, snap, str(folder.paths.cache), progress, token,
-                          app_data_dir("numba"))
+                          app_data_dir("numba"), policy, device, breath_version, only)
 
         handle = self._submit("음향 분석", job)
+        self._track_analysis(handle)
+        return handle
+
+    def run_pitch_check(self, notes) -> TaskHandle | None:
+        """v0.7.2: 저장된 피치 결과끼리 교차 검증 (analysis/pitch_check.json). 피치 모델은 다시 실행하지 않는다."""
+        if self.busy:
+            return None
+        make = self._pitch_input_job()
+        if make is None:
+            return None
+        from amp.compare import pitch_check as PC
+
+        folder, notes = self.folder, list(notes)
+
+        def job(progress, token):
+            return PC.run(make(), folder.paths.analysis, run_worker, notes, progress, token, app_data_dir("numba"), str(folder.paths.cache))
+
+        handle = self._submit("피치 교차 검증", job)
         self._track_analysis(handle)
         return handle
 

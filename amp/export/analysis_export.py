@@ -101,7 +101,10 @@ def vibrato_rows(src: Sources) -> list[dict]:
     return [{"start_s": _f(s.start), "end_s": _f(s.end), "rate_hz": _f(s.rate_hz, 3),
              "extent_one_side_cents": _f(s.extent_cents, 2), "extent_peak_to_peak_cents": _f(s.extent_pp_cents, 2),
              "max_extent_cents": _f(s.max_extent_cents, 2), "regularity": _f(s.regularity, 3),
-             "onset_delay_s": _f(s.onset_delay_s), "cycles": _f(s.cycles, 2), "status": s.status, "reason": s.reason}
+             "onset_delay_s": _f(s.onset_delay_s), "cycles": _f(s.cycles, 2), "status": s.status, "reason": s.reason,
+             "measured_from": s.measured_from, "model_curve_extent_cents": _f(s.curve_extent_cents, 2),
+             "rate_slope_hz_per_s": _f(s.rate_slope_hz_per_s, 3), "extent_slope_cents_per_s": _f(s.extent_slope_cents_per_s, 2),
+             "pitch_model": r.pitch_source("vibrato").get("model_id", "pyin")}
             for s in r.vibrato if _in(src.region, s.start, s.end)]
 
 
@@ -110,7 +113,8 @@ def breath_rows(src: Sources) -> list[dict]:
     if r is None:
         return []
     return [{"breath_id": b.breath_id, "start_s": _f(b.start), "end_s": _f(b.end), "level_db": _f(b.level_db, 2),
-             "score": _f(b.score, 3), "status": b.status, "user_decided": b.status in ("confirmed", "rejected")}
+             "score": _f(b.score, 3), "status": b.status, "user_decided": b.status in ("confirmed", "rejected"),
+             "above_floor_db": _f(b.snr_db, 2), "breath_version": r.breath_version}
             for b in r.breaths if _in(src.region, b.start, b.end)]
 
 

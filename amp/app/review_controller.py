@@ -187,7 +187,7 @@ class ReviewController(QObject):
         self.w = window
         self.panel = ReviewPanel()
         self.items: list[R.ReviewItem] = []
-        self.extra_items: list[R.ReviewItem] = []  # 다른 기능(모델 비교 등)이 넣는 항목
+        self._extra: dict[str, list[R.ReviewItem]] = {}  # 다른 기능(모델 비교·피치 교차 검증 등)이 넣는 항목, 기능마다 따로
         self.leak_items: list[R.ReviewItem] = []
         self.kind_filter: frozenset[str] | None = None  # v0.6: 품질 탭 숫자 → 종류 필터
         self._timer = QTimer(self)
@@ -249,8 +249,14 @@ class ReviewController(QObject):
     def all_items(self) -> list[R.ReviewItem]:
         return self.items + self.extra_items
 
-    def set_extra_items(self, items: list[R.ReviewItem]) -> None:
-        self.extra_items = list(items)
+    @property
+    def extra_items(self) -> list[R.ReviewItem]:
+        return [it for items in self._extra.values() for it in items]
+
+    def set_extra_items(self, items: list[R.ReviewItem], group: str = "model") -> None:
+        if not items and not self._extra.get(group):
+            return
+        self._extra[group] = list(items)
         self._show()
 
     def _filtered(self) -> list[tuple[R.ReviewItem, str]]:

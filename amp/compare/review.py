@@ -31,6 +31,7 @@ KIND_LABELS = {
     "syl_unaligned": "정렬 안 된 음절", "syl_unlinked": "음표 없는 음절", "link_uncertain": "불확실한 연결",
     "syl_crowded": "한 음표에 음절이 많음", "syl_overlap": "이웃 음절과 겹침", "syl_low_conf": "정렬 확신 낮은 음절",
     "link_note_moved": "연결 음표가 음절 밖으로 바뀜",
+    "syl_breath_inside": "음절 안에 숨", "syl_repeat_mismatch": "음절 안에서 노래가 끊김",  # v0.7.2 lyrics.timing_check
     "onset_gap": "음절·음표 시작 차이", "link_review": "재확인 필요한 연결", "asr_low": "인식 신뢰도 낮은 가사",
     "mel_uncertain": "멜리스마 판정 불확실", "mel_review": "멜리스마 재확인 필요", "pron_unavailable": "발음 변환 불가",
     "pron_stale": "발음 재검토 필요", "sep_novocal_notes": "보컬 없는 구간 안의 음표", "sep_leak": "반주가 섞였을 수 있는 음표",

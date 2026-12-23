@@ -237,3 +237,153 @@ def review_items(regions: list[Region]) -> list:
         out.append(R._item(f"pitch_{k}", "pitch", g.start, g.end, g.label + " — " + g.reason(), sev[k],  # noqa: SLF001
                            basis=(g.kinds, sorted(MODEL_LABELS.get(i.split("-")[0], i) for i in g.run_ids), g.median_cents, round(g.end, 1))))
     return out
+
+
+# --- 실행·저장 -----------------------------------------------------------------------------------
+
+SCHEMA = "sonatlas.pitch_check"
+SCHEMA_VERSION = 1
+ANALYSIS_VERSION = "1"
+FILE_NAME = "pitch_check.json"
+VIB_DIR = "vibrato_models"
+
+
+@dataclass
+class CheckResult:
+    regions: list
+    run_ids: list
+    vibrato: dict = field(default_factory=dict)  # run_id → 비브라토 구간 (모델마다 같은 분석기)
+    meta: object = None
+
+    def stats(self) -> dict:
+        by = {}
+        for r in self.regions:
+            by[r.kinds[0]] = by.get(r.kinds[0], 0) + 1
+        return {"regions": len(self.regions), "seconds": round(sum(r.end - r.start for r in self.regions), 2), "by_kind": by}
+
+
+def usable_runs(store, inp=None) -> list[PitchRun]:
+    """견줄 수 있는 결과: 곡 전체, 오래되지 않은 것, 모델마다 가장 최근 하나 (합성 곡선 제외)."""
+    from amp.core import result_meta as RM
+
+    by = {}
+    for r in store.runs():
+        if r.meta.analysis_range is not None or r.meta.status == RM.STALE or r.model_id not in MODEL_LABELS or r.model_id == "composite":
+            continue
+        if inp is not None and (r.meta.input_hash != inp.input_hash or r.meta.source_audio_hash != inp.source_sha256):
+            continue
+        by[r.model_id] = r
+    return sorted(by.values(), key=lambda r: list(MODEL_LABELS).index(r.model_id))
+
+
+def _vib_path(d, run_id):
+    from pathlib import Path
+
+    return Path(d) / VIB_DIR / f"{run_id}.json"
+
+
+def load_vibrato(analysis_dir, run_id: str, onsets=None) -> list | None:
+    """이 피치 결과로 잰 비브라토 (저장해 둔 것). 분석 버전이나 음표 시작이 달라졌으면 None."""
+    import json
+
+    from amp.core.result_meta import settings_hash
+    from amp.engine.acoustics import vibrato as VB
+
+    try:
+        j = json.loads(_vib_path(analysis_dir, run_id).read_text(encoding="utf-8"))
+        if j.get("analysis_version") != VB.ANALYSIS_VERSION or (onsets is not None and j.get("onsets_hash") != settings_hash({"o": onsets})):
+            return None
+        return [VB.VibratoSegment(**{k: v for k, v in s.items() if k != "duration"}) for s in j["segments"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def run(inp, analysis_dir, runner, notes=(), progress=None, token=None, numba_cache_dir=None, cache_root=None) -> CheckResult:
+    """저장된 피치 결과들을 견준다. 피치 모델은 다시 실행하지 않는다 (pYIN 결과가 없으면 캐시에서 등록만 한다)."""
+    import json
+    import tempfile
+    from pathlib import Path
+
+    from amp.compare import adaptive as AD
+    from amp.core import result_meta as RM
+    from amp.core.errors import AnalysisError
+    from amp.core.fileio import atomic_write_json
+    from amp.engine import pitch_runs as PR
+    from amp.engine.acoustics import vibrato as VB
+
+    report = progress or (lambda f, m: None)
+    d = Path(analysis_dir)
+    store = PR.PitchRunStore(d)
+    runs = usable_runs(store, inp)
+    if not any(r.model_id == "pyin" for r in runs):
+        PR.run_models(PR.PitchRunRequest(inp, str(d), ("pyin",), cache_root=cache_root, numba_cache_dir=numba_cache_dir), runner,
+                      lambda f, m: report(0.3 * f, m), token)
+        runs = usable_runs(store, inp)
+    if len(runs) < 2:
+        raise AnalysisError("견줄 피치 결과가 하나뿐입니다. '피치 모델'에서 FCPE나 CREPE로 곡 전체를 먼저 분석하세요.")
+    n = min(r.end_frame for r in runs)
+    curves = np.stack([np.where(v, f, np.nan) for f, v, _c in (r.window(0, n) for r in runs)]).astype(np.float32)
+    onsets = sorted(float(x.start) for x in notes)
+    vib = {r.run_id: load_vibrato(d, r.run_id, onsets) for r in runs}
+
+    def work(jobs, lo, hi):
+        out = Path(sc) / f"out{lo}"
+        out.mkdir()
+        runner("acoustic_features", {"input": inp.path, "out_dir": str(out), "features": False, "jobs": jobs},
+               lambda f, m: report(lo + (hi - lo) * f, m), token, numba_cache_dir)
+        return json.loads((out / "detail.json").read_text(encoding="utf-8"))
+
+    with tempfile.TemporaryDirectory(prefix="sonatlas-pc-") as sc:
+        jobs = []
+        for i, r in enumerate(runs):
+            if vib[r.run_id] is None:
+                p = Path(sc) / f"v{i}.npz"
+                np.savez_compressed(p, f0_hz=curves[i])
+                jobs.append({"kind": "vibrato", "id": r.run_id, "f0_npz": str(p), "onsets": onsets})
+        if jobs:
+            got = work(jobs, 0.3, 0.6)
+            for rid, segs in got.items():
+                vib[rid] = [VB.VibratoSegment(**s) for s in segs]
+                _vib_path(d, rid).parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_json(_vib_path(d, rid), {"schema": "sonatlas.vibrato_model", "schema_version": 1, "pitch_run_id": rid,
+                                                      "analysis_version": VB.ANALYSIS_VERSION, "onsets_hash": RM.settings_hash({"o": onsets}),
+                                                      "segments": segs})
+        regions = find(runs, notes, vib)
+        if regions:
+            p = Path(sc) / "all.npz"
+            np.savez_compressed(p, f0_hz=curves)
+            ev = work([{"kind": "evidence", "id": "e", "f0_npz": str(p), "regions": [[r.start, r.end] for r in regions]}], 0.6, 0.95)["e"]
+            ids, mids, labels = [r.run_id for r in runs], [r.model_id for r in runs], [r.label for r in runs]
+            for g, e in zip(regions, ev):
+                rec = AD.recommend(e, ids, mids, labels, g.kinds)
+                g.recommendation = rec or {"run_id": "", "model_id": "", "label": "", "reasons": [AD.no_recommendation_reason(e)], "experimental": True}
+                g.recommendation["evidence"] = dict(zip(ids, e))
+    meta = RM.make_meta(SCHEMA, SCHEMA_VERSION, inp.source_sha256, input_kind=inp.kind, input_id=inp.input_id, input_hash=inp.input_hash,
+                        model_id="+".join(r.model_id for r in runs), analysis_version=ANALYSIS_VERSION,
+                        analysis_settings={"pitch_cents": PITCH_CENTS, "octave_tol": OCTAVE_TOL, "join_s": JOIN_S, "min_s": MIN_S},
+                        dependencies={"pitch_runs": [r.run_id for r in runs]})
+    res = CheckResult(regions, [r.run_id for r in runs], vib, meta)
+    atomic_write_json(d / FILE_NAME, {"schema": SCHEMA, "schema_version": SCHEMA_VERSION, "meta": meta.to_dict(), "run_ids": res.run_ids,
+                                      "stats": res.stats(), "regions": [r.to_dict() for r in regions],
+                                      "note": "모델 사이의 차이이며 정확도가 아닙니다. 추천은 실험 기능이고 자동으로 쓰지 않습니다."})
+    report(1.0, "교차 검증 완료")
+    return res
+
+
+def load(analysis_dir) -> CheckResult | None:
+    import json
+    from pathlib import Path
+
+    from amp.core import result_meta as RM
+
+    d = Path(analysis_dir)
+    try:
+        j = json.loads((d / FILE_NAME).read_text(encoding="utf-8"))
+        if j.get("schema") != SCHEMA or int(j.get("schema_version", 0)) > SCHEMA_VERSION:
+            return None
+        regs = [Region(**{k: tuple(v) if isinstance(v, list) else v for k, v in r.items()}) for r in j["regions"]]
+        ids = list(j["run_ids"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    vib = {i: v for i, v in ((i, load_vibrato(d, i)) for i in ids) if v is not None}
+    return CheckResult(regs, ids, vib, RM.meta_from_dict(j.get("meta")))

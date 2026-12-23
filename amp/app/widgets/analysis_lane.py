@@ -160,12 +160,13 @@ class AnalysisLane(QWidget):
             s = next((s for s in self.vibrato if s.start <= t <= s.end), None)
             if s:
                 return (f"비브라토 {s.start:.2f}~{s.end:.2f}s · {s.rate_hz:.2f}Hz · 한쪽 {s.extent_cents:.0f}센트 "
-                        f"(봉우리 간 {s.extent_pp_cents:.0f}) · {'확인됨' if s.status == 'completed' else '불확실'}")
+                        f"(봉우리 간 {s.extent_pp_cents:.0f}) · {'확인됨' if s.status == 'completed' else '불확실'}"
+                        f" · {'파형에서 잼' if getattr(s, 'measured_from', 'curve') == 'waveform' else '모델 곡선에서 잼'}")
         elif row == "breath":
             b = next((b for b in self.breaths if b.start - tol <= t <= b.end + tol), None)
             if b:
                 st = {"candidate": "후보", "confirmed": "확정", "rejected": "아님"}.get(b.status, b.status)
-                return f"호흡 {st} {b.start:.2f}~{b.end:.2f}s · {b.level_db:.0f}dB · 점수 {b.score:.2f}"
+                return f"호흡 {st} {b.start:.2f}~{b.end:.2f}s · {b.level_db:.0f}dB · 규칙 점수 {b.score:.2f}"
             ph = next((ph for ph in self.phrases if ph.start <= t <= ph.end), None)
             if ph:
                 return f"프레이즈 {ph.start:.2f}~{ph.end:.2f}s · 유성 {ph.voiced_s:.2f}s"

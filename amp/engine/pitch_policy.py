@@ -88,7 +88,9 @@ class PitchPolicy:
 
     def with_preset(self, preset: str, available) -> PitchPolicy:
         src = dict(DEFAULT)
-        for purpose, order in PRESETS[preset].items():
+        if preset == "adaptive":
+            src.update({p: COMPOSITE for p in ("vibrato", "onsets", "pitch_change", "intonation")})
+        for purpose, order in PRESETS.get(preset, {}).items():
             src[purpose] = next((m for m in order if m in available), DEFAULT[purpose])
         return replace(self, mode=preset, sources=src)
 

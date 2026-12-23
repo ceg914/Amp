@@ -163,14 +163,15 @@ def _purpose_curves(req, store_dir, policy: PP.PitchPolicy, purposes, runner, re
                 raise AnalysisCancelled
             run_ = out.runs[0] if out.runs else None
             why = out.failed.get(mid, "")
+        extra = {"regions_hash": RM.settings_hash({"r": [r.to_dict() for r in policy.regions]})} if mid == PP.COMPOSITE else {}
         if run_ is None:
-            got[mid] = (base, {**pyin_dep, "requested_model": mid, "fallback_reason": why or "결과를 만들지 못했습니다"})
+            got[mid] = (base, {**pyin_dep, "requested_model": mid, "fallback_reason": why or "결과를 만들지 못했습니다", **extra})
             continue
         f, v, _c = run_.window(0, n)  # 100fps 같은 격자. 무성·범위 밖은 비워 둔다 (이어 붙이지 않음)
         got[mid] = (np.where(v, f, np.nan).astype(np.float64),
                     {"model_id": mid, "model_version": run_.meta.model_version, "pitch_run_id": run_.run_id,
                      "confidence_kind": run_.confidence_kind, "frame_interval_ms": round(1000.0 / run_.frame_rate, 3),
-                     "device": str(run_.info.get("device", "")), "end_offset_frames": int(run_.end_frame - n)})
+                     "device": str(run_.info.get("device", "")), "end_offset_frames": int(run_.end_frame - n), **extra})
     return {p: got.get(policy.model_for(p), got["pyin"]) for p in purposes}
 
 
