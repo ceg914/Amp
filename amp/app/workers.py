@@ -32,6 +32,7 @@ class TaskHandle(QObject):
     failed = Signal(str, str)  # 사용자용 메시지, 상세(traceback)
     cancelled = Signal()
     ended = Signal()  # 성공·실패·취소 어느 경우든 마지막에 한 번
+    _released = Signal()  # ended를 모든 연결에 다 보낸 뒤. 핸들은 이때 지운다 (실행기만 쓴다)
 
     def __init__(self, name: str, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -80,6 +81,7 @@ class _Runnable(QRunnable):
                 h.finished.emit(result)
         finally:
             h.ended.emit()
+            h._released.emit()
 
 
 class TaskRunner(QObject):
@@ -96,6 +98,7 @@ class TaskRunner(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(max_threads)
         self._active: set[TaskHandle] = set()
+        self._ending: set[TaskHandle] = set()  # ended는 받았고 아직 지우지 않은 핸들
         self._startRequested.connect(self._start, Qt.ConnectionType.QueuedConnection)
 
     @property
@@ -107,6 +110,7 @@ class TaskRunner(QObject):
         self._active.add(handle)
         # 람다가 아닌 메서드로 연결해야 실행기가 먼저 삭제될 때 연결도 함께 끊긴다
         handle.ended.connect(self._on_ended)
+        handle._released.connect(self._on_released)
         # 다음 이벤트 루프에서 시작한다(큐 연결). 호출한 쪽이 submit() 직후 시그널을 연결해도
         # 아주 빨리 끝나는 작업의 결과를 놓치지 않게 하기 위해서다.
         self._startRequested.emit(_Runnable(fn, handle))
@@ -124,8 +128,17 @@ class TaskRunner(QObject):
             return
         handle.done = True
         self._active.discard(handle)
-        handle.deleteLater()  # 이미 대기 중인 다른 연결의 ended 처리가 끝난 뒤 삭제된다
+        self._ending.add(handle)
         self.activeCountChanged.emit(len(self._active))
+
+    @Slot()
+    def _on_released(self) -> None:
+        """여기서 핸들을 지운다. _on_ended에서 지우면 작업 스레드가 ended를 나머지 연결에 보내는 도중에 핸들이 사라져
+        '작업 중' 해제가 빠질 수 있다 (그 뒤로 새 작업을 받지 않는다)."""
+        handle = self.sender()
+        if isinstance(handle, TaskHandle):
+            self._ending.discard(handle)
+            handle.deleteLater()
 
     def cancel_all(self) -> None:
         for h in list(self._active):
