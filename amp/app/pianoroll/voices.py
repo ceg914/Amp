@@ -25,7 +25,7 @@ STATE_STYLE = {
     ST.EDITED: (205, ("text", 1.2, _P.DashLine), None, ""),
     ST.CONFIRMED: (240, ("bright", 1.8, _P.SolidLine), None, "✓"),
     ST.IGNORED: (150, ("edge", 1.0, _P.SolidLine), None, "–"),
-    ST.EXCLUDED: (28, ("dim", 1.0, _P.DashLine), None, "✕"),
+    ST.EXCLUDED: (28, ("dim", 1.0, _P.DashLine), None, "×"),
     ST.REDO: (95, ("warn", 1.6, _P.DashDotLine), _B.HorPattern, "↻"),
 }
 

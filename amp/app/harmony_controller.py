@@ -156,7 +156,7 @@ class HarmonyController(QObject):
         lay.addWidget(self.splitter, 1)
         self.host.hide()
         w.center_grid.addWidget(self.host, 4, 0, 1, 2)
-        self.mode_label = QLabel("화음 성부 편집 중  ? 검토 필요 · ?? 불확실 · ✓ 확정 · ✕ 제외 · ↻ 재분석")
+        self.mode_label = QLabel("화음 성부 편집 중  ? 검토 필요 · ?? 불확실 · ✓ 확정 · × 제외 · ↻ 재분석")
         self.mode_label.setProperty("role", "accent")
         self.mode_label.hide()
         w.statusBar().addPermanentWidget(self.mode_label)
