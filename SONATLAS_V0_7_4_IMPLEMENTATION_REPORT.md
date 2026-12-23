@@ -253,7 +253,20 @@ RTX 3070 Ti 8GB에서의 값은 재지 못했습니다.
 
 **실제 Windows와 CUDA에서는 실행하지 않았습니다.** 아래는 Wine 10에서 확인한 것입니다. Wine에 없는 함수 몇 개는 시험용 대역으로 채웠습니다.
 
-(확인하는 중)
+Setup.exe는 커밋 `ca63e0f`로 만들었습니다.
+
+| 항목 | 결과 |
+|---|---|
+| v0.7.2 위에 덮어 설치 | 종료 코드 0, 17초 |
+| v0.7.2에서 만든 프로젝트 열기 | 음표 같음, 열기만 했을 때 바뀐 파일 없음, 내보낸 MIDI가 바이트까지 같음 |
+| 화음 분석·편집·실행 취소·가이드·내보내기·저장·다시 열기 | 통과. 두 성부 [72, 74] / [64, 67], 6.5초, 한글 폴더에 파일 37개 |
+| 제거 | 설치 폴더가 없어지고 프로젝트 10개의 파일은 그대로 |
+| 한글과 공백이 든 폴더에 새로 설치 | 종료 코드 0, 그 폴더에서 점검 도구 실행 |
+| 점검 도구 (두 설치본 모두) | 실패 0. FCPE·CREPE·교차 검증·RoFormer는 PyTorch가 없어 건너뜀. M0TET과 소리 재생은 미실행 |
+
+처음에는 제거가 끝나기 전에 다시 설치해서 두 가지가 섞였고, 다음 설치가 "다른 파일이 있는 폴더"로 보고 멈췄습니다(종료 코드 4). 제거가 끝난 뒤 설치하면 나지 않습니다. 설치 프로그램은 바꾸지 않았습니다.
+
+PyTorch 추가 기능을 설치한 상태는 이번에 Wine에서 다시 보지 않았습니다.
 
 점검 도구에 화음 분석·저장·내보내기와 백엔드 목록을 더했습니다. 설치한 PC에서는 시작 메뉴의 **SONATLAS 추가 기능 설치**에서 `t`를 입력하면 돌고, 소스 폴더에서는 아래 명령을 씁니다.
 
@@ -267,18 +280,26 @@ windows_check.bat --run --note "0.7.2 위에 덮어 설치"
 |---|---|
 | 새 엔진 | `amp/engine/harmony/` 12개, `amp/project/harmony_io.py`, `amp/export/harmony_export.py`, `amp/audio/voice_guide.py`, `amp/devtools/harmony_eval.py` |
 | 새 화면 | `amp/app/harmony_*.py` 5개, `amp/app/widgets/harmony_panel.py`, `amp/app/pianoroll/voices.py`, `amp/app/syllable_actions.py` |
+| 순서 문제 수정 (22절) | `model_compare_controller`, `hybrid_controller` |
 | 이어 붙인 곳 | `main_window`, `document`, `session`, `review_controller`, `listening_controller`, `lyrics_controller`, `vocal_controller`, `bass_controller`, `pianoroll/*`, `lyric_lane`, `track_panel`, `worker`, `multipitch`(선택 매개변수만), `formats`, `workspace`, `schema`, `layout`, `analysis_io`, `project_file`, `compare/review` |
 | 점검·문서 | `feature_check`, `windows_check`, README, `docs/ARCHITECTURE.md`, `docs/eval_v074/` |
-| 시험 | `test_harmony_region.py`(36), `test_harmony_export.py`(35), `ui/test_harmony_ui.py`(31), `test_feature_check.py`(항목 추가) |
+| 시험 | `test_harmony_region.py`(36), `test_harmony_export.py`(35), `ui/test_harmony_ui.py`(31), `test_feature_check.py`(항목 추가), `ui/test_model_compare_ui.py`·`ui/test_hybrid_ui.py`(각 1개 추가) |
 
 ## 22. 전체 시험
 
 | 시점 | 결과 |
 |---|---|
 | 시작 (`573f462`) | 827 통과, 2 건너뜀, 실패 0 |
-| 최종 | **928 통과, 2 건너뜀, 실패 0** (새 시험 101개) |
+| 최종 (`ca63e0f`) | **931 통과, 2 건너뜀, 실패 0** (새 시험 104개) |
 
 리눅스, GPU 없음, 재생은 빈 출력 장치에서 돌렸습니다.
+
+마지막 확인 중에 기존 시험 하나(`test_gpu_oom_asks_before_cpu_and_keeps_other_result`)가 한 번 실패했습니다. 다시 18번 돌렸을 때는 모두 통과했습니다. 원인은 v0.7.2에도 있던 순서 문제였습니다. 작업 결과가 온 뒤 "작업 중" 표시가 풀리기 전에 다음 작업을 시작하면 요청이 무시됐습니다. 영향을 받는 곳은 두 군데입니다.
+
+- GPU 메모리가 모자란 뒤 CPU로 다시 분리하기
+- Hybrid 결과를 만든 뒤 이어서 분석하기
+
+작업이 완전히 끝난 뒤에 이어 가도록 고쳤습니다. 그 틈을 0.4초로 벌려 매번 재현하는 시험 2개를 더했고, 두 시험 모두 고치기 전에는 실패하고 고친 뒤에는 통과했습니다.
 
 기존 시험은 지우거나 기대값을 낮추지 않았습니다. 건너뛴 2개는 실제 htdemucs를 내려받는 시험과 root 권한에서는 할 수 없는 읽기 전용 폴더 시험입니다.
 
