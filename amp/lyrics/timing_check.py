@@ -8,6 +8,7 @@
   [소리 시작, 유성 시작] 안이면 그대로 둔다
 - 숨이 들어 있다는 이유만으로 음절을 자르지 않는다: 숨 뒤에도 같은 음절의 노래가 이어지면 알리기만 한다
 - 이웃 음절의 시간은 넘지 않는다
+- 지금 음절 시작부터 이미 노래가 이어지고 있으면 음표 시작 쪽으로 늦추지 않는다 (소리가 이어진 음 안의 경계)
 """
 
 from __future__ import annotations
@@ -79,7 +80,9 @@ def find(project, boundaries, vocal_spans, breaths, disagreements=()) -> tuple[l
             if first is not None and first.voiced_onset is not None:
                 vo = first.voiced_onset
                 ao = first.acoustic_onset if first.acoustic_onset is not None else vo
-                if new_a < ao - START_TOL_S or new_a > vo + START_TOL_S:
+                # 지금 시작과 소리 시작 사이에 이미 노래가 나고 있으면 음표 안의 경계일 뿐이다: 옮기자고 하지 않는다
+                sung = sum(e - s for s, e in _inside(new_a, ao, vocal_spans)) if ao > new_a else 0.0
+                if (new_a < ao - START_TOL_S and sung < 0.5 * (ao - new_a)) or new_a > vo + START_TOL_S:
                     ev.append(f"소리 시작 {ao:.3f}s, 유성 시작 {vo:.3f}s인데 음절 시작이 {new_a:.3f}s"
                               + (" (소리 시작과 유성 시작 사이는 무성 자음일 수 있어 소리 시작에 맞춤)" if vo - ao > 0.02 else ""))
                     score = max(score, 0.35 + 0.5 * min(1.0, abs(new_a - ao) / 0.4))
@@ -88,7 +91,7 @@ def find(project, boundaries, vocal_spans, breaths, disagreements=()) -> tuple[l
             if last is not None and last.voiced_end is not None and new_b - last.voiced_end > LONG_TAIL_S:
                 after = [r for r in _inside(last.voiced_end + 0.02, new_b, vocal_spans) if r[1] - r[0] > 0.03]
                 if not after:  # 유성 끝 뒤에 같은 음절의 노래가 더 없을 때만
-                    br = [b for b in inner if b.start >= last.voiced_end - 0.03]
+                    br = [b for b in breaths if b.start >= last.voiced_end - 0.03 and min(b.end, new_b) - b.start >= 0.5 * (b.end - b.start)]
                     ev.append(f"유성이 {last.voiced_end:.3f}s에 끝났는데 음절이 {(new_b - last.voiced_end) * 1000:.0f}ms 더 이어짐"
                               + (f" (그 안에 숨 {br[0].start:.2f}–{br[0].end:.2f}s)" if br else ""))
                     score = max(score, 0.3 + 0.4 * min(1.0, (new_b - last.voiced_end) / 0.6))
