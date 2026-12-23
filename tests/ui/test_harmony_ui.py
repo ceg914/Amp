@@ -577,3 +577,75 @@ def test_lite_mode_keeps_harmony(qtbot, make_window, song, monkeypatch):
     assert h.active and h.act_open.isVisible() and h.act_export.isEnabled()
     h.doc.move_notes([h.doc.score.notes()[0].id], 0.0, 1)
     assert h.current().voices[0].notes[0].pitch == 73 and w.save()
+
+
+def test_panel_edit_from_main_view_opens_voice_roll_so_undo_hits_it(qtbot, win):
+    w, h = win, win.harmony
+    h.set_active(False)
+    w.doc.add_note(0.1, 0.5, 60)
+    main = snapshot(w)
+    h.rename(h.voice_id, "윗소리")
+    assert h.active and h.current().voices[0].name == "윗소리"
+    w.act_undo.trigger()
+    assert h.current().voices[0].name == "Voice 01" and snapshot(w) == main
+    assert h.voices_page.target.findData(h.voice_id) < 0
+
+
+def test_cancelled_analysis_changes_nothing(qtbot, win):
+    w, h = win, win.harmony
+    before = w.doc.project.harmony
+    h.analyze_page.set_span(0.8, 4.0)
+    h.analyze_page.run_new.click()
+    assert w.session.busy
+    w.session.cancel_analysis()
+    qtbot.waitUntil(lambda: not w.session.busy, timeout=60_000)
+    qtbot.waitUntil(lambda: "취소" in h.analyze_page.status.text(), timeout=5_000)
+    assert w.doc.project.harmony is before
+
+
+def test_main_analysis_while_editing_voices_keeps_harmony(qtbot, win):
+    w, h = win, win.harmony
+    h.doc.move_notes([h.doc.score.notes()[0].id], 0.0, 1)
+    want, stack = h.current(), h.space().stack
+    w.run_sample_analysis()
+    qtbot.waitUntil(lambda: w.doc.project.analysis is not None and not w.session.busy, timeout=30_000)
+    assert h.current() is want and h.space().stack is stack and stack.count() == 1 and h.active
+    h.set_mode(HC.COMPARE)
+    assert len(h._main_row.view.roll.items_by_id) == len(w.doc.score) > 0
+    n = len(w.doc.score)
+    h._main_row.view.setFocus()
+    w.act_select_all.trigger()
+    w.act_delete.trigger()  # 원래 보컬은 여기서 지워지지 않는다. 고른 성부에만 듣는다
+    assert len(w.doc.score) == n and len(h.doc.score) == 0
+    w.act_undo.trigger()
+    assert len(h.doc.score) == 3
+
+
+def test_opening_another_project_and_save_as(qtbot, win, song, tmp_path):
+    w, h = win, win.harmony
+    h.set_mode(HC.SPLIT)
+    h.voices_page.guide.setChecked(True)
+    want = [v.notes for v in h.current().voices]
+    assert w.save()
+    first = w.session.folder.root
+    w.create_project_from_audio(song, None, "copy")
+    qtbot.waitUntil(lambda: w.session.folder is not None and w.session.folder.root != first and w.session.audio is not None and not w.session.busy, timeout=20_000)
+    assert h.current() is None and not h.active and w.view.isVisible() and not h._spaces and not h.voice_list.isVisible()
+    assert not [n for n in w.player._tracks if n.startswith("harmony:")]
+    assert not h.act_edit.isEnabled() and w.review._stated["harmony"][1] == []
+    assert w.open_project(str(first))
+    qtbot.waitUntil(lambda: w.session.audio is not None and not w.session.busy, timeout=20_000)
+    assert [v.notes for v in h.current().voices] == want
+    h.set_active(True)
+    w._on_position(1.2)
+    assert len(h.shown_views()) == 2
+
+
+def test_unselected_modes_and_lyrics_toggle(qtbot, win):
+    w, h = win, win.harmony
+    w.lyrics.act_show.setChecked(False)
+    assert not h.row.lane.isVisible() and not w.lyric_lane.isVisible()
+    w.lyrics.act_show.setChecked(True)
+    assert h.row.lane.isVisible() and not w.lyric_lane.isVisible()
+    h.set_active(False)
+    assert w.lyric_lane.isVisible()

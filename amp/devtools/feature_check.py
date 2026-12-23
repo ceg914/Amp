@@ -1,9 +1,9 @@
-"""v0.7.2 기능 점검: 이 컴퓨터에서 분석 기능이 실제로 끝까지 도는지 짧은 합성 소리로 확인한다 (windows_check.py --run).
+"""기능 점검 (v0.7.2, v0.7.4에 화음 추가): 이 컴퓨터에서 분석 기능이 실제로 끝까지 도는지 짧은 합성 소리로 확인한다 (windows_check.py --run).
 
 - 임시 폴더에 만든 시험 프로젝트에서만 돈다. 사용자 프로젝트는 --project로 고른 폴더의 '복사본'만 열어 본다
 - 작업 프로세스는 앱과 같다 (amp.engine.worker). 외부 모델이 없으면 실패가 아니라 '건너뜀'과 이유를 적는다
 - 모델 가중치를 내려받지 않는다: 받아 둔 것이 있을 때만 쓴다
-- 여기 숫자는 동작 확인용이다. 정확도 평가가 아니다 (평가는 docs/eval_v072)
+- 여기 숫자는 동작 확인용이다. 정확도 평가가 아니다 (평가는 docs의 eval 폴더)
 - Wine에서 돌리면 결과에 Wine이라고 적는다. 실제 Windows 결과로 세지 않는다
 """
 
@@ -198,6 +198,7 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
 
         if state.get("res") is not None:
             c.run("분석 저장·다시 열기", reopen)
+        _harmony(c, d, runner)
         _separation(c, by, model_files or {}, separate, device, d, src, runner)
         if project:
             c.run("사용자 프로젝트 복사본 열기", lambda: _copy_open(Path(project), d))
@@ -208,6 +209,72 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
         else:
             c.add("소리 재생", NOT_RUN, "--no-play")
     return c.rows
+
+
+def _harmony(c: Checks, d: Path, runner) -> None:
+    """v0.7.4 화음 구간: 두 음높이를 겹친 합성 소리로 분석·저장·편집·내보내기가 끝까지 도는지. 정확도 평가가 아니다."""
+    from dataclasses import replace
+
+    from amp.devtools.synth import SR, sung
+    from amp.engine import pitch_runs as PR
+    from amp.engine.harmony import run as HR
+    from amp.engine.harmony import state as ST
+    from amp.engine.harmony.analysis import HarmonySettings
+    from amp.engine.model_store import file_sha256
+    from amp.project import workspace as W
+
+    rows = [[(1.0, 1.9, 72), (2.0, 3.2, 74)], [(1.0, 1.9, 64), (2.0, 3.2, 67)]]
+    y = 0.5 * sum(sung(r, 5.0, vibrato_cents=20) for r in rows)
+    src = d / "두 목소리.wav"
+    _write(src, y, SR)
+    sha = file_sha256(src)
+    state: dict = {}
+
+    def analyze():
+        folder = W.create_project(src, d / "프로젝트", "화음 점검", audio_info={"duration": 5.0, "sample_rate": SR, "channels": 2})
+        inp = PR.PitchInput(str(src), "original", "", sha, folder.meta.original.sha256, 5.0, "점검")
+        r = HR.run_region(inp, 0.8, 3.6, HarmonySettings(expected_voices=2), runner, folder.paths.cache)
+        state.update(folder=folder, result=r)
+        got = sorted(n.pitch for v in r.voices for n in v.notes)
+        inside = all(r.start <= n.start and n.end <= r.end for v in r.voices for n in v.notes)
+        rs = r.meta.get("resources") or {}
+        return got == [64, 67, 72, 74] and inside, f"성부 {len(r.voices)}개, 음표 {len(got)}개, 장치 CPU, {r.meta.get('elapsed_s') or 0:.1f}초", {"resources": rs}
+
+    def store():
+        folder, r = state["folder"], state["result"]
+        region = ST.region_from_result("region_001", r)
+        v = region.voices[0]
+        region = region.with_voice(replace(v, name="윗소리 하나", notes=(v.notes[0].with_(pitch=v.notes[0].pitch + 1), *v.notes[1:])))
+        project, _rep = folder.load_project()
+        project.harmony = ST.HarmonyState().with_region(region)
+        folder.save(project)
+        again, _r = W.open_folder(folder.root)
+        back, report = again.load_project()
+        got = back.harmony.region("region_001")
+        state["region"] = got
+        same = [(x.name, x.notes) for x in got.voices] == [(x.name, x.notes) for x in region.voices]
+        kept = [n.pitch for n in got.results[0].voices[0].notes] == [n.pitch for n in r.voices[0].notes]
+        return same and kept, "고친 음표와 자동 결과를 따로 저장하고 다시 읽었습니다", {"warnings": list(report.warnings)}
+
+    def export():
+        from amp.core.tempo import TempoMap
+        from amp.export import harmony_export as X
+
+        region = state["region"]
+        p = X.prepare(region, TempoMap.constant(120.0), X.HarmonyExportOptions(), 5.0, "화음 점검")
+        files = X.build_package(p, tuple(X.LABELS))
+        out = X.write_package(files, d / "내보내기 폴더", region.region_id)
+        disk = all((out / f.path).read_bytes() == f.data for f in files)
+        midi = next(f for f in files if f.path == "multitrack.mid")
+        want = [[(n.start, n.pitch) for n in v.notes] for v in region.voices]
+        near = all(len(t.notes) == len(w) and all(abs(a[0] - b[0]) < 0.002 and a[2] == b[1] for a, b in zip(t.notes, w)) for t, w in zip(midi.tracks, want))
+        return disk and near and len(midi.tracks) == 2 and file_sha256(src) == sha, f"형식 {len(X.LABELS)}가지, 파일 {len(files)}개, MIDI를 다시 읽어 음표가 같음", {}
+
+    if c.run("화음 구간 분석 (2성부)", analyze) is None:
+        return
+    if c.run("화음 저장·다시 열기", store) is not None:
+        c.run("화음 성부 내보내기", export)
+    c.add("화음 M0TET", NOT_RUN, "가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았습니다")
 
 
 def _separation(c: Checks, by: dict, files: dict, separate: bool, device: str, d: Path, src: Path, runner) -> None:

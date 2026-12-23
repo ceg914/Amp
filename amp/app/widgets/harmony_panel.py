@@ -327,6 +327,9 @@ class AnalyzePage(QWidget):
             f.addRow(label, w)
         self.backend_note = hint("")
         f.addRow(self.backend_note)
+        for b in BK.BACKENDS.values():
+            if not b.usable:
+                f.addRow(hint(f"{b.name} ({BK.STATE_LABELS[b.state]}): 코드 {b.code_license}, 가중치 라이선스 {b.weights_license}. {b.note}"))
         lay.addWidget(box)
 
         self.run_new = button("새 구간으로 분석", "고른 구간을 새 화음 구간으로 만듭니다", primary=True)
@@ -387,8 +390,9 @@ class AnalyzePage(QWidget):
             self.max_voices.setToolTip("성부 수를 정했으면 최대 성부는 쓰지 않습니다.")
         feats = " · ".join(BK.FEATURE_LABELS[k] for k in b.features)
         lacks = [BK.FEATURE_LABELS[k] for k in ("voice_slots", "confidence") if k not in b.features]
+        lic = f"라이선스: 코드 {b.code_license}" + (f", 가중치 {b.weights_license}" if b.weights_license else ", 가중치 없음")
         off = [w.property("why") for w in (self.sensitivity, self.strength, self.device) if w.property("why")]
-        self.backend_note.setText("\n".join(x for x in (f"하는 일: {feats}", "없는 것: " + " · ".join(lacks) if lacks else "", b.note, *off) if x))
+        self.backend_note.setText("\n".join(x for x in (f"하는 일: {feats}", "없는 것: " + " · ".join(lacks) if lacks else "", b.note, lic, *off) if x))
 
     def settings(self) -> HarmonySettings:
         n = self.count.currentData()

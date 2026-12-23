@@ -1,8 +1,8 @@
-"""Windows 점검 도구 (v0.7.0, v0.7.2 기능 점검). 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
+"""Windows 점검 도구 (v0.7.0, v0.7.2 기능 점검, v0.7.4 화음). 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
 
     python scripts/windows_check.py            # 모델 등록 정보·GPU·프로필 확인, 결과 파일 쓰기
     python scripts/windows_check.py --hash     # RoFormer 체크포인트 해시도 계산 (큰 파일이면 수십 초)
-    python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·저장·재생을 합성 소리로 실제로 돌림
+    python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·저장·재생을 합성 소리로 실제로 돌림
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:
@@ -75,6 +75,10 @@ def collect(hash_files: bool = False, probe: bool = True) -> dict:
            "models": [s.to_dict() for s in statuses],
            "profiles": {p: {fid: {"enabled": fs.enabled, "reason": fs.reason, "models": list(fs.models)}
                             for fid, fs in P.resolve(p, statuses, ctx.lite).items()} for p in P.PROFILES}}
+    from amp.engine.harmony import backends as BK
+
+    rep["harmony_backends"] = [{"id": b.backend_id, "name": b.name, "state": b.state, "state_label": BK.STATE_LABELS[b.state], "devices": list(b.devices),
+                                "code_license": b.code_license, "weights_license": b.weights_license, "note": b.note} for b in BK.BACKENDS.values()]
     if probe:
         rep["torch_probe"] = _probe()
         rep["nvidia_smi"] = nvidia_smi()
@@ -133,6 +137,10 @@ def text_report(rep: dict) -> str:
             lines.append(f"    위치: {m['path']}")
         if m.get("checkpoint_sha256"):
             lines.append(f"    sha256: {m['checkpoint_sha256']}")
+    if rep.get("harmony_backends"):
+        lines += ["", "화음 분석 방식"]
+        lines += [f"- {b['name']}: {b['state_label']} · 장치 {'/'.join(b['devices']).upper()} · 코드 {b['code_license']} · 가중치 {b['weights_license'] or '없음'}"
+                  for b in rep["harmony_backends"]]
     for p, feats in rep["profiles"].items():
         on = [f for f, s in feats.items() if s["enabled"]]
         lines += ["", f"{p} 프로필: 켤 수 있음 {len(on)}/{len(feats)}"]

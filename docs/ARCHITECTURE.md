@@ -83,7 +83,7 @@ amp/
 │   ├── export.py               WAV/MP3 내보내기
 │   └── legacy.py               .ampproj → 프로젝트 폴더 변환 (+백업)
 ├── storage/                    STEP 1 단일 파일(.ampproj) 형식 — 이전 파일 읽기와 자동 복구 스냅샷에 사용
-├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). feature_check.py: v0.7.2 기능 점검(windows_check --run). acoustic_cases.py·acoustic_eval.py·separated_breath_eval.py: v0.7.2 비브라토·호흡 합성 평가. multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
+├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). feature_check.py: v0.7.2 기능 점검(windows_check --run, v0.7.4 화음 분석·저장·내보내기). harmony_eval.py: v0.7.4 화음 합성 자료와 채점. acoustic_cases.py·acoustic_eval.py·separated_breath_eval.py: v0.7.2 비브라토·호흡 합성 평가. multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
 │   ├── synth.py                합성 노래·반주·숨소리 (시험·벤치마크·검증 도구 자가 점검)
 │   ├── evaluation.py           음표 F1·시작/끝 오차, 프레임 피치 cent 오차·옥타브 오류·무성 오경보
 │   ├── benchmark.py            v1↔v2 비교 (기본 사례 8개 + 변형 사례 8개)
@@ -345,3 +345,28 @@ stems/
 - 평가 순서: 생성기 고정(`0b684dc`) → 개발 자료로 규칙 정함 → 규칙 커밋(`e705a70`, `e345c47`, `0a9dc3f`) → 최종 자료를 한 번 측정(`docs/eval_v072/`).
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
+
+## v0.7.4 화음 구간 (Polyphonic Vocals)
+
+메인 보컬 채보(`Project.analysis`·`Score`)와 완전히 나눠 둔다. 화음 구간은 `Project.harmony`(`HarmonyState`)에만 있고, 메인 음표·가사·내보내기는 이 값을 읽지 않는다.
+
+| 모듈 | 책임 |
+|---|---|
+| `engine/harmony/backends.py` | 분석 방식 목록과 기능 구분(다중 피치·성부 슬롯·추적·신뢰도), 바꿀 수 없는 설정의 이유, 라이선스. `research` 상태는 실행할 수 없다 |
+| `engine/harmony/tracking.py` | 프레임별 배음 후보를 구간 전체에서 이어 성부를 만듦. 성부 수 추정, 교차·유니즌·불확실 표시 |
+| `engine/harmony/analysis.py` | 작업 프로세스 안의 구간 분석(`harmony_region`), 성부별 피치 → 음표(기존 음표 검출 재사용), 규칙 점수와 사유 |
+| `engine/harmony/run.py` | 캐시(입력 해시·구간·설정·코드 버전), 결과 머리말(모델·입력·장치·시간·메모리) |
+| `engine/harmony/state.py` | `HarmonyState → HarmonyRegion → Voice`. 불변 객체. 자동 결과(`results`)와 작업본(`voices`)을 따로 둠 |
+| `engine/harmony/edits.py` | 병합·분할·교환·옮기기, 재분석 반영 4방식(`apply_result`이 바뀔 내용까지 계산, 넣는 것은 확인 뒤). 고친·확정한 음표와 잠근 성부를 지킴 |
+| `engine/harmony/match.py` · `compare.py` · `intervals.py` · `review.py` · `lyrics_move.py` | 성부 짝짓기, 결과 비교, 음정 간격, 검토 항목, 음표를 옮길 때 가사 연결 |
+| `project/harmony_io.py` | `analysis/harmony/`. 자동 결과는 한 번 쓰면 고치지 않고, 작업본은 `region.json` 한 파일(.bak) |
+| `export/harmony_export.py` | 내보낼 내용 준비 → 바이트 만들기 → 쓰기. 미리보기가 만든 바이트를 그대로 저장한다 |
+| `audio/voice_guide.py`, `app/harmony_guide.py` | 음표·피치 곡선의 합성 가이드. 믹서 트랙 `harmony:<성부 id>:<번호>` |
+| `app/harmony_controller.py` | 화면 연결. 구간마다 `QUndoStack` 하나, 성부 문서(`VoiceDocument`)들이 그 기록을 같이 씀 |
+
+- 실행 취소: `undo_group`에 메인·베이스·화음 구간 기록이 따로 들어 있고 보이는 쪽만 활성이다. 성부 패널에서 무엇이든 고치면 성부 피아노 롤로 바꿔
+  Ctrl+Z가 방금 한 일을 되돌리게 한다.
+- 다시 분석하면 결과를 `results`에 더하기만 한다. 작업본은 사용자가 반영 방식을 고른 뒤에만 바뀐다. 취소·실패한 분석은 아무것도 등록하지 않는다.
+- 규칙 점수(`score`)는 배음 크기·이어짐으로 만든 값이다. 확률로 쓰지 않고 화면에도 '규칙 점수'라고 적는다.
+- 평가 순서: 생성기 고정(`b0ff5b9`) → 개발 자료로 규칙 정함 → 규칙 커밋(`909bf2a`) → 최종 자료 48개를 한 번 측정(`docs/eval_v074/`).
+  규칙을 바꾸면 최종 자료를 새로 만들어야 한다.

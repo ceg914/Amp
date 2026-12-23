@@ -364,8 +364,14 @@ class HarmonyController(QObject):
         self.refresh()
 
     def push(self, new: ST.HarmonyRegion, text: str, select=()) -> None:
-        s = self.space()
-        s.stack.push(RegionCommand(self, self.current(), new, text, tuple(select)))
+        self.space().stack.push(RegionCommand(self, self.current(), new, text, tuple(select)))
+        self._ensure_active()
+
+    def _ensure_active(self) -> None:
+        """성부를 고치면 성부 피아노 롤을 연다. 메인 보컬 화면인 채로 두면 Ctrl+Z가 방금 한 일이 아니라 메인 보컬을 되돌린다."""
+        r = self.current()
+        if not self.active and r is not None and r.voices:
+            self.set_active(True)
 
     def _guard(self, fn):
         try:
@@ -926,8 +932,9 @@ class HarmonyController(QObject):
             c.blockSignals(True)
             c.clear()
             for name, vid in voices:
-                c.addItem(name, vid)
-            c.setCurrentIndex(max(0, c.findData(keep)) if voices else -1)
+                if c is not self.voices_page.target or vid != self.voice_id:  # 옮길 곳에 지금 성부는 넣지 않는다
+                    c.addItem(name, vid)
+            c.setCurrentIndex(max(0, c.findData(keep)) if c.count() else -1)
             c.blockSignals(False)
         ip = self.interval_page
         if len(voices) > 1 and ip.a.currentIndex() == ip.b.currentIndex():
@@ -1038,8 +1045,10 @@ class HarmonyController(QObject):
         notes, d, r = self.selected(), self.doc, self.current()
         p = self.voices_page
         has = bool(notes)
-        for b in (*p.marks.values(), p.buttons["move"], p.buttons["split"], p.target):
+        for b in (*p.marks.values(), p.buttons["split"]):
             b.setEnabled(has)
+        for b in (p.buttons["move"], p.target):
+            b.setEnabled(has and p.target.count() > 0)
         if r is None or not has:
             p.note_info.setText("음표를 고르면 상태와 이유를 보여 줍니다.")
         elif len(notes) == 1:
@@ -1377,6 +1386,7 @@ class HarmonyController(QObject):
         d = self.doc
         if d is None:
             return False
+        self._ensure_active()
         ok = SA.push(d, lambda s: ops.apply_text(s, text), "성부 가사 수정", self.error)
         self._refresh_lyrics()
         return ok
@@ -1394,6 +1404,7 @@ class HarmonyController(QObject):
         if not d.lyrics.is_empty:
             text += "\n지금 있는 성부 가사는 바뀝니다. 실행 취소할 수 있습니다."
         if QMessageBox.question(self.w, "메인 가사 복사", text) == QMessageBox.StandardButton.Yes:
+            self._ensure_active()
             self._guard(lambda: d.push_lyrics(linking.auto_link(new, d.score.notes()), "메인 가사 복사"))
             self._refresh_lyrics()
 
@@ -1403,6 +1414,7 @@ class HarmonyController(QObject):
         if not ids:
             self.error("음절을 먼저 고르세요.")
             return
+        self._ensure_active()
         if kind == "loop":
             ts = [d.lyrics.alignment.timing(i) for i in ids if d.lyrics.alignment.timing(i).aligned]
             if ts:
