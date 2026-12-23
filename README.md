@@ -493,7 +493,10 @@ python scripts/compare_runs.py "SONATLAS Projects\노래 이름" --list
 - 시험 결과는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 끝에 정리했습니다.
 - Setup.exe(v0.7.1)는 Windows가 아니라 **Wine 10**에서 확인했습니다: 한글 사용자 이름으로 설치, 화면 표시, 작업 프로세스 분석과 MIDI 내보내기,
   추가 기능으로 PyTorch(CPU판)·demucs 설치, 덮어 설치, 제거. Wine에 없는 Windows 함수(`icuuc.dll`, C 런타임 복소수 함수, 색 프로필)는 시험용 대역으로 채웠습니다.
-  실제 Windows 실행, GPU판 PyTorch 설치, 설치한 판에서의 htdemucs 분리 계산은 확인하지 못했습니다.
+- Setup.exe(v0.7.2)는 **Wine 9**에서 확인했습니다: 새 설치, 0.7.1 위에 덮어 설치(설치해 둔 PyTorch·demucs 유지), 화면 표시, 제거,
+  설치한 판의 Python으로 내보내기·음절 나누기 시험 32개, 설치한 판에서 합성 노래 8초의 htdemucs 분리(표준 민감도로 음표 8개 모두 정답과 일치).
+  Wine에 없는 함수는 위와 같은 대역과 `KMP_TOPOLOGY_METHOD=flat`으로 넘겼습니다.
+  실제 Windows 실행, GPU판 PyTorch 설치, 가사 인식 추가 기능, 소리 재생은 확인하지 못했습니다.
 - 합성 노래(포먼트 목소리 + 반주, 13초)에서 htdemucs 분리부터 음표 10개 검출까지 정답과 일치했고, CPU 4코어에서 약 12초 걸렸습니다.
 - 실제 MP3 4곡(4분 36초~5분 47초)은 CPU 4코어에서 분리에 곡 길이의 약 0.4배, 피치 추출에 17~22초가 걸렸고,
   분리 작업 프로세스는 최대 약 2.1~2.3GB RAM을 썼습니다. 분석 중 UI 이벤트 루프 지연은 13ms 이하였습니다.
