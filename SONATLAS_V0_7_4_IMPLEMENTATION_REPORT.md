@@ -55,8 +55,12 @@
 
 ## 3. M0TET 조사
 
-공개 자료만 봤고 실행하지 않았습니다. 이 환경에서는 arXiv와 Hugging Face에 접속할 수 없어 저장소와 가중치 파일은 직접 열어 보지 못했습니다.
-아래 내용은 검색 결과에 나온 설명을 옮긴 것입니다.
+검색 결과에 나온 설명만 봤고 실행하지 않았습니다. 원문을 직접 읽지 못한 이유는 둘입니다.
+
+- 코드 저장소: 이 작업 세션의 GitHub 접근 범위에 들어 있지 않아 파일을 열지 못했습니다. 라이선스(MIT)와 설명은 GitHub 검색 결과에서 봤습니다.
+- 논문 원문과 가중치 페이지: arXiv와 Hugging Face가 이 환경의 네트워크 허용 목록에 없습니다.
+
+그래서 아래 표는 2차 정보입니다. 연결하기 전에 원문으로 다시 확인해야 합니다.
 
 | 항목 | 내용 |
 |---|---|
@@ -107,7 +111,7 @@ voas-vocal-quartets(MIT, 2022년 이후 멈춤), VocalAssignment-SSCS와 stft-vo
 
 ## 8. 추적 성능
 
-합성 최종 자료 48개. 규칙을 `909bf2a`로 고정한 뒤 한 번만 쟀고, 그 뒤 규칙을 바꾸지 않았습니다. 원본 표는 `docs/eval_v074/`에 있습니다.
+합성 최종 자료 48개. 규칙을 `909bf2a`로 고정한 뒤 한 번만 쟀고, 그 뒤 추적·음표·후보 검출 코드는 한 줄도 바뀌지 않았습니다(`git diff 909bf2a`로 확인). 원본 표는 `docs/eval_v074/`에 있습니다.
 
 | 지표 | v0.7.4, 성부 수 자동 | v0.7.4, 성부 수 알려 줌 | v0.7.0 추적, 자동 | v0.7.0 추적, 알려 줌 |
 |---|---|---|---|---|
@@ -211,12 +215,13 @@ voas-vocal-quartets(MIT, 2022년 이후 멈춤), VocalAssignment-SSCS와 stft-vo
 
 | 확인 | 결과 |
 |---|---|
-| v0.7.1 코드로 만든 프로젝트 | 음표·템포·가사, 내보내기 9가지 같음 |
-| v0.7.2 코드로 만든 프로젝트 | 음표·템포·가사·호흡·비브라토, 내보내기 모두 같음. 다시 분석해도 같음 |
+| v0.7.1 코드로 새로 만든 프로젝트 | 음표·템포·가사·호흡·비브라토, 내보내기 9가지 같음. 음향 분석을 다시 해도 음표·가사·내보내기와 사용자가 확정·제외한 숨 표시가 남음 |
+| v0.7.2 코드로 만든 프로젝트 | 위와 같음 |
+| v0.7.4 프로젝트를 v0.7.2로 열어 메인 음표를 고치고 저장한 뒤 v0.7.4로 다시 열기 | 화음 편집·가사·잠금·확정 표시·자동 결과 그대로, 메인 음표는 v0.7.2에서 고친 값. 알림 없음 |
 | 단일 보컬 내보내기 144가지 (v0.7.2와 파일 해시 비교) | 144 모두 같음 |
 | Wine에서 v0.7.2가 만든 프로젝트를 v0.7.4로 열기 | 음표·MIDI 같음, 열기만 해서는 바뀐 파일 없음 |
 
-v0.7.4 프로젝트를 v0.7.2로 열면 화음 구간은 보이지 않습니다. 이 방향은 시험하지 않았습니다.
+v0.7.2에는 화음 화면이 없으므로 거기서는 화음 구간을 볼 수 없습니다. 위 확인은 2성부 구간 하나로 했습니다.
 
 ## 17. 처리 시간과 메모리
 
@@ -264,7 +269,7 @@ windows_check.bat --run --note "0.7.2 위에 덮어 설치"
 | 새 화면 | `amp/app/harmony_*.py` 5개, `amp/app/widgets/harmony_panel.py`, `amp/app/pianoroll/voices.py`, `amp/app/syllable_actions.py` |
 | 이어 붙인 곳 | `main_window`, `document`, `session`, `review_controller`, `listening_controller`, `lyrics_controller`, `vocal_controller`, `bass_controller`, `pianoroll/*`, `lyric_lane`, `track_panel`, `worker`, `multipitch`(선택 매개변수만), `formats`, `workspace`, `schema`, `layout`, `analysis_io`, `project_file`, `compare/review` |
 | 점검·문서 | `feature_check`, `windows_check`, README, `docs/ARCHITECTURE.md`, `docs/eval_v074/` |
-| 시험 | `test_harmony_region.py`(36), `test_harmony_export.py`(35), `ui/test_harmony_ui.py`(30), `test_feature_check.py`(항목 추가) |
+| 시험 | `test_harmony_region.py`(36), `test_harmony_export.py`(35), `ui/test_harmony_ui.py`(31), `test_feature_check.py`(항목 추가) |
 
 ## 22. 전체 시험
 

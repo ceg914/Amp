@@ -507,6 +507,9 @@ python scripts/compare_runs.py "SONATLAS Projects\노래 이름" --list
   실제 Windows 실행, GPU판 PyTorch 설치, 설치한 판에서의 htdemucs 분리 계산은 확인하지 못했습니다.
 - Setup.exe(v0.7.2)도 Wine 10에서만 확인했습니다: 새 설치, 0.7.1 위에 덮어 설치, 제거, 기능 점검. FCPE·CREPE는 Wine에서 PyTorch의 oneDNN 합성곱이
   접근 위반으로 끝나, 시험용 설치에서 oneDNN을 끄고 확인했습니다. 실제 Windows에서도 나는지는 모릅니다.
+- 화음 성부(v0.7.4): 합성 자료로만 평가했습니다. 화음이 든 실제 노래, 실제 Windows, GPU에서는 확인하지 못했고 설치 파일은 Wine 10에서만 돌려 봤습니다.
+  내보낸 파일은 다시 읽어 음표가 같은지까지 봤으며 OpenUtau·UtaFormatix·VOX Factory·MuseScore에서 열어 보지는 않았습니다.
+  처음부터 끝까지 같은 음을 부르는 두 성부는 한 성부로 나오고 검토 표시도 거의 붙지 않습니다.
 - 합성 노래(포먼트 목소리 + 반주, 13초)에서 htdemucs 분리부터 음표 10개 검출까지 정답과 일치했고, CPU 4코어에서 약 12초 걸렸습니다.
 - 실제 MP3 4곡(4분 36초~5분 47초)은 CPU 4코어에서 분리에 곡 길이의 약 0.4배, 피치 추출에 17~22초가 걸렸고,
   분리 작업 프로세스는 최대 약 2.1~2.3GB RAM을 썼습니다. 분석 중 UI 이벤트 루프 지연은 13ms 이하였습니다.

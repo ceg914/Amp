@@ -649,3 +649,17 @@ def test_unselected_modes_and_lyrics_toggle(qtbot, win):
     assert h.row.lane.isVisible() and not w.lyric_lane.isVisible()
     h.set_active(False)
     assert w.lyric_lane.isVisible()
+
+
+def test_guide_and_display_settings_do_not_leave_main_view(qtbot, win):
+    """왼쪽 성부 목록의 소리·보이기·잠금은 음표를 고치지 않는다. 메인 보컬 화면에 그대로 있고 실행 취소에도 들어가지 않는다."""
+    w, h = win, win.harmony
+    h.set_active(False)
+    n = h.space().stack.count()
+    row = h.voice_list.rows[h.voice_id]
+    for b in (row.mute, row.solo, row.eye, row.lock):
+        b.click()
+    row.gain.setValue(-6)
+    v = h.current().voice(h.voice_id)
+    assert (v.mute, v.solo, v.visible, v.locked, v.gain_db) == (True, True, False, True, -6.0)
+    assert not h.active and w.view.isVisible() and h.space().stack.count() == n
