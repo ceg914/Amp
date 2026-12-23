@@ -280,17 +280,41 @@ def between_amps(Y: np.ndarray, f0: np.ndarray, n_harm: int = 8, sr: int = PITCH
     return 0.5 * (lo[:, 2 * idx - 2] + lo[:, 2 * idx])  # (2h-1)·f0/2, (2h+1)·f0/2
 
 
+def level_reference(y: np.ndarray, sr: int, hop_s: float = 0.02) -> float:
+    """곡 전체에서 가장 큰 프레임의 음량 (candidates()의 프레임 음량과 같은 단위).
+
+    구간만 잘라 분석하면 그 구간의 최댓값이 기준이 돼, 조용한 구간의 잡음까지 소리로 본다. 화음 구간 분석(v0.7.4)은
+    곡 전체에서 잰 이 값을 level_ref로 넘긴다."""
+    from scipy.signal import fftconvolve
+
+    y = np.asarray(y, dtype=np.float32)
+    if y.size == 0:
+        return 0.0
+    n = max(4, int(round(N_FFT * sr / PITCH_SR)))
+    w2 = np.hanning(n).astype(np.float32) ** 2
+    step = max(1, int(hop_s * sr))
+    best, block = 0.0, 1 << 20
+    for a in range(0, len(y), block):  # 긴 곡도 메모리를 적게 쓰도록 나눠 계산
+        part = y[max(0, a - n):a + block + n].astype(np.float32) ** 2
+        best = max(best, float(fftconvolve(part, w2, mode="same")[::step].max()))
+    return float(np.sqrt(max(best, 0.0) * PITCH_SR / sr))  # 샘플레이트가 달라도 16kHz 창과 같은 크기
+
+
 def candidates(y16: np.ndarray, max_voices: int = 2, fmin: float = FMIN, fmax: float = FMAX,
                progress: Callable[[float, str], None] | None = None,
-               is_cancelled: Callable[[], bool] | None = None) -> Candidates:
+               is_cancelled: Callable[[], bool] | None = None, *, limit: int = 3,
+               rel_salience: float = REL_SALIENCE, level_ref: float | None = None,
+               rel_harmonic: float = REL_HARMONIC) -> Candidates:
+    """limit: 프레임마다 찾는 후보 수의 상한 (기본 3 = v0.7.0과 같음). level_ref: 무음 판정 기준 음량(level_reference).
+    비우면 이 입력에서 가장 큰 프레임을 기준으로 한다. rel_harmonic: 이미 고른 후보의 배음 자리에 있는 후보의 하한."""
     report = progress or (lambda f, m: None)
-    max_voices = int(max(1, min(3, max_voices)))
+    max_voices = int(max(1, min(limit, max_voices)))
     report(0.02, "스펙트럼 계산 중")
     mag = stft_mag(y16)
     T = mag.shape[1]
     energy = np.sqrt(np.mean(mag.astype(np.float64) ** 2, axis=0))
     db = 20 * np.log10(np.maximum(energy, 1e-12))
-    db = db - (db.max() if T else 0.0)
+    db = db - (20 * np.log10(max(level_ref, 1e-12)) if level_ref is not None else (db.max() if T else 0.0))
     loud = db > SILENCE_DB
     Y = whiten(mag)
     floor = np.median(Y, axis=0) + 1e-9  # 프레임별 바닥 (배음 근거 기준)
@@ -319,7 +343,7 @@ def candidates(y16: np.ndarray, max_voices: int = 2, fmin: float = FMIN, fmax: f
             first = np.maximum(peak, 1e-9)
             keep = loud & (e >= MIN_EVIDENCE) & ~sub
         else:
-            keep = loud & (peak >= REL_SALIENCE * first) & (e >= MIN_EVIDENCE) & ~sub
+            keep = loud & (peak >= rel_salience * first) & (e >= MIN_EVIDENCE) & ~sub
             for j in range(k):
                 prev = f0[:, j]
                 with np.errstate(invalid="ignore", divide="ignore"):
@@ -328,7 +352,7 @@ def candidates(y16: np.ndarray, max_voices: int = 2, fmin: float = FMIN, fmax: f
                 on_harm = np.zeros(T, dtype=bool)
                 for m in (1200, 1902, 2400):  # 2·3·4배 위
                     on_harm |= np.abs(c - m) < 40
-                keep &= ~on_harm | (peak >= REL_HARMONIC * first)
+                keep &= ~on_harm | (peak >= rel_harmonic * first)
         f0[keep, k] = cand[keep]
         sal[keep, k] = peak[keep]
         ev[keep, k] = e[keep]

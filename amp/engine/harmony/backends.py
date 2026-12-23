@@ -1,0 +1,85 @@
+"""화음 구간 분석 백엔드 목록 (v0.7.4). Qt·torch 비의존.
+
+기능을 나눠 적는다. 프레임마다 여러 음높이만 주는 모델을 '성부를 따라가는 모델'로 다루지 않기 위해서다.
+state가 usable인 것만 실행할 수 있다. research는 조사만 한 모델로, 연결도 시험도 하지 않았다.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+FEATURE_LABELS = {
+    "multi_f0": "프레임별 다중 피치",
+    "voice_slots": "모델이 주는 성부 슬롯",
+    "tracking": "성부 추적 (SONATLAS 규칙)",
+    "activity": "성부 활동 구간",
+    "confidence": "모델이 주는 성부별 신뢰도",
+    "variable_voices": "성부 수 자동 추정",
+}
+USABLE, RESEARCH = "usable", "research"
+STATE_LABELS = {USABLE: "사용 가능", RESEARCH: "조사만 함 · 연결 안 됨"}
+SETTING_NAMES = ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength", "device")
+
+
+@dataclass(frozen=True)
+class Backend:
+    backend_id: str
+    name: str
+    version: str
+    features: tuple[str, ...]
+    settings: tuple[str, ...] = ()  # 바꿀 수 있는 설정. 나머지는 화면에서 끄고 이유를 보여 준다
+    max_voices: int = 4
+    devices: tuple[str, ...] = ("cpu",)
+    state: str = USABLE
+    experimental: bool = True
+    code_license: str = ""
+    weights_license: str = ""
+    note: str = ""
+
+    @property
+    def usable(self) -> bool:
+        return self.state == USABLE
+
+    def has(self, feature: str) -> bool:
+        return feature in self.features
+
+    def why_disabled(self, setting: str) -> str:
+        """이 백엔드에서 못 바꾸는 설정의 이유. 바꿀 수 있으면 ''."""
+        if setting in self.settings:
+            return ""
+        return {
+            "expected_voices": "이 백엔드는 예상 성부 수를 받지 않습니다.",
+            "auto_count": "이 백엔드는 성부 수를 스스로 정하지 않습니다.",
+            "max_voices": "이 백엔드는 최대 성부 수가 정해져 있습니다.",
+            "sensitivity": "이 백엔드에는 민감도 설정이 없습니다.",
+            "strength": "이 백엔드에는 추적 강도 설정이 없습니다.",
+            "device": "이 백엔드는 CPU에서만 계산합니다 (GPU 메모리를 쓰지 않습니다).",
+        }.get(setting, "이 백엔드에서 지원하지 않습니다.")
+
+
+BACKENDS: dict[str, Backend] = {b.backend_id: b for b in (
+    Backend("harmonic_v2", "배음 합 + 구간 전체 연결 (v0.7.4)", "2",
+            ("multi_f0", "tracking", "activity", "variable_voices"),
+            ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength"), max_voices=5,
+            code_license="SONATLAS 내장",
+            note="모델 파일이 필요 없습니다. 점수는 배음 크기로 만든 규칙 점수이며 확률이 아닙니다."),
+    Backend("harmonic_v1", "기존 다중 보컬 (v0.7.0)", "1", ("multi_f0", "tracking", "activity"),
+            ("expected_voices", "max_voices"), max_voices=3, code_license="SONATLAS 내장",
+            note="v0.7.0의 성부 추적을 그대로 씁니다. 비교용입니다."),
+    Backend("m0tet", "M0TET", "", ("multi_f0", "voice_slots", "activity", "variable_voices"), (), max_voices=5,
+            devices=("cpu", "cuda"), state=RESEARCH, code_license="MIT", weights_license="확인하지 못함",
+            note="논문과 공개 저장소 설명만 조사했습니다. 가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았고, "
+                 "이 프로그램에서 실행해 본 적이 없습니다."),
+)}
+DEFAULT = "harmonic_v2"
+
+
+def get(backend_id: str) -> Backend:
+    b = BACKENDS.get(backend_id)
+    if b is None:
+        raise ValueError(f"모르는 화음 분석 방식입니다: {backend_id}")
+    return b
+
+
+def usable() -> list[Backend]:
+    return [b for b in BACKENDS.values() if b.usable]
