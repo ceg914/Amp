@@ -325,6 +325,10 @@ class AcousticsController(QObject):
         for nb in r.boundaries:
             p.bounds.addTopLevelItem(QTreeWidgetItem([f"{nb.note_start:.2f}s", *[f(getattr(nb, k)) for k in O.FIELDS]]))
         self._fill_harmony()
+        from amp.app.pitch_check_controller import fit_columns
+
+        for t in (p.vibrato, p.phrases, p.bounds):
+            fit_columns(t)
 
     def _fill_breaths(self) -> None:
         from amp.engine.acoustics import breath2 as B2
@@ -350,10 +354,13 @@ class AcousticsController(QObject):
                 it.setToolTip(5, "규칙을 얼마나 넉넉히 만족하는지이며 확률이 아닙니다.")
                 it.setToolTip(6, "\n".join(b.reasons))
                 p.breaths.addTopLevelItem(it)
+        from amp.app.pitch_check_controller import fit_columns
+
+        fit_columns(p.breaths)
         self.update_actions()
 
     def fill_model_compare(self) -> None:
-        """'검토 → 교차 검증'에서 모델마다 같은 분석기로 잰 비브라토. 지금 보는 구간마다 나란히."""
+        """'교차 검증'에서 모델마다 같은 분석기로 잰 비브라토. 지금 보는 구간마다 나란히."""
         t = self.page.vib_models
         t.clear()
         check = getattr(getattr(self.w, "precision", None), "check", None)
@@ -379,6 +386,9 @@ class AcousticsController(QObject):
                                           "완료" if m.status == "completed" else "불확실"])
                 it.setData(0, Qt.ItemDataRole.UserRole, (s.start, s.end))
                 t.addTopLevelItem(it)
+        from amp.app.pitch_check_controller import fit_columns
+
+        fit_columns(t)
 
     def _fill_events(self) -> None:
         p = self.page

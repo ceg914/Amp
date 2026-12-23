@@ -1,0 +1,78 @@
+"""v0.7.2 기능 점검 도구 (windows_check --run)와 PyTorch 없는 환경."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from amp.devtools import feature_check as F
+
+ROOT = Path(__file__).resolve().parents[1]
+BLOCK = '''import importlib.machinery as m
+_orig = m.PathFinder.find_spec
+_no = {"torch", "torchaudio", "torchcrepe", "torchfcpe", "demucs", "whisper"}
+def find_spec(name, path=None, target=None):
+    return None if name.split(".")[0] in _no else _orig(name, path, target)
+m.PathFinder.find_spec = staticmethod(find_spec)
+'''
+
+
+def test_environment_names_install_kind_and_wine(monkeypatch):
+    e = F.environment({"cuda_available": False, "torch": "2.0+cpu"})
+    assert e["install"] == "Python 소스" and e["ai_addon"] == "CPU" and e["wine"] is False
+    assert F.environment({"cuda_available": True, "torch": "2"})["ai_addon"] == "CUDA"
+    assert F.environment(None)["ai_addon"].startswith("없음")
+    monkeypatch.setattr(F, "is_wine", lambda: True)
+    assert "실제 Windows 아님" in F.environment(None)["system"]
+
+
+def test_a_failing_check_is_reported_and_does_not_stop_the_rest():
+    c = F.Checks(log=lambda _t: None)
+    c.run("가", lambda: 1 / 0)
+    c.run("나", lambda: (True, "됨", {}))
+    c.add("다", F.NOT_RUN)
+    assert [r["status"] for r in c.rows] == [F.FAIL, F.PASS, F.NOT_RUN] and "ZeroDivisionError" in c.rows[0]["detail"]
+    assert c.counts() == {F.PASS: 1, F.FAIL: 1, F.SKIP: 0, F.NOT_RUN: 1}
+
+
+def test_runs_without_torch_and_only_copies_the_users_project(tmp_path):
+    """PyTorch·외부 모델이 하나도 없는 파이썬(작업 프로세스 포함)에서 pYIN·비브라토·호흡·저장이 돈다.
+    사용자 프로젝트는 복사본만 연다."""
+    from amp.devtools.synth import SR, sung
+    from amp.project import workspace as W
+    import soundfile as sf
+
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "sitecustomize.py").write_text(BLOCK, encoding="utf-8")
+    wav = tmp_path / "내 노래.wav"
+    sf.write(wav, sung([(0.2, 1.0, 64)], 1.2), SR)
+    mine = W.create_project(wav, tmp_path, "내 프로젝트", audio_info={"duration": 1.2, "sample_rate": SR, "channels": 1}).root
+    before = {p.relative_to(mine): (p.stat().st_mtime_ns, p.stat().st_size) for p in mine.rglob("*") if p.is_file()}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(tmp_path / "site"), str(ROOT)]), "QT_QPA_PLATFORM": "offscreen",
+           "XDG_DATA_HOME": str(tmp_path / "data"), "PYTHONIOENCODING": "utf-8"}
+    out = tmp_path / "결과"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "windows_check.py"), "--run", "--no-play", "--project", str(mine),
+                        "--note", "시험", "--out", str(out)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=280)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
+    rep = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
+    st = {x["name"]: x["status"] for x in rep["features"]}
+    for k in ("프로젝트 만들기·다시 열기", "피치 pYIN", "비브라토·호흡 분석", "반주가 남은 소리의 호흡", "분석 저장·다시 열기", "사용자 프로젝트 복사본 열기"):
+        assert st[k] == F.PASS, (k, rep["features"])
+    assert st["피치 FCPE"] == st["피치 CREPE full"] == st["피치 교차 검증"] == st["RoFormer 분리 (로컬 모델 파일)"] == F.SKIP
+    assert st["소리 재생"] == F.NOT_RUN and rep["note"] == "시험" and rep["environment"]["ai_addon"].startswith("없음")
+    text = next(out.glob("*.txt")).read_text(encoding="utf-8")
+    assert "정확도 평가 아님" in text and "[건너뜀] 피치 FCPE" in text and "메모: 시험" in text
+    assert before == {p.relative_to(mine): (p.stat().st_mtime_ns, p.stat().st_size) for p in mine.rglob("*") if p.is_file()}
+
+
+def test_device_reason_only_when_cpu_was_not_chosen():
+    pytest.importorskip("torch")
+    from amp.engine.dsp.pitch_models import device_reason
+
+    assert device_reason("cpu", "cpu") == "" and device_reason("auto", "cuda:0") == ""
+    assert "CPU로 계산했습니다" in device_reason("auto", "cpu")

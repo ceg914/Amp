@@ -1188,6 +1188,13 @@ class MainWindow(QMainWindow):
             bar = self.view.horizontalScrollBar()
             bar.setValue(int(self.view.mapper.time_to_x(t) - self.view.viewport().width() / 3))
 
+    def zoom_to_span(self, a: float, b: float) -> None:
+        """[a, b]초가 화면 너비를 채우게 확대하고 그곳으로 옮긴다."""
+        view = self.view
+        a, b = max(0.0, a), max(a + 0.2, b)
+        view.zoom_time(view.viewport().width() / (b - a) / max(1e-6, self.timeline.px_per_sec), a)
+        view.horizontalScrollBar().setValue(int(view.mapper.time_to_x(a)))
+
     def _on_audio_ready(self) -> None:
         audio = self.session.audio
         self.view.roll.set_audio_duration(audio.duration)

@@ -55,7 +55,8 @@ class SuggestionsPanel(QWidget):
         self.show_done = QCheckBox("처리한 제안도 보기")
         self.preview = QCheckBox("미리보기")
         self.preview.setChecked(True)
-        self.preview.setToolTip("고른 제안이 바꿀 모양을 피아노 롤에 점선으로 그립니다 (편집되지 않음)")
+        self.preview.setToolTip("고른 제안이 바꿀 모양을 피아노 롤에 점선으로 그립니다. 음절 시간 제안은 가사·파형·스펙트로그램 줄에 "
+                                "바꾸기 전(점선)과 바꾼 뒤(실선)를 그립니다 (편집되지 않음)")
         f.addWidget(self.type_filter, 1)
         f.addWidget(self.show_done)
         f.addWidget(self.preview)
@@ -82,7 +83,9 @@ class SuggestionsPanel(QWidget):
                 ("prev", "◀ 이전", "앞 제안으로 (Ctrl+Alt+[)"), ("next", "다음 ▶", "다음 제안으로 (Ctrl+Alt+])"),
                 ("apply", "적용", "고른 제안을 적용합니다. Ctrl+Z 한 번으로 모두 되돌립니다"),
                 ("reject", "무시", "이 제안을 무시합니다 (다시 찾아도 나오지 않음)"),
-                ("dismiss", "숨김", "목록에서만 숨깁니다"), ("restore", "대기로 되돌리기", "무시·숨김을 취소합니다"))):
+                ("dismiss", "숨김", "목록에서만 숨깁니다"), ("restore", "대기로 되돌리기", "무시·숨김을 취소합니다"),
+                ("compare", "파형·스펙트로그램으로 비교", "두 줄을 켜고 이 제안이 있는 곳을 크게 보여 줍니다. 점선이 바꾸기 전, 실선이 바꾼 뒤입니다"),
+                ("listen", "이 구간 듣기", "제안 구간을 앞뒤 0.3초와 함께 되풀이해 들려줍니다"))):
             g.addWidget(self._button(k, t, tip), i // 2, i % 2)
         lay.addLayout(g)
         note = QLabel(S.SCORE_NOTE + " 사용자가 고친 음표는 제안하지 않고, 적용한 음표는 재분석이 덮어쓰지 않습니다.")
@@ -212,15 +215,43 @@ class SuggestionsController(QObject):
         ids = self.panel.selected_ids()
         if not self.panel.preview.isChecked() or not ids:
             roll.set_preview()
+            self._set_guides([])
             return
-        removed, added = [], []
+        removed, added, guides = [], [], []
         for sid in ids[:20]:
             s = self.state.get(sid)
-            if s is not None and self.status_of(s) == S.PENDING:
-                r, a = S.preview_notes(self.w.doc.project, s)
-                removed += r
-                added += a
+            if s is None or self.status_of(s) != S.PENDING:
+                continue
+            if s.suggestion_type == "syllable":
+                ch = s.proposed_changes
+                guides.append((tuple(ch["from"]), (float(ch["start"]), float(ch["end"]))))
+                continue
+            r, a = S.preview_notes(self.w.doc.project, s)
+            removed += r
+            added += a
         roll.set_preview(removed, added)
+        self._set_guides(guides)
+
+    def _set_guides(self, guides: list) -> None:
+        for lane in (self.w.lyric_lane, self.w.waveform, self.w.spectrogram):
+            lane.set_guides(guides)
+
+    def compare(self) -> None:
+        """고른 제안이 있는 곳을 파형과 스펙트로그램으로 크게."""
+        ids = self.panel.selected_ids()
+        s = self.state.get(ids[0]) if ids else None
+        if s is None:
+            self.w.statusBar().showMessage("비교할 제안을 고르세요.", 3000)
+            return
+        self.panel.preview.setChecked(True)
+        self.w.listening.set_lane_mode("both")
+        self.w.zoom_to_span(s.start_time - 0.6, s.end_time + 0.6)
+
+    def listen(self) -> None:
+        ids = self.panel.selected_ids()
+        s = self.state.get(ids[0]) if ids else None
+        if s is not None:
+            self.w.listening.set_region(s.start_time - 0.3, s.end_time + 0.3, enable=True, play=True)
 
     def go(self, step: int) -> None:
         t = self.panel.table
@@ -245,6 +276,10 @@ class SuggestionsController(QObject):
             self.go(-1)
         elif key == "next":
             self.go(1)
+        elif key == "compare":
+            self.compare()
+        elif key == "listen":
+            self.listen()
         elif key == "apply":
             if not ids:
                 w.statusBar().showMessage("적용할 제안을 고르세요.", 3000)

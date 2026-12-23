@@ -292,6 +292,17 @@ def _pick_device(device: str) -> str:
     return "cpu"
 
 
+def device_reason(requested: str, used: str) -> str:
+    """GPU를 쓰지 않은 이유 (GPU를 썼거나 CPU를 골랐으면 빈 문자열)."""
+    if used != "cpu" or requested == "cpu":
+        return ""
+    import torch
+
+    if torch.version.cuda is None:
+        return "설치된 PyTorch가 CPU용이라 CPU로 계산했습니다."
+    return "CUDA GPU를 찾지 못해 CPU로 계산했습니다 (NVIDIA 드라이버를 확인하세요)."
+
+
 def run(model_id: str, y16: np.ndarray, device: str = "auto", fmin: float = 55.0, fmax: float = 1400.0,
         threshold: float | None = None, progress: Callable[[float, str], None] | None = None,
         is_cancelled: Callable[[], bool] | None = None, batch: int | None = None,
@@ -308,7 +319,7 @@ def run(model_id: str, y16: np.ndarray, device: str = "auto", fmin: float = 55.0
     n = 1 + len(y16) // HOP
     info = {"model_id": model_id, "model_name": spec_["label"], "code_version": CODE_VERSION,
             "weights_file": path.name, "weights_size": path.stat().st_size, "device_requested": device,
-            "confidence_kind": spec_["confidence"], "frame_rate": FRAME_RATE, "warnings": []}
+            "confidence_kind": spec_["confidence"], "frame_rate": FRAME_RATE, "warnings": [], "device_reason": device_reason(device, dev)}
     try:
         from amp.engine.model_store import file_sha256
 
@@ -341,6 +352,8 @@ def run(model_id: str, y16: np.ndarray, device: str = "auto", fmin: float = 55.0
                 raise PitchModelError("oom", "GPU 메모리가 부족합니다.") from e
             info["warnings"].append("GPU 메모리가 부족해 " + ("작은 묶음으로 다시 계산했습니다." if nxt[0] == "cuda"
                                                          else "CPU로 바꿔 계산했습니다."))
+            if nxt[0] == "cpu":
+                info["device_reason"] = "GPU 메모리가 부족해 CPU로 바꿔 계산했습니다."
     else:  # pragma: no cover - 위에서 끝난다
         raise PitchModelError("internal", str(last_err))
     db = frame_db(y16, n)

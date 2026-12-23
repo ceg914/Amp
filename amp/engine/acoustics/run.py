@@ -127,8 +127,9 @@ def breath_from_detail(d: dict, feat: dict, frame_rate: float = 100.0) -> tuple[
     for e in d["events"]:
         a, b = round(e["start"] * frame_rate), round(e["end"] * frame_rate)
         cls[a:b] = e["kind"]
+        sl = slice(a, max(a + 1, b))
+        e = {**e, "level_db": round(float(np.median(feat["rms_db"][sl])), 2)}  # v1과 같은 전체 대역 RMS (표시용, 판정과 무관)
         if e["kind"] == "breath_candidate":
-            sl = slice(a, max(a + 1, b))
             breaths.append(B.Breath(f"b{len(breaths) + 1}", e["start"], e["end"], e["level_db"], float(np.median(feat["flatness"][sl])),
                                     float(np.median(feat["hf_ratio"][sl])), e["score"], "candidate", e["snr_db"], list(e["reasons"])))
         else:

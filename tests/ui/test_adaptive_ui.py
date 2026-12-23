@@ -189,6 +189,22 @@ def test_syllable_candidates_apply_and_undo(qtbot, ready):
     s = next(x for x in w.doc.project.suggestions.items if x.suggestion_type == "syllable")
     assert s.proposed_changes["syllable_id"] == ids[1] and "나" in s.summary() and any("숨" in e for e in s.evidence)
     notes = notes_of(w)
+    # 바꾸기 전·뒤를 가사·파형·스펙트로그램 줄에 겹쳐 본다 (편집하지 않음)
+    p = w.suggest.panel
+    p.type_filter.setCurrentIndex(p.type_filter.findData("syllable"))
+    p.table.selectRow(0)
+    want = [((1.5, 3.2), (s.proposed_changes["start"], s.proposed_changes["end"]))]
+    assert w.waveform.guides == w.spectrogram.guides == w.lyric_lane.guides == want
+    p.buttons["compare"].click()
+    assert not w.waveform.isHidden() and not w.spectrogram.isHidden()
+    a, b = w.view.visible_time_range()
+    assert a <= 1.5 and b >= 3.2 and b - a < 6.0 and w.doc.lyrics is lyr
+    w.waveform.grab(), w.spectrogram.grab(), w.lyric_lane.grab()  # 그리기 오류가 없는지
+    p.buttons["listen"].click()
+    assert w.player.loop_enabled and w.player.loop_region == pytest.approx((1.2, 3.5), abs=0.02)
+    w.player.stop()
+    p.preview.setChecked(False)
+    assert w.waveform.guides == []
     applied, skipped = w.doc.apply_suggestions([s.suggestion_id])
     assert applied == 1 and not skipped and notes_of(w) == notes
     t = w.doc.lyrics.alignment.timing(ids[1])

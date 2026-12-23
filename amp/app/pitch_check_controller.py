@@ -1,8 +1,8 @@
-"""v0.7.2 '보컬 정밀 → 목적별 / 검토' (Feature A·D·E·F 화면).
+"""v0.7.2 '보컬 정밀 → 목적별 / 교차 검증' (Feature A·D·E·F 화면).
 
 목적별: 분석 목적마다 어느 피치 결과를 쓸지 고른다. 고르기만 해서는 계산하지 않고, [바뀐 분석만 다시]가 그 분석과 딸린 분석만
 다시 한다 (분리·가사 인식은 다시 하지 않음). 결과마다 출처(모델·결과 id·입력 해시·설정)를 보여 준다.
-검토: 저장된 피치 결과끼리 견줘 다른 구간을 보여 준다. 구간마다 들어 보고 모델을 채택하면 합성 곡선(실험)에만 쓰인다.
+교차 검증: 저장된 피치 결과끼리 견줘 다른 구간을 보여 준다. 구간마다 들어 보고 모델을 채택하면 합성 곡선(실험)에만 쓰인다.
 추천은 근거와 함께 보여 줄 뿐 자동으로 쓰지 않는다. 음절 시간 후보는 '교정 제안' 탭에 대기 상태로 넣는다.
 """
 
@@ -52,6 +52,13 @@ def _fixed(text: str, tip: str = "") -> QPushButton:
     if tip:
         b.setToolTip(tip)
     return b
+
+
+def fit_columns(tree: QTreeWidget) -> None:
+    """열 너비를 내용에 맞춘다 (처음 100줄로 재서 긴 목록에서도 느려지지 않게)."""
+    tree.header().setResizeContentsPrecision(100)
+    for c in range(tree.columnCount()):
+        tree.resizeColumnToContents(c)
 
 
 class PurposePage(QWidget):
@@ -112,7 +119,7 @@ class CheckPage(QWidget):
         self.buttons: dict[str, QPushButton] = {}
         row = QHBoxLayout()
         for k, t, tip in (("run", "교차 검증", "저장된 피치 결과끼리 견줍니다 (피치 모델은 다시 실행하지 않음)"),
-                          ("review", "오류 검토에서 보기", "같은 항목이 '오류 검토' 목록에도 있습니다")):
+                          ("review", "검토 탭에서 보기", "같은 항목이 '검토' 탭 목록에도 있습니다")):
             row.addWidget(self._button(k, t, tip))
         row.addStretch(1)
         lay.addLayout(row)
@@ -335,6 +342,7 @@ class PitchCheckController(QObject):
             it.setToolTip(5, "\n".join(rec.get("reasons") or []))
             items.append(it)
         t.addTopLevelItems(items)
+        fit_columns(t)
         if keep is not None:
             for i, (g, _i, _s) in enumerate(rows):
                 if g.region_id == keep.region_id:
@@ -562,5 +570,5 @@ class PitchCheckController(QObject):
         w.review.set_extra_items(T.review_items(notices), "syllable")
         n = sum(1 for s in new.items if s.suggestion_type == "syllable" and s.status == S.PENDING)
         self.page.syl_status.setText(f"후보 {n}개를 '교정 제안'에 넣었습니다. 가사는 바꾸지 않았습니다."
-                                     + (f" 자동으로 고치지 않고 알리기만 하는 것 {len(notices)}개는 '오류 검토'에 있습니다." if notices else ""))
+                                     + (f" 자동으로 고치지 않고 알리기만 하는 것 {len(notices)}개는 '검토' 탭에 있습니다." if notices else ""))
         return n

@@ -1,7 +1,9 @@
-"""v0.7.0 Windows 점검 도구. 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
+"""Windows 점검 도구 (v0.7.0, v0.7.2 기능 점검). 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
 
     python scripts/windows_check.py            # 모델 등록 정보·GPU·프로필 확인, 결과 파일 쓰기
     python scripts/windows_check.py --hash     # RoFormer 체크포인트 해시도 계산 (큰 파일이면 수십 초)
+    python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·저장·재생을 합성 소리로 실제로 돌림
+    python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:
 - 운영체제·Python·패키지 버전
@@ -10,7 +12,7 @@
 - Lite·Standard·Advanced에서 켤 수 있는 기능과 꺼진 이유
 - 결과를 sonatlas_windows_check_<시각>.json / .txt로 이 폴더에 쓴다
 
-모델 파일을 내려받거나 바꾸지 않는다. 프로젝트 파일을 읽지 않는다. 결과 파일에는 모델 파일 경로가 들어 있으니
+모델 파일을 내려받거나 바꾸지 않는다. 프로젝트 파일을 읽지 않는다 (--project로 고른 폴더만 임시 폴더에 복사해 연다). 결과 파일에는 모델 파일 경로가 들어 있으니
 보내기 전에 확인하세요.
 """
 
@@ -76,14 +78,43 @@ def collect(hash_files: bool = False, probe: bool = True) -> dict:
     if probe:
         rep["torch_probe"] = _probe()
         rep["nvidia_smi"] = nvidia_smi()
+    from amp.devtools.feature_check import environment
+
+    rep["environment"] = environment(rep.get("torch_probe"), ctx.lite)
     return rep
+
+
+def run_features(rep: dict, *, separate: bool = False, play: bool = True, project: str | None = None, device: str = "auto") -> list[dict]:
+    """기능 점검 (feature_check). 결과를 rep["features"]에 넣는다."""
+    from amp.devtools import feature_check as F
+    from amp.engine import model_registry as R
+
+    from dataclasses import fields
+
+    names = {f.name for f in fields(R.ModelStatus)}
+    statuses = [R.ModelStatus(**{k: v for k, v in m.items() if k in names}) for m in rep["models"]]
+    rep["features"] = F.run_all(statuses, model_files=_stored_model_files(), separate=separate, play=play, project=project, device=device)
+    return rep["features"]
 
 
 def text_report(rep: dict) -> str:
     from amp.engine import model_registry as R
 
     lines = [f"SONATLAS {rep['sonatlas']} Windows 점검 ({rep['created']})", f"운영체제: {rep['os']}",
-             f"Python: {rep['python']} · 가벼운 모드: {'예' if rep['lite_mode'] else '아니요'}", ""]
+             f"Python: {rep['python']} · 가벼운 모드: {'예' if rep['lite_mode'] else '아니요'}"]
+    env = rep.get("environment") or {}
+    if env:
+        lines.append(f"설치 형태: {env['install']} · AI 추가 기능: {env['ai_addon']} · 시스템: {env['system']}")
+    if rep.get("note"):
+        lines.append(f"메모: {rep['note']}")
+    lines.append("")
+    if rep.get("features") is not None:
+        lines.append("기능 점검 (짧은 합성 소리로 동작만 확인, 정확도 평가 아님)")
+        lines += [f"- [{r['status']}] {r['name']}" + (f": {r['detail']}" if r["detail"] else "")
+                  + (f" ({r['seconds']}초)" if r.get("seconds") is not None else "") for r in rep["features"]]
+        lines.append("")
+    else:
+        lines += ["기능 점검: 미실행 (--run을 붙이면 실제로 돌려 봅니다)", ""]
     pr = rep.get("torch_probe") or {}
     if pr:
         if pr.get("cuda_available"):
@@ -112,13 +143,22 @@ def text_report(rep: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="SONATLAS v0.7.0 Windows 점검")
+    ap = argparse.ArgumentParser(description="SONATLAS Windows 점검")
     ap.add_argument("--hash", action="store_true", help="RoFormer 체크포인트 해시 계산")
     ap.add_argument("--no-probe", action="store_true", help="torch·CUDA 확인을 건너뜀")
     ap.add_argument("--out", default=".", help="결과 파일을 쓸 폴더")
+    ap.add_argument("--run", action="store_true", help="기능 점검도 실행 (합성 소리, 임시 프로젝트)")
+    ap.add_argument("--separate", action="store_true", help="--run에 로컬 RoFormer 분리도 넣음 (CPU면 오래 걸림)")
+    ap.add_argument("--no-play", action="store_true", help="--run에서 소리를 내지 않음")
+    ap.add_argument("--project", default=None, help="이 프로젝트 폴더의 복사본을 열어 봄 (원래 폴더는 읽기만 함)")
+    ap.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
+    ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
     _app = _cli_app()  # noqa: F841 - 앱과 같은 설정·모델 폴더를 읽기 위해
     rep = collect(hash_files=ns.hash, probe=not ns.no_probe)
+    rep["note"] = ns.note
+    if ns.run:
+        run_features(rep, separate=ns.separate, play=not ns.no_play, project=ns.project, device=ns.device)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out = Path(ns.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -128,4 +168,4 @@ def main(argv: list[str] | None = None) -> int:
     (out / f"sonatlas_windows_check_{stamp}.txt").write_text(text, encoding="utf-8-sig")
     print(text)
     print(f"결과 파일: {out / f'sonatlas_windows_check_{stamp}.txt'}")
-    return 0
+    return 1 if any(r["status"] == "실패" for r in rep.get("features") or []) else 0

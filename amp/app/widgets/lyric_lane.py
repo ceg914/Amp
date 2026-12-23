@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QMenu, QSizePolicy, QToolTip, QWidget
 from amp.app import theme
 from amp.app.document import ProjectDocument
 from amp.app.timeline import TimelineState
+from amp.app.widgets import guides as G
 from amp.lyrics import linking
 from amp.lyrics import pronunciation as pron
 from amp.lyrics.ops import MIN_SYLLABLE_S
@@ -82,6 +83,7 @@ class LyricLane(QWidget):
         self.duration = 0.0
         self.note_edges: list[float] = []  # 음표 경계 (붙이기용)
         self._playhead = 0.0
+        self.guides: list = []
         self._drag = _Drag.NONE
         self._press_x = 0.0
         self._press_sid: str | None = None
@@ -187,6 +189,12 @@ class LyricLane(QWidget):
 
     # --- 그리기 -----------------------------------------------------------------
 
+    def set_guides(self, guides: list) -> None:
+        """음절 시간 제안의 전후 표시 (widgets.guides). 빈 목록이면 지운다."""
+        if guides != self.guides:
+            self.guides = list(guides)
+            self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         p.fillRect(self.rect(), theme.SURFACE)
@@ -287,6 +295,7 @@ class LyricLane(QWidget):
             p.setPen(theme.LYRIC_WARN)
             p.drawText(QRectF(w - fm.horizontalAdvance(msg) - 10, 0, fm.horizontalAdvance(msg) + 8, 14),
                        Qt.AlignmentFlag.AlignRight, msg)
+        G.paint(p, self.timeline, h, self.guides, labels=False)
         x = self.timeline.time_to_x(self._playhead)
         p.setPen(QPen(theme.PLAYHEAD, 1.5))
         p.drawLine(QPointF(x, 0), QPointF(x, h))

@@ -324,13 +324,15 @@ def _compute(model_id: str, req: PitchRunRequest, settings: dict, runner, report
                 args["threshold"] = req.threshold
             if rng is not None:
                 args.update(start=float(rng[0]), end=float(rng[1]), pad=REGION_PAD_S)
-            runner("pitch_model", args, report, token, req.numba_cache_dir)
+            got = runner("pitch_model", args, report, token, req.numba_cache_dir)
             with np.load(out_dir / "pitch_model.npz", allow_pickle=False) as z:
                 f0 = z["f0_hz"].astype(np.float32)
                 conf = z["confidence"].astype(np.float32)
                 voiced = z["voiced"].astype(bool)
                 start = int(z["start_frame"])
             info = json.loads((out_dir / "info.json").read_text(encoding="utf-8"))
+            if isinstance(got, dict) and got.get("resources"):
+                info["resources"] = dict(got["resources"])  # 작업 프로세스의 최대 RAM·VRAM
     if abs((start + len(f0)) - n_all) > 3 and rng is None:
         raise AnalysisError(f"{MODEL_LABELS.get(model_id, model_id)} 결과 프레임 수({len(f0)})가 오디오 길이와 맞지 않습니다.")
     reason = _uncertain_reason(voiced)
@@ -359,15 +361,21 @@ def _pyin(req: PitchRunRequest, runner, report, token, scratch: Path):
     cache = AnalysisCache(req.cache_root) if req.cache_root else None
     expected = int(inp.duration * 100) + 1
     t0 = time.perf_counter()
+    got: dict = {}
+
+    def compute(out, p):
+        r = runner("pitch", {"input": inp.path, "fmin": req.fmin, "fmax": req.fmax, "out_dir": str(out)}, p, token, req.numba_cache_dir)
+        got.update(r if isinstance(r, dict) else {})
+        return r
+
     (frames, pmeta), reused = TranscriptionPipeline._cached(
         cache, inp.source_sha256[:32] or "nohash", "pitch", params, req.use_cache, scratch,
-        lambda out, p: runner("pitch", {"input": inp.path, "fmin": req.fmin, "fmax": req.fmax, "out_dir": str(out)},
-                              p, token, req.numba_cache_dir),
+        compute,
         lambda d: _load_pitch(d, expected), report, [])
     f0 = np.asarray(frames.f0_hz, dtype=np.float32)
     voiced = np.isfinite(f0) & (f0 >= req.fmin) & (f0 <= req.fmax)
     info = {"model_id": "pyin", "model_name": "pYIN", "confidence_kind": "pyin_voiced_prob",
             "librosa": str((pmeta.get("versions") or {}).get("librosa", "")), "device": "cpu",
             "elapsed_s": round(time.perf_counter() - t0, 3), "from_cache": bool(reused), "frame_rate": FRAME_RATE,
-            "warnings": []}
+            "warnings": [], **({"resources": dict(got["resources"])} if got.get("resources") else {})}
     return np.where(voiced, f0, np.nan).astype(np.float32), np.asarray(frames.voiced_prob, dtype=np.float32), voiced, info

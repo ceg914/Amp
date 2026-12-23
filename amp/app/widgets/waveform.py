@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from amp.app import theme
 from amp.app.timeline import TimelineState
+from amp.app.widgets import guides as G
 from amp.audio.peaks import WaveformPeaks
 
 
@@ -31,6 +32,7 @@ class WaveformView(QWidget):
         self._color = theme.WAVE
         self._label = ""
         self.region: tuple[float, float] | None = None
+        self.guides: list = []
         self._press_x: float | None = None
         self._drag_x: float | None = None
         self.setMinimumHeight(60)
@@ -94,6 +96,12 @@ class WaveformView(QWidget):
         self._cache, self._cache_key = pm, key
         return pm
 
+    def set_guides(self, guides: list) -> None:
+        """음절 시간 제안의 전후 표시 (widgets.guides). 빈 목록이면 지운다."""
+        if guides != self.guides:
+            self.guides = list(guides)
+            self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         p.drawPixmap(0, 0, self._render())
@@ -104,6 +112,7 @@ class WaveformView(QWidget):
             band = tuple(self.timeline.time_to_x(t) for t in self.region)
         if band is not None:
             p.fillRect(QRectF(band[0], 0, band[1] - band[0], self.height()), QColor(173, 150, 245, 50))
+        G.paint(p, self.timeline, self.height(), self.guides)
         x = self.timeline.time_to_x(self._playhead)
         p.setPen(QPen(theme.PLAYHEAD, 1.5))
         p.drawLine(QPointF(x, 0), QPointF(x, self.height()))

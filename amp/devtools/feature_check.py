@@ -1,0 +1,272 @@
+"""v0.7.2 기능 점검: 이 컴퓨터에서 분석 기능이 실제로 끝까지 도는지 짧은 합성 소리로 확인한다 (windows_check.py --run).
+
+- 임시 폴더에 만든 시험 프로젝트에서만 돈다. 사용자 프로젝트는 --project로 고른 폴더의 '복사본'만 열어 본다
+- 작업 프로세스는 앱과 같다 (amp.engine.worker). 외부 모델이 없으면 실패가 아니라 '건너뜀'과 이유를 적는다
+- 모델 가중치를 내려받지 않는다: 받아 둔 것이 있을 때만 쓴다
+- 여기 숫자는 동작 확인용이다. 정확도 평가가 아니다 (평가는 docs/eval_v072)
+- Wine에서 돌리면 결과에 Wine이라고 적는다. 실제 Windows 결과로 세지 않는다
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+
+PASS, FAIL, SKIP, NOT_RUN = "통과", "실패", "건너뜀", "미실행"
+MEL = ((0.5, 1.4, 64), (1.5, 2.6, 67), (3.4, 4.4, 69), (4.5, 5.6, 67))
+BREATH = (2.85, 3.3)
+DUR = 6.5
+RATE, EXT = 5.5, 45.0
+
+
+def is_wine() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+
+        return hasattr(ctypes.WinDLL("ntdll"), "wine_get_version")
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def environment(probe: dict | None = None, lite: bool = False) -> dict:
+    """어떤 설치 형태인지. 새로 설치했는지 덮어 설치했는지는 알 수 없어 --note로 적게 한다."""
+    root = Path(__file__).resolve().parents[2]
+    setup = (root.parent / "runtime").is_dir() and (root.parent / "lib").is_dir()
+    pr = probe or {}
+    ai = "CUDA" if pr.get("cuda_available") else "CPU" if pr.get("torch") else "없음 (기본 설치)"
+    return {"install": "Setup.exe로 설치" if setup else "Python 소스", "ai_addon": ai, "lite": bool(lite), "wine": is_wine(),
+            "system": "Wine (실제 Windows 아님)" if is_wine() else {"nt": "Windows"}.get(os.name, sys.platform)}
+
+
+def test_audio(residual: bool = False) -> tuple[np.ndarray, int]:
+    from amp.devtools.synth import SR, breath_noise, sung
+
+    y = sung(list(MEL), DUR, vibrato_cents=EXT) + breath_noise(DUR, [BREATH], level_db=-32)
+    y = y + np.random.default_rng(0).standard_normal(len(y)).astype(np.float32) * 1e-4
+    if residual:
+        from amp.devtools import acoustic_cases as C
+
+        r = C.residual("backing", DUR, 4, 120.0)[: len(y)]
+        y[: len(r)] += (r * C.rms(y[int(0.5 * SR):int(2.6 * SR)]) / C.rms(r) * 10 ** (-30 / 20)).astype(np.float32)
+    return y, SR
+
+
+class Checks:
+    def __init__(self, log=print) -> None:
+        self.rows: list[dict] = []
+        self.log = log
+
+    def add(self, name: str, status: str, detail: str = "", **data) -> None:
+        self.rows.append({"name": name, "status": status, "detail": detail, **data})
+        self.log(f"[{status}] {name}" + (f": {detail}" if detail else ""))
+
+    def run(self, name: str, fn):
+        """fn() → (통과 여부, 설명, 자료). 예외는 실패로 적고 다음 점검을 계속한다."""
+        t0 = time.monotonic()
+        try:
+            ok, detail, data = fn()
+        except Exception as e:  # noqa: BLE001
+            self.add(name, FAIL, f"{type(e).__name__}: {e}", seconds=round(time.monotonic() - t0, 1))
+            return None
+        self.add(name, PASS if ok else FAIL, detail, seconds=round(time.monotonic() - t0, 1), **data)
+        return data
+
+    def counts(self) -> dict:
+        return {s: sum(1 for r in self.rows if r["status"] == s) for s in (PASS, FAIL, SKIP, NOT_RUN)}
+
+
+def _write(path: Path, y: np.ndarray, sr: int) -> None:
+    import soundfile as sf
+
+    sf.write(path, np.stack([y, y], 1), sr)
+
+
+def run_all(statuses, *, model_files: dict | None = None, separate: bool = False, play: bool = True, project: str | None = None,
+            device: str = "auto", log=print, runner=None) -> list[dict]:
+    """statuses: model_registry.scan 결과. 임시 폴더는 끝나면 지운다 (이 함수가 만든 것만)."""
+    from amp.core.model import Note
+    from amp.engine import pitch_runs as PR
+    from amp.engine.acoustics import run as AR
+    from amp.engine.model_store import file_sha256
+    from amp.engine.worker_client import run_worker
+    from amp.project import workspace as W
+
+    runner = runner or run_worker
+    by = {s.model_id: s for s in statuses}
+    c = Checks(log)
+    with tempfile.TemporaryDirectory(prefix="SONATLAS 점검 ") as tmp:
+        d = Path(tmp)
+        y, sr = test_audio()
+        src = d / "시험 노래.wav"
+        _write(src, y, sr)
+        state: dict = {}
+
+        def make_project():
+            folder = W.create_project(src, d / "프로젝트", "점검 프로젝트", audio_info={"duration": DUR, "sample_rate": sr, "channels": 2})
+            again, _rep = W.open_folder(folder.root)
+            project_, report = again.load_project()
+            state["folder"] = folder
+            ok = again.meta.id == folder.meta.id and again.meta.original.sha256 == file_sha256(src)
+            return ok, "한글·띄어쓰기가 든 폴더에 만들고 다시 열었습니다", {"warnings": list(report.warnings)}
+
+        c.run("프로젝트 만들기·다시 열기", make_project)
+        if "folder" not in state:
+            return c.rows
+        adir, cache = state["folder"].paths.analysis, state["folder"].paths.cache
+        inp = PR.PitchInput(str(src), "original", "", file_sha256(src), state["folder"].meta.original.sha256, DUR, "점검")
+        truth = np.full(int(DUR * 100) + 1, np.nan)
+        for a, b, m in MEL:
+            truth[int(a * 100) + 5:int(b * 100) - 5] = 440.0 * 2 ** ((m - 69) / 12)
+
+        def pitch(mid):
+            out = PR.run_models(PR.PitchRunRequest(inp, str(adir), (mid,), device=device, cache_root=str(cache)), runner)
+            if not out.runs:
+                raise RuntimeError(out.failed.get(mid, "결과 없음"))
+            r = out.runs[0]
+            n = min(r.n, len(truth))
+            ok = np.isfinite(truth[:n])
+            v = r.voiced[:n] & ok
+            med = float(np.median(1200 * np.log2(r.f0_hz[:n][v] / truth[:n][v]))) if v.any() else float("nan")
+            dev = str(r.info.get("device") or "cpu")
+            why = "; ".join(dict.fromkeys(str(x) for x in (r.info.get("device_reason"), *(r.info.get("warnings") or [])) if x))
+            text = f"장치 {dev}, 유성 {100 * v.sum() / ok.sum():.0f}%, 중앙 오차 {med:+.0f}센트" + (f" · {why}" if why else "")
+            return v.sum() > 0.9 * ok.sum() and abs(med) < 20, text, {"device": dev, "device_note": why}
+
+        c.run("피치 pYIN", lambda: pitch("pyin"))
+        extra = []
+        for mid in ("fcpe", "crepe_full", "crepe_tiny"):
+            st = by.get(mid)
+            if st is None or not st.usable:
+                c.add(f"피치 {PR.MODEL_LABELS[mid]}", SKIP, st.reason if st is not None and st.reason else "설치되지 않음")
+            elif c.run(f"피치 {PR.MODEL_LABELS[mid]}", lambda mid=mid: pitch(mid)) is not None:
+                extra.append(mid)
+
+        snap = AR.Snapshot([Note(f"n{i}", a, b, m) for i, (a, b, m) in enumerate(MEL)])
+
+        def acoustics():
+            res = AR.run(inp, adir, runner, snap, str(cache), device=device)
+            state["res"] = res
+            ext = [s.extent_cents for s in res.vibrato]
+            br = [b for b in res.breaths if min(b.end, BREATH[1]) > max(b.start, BREATH[0])]
+            ok = len(ext) >= 3 and all(abs(e - EXT) < 10 for e in ext) and len(res.breaths) == len(br) == 1
+            return ok, f"비브라토 {len(ext)}구간 폭 {', '.join(f'{e:.0f}' for e in ext)}센트 (넣은 값 {EXT:.0f}), 숨 {len(br)}/1, 다른 곳 {len(res.breaths) - len(br)}", {}
+
+        c.run("비브라토·호흡 분석", acoustics)
+
+        def residual():
+            y2, _ = test_audio(residual=True)
+            p = d / "반주 잔여.wav"
+            _write(p, y2, sr)
+            i2 = PR.PitchInput(str(p), "original", "", file_sha256(p), file_sha256(p), DUR, "점검")
+            res = AR.run(i2, d / "analysis2", runner, snap, str(cache), device=device)
+            br = [b for b in res.breaths if min(b.end, BREATH[1]) > max(b.start, BREATH[0])]
+            return len(br) == 1 and len(res.breaths) == 1, f"−30dB 반주 잔여 속 숨 {len(br)}/1, 다른 곳 {len(res.breaths) - len(br)}", {}
+
+        c.run("반주가 남은 소리의 호흡", residual)
+
+        if extra:
+            def cross():
+                from amp.compare import pitch_check as K
+
+                res = K.run(inp, adir, runner, snap.notes, cache_root=str(cache))
+                return K.load(adir) is not None, f"결과 {len(res.run_ids)}개를 견줘 다른 구간 {len(res.regions)}곳", {}
+
+            c.run("피치 교차 검증", cross)
+        else:
+            c.add("피치 교차 검증", SKIP, "외부 피치 모델이 없어 견줄 결과가 하나뿐입니다")
+
+        def reopen():
+            from amp.engine import pitch_policy as PP
+
+            PP.save(adir, PP.PitchPolicy().with_source("onsets", "pyin"))
+            folder, _rep = W.open_folder(state["folder"].root)
+            _p, report = folder.load_project()
+            back = AR.load(folder.paths.analysis)
+            ok = back is not None and [b.to_dict() for b in back.breaths] == [b.to_dict() for b in state["res"].breaths]
+            return ok and PP.load(adir).mode == "manual", "분석 결과와 피치 선택이 다시 열어도 같습니다", {"warnings": list(report.warnings)}
+
+        if state.get("res") is not None:
+            c.run("분석 저장·다시 열기", reopen)
+        _separation(c, by, model_files or {}, separate, device, d, src, runner)
+        if project:
+            c.run("사용자 프로젝트 복사본 열기", lambda: _copy_open(Path(project), d))
+        else:
+            c.add("사용자 프로젝트 복사본 열기", NOT_RUN, "--project <폴더>로 고르면 임시 폴더에 복사해서 열어 봅니다")
+        if play:
+            c.run("소리 재생", lambda: _playback(y, sr))
+        else:
+            c.add("소리 재생", NOT_RUN, "--no-play")
+    return c.rows
+
+
+def _separation(c: Checks, by: dict, files: dict, separate: bool, device: str, d: Path, src: Path, runner) -> None:
+    st = by.get("mel_roformer")
+    name = "RoFormer 분리 (로컬 모델 파일)"
+    ckpt = files.get("checkpoint") or ""
+    if not ckpt or st is None or not st.usable:
+        c.add(name, SKIP, (st.reason if st is not None else "") or "앱에서 고른 모델 파일이 없습니다")
+        return
+    if not separate:
+        c.add(name, NOT_RUN, "--separate를 붙이면 6.5초 합성 소리를 분리합니다 (모델 파일은 읽기만 함)")
+        return
+
+    def go():
+        out = d / "분리"
+        out.mkdir()
+        info = runner("separate", {"input": str(src), "out_dir": str(out), "model": "mel_roformer", "device": device,
+                                   "model_files": {k: v for k, v in files.items() if v}, "extras": []})
+        ok = (out / "vocals.wav").is_file() and (out / "instrumental.wav").is_file()
+        warn = "; ".join(str(x) for x in (info.get("warnings") or []))
+        return ok, f"장치 {info.get('device', '?')}" + (f" · {warn}" if warn else ""), {"device": info.get("device"), "resources": info.get("resources")}
+
+    c.run(name, go)
+
+
+def _copy_open(root: Path, d: Path):
+    """원래 폴더는 읽기만 한다. 큰 캐시는 빼고 복사한 뒤 복사본을 연다."""
+    from amp.project import workspace as W
+
+    if not (root / "project.json").is_file():
+        raise FileNotFoundError(f"SONATLAS 프로젝트 폴더가 아닙니다: {root}")
+    dst = d / "복사본"
+    shutil.copytree(root, dst, ignore=shutil.ignore_patterns("cache", ".lock*", "*.lock"))
+    folder, rep = W.open_folder(dst)
+    project, report = folder.load_project()
+    n = len(list(project.score.notes()))
+    warns = [*rep.warnings, *report.warnings]
+    return True, f"음표 {n}개, 알림 {len(warns)}개", {"warnings": warns, "migrated": [*rep.migrated, *report.migrated]}
+
+
+def _playback(y: np.ndarray, sr: int):
+    from PySide6.QtCore import QCoreApplication
+
+    from amp.app.player import AudioPlayer
+    from amp.audio.data import AudioData
+
+    if not AudioPlayer.output_available():
+        raise RuntimeError("소리 출력 장치가 없습니다")
+    app = QCoreApplication.instance()
+    p = AudioPlayer()
+    errors: list[str] = []
+    p.errorOccurred.connect(errors.append)
+    try:
+        p.set_audio(AudioData(np.stack([y, y], 1).astype(np.float32) * 0.3, sr))
+        p.seek(0.5)
+        p.play()
+        t0, pos = time.monotonic(), []
+        while time.monotonic() - t0 < 2.0:
+            app.processEvents()
+            pos.append(p.position())
+            time.sleep(0.01)
+    finally:
+        p.shutdown()
+    moved = pos[-1] - pos[0]
+    return 1.2 < moved < 2.6 and not errors, f"2초 동안 {moved:.2f}초 진행" + (f", 오류 {errors}" if errors else "") + " (소리는 직접 들어 확인)", {}

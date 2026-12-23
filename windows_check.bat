@@ -1,6 +1,7 @@
 @echo off
-rem SONATLAS v0.7.0 check: installed models, GPU, profiles. Writes sonatlas_windows_check_*.txt/json here.
+rem SONATLAS check: installed models, GPU, profiles. Writes sonatlas_windows_check_*.txt/json here.
 rem Options: --hash (checkpoint sha256, slow for big files)  --no-probe
+rem          --run (try the features with a short synthetic sound)  --separate  --no-play  --project FOLDER  --note TEXT
 rem Keep this file ASCII-only (see scripts\messages\README.txt).
 chcp 65001 >nul
 setlocal

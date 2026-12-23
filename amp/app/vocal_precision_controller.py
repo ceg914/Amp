@@ -160,7 +160,7 @@ class VocalPrecisionPanel(QWidget):
         self.purpose = PurposePage()
         self.sections.insertTab(1, self.purpose, "목적별")
         self.check = CheckPage()
-        self.sections.addTab(self.check, "검토")
+        self.sections.addTab(self.check, "교차 검증")
         lay.addWidget(self.sections)
 
 
@@ -338,6 +338,7 @@ class VocalPrecisionController(QObject):
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(0, Qt.CheckState.Checked if r.run_id in keep else Qt.CheckState.Unchecked)
             it.setToolTip(1, r.meta.status_reason or "")
+            it.setToolTip(2, _run_cost(r.info))
             it.setForeground(0, _color(r.model_id))
             p.runs.addTopLevelItem(it)
         p.runs.blockSignals(False)
@@ -383,7 +384,7 @@ class VocalPrecisionController(QObject):
             parts.append(f"이미 있는 결과 사용 {len(out.reused)}개")
         for mid, msg in out.failed.items():
             parts.append(f"{PR.MODEL_LABELS.get(mid, mid)} 실패: {msg}")
-        warns = [x for r in new for x in r.info.get("warnings", [])]
+        warns = list(dict.fromkeys(x for r in new for x in (r.info.get("device_reason"), *r.info.get("warnings", [])) if x))
         parts.extend(warns)
         if out.cancelled:
             parts.append("취소: 끝난 모델의 결과만 남겼습니다.")
@@ -448,6 +449,21 @@ class VocalPrecisionController(QObject):
         w = self.w
         w.listening.set_region(a, b, pad=True)
         w.seek(max(0.0, a - w.listening.padding))
+
+
+def _run_cost(info: dict) -> str:
+    """이 결과를 만드는 데 든 메모리와 장치 (기록이 없으면 그렇게 적는다)."""
+    res = info.get("resources") or {}
+    if info.get("from_cache"):
+        lines = ["저장한 결과를 읽어 다시 계산하지 않았습니다."]
+    else:
+        ram = res.get("peak_rss_mb")
+        lines = [f"작업 프로세스 최대 RAM {ram:.0f}MB" if ram else "메모리 기록 없음 (0.7.2 전 결과)"]
+        if res.get("gpu_peak_mb"):
+            lines.append(f"최대 VRAM {res['gpu_peak_mb']:.0f}MB ({res.get('gpu_name', '')})")
+    if info.get("device_reason"):
+        lines.append(info["device_reason"])
+    return "\n".join(lines)
 
 
 def _color(model_id: str):

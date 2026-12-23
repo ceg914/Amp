@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from amp.app import theme
 from amp.app.timeline import TimelineState
+from amp.app.widgets import guides as G
 from amp.audio import spectrogram as S
 
 HANDLE_PX = 6
@@ -74,6 +75,7 @@ class SpectrogramView(QWidget):
         self._sr = 44100
         self._playhead = 0.0
         self.region: tuple[float, float] | None = None
+        self.guides: list = []
         self.curve = None  # PitchCurve (겹쳐 그리기)
         self.show_curve = False
         # 표시 설정
@@ -304,6 +306,12 @@ class SpectrogramView(QWidget):
         p.setPen(color)
         p.drawText(QRectF(x, y, tw, 18), Qt.AlignmentFlag.AlignCenter, text)
 
+    def set_guides(self, guides: list) -> None:
+        """음절 시간 제안의 전후 표시 (widgets.guides). 빈 목록이면 지운다."""
+        if guides != self.guides:
+            self.guides = list(guides)
+            self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         w, h = self.width(), self.height()
@@ -341,6 +349,7 @@ class SpectrogramView(QWidget):
         if self.show_curve and self.curve is not None:
             self._draw_curve(p, body_h)
         self._draw_ticks(p, body_h)
+        G.paint(p, self.timeline, body_h, self.guides)
         p.setPen(theme.TEXT_DIM)
         info = f"{self._label} · n_fft {S.RESOLUTIONS[self.resolution]}"
         if missing:
