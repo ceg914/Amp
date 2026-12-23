@@ -49,6 +49,7 @@ class Snapshot:
     notes: list = field(default_factory=list)
     syllable_starts: list | None = None
     melisma: list = field(default_factory=list)  # (시작, 끝, 음절 id)
+    voice_overlaps: list = field(default_factory=list)  # (시작, 끝) 다중 보컬 결과에서 두 성부가 함께 소리 낸 구간
 
 
 @dataclass
@@ -99,6 +100,8 @@ def analyze(f0_hz, feat: dict, snap: Snapshot, frame_rate: float = 100.0, overri
     voiced = np.isfinite(f0)
     onsets = sorted(n.start for n in snap.notes)
     vib = VB.analyze_curve(f0, frame_rate, 0.0, vib_settings, onsets or None) if vibrato is None else vibrato
+    if snap.voice_overlaps:
+        VB.mark_overlaps(vib, snap.voice_overlaps)
     cls, breaths = B.classify(feat, voiced, frame_rate, breath_settings) if breath is None else breath
     ef = f0 if event_f0 is None else np.asarray(event_f0, dtype=np.float64)
     of = f0 if onset_f0 is None else np.asarray(onset_f0, dtype=np.float64)

@@ -102,7 +102,8 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
     runner = runner or run_worker
     by = {s.model_id: s for s in statuses}
     c = Checks(log)
-    with tempfile.TemporaryDirectory(prefix="SONATLAS 점검 ") as tmp:
+    # Windows에서는 백신 등이 파일을 잡고 있으면 지우기가 실패한다. 그래도 점검 결과는 남겨야 한다
+    with tempfile.TemporaryDirectory(prefix="SONATLAS 점검 ", ignore_cleanup_errors=True) as tmp:
         d = Path(tmp)
         y, sr = test_audio()
         src = d / "시험 노래.wav"

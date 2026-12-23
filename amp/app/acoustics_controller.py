@@ -102,7 +102,7 @@ class AcousticPage(QWidget):
 
         for k, label in BREATH_VERSIONS.items():
             self.breath_version.addItem(label, k)
-        self.breath_version.setToolTip("합성 자료로만 평가했습니다. 실제 노래에서는 들어 보고 확인하세요.")
+        self.breath_version.setToolTip("합성 소리로만 평가했습니다. 분리한 보컬에서는 분리 과정에서 숨소리가 지워지기도 해 놓치거나 잘못 찾을 수 있습니다.\n들어 보고 확정하세요. 확정하기 전에는 후보일 뿐입니다.")
         self.breath_only = _fixed("호흡만 다시", "비브라토·발성 경계는 그대로 두고 호흡과 프레이즈만 다시 분석합니다")
         vrow.addWidget(self.breath_version, 1)
         vrow.addWidget(self.breath_only)
@@ -111,6 +111,7 @@ class AcousticPage(QWidget):
         for k, label in (("breath", "호흡 후보와 확정한 호흡"), ("others", "숨이 아닌 소리 (무성 자음·잡음 후보·모름)")):
             self.breath_filter.addItem(label, k)
         bl.addWidget(self.breath_filter)
+        bl.addWidget(_secondary("실험 기능: 분리한 보컬에서는 숨소리가 분리 과정에서 지워져 못 찾는 숨이 많을 수 있습니다. 들어 보고 확정하세요."))
         self.breaths = _tree(["호흡", "시작", "끝", "음량 dB", "바닥보다 dB", "규칙 점수", "상태"])
         self.breaths.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         bl.addWidget(self.breaths, 1)
@@ -223,7 +224,11 @@ class AcousticsController(QObject):
         for sid, g in (getattr(w.vocal, "groups", {}) or {}).items():
             if getattr(g, "is_melisma", False) and g.start is not None and g.end is not None:
                 mel.append((float(g.start), float(g.end), sid))
-        return Snapshot(notes, starts, mel)
+        vs = w.precision.voices.vs
+        from amp.engine.acoustics import harmony as H
+
+        both = [(o.start, o.end) for o in H.overlaps(vs)] if vs is not None and len(vs.voices) > 1 else []
+        return Snapshot(notes, starts, mel, both)
 
     def run(self, only: tuple | None = None) -> None:
         """only: 다시 할 분석만 (acoustics.run의 이름). 소리가 바뀌었으면 엔진이 전부 다시 한다."""

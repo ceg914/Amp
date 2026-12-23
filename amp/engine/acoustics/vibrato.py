@@ -420,6 +420,23 @@ def _measure_span(cents: np.ndarray, i0: int, i1: int, frame_rate: float, rate: 
     return m
 
 
+OVERLAP_SHARE = 0.2
+OVERLAP_REASON = "두 목소리가 겹친 구간이라 한 사람의 비브라토가 아닐 수 있습니다."
+
+
+def mark_overlaps(segments: list[VibratoSegment], overlaps: list[tuple[float, float]]) -> int:
+    """다중 보컬 분석에서 두 성부가 함께 소리 낸 구간이 5분의 1을 넘는 비브라토는 '불확실'로 (지우거나 값을 바꾸지 않음). 바꾼 수.
+
+    피치 모델은 한 번에 한 높이만 따라가므로, 겹친 구간에서는 두 목소리를 오가거나 맥놀이가 떨림처럼 보일 수 있다."""
+    n = 0
+    for s in segments:
+        both = sum(max(0.0, min(s.end, b) - max(s.start, a)) for a, b in overlaps)
+        if s.status == "completed" and both > OVERLAP_SHARE * max(1e-6, s.end - s.start):
+            s.status, s.reason = "uncertain", OVERLAP_REASON
+            n += 1
+    return n
+
+
 def summary(segments: list[VibratoSegment]) -> dict:
     ok = [s for s in segments if s.status == "completed"]
     if not ok:

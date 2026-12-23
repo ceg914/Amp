@@ -444,3 +444,19 @@ def test_truth_edit_and_span_scores(project):
             V.edit_rows(vs, "breaths", bad)
     V.save(adir.parent, ed)
     assert V.load_all(adir.parent)[0].edited == ed.edited
+
+
+def test_vibrato_over_two_voices_is_marked_uncertain_not_removed():
+    """다중 보컬 결과가 있으면 두 목소리가 겹친 곳의 비브라토는 불확실로 표시한다. 값과 개수는 그대로."""
+    from amp.engine.acoustics import run as AR
+    from amp.engine.acoustics import vibrato as VB
+
+    t = np.arange(600) / 100
+    f0 = np.where((t < 2.5) | ((t > 3) & (t < 5.5)), 440 * 2 ** (0.45 * np.sin(2 * np.pi * 5.5 * t) / 12), np.nan)
+    feat = {k: np.full(600, v) for k, v in (("rms_db", -20.0), ("flatness", 0.05), ("hf_ratio", 0.1), ("centroid_hz", 1500.0),
+                                            ("hnr_db", 15.0), ("h1_h2_db", 3.0), ("tilt_db_oct", -9.0), ("periodicity", 0.9))}
+    plain = AR.analyze(f0, dict(feat), AR.Snapshot())
+    both = AR.analyze(f0, dict(feat), AR.Snapshot(voice_overlaps=[(3.2, 5.0), (0.0, 0.1)]))
+    assert [s.status for s in plain.vibrato] == ["completed", "completed"]
+    assert [s.status for s in both.vibrato] == ["completed", "uncertain"] and both.vibrato[1].reason == VB.OVERLAP_REASON
+    assert [(s.start, s.end, s.extent_cents) for s in both.vibrato] == [(s.start, s.end, s.extent_cents) for s in plain.vibrato]

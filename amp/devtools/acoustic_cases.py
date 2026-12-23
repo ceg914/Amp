@@ -339,9 +339,10 @@ def _breath_specs(which: str) -> list[dict]:
     return out
 
 
-def breath_cases(which: str):
-    base_seed = {"dev": 5100, "final": 640700}[which]
-    for i, s in enumerate(_breath_specs(which)):
+def breath_cases(which: str, specs: list[dict] | None = None, base_seed: int | None = None):
+    """specs·base_seed는 다른 조건을 같은 생성기로 만들 때만 (separated_breath_eval). 비워 두면 고정한 자료 그대로."""
+    base_seed = {"dev": 5100, "final": 640700}[which] if base_seed is None else base_seed
+    for i, s in enumerate(_breath_specs(which) if specs is None else specs):
         seed = base_seed + 31 * i
         rng = np.random.default_rng(seed)
         dur = 20.0
