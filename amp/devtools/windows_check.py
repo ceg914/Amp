@@ -169,3 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     print(text)
     print(f"결과 파일: {out / f'sonatlas_windows_check_{stamp}.txt'}")
     return 1 if any(r["status"] == "실패" for r in rep.get("features") or []) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

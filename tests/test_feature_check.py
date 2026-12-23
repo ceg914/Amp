@@ -70,6 +70,26 @@ def test_runs_without_torch_and_only_copies_the_users_project(tmp_path):
     assert before == {p.relative_to(mine): (p.stat().st_mtime_ns, p.stat().st_size) for p in mine.rglob("*") if p.is_file()}
 
 
+def test_cross_check_says_the_models_failed_not_that_they_are_missing():
+    """설치된 모델이 죽었을 때(예: 접근 위반) '모델이 없어' 건너뛰었다고 적지 않는다."""
+    from types import SimpleNamespace
+
+    def dead(*_a, **_k):
+        raise RuntimeError("작업 프로세스가 죽음")
+
+    st = [SimpleNamespace(model_id=m, usable=m in ("fcpe", "crepe_tiny"), reason="파일 없음") for m in ("fcpe", "crepe_full", "crepe_tiny")]
+    rows = {r["name"]: r for r in F.run_all(st, play=False, log=lambda _t: None, runner=dead)}
+    assert rows["피치 FCPE"]["status"] == F.FAIL and rows["피치 CREPE full"]["status"] == F.SKIP
+    cross = rows["피치 교차 검증"]
+    assert cross["status"] == F.SKIP and "FCPE" in cross["detail"] and "실패" in cross["detail"] and "모델이 없어" not in cross["detail"]
+
+
+def test_module_run_does_the_same_as_the_script(tmp_path):
+    r = subprocess.run([sys.executable, "-m", "amp.devtools.windows_check", "--no-probe", "--out", str(tmp_path)], cwd=ROOT,
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"}, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert r.returncode == 0 and "결과 파일" in r.stdout and list(tmp_path.glob("*.json"))
+
+
 def test_device_reason_only_when_cpu_was_not_chosen():
     pytest.importorskip("torch")
     from amp.engine.dsp.pitch_models import device_reason

@@ -182,7 +182,9 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
 
             c.run("피치 교차 검증", cross)
         else:
-            c.add("피치 교차 검증", SKIP, "외부 피치 모델이 없어 견줄 결과가 하나뿐입니다")
+            broken = [r["name"] for r in c.rows if r["status"] == FAIL and r["name"].startswith("피치 ")]
+            why = f"{', '.join(n[3:] for n in broken)} 분석이 실패해" if broken else "외부 피치 모델이 없어"
+            c.add("피치 교차 검증", SKIP, f"{why} 견줄 결과가 모자랍니다")
 
         def reopen():
             from amp.engine import pitch_policy as PP
