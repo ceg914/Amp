@@ -143,6 +143,7 @@ class RegionResult:
     settings: HarmonySettings = HarmonySettings()
     meta: dict = field(default_factory=dict)  # 모델·버전·입력 해시·장치·처리 시간·메모리 (실행한 쪽이 채운다)
     frame_rate: float = FR
+    raw: dict | None = None  # 모델이 준 원시 배열 (시각 포함). 내장 방식에는 없다 (v0.7.4.3)
 
     @property
     def frames(self) -> int:

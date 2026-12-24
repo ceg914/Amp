@@ -1704,10 +1704,11 @@ class MainWindow(QMainWindow):
             return
         ValidationDialog(self).exec()
 
-    def show_model_manager(self) -> None:
+    def show_model_manager(self, model_id: str = "") -> None:
         from amp.app.model_manager_dialog import ModelManagerDialog
 
         dlg = ModelManagerDialog(self, self.session.model_registry(save=False))
+        dlg.select(model_id if isinstance(model_id, str) else "")
         dlg.exec()
 
     def show_ui_stalls(self) -> None:

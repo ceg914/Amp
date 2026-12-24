@@ -46,6 +46,7 @@ from amp.project.workspace import (
 log = logging.getLogger(__name__)
 RECENT_KEY = "projects/recent"
 ROOT_KEY = "projects/root"
+M0TET_DIR = "harmony/m0tet_dir"  # 받아 둔 M0TET 폴더. 이 PC의 설정에만 두고 프로젝트에는 적지 않는다
 MAX_RECENT = 10
 
 
@@ -1006,6 +1007,15 @@ class ProjectSession(QObject):
         handle.finished.connect(lambda out: seq == self._seq and self.alignmentReady.emit(out))
         return handle
 
+    def m0tet_dir(self) -> str:
+        return str(self.settings.value(M0TET_DIR, "") or "")
+
+    def set_m0tet_dir(self, path: str) -> None:
+        if path:
+            self.settings.setValue(M0TET_DIR, path)
+        else:
+            self.settings.remove(M0TET_DIR)
+
     def registry_context(self):
         """모델 등록 정보를 찾을 곳 (v0.7.0). 앱 모델 폴더·사용자가 고른 RoFormer 파일·저장해 둔 해시."""
         from amp.app.lite import lite_mode
@@ -1013,7 +1023,7 @@ class ProjectSession(QObject):
 
         path = app_data_dir(R.FILE_NAME)
         return R.RegistryContext(models_dir=app_data_dir("models"), roformer_files=dict(self.model_files or {}),
-                                 lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
+                                 m0tet_dir=self.m0tet_dir(), lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
 
     def model_registry(self, hash_files: bool = False, save: bool = True) -> list:
         """모델 등록 정보를 살펴(필요하면 해시 계산) 앱 데이터 폴더의 model_registry.json에 적는다.

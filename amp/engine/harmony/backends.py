@@ -1,7 +1,7 @@
 """화음 구간 분석 백엔드 목록 (v0.7.4). Qt·torch 비의존.
 
 기능을 나눠 적는다. 프레임마다 여러 음높이만 주는 모델을 '성부를 따라가는 모델'로 다루지 않기 위해서다.
-state가 usable인 것만 실행할 수 있다. research는 조사만 한 모델로, 연결도 시험도 하지 않았다.
+state가 usable인 것만 실행할 수 있다. research는 공식 코드와 가중치로 실행해 보지 못한 모델이다 (미연결).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ FEATURE_LABELS = {
     "variable_voices": "성부 수 자동 추정",
 }
 USABLE, RESEARCH = "usable", "research"
-STATE_LABELS = {USABLE: "사용 가능", RESEARCH: "조사만 함 · 연결 안 됨"}
+STATE_LABELS = {USABLE: "사용 가능", RESEARCH: "미연결"}
 SETTING_NAMES = ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength", "device")
 
 
@@ -72,10 +72,11 @@ BACKENDS: dict[str, Backend] = {b.backend_id: b for b in (
     Backend("harmonic_v1", "기존 다중 보컬 (v0.7.0)", "1", ("multi_f0", "tracking", "activity"),
             ("expected_voices", "max_voices"), max_voices=3, code_license="SONATLAS 내장",
             note="v0.7.0의 성부 추적을 그대로 씁니다. 비교용입니다."),
-    Backend("m0tet", "M0TET", "", ("multi_f0", "voice_slots", "activity", "variable_voices"), (), max_voices=5,
-            devices=("cpu", "cuda"), state=RESEARCH, code_license="MIT", weights_license="확인하지 못함",
-            note="논문과 공개 저장소 설명만 조사했습니다. 가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았고, "
-                 "이 프로그램에서 실행해 본 적이 없습니다."),
+    Backend("m0tet", "M0TET (실험 · 가중치 비상업용)", "", ("multi_f0", "voice_slots", "activity", "variable_voices"),
+            ("expected_voices", "auto_count"), max_voices=5, devices=("cpu", "cuda"), state=RESEARCH, code_license="MIT",
+            weights_license="CC BY-NC 4.0 (비상업)",
+            note="공식 코드와 가중치로 이 프로그램에서 실행해 보지 못해 고를 수 없습니다. 출력의 시간축과 슬롯을 바꾸는 부분과 "
+                 "모델 폴더 검사까지만 만들었습니다."),
 )}
 DEFAULT = "harmonic_v2"
 

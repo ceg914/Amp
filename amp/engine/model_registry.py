@@ -31,10 +31,11 @@ NOT_INSTALLED = "not_installed"
 FILE_MISSING = "file_missing"
 INVALID = "invalid"
 UNAVAILABLE = "unavailable"
-STATES = (AVAILABLE, DOWNLOAD_ON_FIRST_USE, NOT_INSTALLED, FILE_MISSING, INVALID, UNAVAILABLE)
+NOT_CONNECTED = "not_connected"  # v0.7.4.3: 이 버전이 실행하지 않는 모델 (폴더만 확인한다)
+STATES = (AVAILABLE, DOWNLOAD_ON_FIRST_USE, NOT_INSTALLED, FILE_MISSING, INVALID, UNAVAILABLE, NOT_CONNECTED)
 USABLE = (AVAILABLE, DOWNLOAD_ON_FIRST_USE)
 STATE_LABELS = {AVAILABLE: "사용 가능", DOWNLOAD_ON_FIRST_USE: "처음 쓸 때 가중치를 받음", NOT_INSTALLED: "설치 안 됨",
-                FILE_MISSING: "파일 없음", INVALID: "파일 오류", UNAVAILABLE: "이 모드에서 사용 안 함"}
+                FILE_MISSING: "파일 없음", INVALID: "파일 오류", UNAVAILABLE: "이 모드에서 사용 안 함", NOT_CONNECTED: "미연결"}
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,10 @@ CATALOG: dict[str, ModelInfo] = {m.model_id: m for m in (
     ModelInfo("fcpe", "FCPE", "pitch", ("mono_pitch",), ("torchfcpe", "torch"), ("torch",), ("cpu", "cuda"),
               weights="torchfcpe 패키지 안의 fcpe_c_v001.pt", weights_license="torchfcpe 패키지 라이선스와 같음",
               install_hint="pitch", experimental=True),
+    # v0.7.4.3: 받아 둔 폴더를 확인하기만 한다. 실행하지 않는다 (harmony/m0tet.py)
+    ModelInfo("m0tet", "M0TET (가중치 비상업용)", "harmony", ("multi_voice_pitch",), ("torch", "torchaudio", "safetensors"), (),
+              ("cpu", "cuda"), weights="사용자가 받아 둔 solbon1212/m0tet의 linear 폴더 (이 프로그램은 내려받거나 함께 배포하지 않음)",
+              weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True, code_license="MIT (Junst/M0TET)"),
     # v0.7.0 발음 자료 (가사 글자 → 발음. 학습 모델이 아니라 사전)
     ModelInfo("cmudict", "CMU 발음 사전 (영어)", "pronunciation", ("english_pronunciation",), ("cmudict",), ("cmudict",),
               weights="cmudict 패키지 안의 data/cmudict.dict (자료만 읽고 패키지 코드는 불러오지 않음)",
@@ -135,6 +140,7 @@ class RegistryContext:
     models_dir: str = ""  # 앱 모델 폴더 (whisper/, mms/)
     roformer_files: dict = field(default_factory=dict)  # {"checkpoint", "config", "checkpoint_sha256"?}
     torch_hub_dir: str = ""  # 비우면 TORCH_HOME 또는 ~/.cache/torch 아래 hub
+    m0tet_dir: str = ""  # 사용자가 고른 M0TET 폴더 (v0.7.4.3)
     lite: bool = False
     hash_cache: dict = field(default_factory=dict)  # 경로 → {"size", "mtime_ns", "sha256"} (저장해 둔 해시)
 
@@ -231,6 +237,8 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
         st.state, st.reason = UNAVAILABLE, "가벼운 모드에서는 쓰지 않습니다."
         st.installed = not missing_mod and not missing_pkg
         return st
+    if info.model_id == "m0tet":
+        return _m0tet(st, ctx, deps, hash_files)
     if missing_mod or missing_pkg:
         st.reason = f"설치되지 않은 패키지: {', '.join(missing_pkg or missing_mod)}"
         return st
@@ -302,6 +310,32 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
         if len(files) == 1 and not st.checkpoint_sha256:
             st.checkpoint_sha256 = cached_sha256(str(files[0]), ctx, hash_files)
     return st
+
+
+def _m0tet(st: ModelStatus, ctx: RegistryContext, deps: dict, hash_files: bool) -> ModelStatus:
+    """받아 둔 폴더의 상태. 파일이 모두 있어도 '미연결'이다: 이 버전은 이 모델을 실행하지 않는다."""
+    from amp.engine.harmony import m0tet as M
+
+    f = M.inspect_folder(ctx.m0tet_dir)
+    st.state = {M.FILES_OK: NOT_CONNECTED, M.NOT_SET: NOT_CONNECTED, M.BROKEN: INVALID}.get(f.state, FILE_MISSING)
+    lacks = [p for p, v in deps.items() if not v]
+    old = [f"{p} {deps[p]}(2.1 이상 필요)" for p in ("torch", "torchaudio") if deps.get(p) and _older(deps[p], (2, 1))]
+    st.reason = " ".join(x for x in (
+        "이 버전에서는 실행하지 않습니다. 공식 코드와 가중치로 시험하지 못했습니다.", f.reason,
+        f"없는 패키지: {', '.join(lacks)}." if lacks else "", f"낮은 버전: {', '.join(old)}." if old else "") if x)
+    st.path = f.path
+    if f.sizes:
+        st.size_bytes = sum(n for _name, n in f.sizes)
+        st.checkpoint_sha256 = cached_sha256(os.path.join(f.path, f.sizes[0][0]), ctx, hash_files)
+    return st
+
+
+def _older(version: str, least: tuple[int, int]) -> bool:
+    try:
+        a, b = (int(x) for x in version.split("+")[0].split(".")[:2])
+    except ValueError:
+        return False
+    return (a, b) < least
 
 
 def _find(module: str, find_spec):

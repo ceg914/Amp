@@ -1,7 +1,7 @@
 """모델 관리 창 (v0.7.0 명세 13.2·16.3). 모델 등록 정보(설치 여부·버전·크기·파일 위치·체크포인트 해시·장치·의존성·
 라이선스·상태)와 프로필별로 켤 수 있는 기능을 보여 준다.
 
-- 읽기 전용이다. 모델을 내려받거나 지우거나 바꾸지 않는다 (사용자 MelBandRoformer.ckpt 포함)
+- 읽기 전용이다. 모델을 내려받거나 지우거나 바꾸지 않는다 (사용자 MelBandRoformer.ckpt 포함). M0TET은 받아 둔 폴더의 자리만 기억한다
 - 체크포인트 해시는 큰 파일을 읽으므로 '해시 계산'을 누를 때만 작업 스레드에서 계산한다
 - GUI 프로세스에서 torch를 불러오지 않는다 (등록 정보는 find_spec·파일 크기만 본다)
 """
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,7 +28,7 @@ from PySide6.QtCore import Qt
 from amp.engine import model_registry as R
 from amp.engine import profiles as P
 
-TYPE_LABELS = {"separation": "분리", "pitch": "피치", "asr": "가사 인식", "alignment": "정렬", "pronunciation": "발음 자료"}
+TYPE_LABELS = {"separation": "분리", "pitch": "피치", "asr": "가사 인식", "alignment": "정렬", "pronunciation": "발음 자료", "harmony": "화음"}
 COLUMNS = ("모델", "종류", "상태", "버전", "크기", "장치")
 
 
@@ -94,6 +95,12 @@ class ModelManagerDialog(QDialog):
         self.btn_refresh = QPushButton("다시 살펴보기")
         brow.addWidget(self.btn_hash)
         brow.addWidget(self.btn_refresh)
+        self.btn_folder = QPushButton("M0TET 폴더 고르기…")
+        self.btn_folder.setToolTip("받아 둔 linear 폴더(또는 그 위 폴더)를 고릅니다. 파일을 읽어 확인만 하고, 내려받거나 바꾸지 않습니다.")
+        self.btn_forget = QPushButton("M0TET 폴더 설정 지우기")
+        self.btn_forget.setToolTip("이 프로그램이 기억한 자리만 지웁니다. 폴더와 파일은 그대로 둡니다.")
+        brow.addWidget(self.btn_folder)
+        brow.addWidget(self.btn_forget)
         brow.addStretch(1)
         lay.addLayout(brow)
         self.message = QLabel("")
@@ -107,6 +114,8 @@ class ModelManagerDialog(QDialog):
         self.profile.currentIndexChanged.connect(lambda _i: self._fill_features())
         self.btn_hash.clicked.connect(lambda: self.rescan(True))
         self.btn_refresh.clicked.connect(lambda: self.rescan(False))
+        self.btn_folder.clicked.connect(self._pick_m0tet)
+        self.btn_forget.clicked.connect(lambda: self._set_m0tet(""))
         self._fill()
 
     def _fill(self) -> None:
@@ -139,6 +148,22 @@ class ModelManagerDialog(QDialog):
             extra = f" — {fs.reason}" if fs.reason else (f" ({', '.join(fs.models)})" if fs.models else "")
             lines.append(f"{mark} {fs.feature.label}{' (실험)' if fs.feature.experimental else ''}{extra}")
         self.features.setPlainText("\n".join(lines))
+
+    def select(self, model_id: str) -> None:
+        for i in range(self.tree.topLevelItemCount()):
+            if self.tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole) == model_id:
+                self.tree.setCurrentItem(self.tree.topLevelItem(i))
+
+    def _pick_m0tet(self) -> None:
+        old = self.w.session.m0tet_dir()
+        d = QFileDialog.getExistingDirectory(self, "M0TET 폴더 고르기 (linear 폴더 또는 그 위 폴더)", old)
+        if d:
+            self._set_m0tet(d)
+
+    def _set_m0tet(self, path: str) -> None:
+        self.w.session.set_m0tet_dir(path)
+        self.select("m0tet")
+        self.rescan(False)
 
     def rescan(self, hash_files: bool) -> None:
         """작업 스레드에서 다시 살핀다 (해시 계산은 파일을 읽기만 한다)."""

@@ -279,7 +279,7 @@ def _harmony(c: Checks, d: Path, runner) -> None:
         c.run("호흡·고친 음표 보호 (0.7.4.2)", lambda: _protected_export(state["region"], d))
     c.run("내보내기 프리셋과 프로젝트 설정 (0.7.4.2)", lambda: _export_settings(state["folder"]))
     c.run("비브라토 내보내기 (0.7.4.2)", _vibrato_export)
-    c.add("화음 M0TET", NOT_RUN, "가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았습니다")
+    c.add("화음 M0TET", NOT_RUN, "공식 코드와 가중치로 실행해 보지 못했습니다 (미연결). 출력 변환과 폴더 검사만 손으로 만든 자료로 시험했습니다")
 
 
 def _synth_export(region, d: Path):

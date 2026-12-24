@@ -47,6 +47,7 @@ from amp.project import schema
 from amp.storage import serialization as ser
 
 MANIFEST = "manifest.json"
+RAW = "raw_"  # npz에서 모델 원시 배열의 이름 앞에 붙는다 (구버전은 읽지 않고 지나친다)
 
 
 def _clean(x):
@@ -82,7 +83,7 @@ def result_to_bytes(r: RegionResult) -> tuple[bytes, bytes]:
     T = r.frames
     stack = lambda name, dtype: (np.stack([getattr(v, name) for v in r.voices]) if r.voices else np.zeros((0, T))).astype(dtype)  # noqa: E731
     np.savez_compressed(buf, f0_hz=stack("f0_hz", np.float32), confidence=stack("confidence", np.float32), flags=stack("flags", np.uint8),
-                        start_frame=np.int64(r.start_frame), frame_rate=np.float64(r.frame_rate))
+                        start_frame=np.int64(r.start_frame), frame_rate=np.float64(r.frame_rate), **{RAW + k: v for k, v in (r.raw or {}).items()})
     body = {"result_id": r.result_id, "start": r.start, "end": r.end, "start_frame": r.start_frame, "frame_rate": r.frame_rate,
             "settings": r.settings.to_dict(), "meta": r.meta, "items": list(r.items),
             "voices": [{"voice_id": v.voice_id, "name": v.name,
@@ -96,6 +97,7 @@ def result_from_bytes(npz: bytes, js: dict) -> RegionResult:
     d, _ = schema.migrate(schema.HARMONY_RESULT, js)
     with np.load(io.BytesIO(npz), allow_pickle=False) as z:
         f0, conf, flags = z["f0_hz"], z["confidence"], z["flags"]
+        raw = {k[len(RAW):]: z[k] for k in z.files if k.startswith(RAW)}
     vs = d["voices"]
     if not (len(f0) == len(conf) == len(flags) == len(vs)) or f0.shape != conf.shape or f0.shape != flags.shape:
         raise ProjectFormatError("화음 분석 결과의 성부 수나 프레임 수가 서로 다릅니다.")
@@ -110,7 +112,7 @@ def result_from_bytes(npz: bytes, js: dict) -> RegionResult:
         voices.append(AutoVoice(str(v["voice_id"]), str(v.get("name", "")), f0[i], conf[i], flags[i], tuple(notes), info))
     return RegionResult(str(d["result_id"]), float(d["start"]), float(d["end"]), int(d["start_frame"]), tuple(voices),
                         tuple(dict(x) for x in d.get("items", ())), HarmonySettings.from_dict(d.get("settings")), dict(d.get("meta") or {}),
-                        float(d.get("frame_rate", 100.0)))
+                        float(d.get("frame_rate", 100.0)), raw or None)
 
 
 # --- 작업본 --------------------------------------------------------------------------------
