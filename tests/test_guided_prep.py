@@ -1,0 +1,341 @@
+"""새 음표 정리 (v0.7.4.2): 음절·발성·보호 구간을 보고 잇고 나눈다. 규칙별 시험과 무작위 불변 조건 시험."""
+
+import copy
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from amp.core import protect as PT
+from amp.core.model import AnalysisResult, Note, PitchCurve, Project, Score
+from amp.core.tempo import TempoMap
+from amp.export import formats as F
+from amp.export import harmony_export as X
+from amp.export import ufdata, ustx
+from amp.export.common import ExportOptions, pick_notes
+from amp.export.guided import Evidence, prepare
+from amp.export.synth_prep import (
+    FLEXIBLE,
+    GUIDED,
+    LENGTH,
+    STRICT,
+    SynthPrep,
+    run,
+)
+from amp.lyrics import ops
+from amp.lyrics.model import LyricsState, MelismaDecision, NoteLink
+from tests.export_songs import region, song
+
+T120 = TempoMap.constant(120.0)
+G = SynthPrep(method=GUIDED, min_note_s=0.0, legato_gap_s=0.3, other_gap_s=0.06, split_syllables=False, align_bars=False)
+
+
+def make(notes, syl=(), voiced=(), spans=(), edited=(), curve=True, length=6.0):
+    """notes: (id, 시작, 끝, 음높이). syl: (글자, 시작, [음표 id…]). voiced: 음표 밖에서 피치가 이어지는 구간. edited: 고친 음표 id."""
+    ns = [Note(i, a, b, p) for i, a, b, p in notes]
+    f = np.full(int(length * 100), np.nan, np.float32)
+    for n in ns:
+        f[round(n.start * 100):round(n.end * 100)] = 440 * 2 ** ((n.pitch - 69) / 12)
+    for a, b in voiced:
+        f[round(a * 100):round(b * 100)] = 300.0
+    pc = PitchCurve(0.0, 100.0, f, np.where(np.isfinite(f), 0.9, 0).astype(np.float32)) if curve else None
+    auto = tuple(replace(n, end=n.end + 0.2) if n.id in edited else n for n in ns)
+    an = AnalysisResult(duration=length, tempo=T120, notes=auto, pitch_curve=pc, onset_envelope=np.zeros(len(f), np.float32) if curve else None)
+    p = Project(analysis=an, score=Score(T120, [replace(n, origin_ids=(n.id,)) for n in ns]))
+    if syl:
+        st = ops.apply_text(LyricsState(), " ".join(s[0] for s in syl))
+        ids = [s.id for s in st.text.syllables]
+        st = ops.set_times(st, {i: (s[1], s[1] + 0.2) for i, s in zip(ids, syl) if s[1] is not None}, source="model")
+        p.lyrics = replace(st, alignment=st.alignment.with_links({i: [NoteLink(x, 0.9, "user", True) for x in s[2]] for i, s in zip(ids, syl)}))
+    if spans:
+        p.protect = PT.ProtectState(tuple(spans))
+    return p
+
+
+def prep(p, s=G):
+    notes, _w = pick_notes(p, ExportOptions())
+    out, st = run(p, notes, s)
+    return [(n.id, round(n.start, 3), round(n.end, 3), n.pitch) for n in out], st, out
+
+
+def kinds(st, group=None):
+    return [c.kind for c in st.log if group is None or c.group == group]
+
+
+# --- 빈틈 ---------------------------------------------------------------------------
+
+
+def test_same_syllable_with_continuing_voice_is_joined():
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62)], [("가", 1.0, ["a", "b"])], voiced=[(1.4, 1.6)])
+    assert prep(p)[0] == [("a", 1.0, 1.6, 60), ("b", 1.6, 2.0, 62)]
+
+
+def test_same_syllable_with_a_break_is_kept_and_reported():
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62)], [("가", 1.0, ["a", "b"])])
+    out, st, _ = prep(p)
+    assert out == [("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62)] and kinds(st) == ["kept_broken"]
+
+
+def test_without_a_curve_only_short_gaps_inside_one_syllable_are_joined():
+    base = [("a", 1.0, 1.4, 60), ("b", 1.48, 2.0, 62), ("c", 2.2, 2.5, 64)]
+    p = make(base, [("가", 1.0, ["a", "b", "c"])], curve=False)
+    out, st, _ = prep(p)
+    assert out[0] == ("a", 1.0, 1.48, 60) and out[1] == ("b", 1.48, 2.0, 62) and "kept_unsure" in kinds(st)
+
+
+def test_different_syllables_are_not_joined_over_a_long_gap_even_when_voiced():
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62)], [("가", 1.0, ["a"]), ("나", 1.6, ["b"])], voiced=[(1.4, 1.6)])
+    out, st, _ = prep(p)
+    assert out[0][2] == 1.4 and kinds(st) == ["kept_unsure"]
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.45, 2.0, 62)], [("가", 1.0, ["a"]), ("나", 1.45, ["b"])], voiced=[(1.4, 1.45)])
+    assert prep(p)[0][0][2] == 1.45  # 짧고 소리가 이어지면 잇는다
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.45, 2.0, 62)], [("가", 1.0, ["a"]), ("나", 1.45, ["b"])])
+    assert prep(p)[0][0][2] == 1.4  # 자음 때문에 끊긴 것일 수 있다: 그대로
+
+
+def test_length_mode_ignores_evidence_but_not_protection():
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62), ("c", 2.25, 2.6, 64)], [("가", 1.0, ["a"]), ("나", 1.6, ["b"]), ("다", 2.25, ["c"])],
+             spans=[PT.new_span(2.02, 2.2)])
+    out, st, _ = prep(p, replace(G, link=LENGTH))
+    assert [n[2] for n in out] == [1.6, 2.0, 2.6] and "kept_breath" in kinds(st)
+
+
+@pytest.mark.parametrize("kind", [PT.BREATH, PT.REST, PT.PHRASE, PT.CUSTOM])
+def test_confirmed_span_keeps_the_gap(kind):
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 60)], [("가", 1.0, ["a", "b"])], voiced=[(1.4, 1.6)], spans=[PT.new_span(1.45, 1.55, kind)])
+    out, st, _ = prep(p)
+    assert out == [("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 60)] and f"kept_{kind}" in kinds(st)
+    assert prep(p, replace(G, protect_confirmed=False))[0] == [("a", 1.0, 2.0, 60)]
+
+
+def test_candidates_are_protected_only_when_chosen():
+    s = replace(PT.new_span(1.45, 1.55), status=PT.CANDIDATE)
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.6, 2.0, 62)], [("가", 1.0, ["a", "b"])], voiced=[(1.4, 1.6)], spans=[s])
+    assert prep(p)[0][0][2] == 1.6
+    assert prep(p, replace(G, protect_breath=True))[0][0][2] == 1.4
+
+
+def test_existing_note_over_a_confirmed_breath_is_reported_not_cut():
+    p = make([("a", 1.0, 2.0, 60)], spans=[PT.new_span(1.4, 1.6)])
+    out, st, _ = prep(p)
+    assert out == [("a", 1.0, 2.0, 60)] and kinds(st) == ["conflict_span"]
+
+
+# --- 합치기·멜리스마 ----------------------------------------------------------------
+
+
+def test_same_pitch_is_merged_only_when_it_was_not_sung_again():
+    notes, syl = [("a", 1.0, 1.4, 60), ("b", 1.4, 2.0, 60)], [("가", 1.0, ["a", "b"])]
+    p = make(notes, syl)
+    assert prep(p)[0] == [("a", 1.0, 2.0, 60)]
+    p.analysis.onset_envelope[140] = 3.0  # 소리가 새로 시작한 자리
+    out, st, _ = prep(p)
+    assert len(out) == 2 and kinds(st) == ["kept_rearticulation"]
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.45, 2.0, 60)], syl)  # 사이가 무성
+    assert len(prep(p)[0]) == 2
+    p = make(notes, syl, curve=False)  # 근거가 없으면 합치지 않는다
+    assert len(prep(p)[0]) == 2 and "kept_unsure" in kinds(prep(p)[1])
+
+
+def test_confirmed_melisma_and_edited_notes_are_not_merged():
+    notes, syl = [("a", 1.0, 1.4, 60), ("b", 1.4, 2.0, 60)], [("가", 1.0, ["a", "b"])]
+    p = make(notes, syl)
+    sid = p.lyrics.text.syllables[0].id
+    p.lyrics = replace(p.lyrics, alignment=replace(p.lyrics.alignment, melisma={sid: MelismaDecision("melisma", ("a", "b"))}))
+    assert len(prep(p)[0]) == 2 and "kept_melisma" in kinds(prep(p)[1])
+    p = make(notes, syl, edited=["b"])
+    out, st, _ = prep(p)
+    assert len(out) == 2 and "kept_edited" in kinds(st)
+
+
+def test_short_melisma_note_is_kept_but_a_flicker_is_absorbed():
+    s = replace(G, min_note_s=0.12)
+    p = make([("a", 1.0, 1.4, 60), ("m", 1.4, 1.49, 62), ("b", 1.49, 2.0, 64)], [("가", 1.0, ["a", "m", "b"])])
+    out, st, _ = prep(p, s)
+    assert [n[0] for n in out] == ["a", "m", "b"] and "kept_melisma" in kinds(st)
+    p = make([("a", 1.0, 1.4, 60), ("x", 1.4, 1.44, 61), ("b", 1.44, 2.0, 60)], [("가", 1.0, ["a", "x", "b"])])
+    assert prep(p, s)[0] == [("a", 1.0, 2.0, 60)]
+
+
+def test_short_note_with_lyric_or_edit_is_never_absorbed():
+    s = replace(G, min_note_s=0.12)
+    p = make([("a", 1.0, 1.4, 60), ("x", 1.4, 1.45, 61), ("y", 1.45, 1.5, 62)], [("가", 1.0, ["a"]), ("나", 1.4, ["x"])], edited=["y"])
+    assert [n[0] for n in prep(p, s)[0]] == ["a", "x", "y"]
+
+
+# --- 고친 음표 ----------------------------------------------------------------------
+
+
+def test_strict_flexible_and_legacy_levels():
+    p = make([("a", 1.0, 1.4, 60), ("b", 1.44, 2.0, 62), ("c", 2.2, 2.5, 64)], [("가", 1.0, ["a", "b", "c"])], voiced=[(1.4, 1.44), (2.0, 2.2)], edited=["a", "b"])
+    ends = lambda lv: [n[2] for n in prep(p, replace(G, edit_level=lv))[0]]  # noqa: E731
+    assert ends(STRICT) == [1.4, 2.0, 2.5]
+    assert ends(FLEXIBLE) == [1.44, 2.0, 2.5]  # 40ms는 되고 200ms는 안 된다
+    assert ends("legacy") == [1.44, 2.2, 2.5]
+
+
+def test_edited_note_wins_an_overlap_and_two_edited_notes_are_reported():
+    p = make([("a", 1.0, 1.5, 60), ("b", 1.4, 2.0, 62)], edited=["a"])
+    assert prep(p)[0] == [("a", 1.0, 1.5, 60), ("b", 1.5, 2.0, 62)]
+    p = make([("a", 1.0, 1.5, 60), ("b", 1.4, 2.0, 62)], edited=["a", "b"])
+    out, st, _ = prep(p)
+    assert out == [("a", 1.0, 1.5, 60), ("b", 1.4, 2.0, 62)] and kinds(st) == ["conflict_overlap"]
+
+
+def test_edited_note_with_two_syllables_is_split_only_with_permission():
+    s = replace(G, split_syllables=True)
+    p = make([("a", 1.0, 2.0, 60)], [("가", 1.0, ["a"]), ("나", 1.6, ["a"])], edited=["a"])
+    out, st, _ = prep(p, s)
+    assert len(out) == 1 and "conflict_split" in kinds(st)
+    assert prep(p, replace(s, split_edited=True))[0] == [("a", 1.0, 1.6, 60), ("a#2", 1.6, 2.0, 60)]
+
+
+# --- 나누기·격자·실험 ------------------------------------------------------------------
+
+
+def test_split_uses_syllable_times_and_handles_a_syllable_carried_over():
+    s = replace(G, split_syllables=True)
+    p = make([("a", 1.0, 1.5, 60), ("b", 1.5, 2.5, 62)], [("가", 1.0, ["a", "b"]), ("나", 1.8, ["b"]), ("다", 2.1, ["b"])])
+    out, _st, notes = prep(p, s)
+    assert out == [("a", 1.0, 1.5, 60), ("b", 1.5, 1.8, 62), ("b#2", 1.8, 2.1, 62), ("b#3", 2.1, 2.5, 62)]
+    assert [(n.lyric, n.extend) for n in notes] == [("가", False), (None, True), ("나", False), ("다", False)]
+
+
+def test_fit_moves_start_only_to_a_reliable_syllable_start():
+    s = replace(G, fit_syllables=True)
+    p = make([("a", 1.0, 1.5, 60), ("b", 2.05, 2.5, 62)], [("가", 1.0, ["a"]), ("사", 1.98, ["b"])])
+    assert prep(p, s)[0][1] == ("b", 1.98, 2.5, 62) and prep(p)[0][1][1] == 2.05
+    p.protect = PT.ProtectState((PT.new_span(1.6, 2.0),))
+    assert prep(p, s)[0][1][1] == 2.05  # 호흡 구간으로 들어가지 않는다
+
+
+def test_quantize_does_not_enter_protected_spans_or_move_edited_notes():
+    s = replace(G, grid_beats=1.0, legato_gap_s=0.0)
+    p = make([("a", 1.1, 1.4, 60), ("b", 1.66, 2.1, 62), ("c", 2.6, 3.1, 64)], spans=[PT.new_span(1.42, 1.62)], edited=["c"])
+    out, st, _ = prep(p, s)
+    assert out[2] == ("c", 2.6, 3.1, 64)
+    assert out[0][1] == 1.0 and out[0][2] <= 1.42 and out[1][1] >= 1.62 and len(out) == 3
+    assert any(c.kind in ("quantized", "conflict_grid") for c in st.log)
+
+
+# --- 불변 조건 (무작위) ----------------------------------------------------------------
+
+
+def covered(notes, a, b):
+    """음표들이 [a, b]를 덮는 길이. 프로그램의 비교 코드를 쓰지 않고 1ms 눈금으로 따로 잰다."""
+    t = np.arange(a, b, 0.001)
+    m = np.zeros(len(t), bool)
+    for s, e, *_ in notes:
+        m |= (t >= s) & (t < e)
+    return m.sum() * 0.001
+
+
+def random_spans(r, notes, voices=()):
+    out = []
+    ns = sorted(notes, key=lambda n: n.start)
+    for a, b in zip(ns, ns[1:]):
+        if b.start - a.end > 0.03 and r.random() < 0.5:
+            out.append(PT.new_span(a.end + r.uniform(0, 0.2) * (b.start - a.end), b.start - r.uniform(0, 0.2) * (b.start - a.end),
+                                   PT.KINDS[int(r.integers(0, 4))], voices))
+    for _ in range(2):  # 음표와 겹치는 것도
+        x = float(r.uniform(ns[0].start, ns[-1].end))
+        out.append(PT.new_span(x, x + float(r.uniform(0.05, 0.4)), voice_ids=voices))
+    return out
+
+
+def random_prep(r):
+    return SynthPrep(method=GUIDED, edit_level=[STRICT, FLEXIBLE][int(r.integers(0, 2))], link=["evidence", "same", LENGTH][int(r.integers(0, 3))],
+                     min_note_s=float(r.choice([0, 0.08, 0.15])), legato_gap_s=float(r.choice([0, 0.2, 0.5])), other_gap_s=float(r.choice([0.06, 0.12, 0.3])),
+                     split_syllables=bool(r.integers(0, 2)), split_edited=bool(r.integers(0, 2)), fit_syllables=bool(r.integers(0, 2)),
+                     grid_beats=float(r.choice([0, 0, 0.25, 0.5])), align_bars=bool(r.integers(0, 2)))
+
+
+def check_file(track, original, spans, s, log, tol):
+    """파일에 든 음표가 지켜야 하는 것. original: 정리 전 음표."""
+    f = track.notes
+    assert all(e > a for a, e, *_ in f)
+    for sp in spans:
+        assert covered(f, sp.start, sp.end) <= covered([(n.start, n.end) for n in original], sp.start, sp.end) + 2 * tol + 0.002, sp
+    clash = {x for c in log if c.kind == "conflict_overlap" for x in c.note_ids}
+    cut = {x for c in log if c.kind == "split" for x in c.note_ids}
+    for n in original:
+        if n.status not in ("user", "modified") or n.id in clash:
+            continue
+        more = s.flex_extend_s if s.edit_level == FLEXIBLE else 0.0
+        same_start = [x for x in f if abs(x[0] - n.start) <= tol and x[2] == n.pitch]
+        assert same_start, (n, "시작·높이")
+        if n.id in cut:
+            assert s.split_edited
+            assert any(x[2] == n.pitch and n.end - tol <= x[1] <= n.end + more + tol for x in f), n
+        else:
+            assert n.end - tol <= same_start[0][1] <= n.end + more + tol, (n, same_start)
+    lost = {c.note_ids[0] for c in log if c.kind == "conflict_lyric"}
+    want = "".join(n.lyric for n in sorted(original, key=lambda n: (n.start, n.pitch)) if n.lyric and n.id not in lost)
+    assert "".join(x[3] for x in sorted(f) if x[3] not in ("", "-", "+~", "a")) == want
+
+
+BUILD = {"midi": lambda p, o: F.build_midi(p, o), "ustx": lambda p, o: ustx.build_file(p, o), "ufdata": lambda p, o: ufdata.build_file(p, o)}
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_songs_never_break_protection(seed):
+    r = np.random.default_rng(seed)
+    p = song(int(r.integers(0, 1000)))
+    p.protect = PT.ProtectState(tuple(random_spans(r, list(p.score.notes()))))
+    before = copy.deepcopy((list(p.score.notes()), p.lyrics, p.protect, p.analysis.notes))
+    for _ in range(2):
+        s = random_prep(r)
+        o = ExportOptions(synth=s)
+        original, _w = pick_notes(p, o)
+        for fmt, build in BUILD.items():
+            out = build(p, o)
+            check_file(out.tracks[0], original, p.protect.spans, s, out.report.log, 0.0013)
+            d = out.diffs[0]
+            assert not d.invaded and d.before == len(original) and d.after == len(out.tracks[0].notes), fmt
+            clash = {x for c in out.report.log if c.kind == "conflict_overlap" for x in c.note_ids}
+            assert set(d.edited_changed) <= clash
+    assert before == (list(p.score.notes()), p.lyrics, p.protect, p.analysis.notes)  # 프로젝트는 그대로
+
+
+@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("timeline", [X.ORIGINAL, X.REGION])
+def test_random_harmony_regions_never_break_protection(seed, timeline):
+    r = np.random.default_rng(1000 + seed)
+    reg, tempo, dur = region(seed)
+    spans = [s for v in reg.voices for s in random_spans(r, v.notes, (v.voice_id,))] + [PT.new_span(12.0, 12.2)]
+    reg = replace(reg, protect=PT.ProtectState(tuple(spans)))
+    s = random_prep(r)
+    p = X.prepare(reg, tempo, X.HarmonyExportOptions(synth=s, timeline=timeline), dur)
+    for fmt in ("midi", "ustx", "ufdata"):
+        out = X.build(p, fmt)[0]
+        for v, t, d in zip(p.voices, out.tracks, out.diffs, strict=True):
+            mine = [x.shifted(-p.axis.offset) for x in spans if x.applies_to(v.voice.voice_id)]
+            alone = X.build(p, fmt, voices=(v,))[0]
+            assert alone.tracks[0].notes == t.notes  # 다른 성부가 섞이지 않는다
+            check_file(t, list(v.notes), mine, s, alone.report.log, 0.0013)
+            assert not d.invaded
+
+
+def test_legacy_method_ignores_every_new_option_and_still_warns_about_spans():
+    p = song(3)
+    old = F.build_midi(p, ExportOptions(synth=SynthPrep()))
+    ns = sorted(p.score.notes(), key=lambda n: n.start)
+    a, b = next((a, b) for a, b in zip(ns, ns[1:]) if 0.1 < b.start - a.end < 0.3)
+    p.protect = PT.ProtectState((PT.new_span(a.end, b.start),))
+    new = F.build_midi(p, ExportOptions(synth=SynthPrep(edit_level=FLEXIBLE, link=LENGTH, other_gap_s=0.4, protect_breath=True, split_edited=True, fit_syllables=True)))
+    assert new.data == old.data
+    assert [s.start for s in new.diffs[0].invaded] == [a.end] and new.diffs[0].conflicts >= 1
+
+
+def test_evidence_does_not_come_from_other_voices():
+    reg, tempo, dur = region(1)
+    p = X.prepare(reg, tempo, X.HarmonyExportOptions(), dur)
+    for v in p.voices:
+        ev = Evidence.of(v.project, G)
+        assert np.array_equal(ev.curve.f0_hz, v.voice.curve.f0_hz, equal_nan=True) and ev.onset is None
+        assert set(ev.linked) <= {n.id for n in v.voice.notes}
+
+
+def test_prepare_without_notes():
+    out, st = prepare([], T120, replace(G, grid_beats=0.5), Evidence({}, {}))
+    assert out == [] and st.after == 0

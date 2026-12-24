@@ -45,6 +45,9 @@ class ExportReport:
     info: list[str] = field(default_factory=list)  # 참고: 음역·첫 음 위치 등
     source: str = "user"
     range: tuple[float, float] | None = None
+    log: list = field(default_factory=list)  # 음표 정리 기록 (amp.export.changes.Change). 새 방식으로 정리할 때만
+
+    final_ids: tuple[str, ...] | None = None  # 파일에 적은 순서대로 음표 id (정리한 뒤의 음표, 파일을 원래 음표와 견줄 때)
 
     def summary(self) -> str:
         src = {"user": "사용자 수정 포함", "auto": "자동 분석 원본", "reference": "참조 악보"}.get(self.source, self.source)

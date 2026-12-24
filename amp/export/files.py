@@ -9,9 +9,11 @@ from __future__ import annotations
 import io
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from amp.core import protect as PT
 from amp.core.fileio import atomic_write_bytes
+from amp.export.changes import Diff, compare
 from amp.export.common import TICKS_PER_BEAT, ExportReport
 
 
@@ -31,6 +33,27 @@ class OutFile:
     report: ExportReport
     tracks: tuple[Track, ...] = ()
     voices: tuple[str, ...] = ()
+    originals: tuple[Track, ...] = ()  # 정리하기 전 음표 (tracks와 같은 순서)
+    diffs: tuple[Diff, ...] = ()  # 원래 음표와 파일을 견준 결과 (tracks와 같은 순서)
+
+
+def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], synth, tm, default_lyric: str = "", grid_limit: bool = False,
+             ids: list | None = None) -> OutFile:
+    """파일을 다시 읽은 음표와 원래 음표를 견준다. notes·projects·logs·ids는 트랙마다 하나씩.
+
+    보호 구간은 정리 방식과 상관없이 검사한다: 기존 방식으로 내보내도 확정한 호흡을 덮으면 알려 준다."""
+    if len(f.tracks) != len(notes):
+        return f
+    level = synth.edit_level if synth is not None and synth.guided else "legacy"
+    tol = 1.05 * max(60.0 / bpm for _tk, bpm in tm.tempo_ticks()) / TICKS_PER_BEAT  # 1틱 (가장 느린 템포)
+    out = []
+    for t, ns, p, log, final in zip(f.tracks, notes, projects, logs, ids or [None] * len(notes), strict=True):
+        spans = p.protect.spans if p.protect is not None else ()
+        spans = PT.split_apply(spans, True, bool(synth and synth.guided and synth.protect_breath), bool(synth and synth.guided and synth.protect_phrase))
+        out.append(compare(ns, t.notes, spans=spans, log=log, tol=tol, edit_level=level, flex_s=synth.flex_extend_s if synth else 0.0,
+                           default_lyric=default_lyric, grid_limit=grid_limit, ids=final))
+    tracks = tuple(Track(t.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in sorted(ns, key=lambda n: (n.start, n.pitch)))) for t, ns in zip(f.tracks, notes, strict=True))
+    return replace(f, originals=tracks, diffs=tuple(out))
 
 
 def write_file(f: OutFile, path: str) -> ExportReport:

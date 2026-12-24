@@ -30,7 +30,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, read_ustx, write_single
+from amp.export.files import OutFile, compared, read_ustx, write_single
 
 USTX_VERSION = "0.6"
 GAP_CLOSE_S = 0.5
@@ -98,9 +98,16 @@ def tick_map(project, options: ExportOptions | None = None) -> TickMap:
 
 
 def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) -> tuple[dict, ExportReport]:
-    """picked: 이미 고른 (음표, 경고). 성부별 내보내기는 구간의 상태가 붙은 음표를 넘긴다."""
+    """picked: 이미 고른 (음표, 경고). 성부별 내보내기는 구간의 상태가 붙은 음표를 넘긴다.
+
+    새 정리 방식(guided)이면 빈틈은 정리 엔진이 판단하고, 여기서는 틱 반올림으로 생긴 1틱 틈만 붙인다."""
+    from amp.export.synth_prep import for_plain
+
     notes, warnings = picked or pick_notes(project, options)
     rep = ExportReport("USTX", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
+    notes, prep_lines = for_plain(project, notes, options, rep.warnings, rep.log)
+    rep.info += prep_lines
+    guided = options.synth is not None and options.synth.guided
     _pts, bpb, unit = tempo_points(project)
     if options.source == "reference" and project.reference is not None and project.reference.tempo:
         # 참조 악보는 정렬된 음원 시각으로 내보내므로 박자 격자는 프로젝트 템포를 쓴다
@@ -123,7 +130,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
             rep.lyrics += 1
         elif options.lyrics and n.extend and prev_note is not None:
             gap_s = n.start - (tm.seconds(prev_end_tick) if prev_end_tick >= 0 else n.start)
-            if prev_end_tick < pos and gap_s <= GAP_CLOSE_S:
+            if prev_end_tick < pos and (pos - prev_end_tick <= 1 if guided else gap_s <= GAP_CLOSE_S):
                 prev_note["duration"] = pos - prev_note["position"]  # 빈틈 메우기 (이어 부르기 조건: 앞 끝 = 이 시작)
                 rep.gaps_closed += 1
                 prev_end_tick = pos
@@ -159,6 +166,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
         "wave_parts": [],
     }
     rep.notes = len(out_notes)
+    rep.final_ids = tuple(n.id for n in sorted(notes, key=lambda x: (x.start, x.pitch)))
     rep.info += [f"음역: {range_text(note_range((n.pitch, n.end - n.start) for n in notes))}"]
     if (fi := first_note_info(notes, tm, bpb, unit)) is not None:
         rep.info.append(fi)
@@ -173,9 +181,12 @@ def dumps(doc: dict) -> str:
 
 
 def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
-    doc, rep = build(project, options, name)
+    picked = pick_notes(project, options)
+    doc, rep = build(project, options, name, picked)
     data = dumps(doc).encode("utf-8")
-    return OutFile("", "ustx", data, rep, read_ustx(data, tick_map(project, options)))
+    tm = tick_map(project, options)
+    synth = options.synth if options.synth is not None and options.synth.guided else None
+    return compared(OutFile("", "ustx", data, rep, read_ustx(data, tm)), [picked[0]], [project], [rep.log], synth, tm, DEFAULT_LYRIC, ids=[rep.final_ids])
 
 
 def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:

@@ -29,7 +29,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, read_ufdata, write_single
+from amp.export.files import OutFile, compared, read_ufdata, write_single
 
 FORMAT_VERSION = 1
 MIN_CONF = 0.05
@@ -80,7 +80,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
     notes, warnings = picked or pick_notes(project, options)
     rep = ExportReport("UFData", warnings=list(warnings), source=options.source, range=options.range)
     _pts, bpb, unit = tempo_points(project)
-    notes, tm, prep_lines = for_export(project, notes, options, rep.warnings)
+    notes, tm, prep_lines = for_export(project, notes, options, rep.warnings, rep.log)
     rep.info += prep_lines
     out = []
     prev = None
@@ -117,6 +117,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
         },
     }
     rep.notes = len(out)
+    rep.final_ids = tuple(n.id for n in sorted(notes, key=lambda x: (x.start, x.pitch)))
     rep.info += [f"음역: {range_text(note_range((n.pitch, n.end - n.start) for n in notes))}"]
     if (fi := first_note_info(notes, tm, bpb, unit)) is not None:
         rep.info.append(fi)
@@ -140,9 +141,11 @@ def dumps(doc: dict) -> str:
 
 
 def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
-    doc, rep = build(project, options, name)
+    picked = pick_notes(project, options)
+    doc, rep = build(project, options, name, picked)
     data = dumps(doc).encode("utf-8")
-    return OutFile("", "ufdata", data, rep, read_ufdata(data, tick_map(project, options)))
+    tm = tick_map(project, options)
+    return compared(OutFile("", "ufdata", data, rep, read_ufdata(data, tm)), [picked[0]], [project], [rep.log], options.synth, tm, ids=[rep.final_ids])
 
 
 def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:

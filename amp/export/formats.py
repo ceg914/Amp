@@ -23,6 +23,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from amp.export.common import (
+    BeatTickMap,
     ExportOptions,
     ExportReport,
     first_note_info,
@@ -31,7 +32,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, Track, midi_bytes, read_midi, read_musicxml, sibling, write_single
+from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_musicxml, sibling, write_single
 
 SHARP_NAMES = (("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0))
 DIV = 4  # MusicXML divisions: 4분음표 = 4 (16분음표 격자)
@@ -46,10 +47,11 @@ BEND_RANGE = 12
 def build_midi(project, options: ExportOptions) -> OutFile:
     from amp.export.synth_prep import for_export
 
-    notes, warnings = pick_notes(project, options)
+    picked, warnings = pick_notes(project, options)
     _pts, bpb, unit = tempo_points(project)
-    notes, tm, prep_lines = for_export(project, notes, options, warnings)
-    rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
+    log: list = []
+    notes, tm, prep_lines = for_export(project, picked, options, warnings, log)
+    rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range, log=log)
     rep.info += prep_lines
     curve = project.analysis.pitch_curve if project.analysis is not None else None
     bend = options.pitch != "none" and curve is not None and options.source != "reference"
@@ -71,7 +73,8 @@ def build_midi(project, options: ExportOptions) -> OutFile:
         rep.omitted.append("실제 피치 곡선")
     else:
         rep.warnings.append(f"피치 곡선을 피치 벤드(±{BEND_RANGE}반음, 50ms 간격)로 넣었습니다. 재생기에 따라 벤드 범위 설정(RPN)을 무시할 수 있습니다.")
-    return OutFile("", "midi", data, rep, read_midi(data, tm, enc))
+    return compared(OutFile("", "midi", data, rep, read_midi(data, tm, enc)), [picked], [project], [log], options.synth, tm,
+                    ids=[[n.id for n in sorted(notes, key=lambda n: (n.start, n.pitch))]])
 
 
 def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
@@ -152,7 +155,7 @@ def _split_value(d: int) -> list[int]:
 
 
 def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport) -> list[list]:
-    """음표를 16분음표 격자의 단성부로: [시작 div, 끝 div, 음높이, 가사, 이어짐]. 박 0 = 0 div."""
+    """음표를 16분음표 격자의 단성부로: [시작 div, 끝 div, 음높이, 가사, 이어짐, 음표 id]. 박 0 = 0 div."""
     q = []
     for n in sorted(notes, key=lambda x: (x.start, x.pitch)):
         a = int(round(tempo.beat_at(n.start) * DIV))
@@ -160,7 +163,7 @@ def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport) -> list[li
         if b <= a:
             b = a + 1
             rep.warnings.append(f"{n.start:.2f}초 음표가 16분음표보다 짧아 16분음표로 늘렸습니다.")
-        q.append([a, b, n.pitch, n.lyric if options.lyrics else None, n.extend and options.lyrics])
+        q.append([a, b, n.pitch, n.lyric if options.lyrics else None, n.extend and options.lyrics, n.id])
     # 단성부: 겹치면 앞 음표를 줄이고, 같은 자리에서 시작하면 뒤 음표를 버린다
     mono: list[list] = []
     for item in q:
@@ -211,7 +214,7 @@ def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: Expo
         if pos in changes:
             bars[pos // bar_div - first_bar].append(_xml_tempo(changes[pos]))
 
-    for i, (a, b, pitch, lyric, ext) in enumerate(mono):
+    for i, (a, b, pitch, lyric, ext, _id) in enumerate(mono):
         nxt_ext = i + 1 < len(mono) and mono[i + 1][4]
         while cursor < a:  # 쉼표 (마디 경계에서 나눔)
             take = step_end(cursor, a) - cursor
@@ -300,8 +303,13 @@ XML_OMITTED = ["실제 시각 (16분음표 격자로 맞춤)", "피치 곡선", 
 
 
 def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> OutFile:
-    notes, warnings = pick_notes(project, options)
-    rep = ExportReport("MusicXML", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
+    from amp.export.synth_prep import for_plain
+
+    picked, warnings = pick_notes(project, options)
+    rep = ExportReport("MusicXML", warnings=list(warnings), source=options.source, range=options.range)
+    notes, prep_lines = for_plain(project, picked, options, rep.warnings, rep.log)
+    rep.notes = len(notes)
+    rep.info += prep_lines
     tm = project.score.tempo
     bar_div = xml_bar_div(tm)
     mono = xml_grid(notes, tm, options, rep)
@@ -315,7 +323,10 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))
-    return OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / DIV)))
+    f = OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / DIV)))
+    synth = options.synth if options.synth is not None and options.synth.guided else None
+    return compared(f, [picked], [project], [rep.log], synth, BeatTickMap(tm), grid_limit=True,
+                    ids=[[x[5] for x in mono]])
 
 
 def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
@@ -373,7 +384,8 @@ def build_json(project, options: ExportOptions, extra: dict | None = None) -> Ou
         doc.update(extra)
     data = json.dumps(doc, ensure_ascii=False, indent=1, default=_json_default).encode("utf-8")
     back = json.loads(data)
-    return OutFile("", "json", data, rep, (Track("Vocal", tuple((n["start"], n["end"], n["pitch"], n["lyric"] or "") for n in back["notes"])),))
+    return OutFile("", "json", data, rep, (Track("Vocal", tuple((n["start"], n["end"], n["pitch"], n["lyric"] or "") for n in back["notes"])),),
+                   originals=(Track("Vocal", tuple((n.start, n.end, n.pitch, n.lyric or "") for n in notes)),))
 
 
 def export_json(project, path: str, options: ExportOptions, extra: dict | None = None) -> ExportReport:
