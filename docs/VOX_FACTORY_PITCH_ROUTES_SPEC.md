@@ -68,17 +68,17 @@ git log --oneline -30
 
 ### 0-2. 원곡 보컬 찾기
 
-`shinkai shoujo` 프로젝트 폴더 안의 `stems\vocals.wav`다. 기본 위치는 `C:\Users\kor\Documents\SONATLAS Projects\<프로젝트 이름>\stems\vocals.wav`인데, 사용자가 다른 곳을 골랐을 수 있다. 찾은 전체 경로를 보고에 적는다. 아래에서는 `<원곡 보컬>`로 쓴다. **이 파일은 읽기만 한다.** 옮기거나 고치거나 올리지 않는다.
+시험 곡 프로젝트 폴더 안의 `stems\vocals.wav`다. 기본 위치는 `C:\Users\<사용자>\Documents\SONATLAS Projects\<프로젝트 이름>\stems\vocals.wav`인데, 사용자가 다른 곳을 골랐을 수 있다. 찾은 전체 경로를 보고에 적는다. 아래에서는 `<원곡 보컬>`로 쓴다. **이 파일은 읽기만 한다.** 옮기거나 고치거나 올리지 않는다.
 
 ### 0-3. 작업 폴더
 
-`C:\Users\kor\Downloads\vox_pitch6`를 새로 만든다. 이번에 만드는 파일은 모두 여기에 둔다. 아래 명령의 `vox_pitch6\…`는 이 폴더를 뜻한다.
+`C:\Users\<사용자>\Downloads\vox_pitch6`를 새로 만든다. 이번에 만드는 파일은 모두 여기에 둔다. 아래 명령의 `vox_pitch6\…`는 이 폴더를 뜻한다.
 
 ### 0-4. 시작 전에 사용자에게 한 번에 묻기
 
 아래 다섯 가지를 한 메시지로 묻고, 허락받은 것만 한다. 허락받지 못한 단계는 '안 함(허락 없음)'으로 적고 넘어간다.
 
-1. 기준선: 4차 VOX 프로젝트 `shinkai_shoujo_split`(이미 시유 SeeU로 생성돼 있음)의 소리를 WAV로 **내보내기만** 해도 되는지. 편집이나 재생성은 하지 않는다.
+1. 기준선: 4차 VOX 프로젝트 `test_song_split`(이미 시유 SeeU로 생성돼 있음)의 소리를 WAV로 **내보내기만** 해도 되는지. 편집이나 재생성은 하지 않는다.
 2. 방법 1: 원곡 보컬 앞 30초를 잘라 VOX '목소리로 시작하기'에 **올려도** 되는지, 그 결과로 한 번 생성해도 되는지. 분리한 보컬이라도 상용곡 음원을 외부 서비스에 올리는 것이므로 사용자가 정한다. 길이를 다르게 원하면 그대로 따른다.
 3. 방법 2: `P15_pitch_none.ufdata`를 새 프로젝트로 다시 올려 생성하고, 그 프로젝트의 피치선을 연필로 고쳐 다시 생성해도 되는지.
 4. 방법 3: OpenUtau와 한국어 보이스뱅크 하나를 내려받아 설치해도 되는지, 보이스뱅크는 무엇으로 할지. 사용자가 정한 것이 없으면 후보로 [Ggamagwi](https://pretztea.itch.io/ggamagwi)(한국어 CVVC, itch.io, OpenUtau 권장, 출처 표기 조건)를 보여 준다. 약관은 사용자가 읽고 정한다.
@@ -86,12 +86,12 @@ git log --oneline -30
 
 ## 1. 기준선: 지금 VOX가 부른 소리
 
-1. VOX에서 `shinkai_shoujo_split` 프로젝트를 연다. 아무것도 고치지 않는다. 열자마자 생성이 다시 돌기 시작하면 멈추고 사용자에게 알린다.
+1. VOX에서 `test_song_split` 프로젝트를 연다. 아무것도 고치지 않는다. 열자마자 생성이 다시 돌기 시작하면 멈추고 사용자에게 알린다.
 2. 5차에서 P14·P15를 WAV로 내보낸 방법으로 소리를 내보낸다 → `vox_pitch6\baseline_vox.wav`. 내보내기가 생성이나 크레딧을 요구하면 멈춘다.
 3. 비교한다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\kor\Downloads\vox_pitch6\baseline_vox.wav"
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\<사용자>\Downloads\vox_pitch6\baseline_vox.wav"
    ```
 
    **예상:** 지연 약 +1.40초. SONATLAS UFData는 첫 박을 마디 줄에 맞추느라 음원 0초를 1마디 4.19박(137 BPM에서 1.399초)에 둔다. 판정은 '음표 높이만'일 것이다(VOX는 UFData 피치를 쓰지 않았다).
@@ -99,7 +99,7 @@ git log --oneline -30
 4. 방법 1과 같은 구간으로도 한 번 더 돌린다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\kor\Downloads\vox_pitch6\baseline_vox.wav" --start 0 --dur 30
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\<사용자>\Downloads\vox_pitch6\baseline_vox.wav" --start 0 --dur 30
    ```
 
 ## 2. 방법 1: '목소리로 시작하기'
@@ -107,7 +107,7 @@ git log --oneline -30
 1. 원곡 보컬 앞 30초를 새 파일로 자른다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py excerpt "<원곡 보컬>" "C:\Users\kor\Downloads\vox_pitch6\vocals_0-30s.wav" --start 0 --dur 30
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py excerpt "<원곡 보컬>" "C:\Users\<사용자>\Downloads\vox_pitch6\vocals_0-30s.wav" --start 0 --dur 30
    ```
 
 2. VOX 홈 → '목소리로 시작하기'. **파일을 고르기 전에** 창을 스크린샷으로 남긴다. 받는 형식, 길이 제한, 크레딧·사용량 안내, 고를 수 있는 옵션(언어 등)을 적는다. 로그인·결제·요금제 창이 뜨면 멈추고 사용자에게 넘긴다.
@@ -124,7 +124,7 @@ git log --oneline -30
 9. 비교한다. 원곡은 자른 파일 그대로 쓴다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "C:\Users\kor\Downloads\vox_pitch6\vocals_0-30s.wav" "C:\Users\kor\Downloads\vox_pitch6\voice_start_vox.wav"
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "C:\Users\<사용자>\Downloads\vox_pitch6\vocals_0-30s.wav" "C:\Users\<사용자>\Downloads\vox_pitch6\voice_start_vox.wav"
    ```
 
    1단계 4번(같은 30초 구간 기준선)과 잔떨림 상관을 나란히 적는다.
@@ -133,7 +133,7 @@ git log --oneline -30
 
 5차 P15 프로젝트는 그대로 두고 새로 만든다.
 
-1. VOX 홈 → 파일 업로드 → `C:\Users\kor\Downloads\vox_probes5\P15_pitch_none.ufdata`. 'UFData 불러오기 설정'은 가사 형식 '기본'. 음표는 '아' C4 하나, 2마디(120 BPM, 마디 2의 1박부터 4초)다.
+1. VOX 홈 → 파일 업로드 → `C:\Users\<사용자>\Downloads\vox_probes5\P15_pitch_none.ufdata`. 'UFData 불러오기 설정'은 가사 형식 '기본'. 음표는 '아' C4 하나, 2마디(120 BPM, 마디 2의 1박부터 4초)다.
 2. 시유 SeeU를 고른다(고르면 바로 생성된다).
 3. '표현' › '음정' 보기를 켜고 스크린샷을 남긴다. 5차처럼 C4에 평평해야 한다.
 4. 연필(단축키 2)을 고른다. **뒤쪽 절반(마디 3 전체, 2초)의 피치선을 G4(+7반음) 근처까지 올려 그린다.** 한 번 끌어서 그린다. 스크린샷을 남긴다. 다음을 적는다.
@@ -145,7 +145,7 @@ git log --oneline -30
 6. 소리를 내보낸다 → `vox_pitch6\P15_draw_vox.wav`. 판정한다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\vox_pitch_check.py "C:\Users\kor\Downloads\vox_pitch6\P15_draw_vox.wav"
+   .venv\Scripts\python.exe scripts\vox_pitch_check.py "C:\Users\<사용자>\Downloads\vox_pitch6\P15_draw_vox.wav"
    ```
 
    이 스크립트의 판정 줄은 0/+4/+7/+12 멜로디를 찾는 것이라 이번에는 '판정 못 함'이 나와도 된다. **구간별 음높이를 읽는다.** 그린 대로 됐다면 앞 두 구간은 60 근처, 뒤 두 구간은 67 근처다. 뒤 두 구간이 첫 구간보다 5반음 이상 높으면 '그린 피치가 소리에 반영됨'이다.
@@ -161,10 +161,10 @@ git log --oneline -30
 
 ### 4-2. SONATLAS에서 USTX 두 개 내보내기
 
-`shinkai shoujo` 프로젝트를 열고 **내보내기 → 채보·가사 내보내기…**. 형식은 'OpenUtau 프로젝트 (.ustx)'. 나머지는 4차와 같다(음표: 사용자 수정 포함, 구간: 전체 곡, 가사 포함 켬, 조옮김 0).
+시험 곡 프로젝트를 열고 **내보내기 → 채보·가사 내보내기…**. 형식은 'OpenUtau 프로젝트 (.ustx)'. 나머지는 4차와 같다(음표: 사용자 수정 포함, 구간: 전체 곡, 가사 포함 켬, 조옮김 0).
 
-1. 피치 곡선 '음표·가사·상세 피치' → `vox_pitch6\shinkai_detailed.ustx`
-2. 피치 곡선 '음표와 가사만' → `vox_pitch6\shinkai_notes.ustx`
+1. 피치 곡선 '음표·가사·상세 피치' → `vox_pitch6\test_song_detailed.ustx`
+2. 피치 곡선 '음표와 가사만' → `vox_pitch6\test_song_notes.ustx`
 
 두 번 다 내보내기 보고를 그대로 적는다. USTX에는 '보컬 합성용 정리'가 없다. '다에'처럼 두 음절이 붙은 음표가 그대로 남으니 OpenUtau가 그 음표를 어떻게 처리하는지 본다(빨간 표시, 오류 수 등).
 
@@ -172,22 +172,22 @@ git log --oneline -30
 
 두 파일에 같은 가수, 같은 phonemizer를 쓴다.
 
-1. OpenUtau에서 `shinkai_detailed.ustx`를 연다. 버전을 올린다는 안내가 나오면 받아들여도 된다. 저장해야 하면 원본을 덮어쓰지 말고 새 이름으로 저장한다.
+1. OpenUtau에서 `test_song_detailed.ustx`를 연다. 버전을 올린다는 안내가 나오면 받아들여도 된다. 저장해야 하면 원본을 덮어쓰지 말고 새 이름으로 저장한다.
 2. 트랙의 가수를 고른다. phonemizer는 4-1에서 적은 것으로 둔다.
 3. 피아노 롤에서 마디 1~9를 스크린샷으로 남긴다. 피치선 표시를 켤 수 있으면 켠다. 가사가 한글로 보이는지, 오류 표시가 있는 음표가 몇 개쯤인지 적는다.
 4. 소리를 내보낸다. 메뉴는 '파일 → 오디오 내보내기' 아래 'Export Wav Files'나 'Mixdown To Wav File'일 것이다. 이름이 다르면 실제 이름을 적는다. 파일을 `vox_pitch6\openutau_detailed.wav`로 둔다(OpenUtau가 이름을 정하면 실제 이름을 적는다).
-5. `shinkai_notes.ustx`로 1~4를 되풀이한다 → `vox_pitch6\openutau_notes.wav`.
+5. `test_song_notes.ustx`로 1~4를 되풀이한다 → `vox_pitch6\openutau_notes.wav`.
 6. 사용자가 옆에 있으면 두 파일을 들어 보게 하고 들은 말을 그대로 적는다.
 7. 비교한다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\kor\Downloads\vox_pitch6\openutau_notes.wav" "C:\Users\kor\Downloads\vox_pitch6\openutau_detailed.wav"
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\<사용자>\Downloads\vox_pitch6\openutau_notes.wav" "C:\Users\<사용자>\Downloads\vox_pitch6\openutau_detailed.wav"
    ```
 
    **예상:** 지연은 0초 근처(USTX는 음원 0초 = 0틱). `openutau_notes`는 '음표 높이만', `openutau_detailed`는 상관이 그보다 확실히 높아야 한다. `openutau_detailed`가 '따라 부름'이 아니면 곡선을 저장해 같이 보낸다.
 
    ```bat
-   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\kor\Downloads\vox_pitch6\openutau_detailed.wav" --csv "C:\Users\kor\Downloads\vox_pitch6\openutau_detailed.csv"
+   .venv\Scripts\python.exe scripts\pitch_follow_compare.py compare "<원곡 보컬>" "C:\Users\<사용자>\Downloads\vox_pitch6\openutau_detailed.wav" --csv "C:\Users\<사용자>\Downloads\vox_pitch6\openutau_detailed.csv"
    ```
 
 ## 5. (선택) P13 다시 시도
@@ -212,7 +212,7 @@ git log --oneline -30
 - 로그인이나 비밀번호를 입력하지 않는다. 로그인 화면이 나오면 멈추고 사용자에게 넘긴다.
 - VOX에 올리는 파일은 허락받은 것만이다: `vocals_0-30s.wav`(방법 1), `P15_pitch_none.ufdata`(방법 2), `P13_pitch_abs_melody.ufdata`(선택). 다른 파일은 올리지 않는다. 녹음 기능과 마이크는 쓰지 않는다.
 - VOX 생성은 이번에 새로 만든 프로젝트에서만, 사용자가 허락했을 때만 한다. 프로젝트마다 한 번, 실패했을 때만 한 번 더. 크레딧·결제·요금제 창은 누르지 않고 멈춘다.
-- 기존 VOX 프로젝트(1~5차 시험 프로젝트, `shinkai shoujo`, `shinkai_shoujo_split`, '제목 없는 프로젝트')는 바꾸지 않는다. `shinkai_shoujo_split`에서는 소리 내보내기만 한다.
+- 기존 VOX 프로젝트(1~5차 시험 프로젝트, `test_song`, `test_song_split`, '제목 없는 프로젝트')는 바꾸지 않는다. `test_song_split`에서는 소리 내보내기만 한다.
 - '불러줘!'가 Enter 단축키다. 생성하려는 때가 아니면 입력칸 밖에서 Enter를 누르지 않는다.
 - 시험 프로젝트는 지우지 않는다. 끝날 때 VOX 프로젝트 수(5차 끝 19/50)를 적는다.
 - SONATLAS에서는 내보내기만 한다. 프로젝트의 음표·가사·설정과 `stems\vocals.wav`는 바꾸지 않는다. 저장을 묻는 창이 뜨면 사용자에게 묻는다.

@@ -7,7 +7,7 @@
 
 - VOX Factory에 가사까지 넣으려면 UFData를 써야 한다. MIDI 가사는 읽지 않는다.
 - 이어 부르는 음표 가사는 `-`가 맞다. VOX가 앞 음절의 모음으로 받는다.
-- 3차에서 `shinkai shoujo`를 UFData로 넣었다. 음표 608개의 위치·길이는 SONATLAS와 0틱 차이로 같았다.
+- 3차에서 `test_song`을 UFData로 넣었다. 음표 608개의 위치·길이는 SONATLAS와 0틱 차이로 같았다.
 - **문제가 하나 남았다.** SONATLAS가 한 음표에 두 음절 이상 붙인 가사('다에', '나눈', '얼원한' 등) 34개를 VOX가 한 음표에 두지 않는다. 둘째 음절부터 다음 음표에 넣고, 그 음표의 원래 가사를 지운다. 그래서 가사 36개가 사라졌다.
 
 ## 이번에 고친 것
@@ -43,7 +43,7 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
    ```
 
 4. `git log --oneline -1`의 첫 줄이 "VOX Factory: 음절마다 음표 나누기"로 시작하는지 확인한다. 아니면 멈추고 사용자에게 묻는다. 시험이 끝나도 브랜치는 되돌리지 않고, 원래 브랜치 이름을 보고에 적는다.
-5. `run.bat`으로 SONATLAS를 다시 연다. `shinkai shoujo` 프로젝트를 연다.
+5. `run.bat`으로 SONATLAS를 다시 연다. 시험 곡 프로젝트를 연다.
 
 ## 2. SONATLAS에서 두 파일 내보내기
 
@@ -59,8 +59,8 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
 
 이 설정으로 두 번 내보낸다. 같은 이름의 파일이 있으면 다른 이름을 쓴다.
 
-1. 형식 UtaFormatix 데이터 → `C:\Users\kor\Downloads\shinkai_shoujo_split.ufdata`
-2. 형식 MIDI → `C:\Users\kor\Downloads\shinkai_shoujo_split.mid`
+1. 형식 UtaFormatix 데이터 → `C:\Users\<사용자>\Downloads\test_song_split.ufdata`
+2. 형식 MIDI → `C:\Users\<사용자>\Downloads\test_song_split.mid`
 
 두 번 다 내보내기 보고를 그대로 적는다.
 
@@ -78,7 +78,7 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
 3차 때 MIDI(나누기 전)와 새 MIDI를 비교한다.
 
 ```bat
-.venv\Scripts\python.exe compare_vox_midi.py "C:\Users\kor\Downloads\shinkai shoujo.mid" "C:\Users\kor\Downloads\shinkai_shoujo_split.mid"
+.venv\Scripts\python.exe compare_vox_midi.py "C:\Users\<사용자>\Downloads\test_song.mid" "C:\Users\<사용자>\Downloads\test_song_split.mid"
 ```
 
 **예상:**
@@ -92,7 +92,7 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
 
 ## 4. VOX Factory에 넣기
 
-1. VOX 홈 → 파일 업로드 → `shinkai_shoujo_split.ufdata`. 'UFData 불러오기 설정'은 3차처럼 가사 형식 '기본'으로 둔다. 불러온 직후의 알림을 스크린샷으로 남긴다.
+1. VOX 홈 → 파일 업로드 → `test_song_split.ufdata`. 'UFData 불러오기 설정'은 3차처럼 가사 형식 '기본'으로 둔다. 불러온 직후의 알림을 스크린샷으로 남긴다.
 2. 클립마다 가사 에디터(Shift+L)를 열어 'N개 음절 / N개 노트'를 적고 더한다. **확인은 누르지 말고 취소나 Esc로 닫는다.** 예상: 노트 644, 음절 635(가사 598 + `-` 37).
 3. 3차에서 가사가 밀렸던 네 곳을 확대 스크린샷으로 확인한다. 예상:
 
@@ -105,10 +105,10 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
 
 4. 1차·3차와 같은 마디 1–9, 34–43을 스크린샷으로 남긴다. 한글 가사와 `-`만 있고 'la'가 없는지 확인한다.
 5. 템포 137과 첫 음 위치(마디 2의 약 1.9박, D4 '슬')를 확인한다.
-6. VOX에서 이 프로젝트를 MIDI로 내보낸다(새 이름, 예: `shinkai_shoujo_split_vox_export.mid`). 2단계에서 만든 SONATLAS MIDI와 비교한다. 가사 줄은 보지 않는다(VOX MIDI는 가사를 늘 뺀다).
+6. VOX에서 이 프로젝트를 MIDI로 내보낸다(새 이름, 예: `test_song_split_vox_export.mid`). 2단계에서 만든 SONATLAS MIDI와 비교한다. 가사 줄은 보지 않는다(VOX MIDI는 가사를 늘 뺀다).
 
    ```bat
-   .venv\Scripts\python.exe compare_vox_midi.py "C:\Users\kor\Downloads\shinkai_shoujo_split.mid" "<VOX에서 내보낸 .mid>"
+   .venv\Scripts\python.exe compare_vox_midi.py "C:\Users\<사용자>\Downloads\test_song_split.mid" "<VOX에서 내보낸 .mid>"
    ```
 
    예상: 짝 644/644, 시작·길이 차이 0, 빈틈 0인 쌍 유지, 템포 137.
@@ -116,7 +116,7 @@ SONATLAS '보컬 합성용 정리'에 **음절마다 음표 나누기**를 넣�
 ## 지켜야 할 것
 
 - 로그인이나 비밀번호를 입력하지 않는다. 로그인 화면이 나오면 멈추고 사용자에게 넘긴다.
-- 업로드는 `shinkai_shoujo_split.ufdata` 하나만 한다.
+- 업로드는 `test_song_split.ufdata` 하나만 한다.
 - 기존 VOX 프로젝트(1~3차 프로젝트 포함)는 바꾸지 않는다. 가사 에디터에서는 확인을 누르지 않는다. 가수는 고르지 않고, 음성 생성도 하지 않는다. 입력칸 밖에서는 Enter를 누르지 않는다('불러줘!' 단축키).
 - SONATLAS에서는 내보내기만 한다. 프로젝트의 음표·가사·설정은 바꾸지 않는다. 저장을 묻는 창이 뜨면 사용자에게 묻는다.
 - git은 1단계의 `status`, `fetch`, `checkout`, `log`만 쓴다.

@@ -15,7 +15,7 @@ SONATLAS는 보컬 스템(`stems\vocals.wav`) 하나에 pYIN을 돌려 리드 �
 | 5도 위 | 0% | 99%가 한 옥타브 아래 (두 음의 공통 주기) |
 | 옥타브 위, 같은 음(더블) | 99% | — |
 
-이번 시험은 리드를 떼는 세 방법을 실제 곡(`shinkai shoujo`)에서 같은 기준으로 비교한다.
+이번 시험은 리드를 떼는 세 방법을 실제 곡(`test_song`)에서 같은 기준으로 비교한다.
 
 | 방법 | 내용 | 필요한 것 |
 |---|---|---|
@@ -49,8 +49,8 @@ git log --oneline -30
 
 ### 0-2. 프로젝트 폴더와 작업 폴더
 
-- `shinkai shoujo` 프로젝트 폴더를 찾는다. 기본 위치는 `C:\Users\kor\Documents\SONATLAS Projects\<프로젝트 이름>`이다. 안에 `stems\vocals.wav`와 `analysis\notes.json`이 있어야 한다. 6차 시험에서 이미 찾았다면 같은 경로다. 아래에서는 `<프로젝트>`로 쓴다. **이 폴더는 읽기만 한다.**
-- 결과는 새 폴더 `C:\Users\kor\Downloads\harmony1`에만 쓴다.
+- 시험 곡 프로젝트 폴더를 찾는다. 기본 위치는 `C:\Users\<사용자>\Documents\SONATLAS Projects\<프로젝트 이름>`이다. 안에 `stems\vocals.wav`와 `analysis\notes.json`이 있어야 한다. 6차 시험에서 이미 찾았다면 같은 경로다. 아래에서는 `<프로젝트>`로 쓴다. **이 폴더는 읽기만 한다.**
+- 결과는 새 폴더 `C:\Users\<사용자>\Downloads\harmony1`에만 쓴다.
 
 ### 0-3. 카라오케 체크포인트 (사용자가 허락할 때만)
 
@@ -79,7 +79,7 @@ git log --oneline -30
 독창 구간을 잘라 리드로 삼는다. 같은 목소리를 음높이만 옮긴 화음(장3도 위, 단3도 아래, 5도 위, 옥타브 위, 같은 음 더블)을 가운데·좌우 두 가지 위치로 섞는다(모두 10가지). 원래 독창이 정답이므로 숫자가 정확하다.
 
 ```bat
-.venv\Scripts\python.exe scripts\harmony_lead_check.py fake "<프로젝트>" "C:\Users\kor\Downloads\harmony1\fake" --start <독창 시작> --dur <길이, 30 이하> --checkpoint "<체크포인트>" --config "<설정>"
+.venv\Scripts\python.exe scripts\harmony_lead_check.py fake "<프로젝트>" "C:\Users\<사용자>\Downloads\harmony1\fake" --start <독창 시작> --dur <길이, 30 이하> --checkpoint "<체크포인트>" --config "<설정>"
 ```
 
 - 화음 크기는 기본 −3dB(리드보다 조금 작게)다. 표 전문을 보고에 붙인다.
@@ -92,7 +92,7 @@ git log --oneline -30
 1단계의 화음 구간 후보 두 곳에서 각각 돌린다. 폴더 이름을 구간마다 다르게 한다.
 
 ```bat
-.venv\Scripts\python.exe scripts\harmony_lead_check.py real "<프로젝트>" "C:\Users\kor\Downloads\harmony1\real_<시작>" --start <시작> --dur <길이> --checkpoint "<체크포인트>" --config "<설정>"
+.venv\Scripts\python.exe scripts\harmony_lead_check.py real "<프로젝트>" "C:\Users\<사용자>\Downloads\harmony1\real_<시작>" --start <시작> --dur <길이> --checkpoint "<체크포인트>" --config "<설정>"
 ```
 
 - 표는 음표 안 프레임을 '두 소리'와 '한 소리'로 나눠, 각 방법의 피치가 음표 위(±1반음)에 있는 비율과 크게 벗어난(2.5반음 이상) 비율을 낸다.

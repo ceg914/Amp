@@ -16,7 +16,7 @@
 ## 시험 파일
 
 ```bat
-.venv\Scripts\python.exe make_vox_lyric_probes.py "C:\Users\kor\Downloads\vox_probes5"
+.venv\Scripts\python.exe make_vox_lyric_probes.py "C:\Users\<사용자>\Downloads\vox_probes5"
 ```
 
 파일이 15개 생긴다. **올릴 것은 P13~P15 세 개뿐이다.** 세 파일 모두 음표가 '아' 한 음(C4)이고 길이는 2마디다(120 BPM, 4초, 마디 2의 1박부터). 피치 곡선만 다르다.
@@ -50,7 +50,7 @@
 ### 3. 숫자로 판정 (오디오를 내보냈을 때)
 
 ```bat
-.venv\Scripts\python.exe vox_pitch_check.py "C:\Users\kor\Downloads\vox_probes5\P13_vox.wav" "C:\Users\kor\Downloads\vox_probes5\P14_vox.wav" "C:\Users\kor\Downloads\vox_probes5\P15_vox.wav"
+.venv\Scripts\python.exe vox_pitch_check.py "C:\Users\<사용자>\Downloads\vox_probes5\P13_vox.wav" "C:\Users\<사용자>\Downloads\vox_probes5\P14_vox.wav" "C:\Users\<사용자>\Downloads\vox_probes5\P15_vox.wav"
 ```
 
 스크립트는 소리 나는 구간을 넷으로 나눠 구간마다 중앙 음높이를 잰다. 첫 구간 기준으로 0, +4, +7, +12반음(±1)이면 '멜로디', 모두 ±1반음 안이면 '한 음', 그 밖에는 '판정 못 함'이다. 출력을 그대로 옮긴다.
@@ -75,7 +75,7 @@
 - 로그인이나 비밀번호를 입력하지 않는다. 로그인 화면이 나오면 멈추고 사용자에게 넘긴다.
 - 업로드는 P13~P15 세 파일만 한다. 오디오 파일은 올리지 않는다.
 - 생성은 사용자가 허락했을 때만, P13~P15 프로젝트에서만 한다. 결제·크레딧 창은 누르지 않는다.
-- 기존 VOX 프로젝트(1~4차 시험 프로젝트, 'shinkai shoujo', '제목 없는 프로젝트')는 바꾸지 않는다.
+- 기존 VOX 프로젝트(1~4차 시험 프로젝트, 'test_song', '제목 없는 프로젝트')는 바꾸지 않는다.
 - '불러줘!'가 Enter 단축키다. 생성하려는 때가 아니면 입력칸 밖에서 Enter를 누르지 않는다.
 - 시험 프로젝트는 지우지 않는다.
 - 확인하지 못한 것을 확인됐다고 쓰지 않는다.
