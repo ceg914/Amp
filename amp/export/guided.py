@@ -271,7 +271,9 @@ class _Prep:
             del ns[pick]
 
     def merge(self, ns: list[_G]) -> list[_G]:
-        """한 음절이 같은 높이로 이어지고 다시 발음한 흔적이 없을 때만 합친다."""
+        """한 음절이 같은 높이로 이어지고 다시 발음한 흔적이 없을 때만 합친다. 빈틈을 잇지 않는 설정이면 음표도 합치지 않는다."""
+        if self.s.legato_gap_s <= 0:
+            return ns
         out: list[_G] = []
         for b in ns:
             a = out[-1] if out else None

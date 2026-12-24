@@ -1879,6 +1879,9 @@ class MainWindow(QMainWindow):
         if not self.maybe_save():
             event.ignore()
             return
+        self.exporter.close_dialog()
+        if self.harmony.export_dlg is not None:
+            self.harmony.export_dlg.reject()
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.setValue("window/splitter", self.splitter.sizes())
         f = self.session.folder

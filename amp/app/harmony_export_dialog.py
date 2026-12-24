@@ -1,24 +1,29 @@
 """화음 성부 내보내기 대화상자 (v0.7.4): 성부·형식·시간축을 고르고, 저장할 파일을 미리 만들어 다시 읽은 내용을 보여 준 뒤 그대로 저장한다.
 
 설정을 바꾸면 잠시 뒤 작업 스레드에서 파일을 새로 만든다. 저장하는 것은 미리보기에 보인 바로 그 바이트다. 프로젝트는 바꾸지 않는다.
+v0.7.4.2: 창을 띄운 채 성부를 고칠 수 있다. 구간이 바뀌면 만들어 둔 파일을 버리고 다시 만든다.
 """
 
 from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QPushButton, QRadioButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from amp.app import theme
-from amp.app.theme import tokens as T
 from amp.app.export_controller import EXTEND_CHOICES
+from amp.app.widgets import lyric_warning as LW
+from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
-from amp.app.widgets.synth_prep_box import PREP_FORMATS, SynthPrepBox
+from amp.app.widgets.preset_bar import PresetBar
+from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.audio import voice_guide as VG
+from amp.core import protect as PT
 from amp.export import harmony_export as X
+from amp.export import lyric_check as LC
+from amp.export import presets as P
 from amp.export import ustx as U
 
 DEFAULT_FORMATS = ("midi", "json")
@@ -26,52 +31,6 @@ OPENUTAU_NOTE = ("OpenUtau에 넣을 때: USTX를 쓰세요. MIDI로 넣는다�
                  "MusicXML은 마디 중간에서 바뀌는 템포를 마디 처음으로 옮기거나 빠뜨립니다.")
 VOX_NOTE = ("VOX Factory에 넣을 때: MIDI 가사는 읽지 않으니 UFData를 쓰고, 정리를 켜고, 피치 곡선은 '음표와 가사만'으로 두세요. "
             "단일 트랙 UFData만 VOX Factory에서 열어 봤습니다. 여러 성부가 든 파일은 확인하지 않았으니 '성부마다 따로' 만든 파일을 쓰세요.")
-
-
-class NotePreview(QWidget):
-    """만든 파일을 다시 읽어 얻은 음표를 그린다. 가로축은 파일 안의 시각."""
-
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
-        self.setMinimumHeight(170)
-        self.tracks: list = []
-        self.colors: list[str] = []
-        self.length = 1.0
-
-    def set_tracks(self, tracks, colors, length: float) -> None:
-        self.tracks, self.colors = list(tracks), list(colors)
-        self.length = max([length, 0.1, *(n[1] for t in self.tracks for n in t.notes)])
-        self.update()
-
-    def paintEvent(self, _event) -> None:  # noqa: N802
-        p = QPainter(self)
-        p.fillRect(self.rect(), QColor(T.BG_PRIMARY))
-        p.setFont(theme.mono_font(8))
-        notes = [n for t in self.tracks for n in t.notes]
-        w, h = self.width() - 12, self.height() - 22
-        p.setPen(QColor(T.TEXT_2))
-        if not notes:
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "이 파일에는 그릴 음표가 없습니다")
-            return
-        lo, hi = min(n[2] for n in notes) - 1, max(n[2] for n in notes) + 2
-        step = next((s for s in (0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300) if w * s / self.length >= 60), 600)
-        t = 0.0
-        while t <= self.length:
-            x = 6 + int(w * t / self.length)
-            p.setPen(QColor(T.BORDER))
-            p.drawLine(x, 0, x, h)
-            p.setPen(QColor(T.TEXT_2))
-            p.drawText(x + 2, h + 16, f"{t:g}s")
-            t += step
-        for i, tr in enumerate(self.tracks):
-            c = QColor(self.colors[i % len(self.colors)] if self.colors else T.ACCENT)
-            line = QColor(c)
-            c.setAlpha(150)
-            for a, b, pitch, *_ in tr.notes:
-                r = QRectF(6 + w * a / self.length, h * (hi - pitch - 1) / (hi - lo), max(1.5, w * (b - a) / self.length), max(2.0, h / (hi - lo) - 1))
-                p.fillRect(r, c)
-                p.setPen(line)
-                p.drawRect(r)
 
 
 class HarmonyExportDialog(QDialog):
@@ -82,16 +41,34 @@ class HarmonyExportDialog(QDialog):
         self.tempo = self.w.doc.score.tempo
         self.files: list[X.OutFile] | None = None  # 지금 설정으로 만든 파일. 설정을 바꾸면 None
         self.saved = None
+        self.issues: dict[str, list[LC.Issue]] = {}  # 형식 → 빠지거나 확인할 가사
         self._prepared = None
         self._handle = None
         self._seq = 0
+        self._putting = False
+        self._after = None  # 가사 없이 다시 만든 뒤 할 저장
+        self._lyrics_off_once = False
+        self._base = P.program_default(P.HARMONY)
+        self.store = self.w.exporter.store
+        self.folder = self.w.session.folder
         self.setWindowTitle(f"화음 성부 내보내기 — {self.region.name}")
-        self.resize(980, 680)
+        self.resize(1160, 780)
         self._build()
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(350)
         self._timer.timeout.connect(self.rebuild)
+        s, source = self.store.load(P.HARMONY)
+        self.set_settings(s)
+        self.presets.set_current(s.preset, source)
+        skip = self.store.project().excluded.get(self.region.region_id, ())
+        for i in range(self.voices.count()):
+            if self.voices.item(i).data(Qt.ItemDataRole.UserRole) in skip:
+                self.voices.item(i).setCheckState(Qt.CheckState.Unchecked)
+        self._watch = QTimer(self)
+        self._watch.setInterval(400)
+        self._watch.timeout.connect(self._check_region)
+        self._watch.start()
         self._changed()
 
     # --- 구성 ----------------------------------------------------------------------------
@@ -101,23 +78,19 @@ class HarmonyExportDialog(QDialog):
         left = QWidget()
         lay = QVBoxLayout(left)
         lay.setContentsMargins(0, 0, 8, 0)
-        box = QGroupBox("성부")
-        v = QVBoxLayout(box)
+        voices_box = QGroupBox("3 · 성부")
+        v = QVBoxLayout(voices_box)
         self.voices = QListWidget()
         self.voices.setMaximumHeight(120)
-        for x in r.voices:
-            it = QListWidgetItem(swatch(r.color(x.voice_id)), f"{x.name} · 음표 {len(r.used_notes(x))}개")
-            it.setData(Qt.ItemDataRole.UserRole, x.voice_id)
-            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            it.setCheckState(Qt.CheckState.Checked)
-            self.voices.addItem(it)
+        self._fill_voices(set())
         v.addWidget(self.voices)
         self.only_active = button("편집 중인 성부만")
         self.only_active.clicked.connect(self._only_active)
         v.addWidget(self.only_active)
-        lay.addWidget(box)
 
-        box = QGroupBox("형식")
+        self.prep = SynthPrepBox("4 · 음표 정리 (전처리, 성부마다 따로)", on=False)
+        self.prep.changed.connect(self._changed)
+        box = QGroupBox("1 · 파일 형식")
         g = QGridLayout(box)
         self.formats = {}
         for i, (k, label) in enumerate(X.LABELS.items()):
@@ -133,8 +106,16 @@ class HarmonyExportDialog(QDialog):
         g.addWidget(self.combined, 4, 0, 1, 2)
         g.addWidget(self.individual, 5, 0, 1, 2)
         lay.addWidget(box)
+        box = QGroupBox("2 · 프리셋")
+        f = QFormLayout(box)
+        self.presets = PresetBar(self.store, P.HARMONY, self.settings, self.set_settings)
+        self.presets.message.connect(lambda t: self.state.setText(t))
+        f.addRow(self.presets)
+        f.addRow("정리 방식", self.prep.method)
+        lay.addWidget(box)
+        lay.addWidget(voices_box)
 
-        box = QGroupBox("내용")
+        box = QGroupBox("3 · 음표와 시간축")
         f = QFormLayout(box)
         self.version = QComboBox()
         self.version.addItem("편집 반영 (지금 작업본)", X.EDITED)
@@ -174,13 +155,10 @@ class HarmonyExportDialog(QDialog):
         f.addRow("버전", self.version)
         f.addRow("시간축", tl)
         f.addRow("구간", span)
-        f.addRow("", self.lyrics)
-        f.addRow("피치 곡선", self.pitch)
         f.addRow("조옮김", self.transpose)
         lay.addWidget(box)
-
-        self.more = QGroupBox("형식별 설정")
-        f = QFormLayout(self.more)
+        lay.addWidget(self.prep)
+        lay.addWidget(self.prep.protect_box)
         self.encoding = QComboBox()
         self.encoding.addItem("UTF-8", "utf-8")
         self.encoding.addItem("CP949 (한국어 Windows 프로그램)", "cp949")
@@ -199,15 +177,23 @@ class HarmonyExportDialog(QDialog):
             for k, label in items.items():
                 c.addItem(label, k)
         self.guide_mode.setCurrentIndex(self.guide_mode.findData("pitch"))
+        box = QGroupBox("6 · 가사와 음절")
+        f = QFormLayout(box)
+        f.addRow(self.lyrics)
+        f.addRow(self.prep.syllable_box)
         f.addRow("MIDI 가사 인코딩", self.encoding)
         f.addRow("이어 부르는 음표", self.extend)
+        lay.addWidget(box)
+        box = QGroupBox("7 · 피치 표현")
+        f = self.expression_form = QFormLayout(box)
+        f.addRow("피치 곡선", self.pitch)
+        lay.addWidget(box)
+        self.more = QGroupBox("형식별 설정 (CSV·WAV)")
+        f = QFormLayout(self.more)
         f.addRow("CSV 표", tg)
         f.addRow("가이드 음색", self.timbre)
         f.addRow("가이드 높이", self.guide_mode)
         lay.addWidget(self.more)
-        self.prep = SynthPrepBox("보컬 합성용 정리 (MIDI·UFData, 성부마다 따로)", on=False)
-        self.prep.changed.connect(self._changed)
-        lay.addWidget(self.prep)
         lay.addWidget(hint(VOX_NOTE))
         lay.addWidget(hint(OPENUTAU_NOTE))
         lay.addWidget(hint(f"WAV는 {VG.NOTICE}입니다. 원래 가수의 성부를 분리한 소리가 아닙니다."))
@@ -221,27 +207,22 @@ class HarmonyExportDialog(QDialog):
         sc.setWidget(left)
         sc.setWidgetResizable(True)
         sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        sc.setMinimumWidth(430)
+        sc.setMinimumWidth(470)
 
         right = QVBoxLayout()
-        right.addWidget(QLabel("저장할 파일 (만든 파일을 다시 읽어 보여 줍니다)"))
+        right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)와 9 · 변경 사항"))
         self.table = table(("파일", "형식", "음표", "크기"), stretch=0)
         self.table.itemSelectionChanged.connect(self._show_file)
-        right.addWidget(self.table, 2)
-        self.preview = NotePreview()
-        right.addWidget(self.preview, 2)
-        self.report = hint("")
-        self.report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.report.setAlignment(Qt.AlignmentFlag.AlignTop)
-        rs = QScrollArea()
-        rs.setWidget(self.report)
-        rs.setWidgetResizable(True)
-        right.addWidget(rs, 1)
+        right.addWidget(self.table, 1)
+        self.review = ExportReview()
+        self.review.jump.connect(self._jump)
+        self.preview, self.report = self.review.preview, self.review.report
+        right.addWidget(self.review, 4)
         self.compat = hint(X.COMPAT_NOTE)
         right.addWidget(self.compat)
         cols = QHBoxLayout()
-        cols.addWidget(sc)
-        cols.addLayout(right, 1)
+        cols.addWidget(sc, 2)
+        cols.addLayout(right, 3)
         root = QVBoxLayout(self)
         root.addLayout(cols, 1)
         bar = QHBoxLayout()
@@ -257,10 +238,26 @@ class HarmonyExportDialog(QDialog):
         for b in (self.save_one, self.other, self.save_all, close):
             bar.addWidget(b)
         root.addLayout(bar)
-        self.save_all.clicked.connect(lambda: self.export_all())
+        self.save_all.clicked.connect(lambda: self._ask_lyrics(self.export_all))
         self.other.clicked.connect(self._export_elsewhere)
         self.save_one.clicked.connect(self._save_one)
         close.clicked.connect(self.reject)
+
+    def _fill_voices(self, off: set[str]) -> None:
+        self.voices.blockSignals(True)
+        self.voices.clear()
+        r = self.region
+        for x in r.voices:
+            it = QListWidgetItem(swatch(r.color(x.voice_id)), f"{x.name} · 음표 {len(r.used_notes(x))}개")
+            it.setData(Qt.ItemDataRole.UserRole, x.voice_id)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Unchecked if x.voice_id in off else Qt.CheckState.Checked)
+            self.voices.addItem(it)
+        self.voices.blockSignals(False)
+        spans = r.protect.spans
+        n = lambda status, kind=None: sum(1 for s in spans if s.status == status and kind in (None, s.kind))  # noqa: E731
+        if hasattr(self, "prep"):
+            self.prep.set_counts(n(PT.CONFIRMED), n(PT.CANDIDATE, PT.BREATH), n(PT.CANDIDATE, PT.PHRASE))
 
     def _only_active(self) -> None:
         for i in range(self.voices.count()):
@@ -285,14 +282,63 @@ class HarmonyExportDialog(QDialog):
             csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(), timbre=self.timbre.currentData(),
             sample_rate=audio.sample_rate if audio is not None else 44100)
 
-    def _changed(self, *_a) -> None:
-        if not hasattr(self, "_timer"):
+    def settings(self) -> P.Settings:
+        ext = self.extend.currentData()
+        return P.replace(self._base, preset=self.presets.current, formats=tuple(k for k, c in self.formats.items() if c.isChecked()),
+                         combined=self.combined.isChecked(), individual=self.individual.isChecked(), prep=self.prep.isChecked(), synth=self.prep.options(),
+                         lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), transpose=self.transpose.value(), encoding=self.encoding.currentData(),
+                         extend_ufdata=ext, extend_midi=ext, timeline=next(k for k, b in self.timeline.items() if b.isChecked()),
+                         csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(),
+                         timbre=self.timbre.currentData())
+
+    def set_settings(self, s: P.Settings) -> None:
+        self._base, self._putting = s, True
+        try:
+            for k, c in self.formats.items():
+                c.setChecked(k in s.formats)
+            for k, c in self.tables.items():
+                c.setChecked(k in s.csv_tables)
+            self.combined.setChecked(s.combined)
+            self.individual.setChecked(s.individual)
+            # 이 창에는 표기가 하나뿐이다: UFData를 쓰지 않으면 MIDI 값을 따른다
+            for c, v in ((self.pitch, s.pitch), (self.encoding, s.encoding), (self.guide_mode, s.guide_mode), (self.timbre, s.timbre),
+                         (self.extend, s.extend_ufdata if "ufdata" in s.formats or s.extend_midi == "" else s.extend_midi)):
+                if (i := c.findData(v)) >= 0:
+                    c.setCurrentIndex(i)
+            self.timeline[s.timeline].setChecked(True)
+            self.prep.setChecked(s.prep)
+            self.prep.set_options(s.synth)
+            self.lyrics.setChecked(s.lyrics)
+            self.transpose.setValue(s.transpose)
+        finally:
+            self._putting = False
+        self._changed()
+
+    def _check_region(self) -> None:
+        """성부·음표·가사·보호 구간이 바뀌었으면 다시 만든다. 구간이나 프로젝트가 없어지면 창을 닫는다."""
+        r = self.ctl.region(self.region.region_id) if self.w.session.folder is self.folder and self.ctl.state is not None else None
+        if r is None:
+            self.reject()
             return
-        self.files = None
+        tempo = self.w.doc.score.tempo
+        if r is self.region and tempo is self.tempo:
+            return
+        off = {self.voices.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.voices.count())
+               if self.voices.item(i).checkState() != Qt.CheckState.Checked}
+        self.region, self.tempo = r, tempo
+        self._fill_voices(off)
+        self._changed()
+
+    def _changed(self, *_a) -> None:
+        if not hasattr(self, "_timer") or self._putting:
+            return
+        self.files, self._after = None, None
+        self._lyrics_off_once &= not self.lyrics.isChecked()
         edited = self.version.currentData() == X.EDITED
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
         self.only_active.setEnabled(edited)
-        self.prep.setEnabled(any(self.formats[k].isChecked() for k in PREP_FORMATS))
+        self.prep.setEnabled(any(self.formats[k].isChecked() for k in self.prep.formats()))
+        self.presets.show_state()
         self._sync_buttons()
         self.state.setText("설정이 바뀌어 파일을 다시 만드는 중…")
         self._timer.start()
@@ -322,8 +368,7 @@ class HarmonyExportDialog(QDialog):
         problem = self._problem()
         if problem:
             fill(self.table, [])
-            self.preview.set_tracks([], [], 1.0)
-            self.report.setText("")
+            self.review.clear()
             self.state.setText(problem)
             return
         region, tempo, opts = self.region, self.tempo, self.options()
@@ -334,22 +379,38 @@ class HarmonyExportDialog(QDialog):
 
         def job(progress, token):
             p = X.prepare(region, tempo, opts, duration, title)
-            return p, X.build_package(p, formats, combined, individual, progress, lambda: token.cancelled)
+            files = X.build_package(p, formats, combined, individual, progress, lambda: token.cancelled)
+            return p, files, {k: LC.for_voices(p, k) for k in formats}
 
         h = self._handle = self.w.runner.submit("화음 내보내기 준비", job)
         h.finished.connect(lambda out: seq == self._seq and self._ready(*out))
         h.failed.connect(lambda msg, _d: seq == self._seq and self.state.setText(f"만들지 못했습니다: {msg}"))
 
-    def _ready(self, prepared: X.Prepared, files: list[X.OutFile]) -> None:
+    def _issues(self, f: X.OutFile | None = None) -> list[LC.Issue]:
+        """파일 하나(없으면 저장할 파일 모두)에서 빠지거나 확인할 가사. 같은 음절은 한 번만 센다."""
+        files = [f] if f is not None else list(self.files or ())
+        names = {v.voice.voice_id: v.voice.name for v in self._prepared.voices}
+        out = {}
+        for x in files:
+            mine = {names[v] for v in x.voices if v in names} or set(names.values())
+            for i in [*(j for j in self.issues.get(x.fmt, ()) if j.voice in mine), *LC.for_files([x])]:
+                out.setdefault((i.kind, i.voice, i.syllable_id or i.note_ids, i.text), i)
+        return sorted(out.values(), key=lambda i: (not i.lost, i.start is None, i.start or 0.0))
+
+    def _ready(self, prepared: X.Prepared, files: list[X.OutFile], issues: dict) -> None:
         self._handle = None
-        self._prepared, self.files = prepared, files
+        self._prepared, self.files, self.issues = prepared, files, issues
         fill(self.table, [(f.path, X.LABELS[f.fmt] if f.path != "manifest.json" else "목록", f.report.notes or "—", f"{len(f.data) / 1024:.1f} KB") for f in files],
              list(range(len(files))))
         self.table.selectRow(0)
         skipped = f" · 음표가 없어 뺀 성부: {', '.join(prepared.skipped)}" if prepared.skipped else ""
-        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}")
+        lost = sum(1 for i in self._issues() if i.lost)
+        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else ""))
         self._show_file()
         self._sync_buttons()
+        if self._after is not None:
+            run, self._after = self._after, None
+            run()
 
     def _show_file(self) -> None:
         i = row_data(self.table)
@@ -358,11 +419,61 @@ class HarmonyExportDialog(QDialog):
         f, p = self.files[i], self._prepared
         color = {v.voice.voice_id: p.region.color(v.voice.voice_id) for v in p.voices}
         shown = [color[v] for v in f.voices if v in color] or list(color.values())
-        self.preview.set_tracks(f.tracks, shown, p.axis.length)
-        self.report.setText(f.report.summary())
+        self.review.show_file(f, shown, p.axis.length, self._issues(f) if f.path != "manifest.json" else (), p.axis.offset,
+                              p.options.synth is not None and p.options.synth.grid_beats > 0)
         self._sync_buttons()
 
+    def _jump(self, a: float, _b: float, ids: list, voice: str) -> None:
+        """파일 시각 → 곡 시각으로 옮겨 화음 피아노 롤의 그 자리를 보여 준다."""
+        if self._prepared is None:
+            return
+        h = self.ctl
+        if h.current() is None or h.current().region_id != self.region.region_id:
+            return
+        v = next((x for x in self.region.voices if x.name == voice or any(n.id in ids for n in x.notes)), None)
+        h.set_active(True)
+        if v is not None and v.voice_id != h.voice_id:
+            h.select_voice(v.voice_id)
+        self.w.reveal_time(a + self._prepared.axis.offset)
+        known = [i for i in ids if h.doc is not None and i in h.doc.score]
+        if known:
+            self.w.roll_view().roll.select_ids(known)
+
     # --- 저장 -----------------------------------------------------------------------------
+
+    def _ask_lyrics(self, run, f: X.OutFile | None = None) -> None:
+        """빠지는 가사가 있으면 먼저 묻는다. run: 저장."""
+        if not self.files:
+            return
+        if self.ctl.region(self.region.region_id) is not self.region:
+            self._check_region()
+            return
+        issues = self._issues(f)
+        if any(i.lost for i in issues):
+            choice, issue = LW.ask(issues, True, self._prepared.axis.offset, self)
+            if choice == LW.JUMP and issue is not None:
+                self._jump(issue.start, issue.end, list(issue.note_ids), issue.voice)
+            if choice in (LW.CANCEL, LW.JUMP):
+                self.state.setText("저장하지 않았습니다. 가사 연결을 고치면 미리보기를 다시 만듭니다.")
+                return
+            if choice == LW.NO_LYRICS:
+                row = self.table.currentRow()
+                self.lyrics.setChecked(False)
+                self._lyrics_off_once = True
+                self._after = lambda: (self.table.selectRow(row), run())
+                return
+        run()
+
+    def _saved_settings(self) -> str:
+        """저장에 성공한 설정을 이 프로젝트에 남긴다."""
+        s = self.settings()
+        once = self._lyrics_off_once
+        off = tuple(self.voices.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.voices.count())
+                    if self.voices.item(i).checkState() != Qt.CheckState.Checked)
+        problem = self.store.save_project(P.HARMONY, P.replace(s, lyrics=True) if once else s, (self.region.region_id, off))
+        if once:
+            self.lyrics.setChecked(True)
+        return ("\n" + problem) if problem else ""
 
     def export_all(self, parent: str | None = None) -> None:
         if not self.files:
@@ -375,8 +486,9 @@ class HarmonyExportDialog(QDialog):
 
         def done(folder) -> None:
             self.saved = folder
+            more = self._saved_settings()
             self._sync_buttons()
-            self.state.setText(f"저장했습니다: {folder}")
+            self.state.setText(f"저장했습니다: {folder}{more}")
             self.w.statusBar().showMessage(f"화음 성부 내보냄: {folder}", 8000)
 
         def failed(msg, _d) -> None:
@@ -387,11 +499,19 @@ class HarmonyExportDialog(QDialog):
         h.failed.connect(failed)
 
     def _export_elsewhere(self) -> None:
+        self._ask_lyrics(self._pick_folder)
+
+    def _pick_folder(self) -> None:
         d = QFileDialog.getExistingDirectory(self, "내보낼 폴더", str(self.w.session.folder.paths.exports))
         if d:
             self.export_all(d)
 
     def _save_one(self) -> None:
+        i = row_data(self.table)
+        if self.files is not None and i is not None:
+            self._ask_lyrics(self._write_one, self.files[i])
+
+    def _write_one(self) -> None:
         i = row_data(self.table)
         if self.files is None or i is None:
             return
@@ -408,11 +528,13 @@ class HarmonyExportDialog(QDialog):
         except Exception as e:  # noqa: BLE001 - 저장 실패(권한·공간)를 창에 보여 준다
             self.state.setText(f"저장하지 못했습니다: {e}")
         else:
-            self.state.setText(f"저장했습니다: {path}")
+            more = self._saved_settings()
+            self.state.setText(f"저장했습니다: {path}{more}")
 
     def done(self, code: int) -> None:
         self._seq += 1
         self._timer.stop()
+        self._watch.stop()
         if self._handle is not None:
             self._handle.cancel()
         super().done(code)

@@ -1,0 +1,306 @@
+"""내보내기 미리보기·프리셋·프로젝트 설정·가사 경고 화면 (v0.7.4.2)."""
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
+
+from amp.app.widgets import export_preview as EP
+from amp.app.widgets import lyric_warning as LW
+from amp.core import protect as PT
+from amp.core.model import Note
+from amp.export import presets as P
+from amp.export.files import Track
+from tests.ui.test_harmony_ui import result
+from tests.ui.test_main_window import create
+from tests.ui.test_protect_ui import _lyrics
+
+
+@pytest.fixture
+def win(qtbot, make_window, song):
+    w = make_window()
+    create(qtbot, w, song)
+    qtbot.waitUntil(lambda: not w.session.busy, timeout=20_000)
+    w.doc._push([], [Note("p1", 1.0, 1.5, 60), Note("p2", 1.6, 2.0, 62), Note("p3", 3.0, 3.4, 64)], "준비")
+    w.doc.push_lyrics(_lyrics(None, [("가", 1.0, ["p1"]), ("나", 1.6, ["p2"]), ("다", 3.0, ["p3"])]), "가사")
+    w.show()
+    return w
+
+
+def opened(qtbot, w):
+    w.exporter.dialog()
+    d = w.exporter.dlg
+    ready(qtbot, d)
+    return d
+
+
+def ready(qtbot, d):
+    qtbot.waitUntil(lambda: d.files is not None, timeout=20_000)
+    return d.files
+
+
+def choose(d, pid):
+    d.presets.apply(next(p for p in d.presets._all if p.id == pid))
+
+
+def fmt(d, k):
+    d.format.setCurrentIndex(d.format.findData(k))
+
+
+def test_saves_exactly_what_was_previewed_and_nothing_else(qtbot, win):
+    w = win
+    d = opened(qtbot, w)
+    root = w.session.folder.root
+    assert w.save()
+    analysis = {p: p.read_bytes() for p in root.rglob("*.json")}
+    for k in ("ufdata", "ustx", "midi", "musicxml", "json", "csv", "lrc"):
+        fmt(d, k)
+        assert d.files is None and not d.save.isEnabled()  # 설정과 맞지 않는 파일은 저장하지 못한다
+        files = ready(qtbot, d)
+        d.saved = None
+        d.save.click()
+        qtbot.waitUntil(lambda: d.saved is not None, timeout=20_000)
+        assert Path(d.saved).read_bytes() == files[0].data
+        if k == "csv":
+            assert Path(d.saved).with_name("notes-syllables.csv").read_bytes() == files[1].data
+        assert (d.review.stack.currentWidget() is d.review.text) == (k == "lrc")  # 음표가 없는 형식은 글자를 보여 준다
+    assert {p: p.read_bytes() for p in analysis} == analysis and not w.doc.is_dirty  # 설정을 저장해도 분석·편집 파일은 그대로
+    assert json.loads((root / "export_settings.json").read_text(encoding="utf-8"))["single"]["fmt"] == "lrc"
+
+
+def test_edits_while_the_window_is_open_rebuild_the_preview(qtbot, win):
+    w = win
+    d = opened(qtbot, w)
+    before = d.files[0].data
+    w.doc.move_notes(["p3"], 0.0, 2)
+    d.export_now()  # 바뀐 것을 알아채기 전에 눌러도 옛 파일을 저장하지 않는다
+    assert d.files is None and d.saved is None
+    assert ready(qtbot, d)[0].data != before and d.files[0].tracks[0].notes[-1][2] == 66
+    w.protect.add(1.5, 1.6)
+    qtbot.waitUntil(lambda: d.files is None, timeout=5_000)
+    ready(qtbot, d)
+    assert "확정 1곳" in d.prep.protect_info.text() and d.files[0].diffs[0].spans
+    w.player.set_loop_region((0.5, 2.5))
+    qtbot.waitUntil(lambda: d.range.findText("반복 구간 (0.50~2.50초)") > 0, timeout=5_000)
+    d.range.setCurrentIndex(d.range.findText("반복 구간 (0.50~2.50초)"))
+    assert len(ready(qtbot, d)[0].tracks[0].notes) == 2
+
+
+def test_presets_change_the_file_and_show_what_changed(qtbot, win):
+    w = win
+    w.protect.add(1.5, 1.6)
+    d = opened(qtbot, w)
+    assert d.presets.current == P.LEGACY_PRESET and "0.7.4.1" in d.presets.origin.text()
+    fmt(d, "midi")
+    legacy = ready(qtbot, d)[0]
+    assert "보호 구간을 보지 않습니다" in d.prep.protect_info.text() and any(c.kind == "conflict_invaded" for c in legacy.diffs[0].items)
+    assert any("침범" in d.review.table.item(r, 2).text() for r in range(d.review.table.rowCount()))
+    choose(d, P.NATURAL)
+    f = ready(qtbot, d)[0]
+    assert f.fmt == "midi" and not f.diffs[0].invaded and f.diffs[0].preserved == {PT.BREATH: 1}
+    d.prep.minimum.setValue(80)
+    assert "바꾼 설정" in d.presets.about.text()
+    choose(d, P.VOX)
+    assert d.format.currentData() == "ufdata" and d.prep.guided and d.prep.split.isChecked() and ready(qtbot, d)[0].fmt == "ufdata"
+    choose(d, P.OPENUTAU)
+    assert d.format.currentData() == "ustx" and d.prep.isVisibleTo(d) and d.values()[2].synth.link == "same"
+    choose(d, P.LEGACY_PRESET)
+    assert d.values()[2].synth is None and d.format.currentData() == "ustx"  # USTX는 0.7.4.1처럼 정리하지 않는다
+    fmt(d, "midi")
+    assert ready(qtbot, d)[0].data == legacy.data
+
+
+def test_compare_modes_and_jump_to_the_piano_roll(qtbot, win):
+    w = win
+    d = opened(qtbot, w)
+    fmt(d, "midi")
+    ready(qtbot, d)
+    r = d.review
+    for k, b in r.modes.items():
+        b.click()
+        assert r.preview.mode == k and b.isChecked() and not r.preview.grab().isNull()
+    assert [n[1] for n in r.preview.originals[0].notes][0] == 1.5 and abs(r.preview.tracks[0].notes[0][1] - 1.6) < 0.002  # 빈틈을 메운 것이 보인다
+    assert "메운 빈틈 1곳" in r.report.text() and "음표 3개 → 3개" in r.report.text()
+    i = next(i for i in range(r.table.rowCount()) if r.table.item(i, 1).text() == "길이가 바뀜")
+    r.table.selectRow(i)
+    assert r.preview.mark is not None and r.go.isEnabled()
+    r.go.click()
+    assert w.view.roll.selected_ids() == ["p1"] and d.isVisible()
+    r.filter.setCurrentIndex(r.filter.findData("conflict"))
+    assert r.table.rowCount() == 0
+
+
+def test_settings_come_back_with_the_project(qtbot, win, make_window):
+    w = win
+    d = opened(qtbot, w)
+    choose(d, P.CLEAN)
+    fmt(d, "midi")
+    d.transpose.setValue(-2)
+    d.presets.save_project()
+    want = d.settings()
+    assert w.save()
+    root = w.session.folder.root
+    d.pitch.setCurrentIndex(1)  # 저장하지 않은 값은 그 창에만 있다
+    d.reject()
+    assert w.exporter.dlg is None
+    w.close()
+    w2 = make_window("w2")
+    w2.open_project(str(root))
+    qtbot.waitUntil(lambda: w2.session.audio is not None, timeout=20_000)
+    d2 = opened(qtbot, w2)
+    assert d2.settings() == want and "프로젝트에 저장된" in d2.presets.origin.text() and d2.presets.current == P.CLEAN
+
+
+def test_user_default_applies_only_without_project_settings(qtbot, win):
+    w = win
+    d = opened(qtbot, w)
+    choose(d, P.NATURAL)
+    d.presets.save_default()
+    d.reject()
+    assert not w.session.folder.paths.export_settings_json.exists()
+    d = opened(qtbot, w)
+    assert d.presets.current == P.NATURAL and "내 기본 설정" in d.presets.origin.text()
+    choose(d, P.OPENUTAU)
+    d.presets.save_project()
+    d.reject()
+    d = opened(qtbot, w)
+    assert d.presets.current == P.OPENUTAU
+    w.exporter.store.clear_default(P.SINGLE)
+
+
+def test_custom_preset_life_cycle(qtbot, win, monkeypatch, tmp_path):
+    w = win
+    d = opened(qtbot, w)
+    bar = d.presets
+    fmt(d, "midi")
+    d.prep_gap.setValue(120)
+    names = iter(["내 것", "사본", "새 이름"])
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (next(names), True))
+    bar.create()
+    mine = bar.preset()
+    assert mine.name == "내 것" and mine.values["synth"].legato_gap_s == 0.12 and bar.combo.currentData() == mine.id
+    d.prep_gap.setValue(200)
+    bar.overwrite()
+    assert bar.preset().values["synth"].legato_gap_s == 0.2 and bar.preset().id == mine.id
+    bar.duplicate()
+    assert bar.preset().name == "사본" and len(w.exporter.store.custom()) == 2
+    bar.rename()
+    assert bar.preset().name == "새 이름"
+    path = tmp_path / "내 프리셋.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(path), ""))
+    bar.export_file()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    bar.delete()
+    assert [p.name for p in w.exporter.store.custom()] == ["내 것"] and bar.preset() is None
+    d.prep_gap.setValue(0)
+    bar.import_file()
+    assert bar.preset().name == "새 이름" and d.prep_gap.value() == 200
+    bar.manage.menu().aboutToShow.emit()
+    assert len(bar.manage.menu().actions()) == 8
+
+
+def test_missing_lyrics_are_asked_about_before_saving(qtbot, win, monkeypatch):
+    w = win
+    w.doc.push_lyrics(_lyrics(None, [("가", 1.0, ["p1"]), ("나", 1.6, []), ("다", 3.0, ["p3"])]), "연결 하나 빠짐")
+    d = opened(qtbot, w)
+    seen = []
+
+    def answer(c):
+        monkeypatch.setattr(LW, "ask", lambda issues, can_drop, *_a: (seen.append((c, [i.text for i in issues if i.lost], can_drop)) or c, issues[0]))
+
+    answer(LW.CANCEL)
+    d.save.click()
+    assert seen == [(LW.CANCEL, ["나"], True)] and d.saved is None and "저장하지 않았습니다" in d.state.text()
+    answer(LW.JUMP)
+    d.save.click()
+    assert d.saved is None and w.view.roll.selected_ids() == ["p2"]  # 가사가 있어야 할 자리의 음표
+    answer(LW.PARTIAL)
+    d.save.click()
+    qtbot.waitUntil(lambda: d.saved is not None, timeout=20_000)
+    sung = lambda: [n["lyric"] for n in yaml.safe_load(Path(d.saved).read_text(encoding="utf-8"))["voice_parts"][0]["notes"]]  # noqa: E731
+    assert sung() == ["가", "a", "다"]  # a: OpenUtau 새 음표의 기본 가사
+    Path(d.saved).unlink()
+    d.saved = None
+    answer(LW.NO_LYRICS)
+    d.save.click()
+    qtbot.waitUntil(lambda: d.saved is not None, timeout=20_000)
+    assert sung() == ["a", "a", "a"] and "가사 없이" in d.state.text()
+    assert d.lyrics.isChecked() and w.exporter.store.project().single.lyrics  # 이번만 뺐다
+    fmt(d, "lrc")
+    ready(qtbot, d)
+    assert not any(i.lost for i in d.issues)  # LRC는 음표 연결이 없어도 시각만 있으면 된다
+
+
+def test_lyric_warning_buttons(qtbot):
+    from amp.export.lyric_check import UNLINKED, Issue
+
+    dlg = LW.LyricWarning([Issue(UNLINKED, "가", "s1"), Issue(UNLINKED, "나", "s2", 1.0, 1.5)], can_drop=False)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    assert not dlg.drop.isVisible() and dlg.current().text == "나" and dlg.go.isEnabled()
+    dlg.table.selectRow(0)
+    assert not dlg.go.isEnabled()  # 시각을 모르는 가사로는 옮길 수 없다
+    dlg.partial.click()
+    assert dlg.choice == LW.PARTIAL
+    dlg.reject()
+
+
+def test_harmony_window_shares_presets_checks_and_settings(qtbot, win, monkeypatch):
+    w, h = win, win.harmony
+    h.add_region(result())
+    v1, v2 = (v.voice_id for v in h.current().voices)
+    h.select_voice(v1)
+    n = h.doc.score.notes()
+    h.doc.push_lyrics(_lyrics(None, [("가", n[0].start, [n[0].id]), ("나", n[1].start, [])]), "가사")
+    h.export_dialog()
+    d = h.export_dlg
+    ready(qtbot, d)
+    assert not d.prep.isChecked() and d.presets.current == P.LEGACY_PRESET
+    choose(d, P.VOX)
+    files = ready(qtbot, d)
+    assert [f.fmt for f in files[:-1]] == ["ufdata", "ufdata"] and all("/" in f.path for f in files[:-1])
+    assert "빠지는 가사 1개" in d.state.text()
+    asked = []
+    monkeypatch.setattr(LW, "ask", lambda issues, *_a: (asked.append([(i.text, i.voice) for i in issues if i.lost]) or LW.PARTIAL, None))
+    d.voices.item(1).setCheckState(d.voices.item(1).checkState().Unchecked)
+    ready(qtbot, d)
+    d.save_all.click()
+    qtbot.waitUntil(lambda: d.saved is not None, timeout=20_000)
+    assert asked == [[("나", h.current().voice(v1).name)]]
+    old = d.files
+    h.doc.move_notes([n[0].id], 0.0, 1)
+    qtbot.waitUntil(lambda: d.files is not old, timeout=5_000)
+    ready(qtbot, d)
+    assert d.voices.item(1).checkState() == d.voices.item(1).checkState().Unchecked  # 고른 성부는 그대로
+    d._jump(n[1].start, n[1].end, [n[1].id], h.current().voice(v1).name)
+    assert h.active and w.roll_view().roll.selected_ids() == [n[1].id]
+    d.reject()
+    h.export_dialog()
+    d = h.export_dlg
+    assert d.presets.current == P.VOX and d.chosen_voices() == (v1,)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    h.delete_region()
+    qtbot.waitUntil(lambda: h.export_dlg is None, timeout=5_000)  # 구간이 없어지면 창도 닫힌다
+
+
+def test_dialogs_close_with_the_project(qtbot, win):
+    w = win
+    opened(qtbot, w)
+    w.exporter.dialog_folder = object()  # 창을 연 프로젝트가 아니게 됨
+    qtbot.waitUntil(lambda: w.exporter.dlg is None, timeout=5_000)
+
+
+def test_preview_zoom_and_fit(qtbot):
+    v = EP.ComparePreview()
+    qtbot.addWidget(v)
+    v.resize(600, 200)
+    v.set_tracks([Track("a", ((0.0, 1.0, 60, "가"), (50.0, 60.0, 64, "")))], ["#ffffff"], 60.0)
+    assert v.view == (0.0, 60.0)
+    v.focus_on(50.0, 51.0)
+    assert v.view[1] - v.view[0] == 4.0 and v.view[0] <= 50.0 <= v.view[1] and v.mark == (50.0, 51.0)
+    v.grab()
+    v.set_tracks([], [], 1.0)
+    v.grab()

@@ -72,6 +72,8 @@ class Diff:
     quantize_mean: float = 0.0
     quantize_max: float = 0.0
     conflicts: int = 0
+    spans: tuple[PT.Span, ...] = ()  # 견준 보호 구간 (미리보기에 그린다)
+    pitches: dict[str, int] = field(default_factory=dict)  # 원래 음표 id → 높이
 
     def summary(self, quantized: bool = False) -> list[str]:
         out = [f"음표 {self.before}개 → {self.after}개", f"나눈 음표 {self.split}개, 합친 음표 {self.merged}개",
@@ -191,7 +193,8 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
     ids: 파일에 적은 순서(시작·음높이)대로 정리 뒤 음표의 id."""
     o = sorted(original, key=lambda n: (n.start, n.pitch))
     f = sorted(final)
-    d = Diff(len(o), len(f))
+    spans = tuple(spans)
+    d = Diff(len(o), len(f), spans=spans, pitches={n.id: n.pitch for n in o})
     log = list(log)
     owner, home = _pair(o, f, ids)
     parts: list[list[int]] = [[] for _ in o]

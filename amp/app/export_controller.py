@@ -1,36 +1,48 @@
-"""채보·가사 내보내기 대화상자와 컨트롤러 (STEP 5): USTX, MIDI, MusicXML, JSON, CSV, LRC.
+"""채보·가사 내보내기 대화상자와 컨트롤러 (STEP 5): USTX, UFData, MIDI, MusicXML, JSON, CSV, LRC.
 
 기존 오디오 내보내기(WAV/MP3)는 그대로 둔다. 사용자가 고친 음표·가사가 기본으로 들어가고(사용자 수정 포함),
-자동 분석 원본이나 참조 악보를 고를 수도 있다. 내보낸 뒤 형식상 담지 못한 정보를 알려 준다.
+자동 분석 원본이나 참조 악보를 고를 수도 있다.
+
+v0.7.4.2: 저장할 파일을 먼저 만들어 보여 주고, 본 바이트를 그대로 저장한다. 창을 띄운 채 피아노 롤을 고칠 수 있으며,
+설정이나 프로젝트가 바뀌면 만들어 둔 파일을 버리고 다시 만든다.
 """
 
 from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
+    QWidget,
 )
 
-from amp.app.widgets.synth_prep_box import PREP_FORMATS, SynthPrepBox
-from amp.export import formats as F
-from amp.export import ufdata as UF
+from amp.app.export_settings import ExportSettingsStore
+from amp.app.widgets import lyric_warning as LW
+from amp.app.widgets.export_preview import ExportReview
+from amp.app.widgets.harmony_panel import button, hint
+from amp.app.widgets.preset_bar import PresetBar
+from amp.app.widgets.synth_prep_box import SynthPrepBox
+from amp.core import protect as PT
+from amp.export import presets as P
+from amp.export import single as S
 from amp.export import ustx as U
 from amp.export.common import ExportOptions, note_range, range_text
+from amp.export.files import sibling, write_single
 from amp.export.synth_prep import SynthPrep
 
 FORMATS = {
@@ -65,32 +77,57 @@ NOTES_ABOUT = {
 SYNTH_FORMATS = ("ustx", "ufdata", "midi", "musicxml")  # 조옮김을 쓰는 형식
 EXTEND_CHOICES = (("-", "'-' (Synthesizer V·ACE Studio 등)"), ("+", "'+'"), ("", "빈칸"))
 EXTEND_DEFAULT = {"ufdata": "-", "midi": ""}  # MIDI 빈칸 = 가사 이벤트를 넣지 않음 (이전 동작)
+SOURCES = {"user": "사용자 수정 포함 (지금 악보)", "auto": "자동 분석 원본", "reference": "참조 악보 (정렬 위치)"}
+
+
+def section(title: str) -> tuple[QGroupBox, QFormLayout]:
+    box = QGroupBox(title)
+    return box, QFormLayout(box)
 
 
 class DataExportDialog(QDialog):
     def __init__(self, export_dir: str, has_reference: bool, region, selection, parent=None,
-                 notes_for_range=None, has_harmony: bool = False) -> None:
-        """notes_for_range: 음표 출처(user / auto / reference) → [(음높이, 길이)] 또는 그냥 목록(지금 악보)."""
+                 notes_for_range=None, has_harmony: bool = False, ctl=None) -> None:
+        """notes_for_range: 음표 출처(user / auto / reference) → [(음높이, 길이)] 또는 그냥 목록(지금 악보).
+        ctl: ExportController. 있으면 미리보기·프리셋을 붙이고 창에서 바로 저장한다."""
         super().__init__(parent)
         self.setWindowTitle("보컬 채보·가사 내보내기 (메인 보컬 한 성부)")
         self.setMinimumWidth(560)
-        self.export_dir = export_dir
-        lay = QVBoxLayout(self)
-        form = QFormLayout()
+        self.export_dir, self.ctl = export_dir, ctl
+        self.files = None  # 지금 설정과 프로젝트로 만든 파일. 하나라도 바뀌면 None
+        self.issues: list = []
+        self.saved: str | None = None
+        self._key = self._handle = None
+        self._seq = 0
+        self._then_save = self._lyrics_off_once = False
+        self._timer = None
+        self._putting = False
+        self._build(has_reference, region, selection, notes_for_range, has_harmony)
+        self.format.currentIndexChanged.connect(self._on_format)
+        self.transpose.valueChanged.connect(self._show_range)
+        self.source.currentIndexChanged.connect(self._show_range)
+        self.prep.changed.connect(self._show_prep)
+        self._on_format()
+        if ctl is not None:
+            self._start()
+
+    # --- 구성 ----------------------------------------------------------------------------
+
+    def _build(self, has_reference: bool, region, selection, notes_for_range, has_harmony: bool) -> None:
         self.format = QComboBox()
         for k, (label, _e, _f) in FORMATS.items():
             self.format.addItem(label, k)
         self.source = QComboBox()
-        self.source.addItem("사용자 수정 포함 (지금 악보)", "user")
-        self.source.addItem("자동 분석 원본", "auto")
-        if has_reference:
-            self.source.addItem("참조 악보 (정렬 위치)", "reference")
+        for k, label in SOURCES.items():
+            if k != "reference" or has_reference:
+                self.source.addItem(label, k)
         self.range = QComboBox()
         self.range.addItem("전체 곡", None)
-        if region is not None:
-            self.range.addItem(f"반복 구간 ({region[0]:.2f}~{region[1]:.2f}초)", tuple(region))
-        if selection is not None:
-            self.range.addItem(f"선택 음표 구간 ({selection[0]:.2f}~{selection[1]:.2f}초)", tuple(selection))
+        self._range_items: list[str] = [""]
+        for kind, span in (("loop", region), ("selection", selection)):
+            if span is not None:
+                self.range.addItem(self._range_label(kind, span), tuple(span))
+                self._range_items.append(kind)
         self.lyrics = QCheckBox("가사 포함")
         self.lyrics.setChecked(True)
         self.pitch = QComboBox()
@@ -116,47 +153,114 @@ class DataExportDialog(QDialog):
         self._extend_choice = dict(EXTEND_DEFAULT)  # 형식별로 고른 값을 기억
         self._last_format = None
         self.extend_lyric.activated.connect(self._remember_extend)
-        self.prep = SynthPrepBox("보컬 합성용 정리 (VOX Factory 등)", on=True)
+        self.prep = SynthPrepBox("4 · 음표 정리 (전처리)", on=True)
         self.prep_gap, self.prep_min, self.prep_grid = self.prep.gap, self.prep.minimum, self.prep.grid
         self.prep_bars, self.prep_split, self.prep_keep = self.prep.bars, self.prep.split, self.prep.keep
         self.path = QLineEdit()
         browse = QPushButton("찾아보기…")
+        browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
         row = QHBoxLayout()
         row.addWidget(self.path, 1)
         row.addWidget(browse)
+        self.about = hint("")
+        self.harmony_note = hint("화음 성부는 이 파일에 들어가지 않습니다. 내보내기 > 화음 성부 내보내기에서 따로 저장하세요.")
+        self.harmony_note.setVisible(has_harmony)
+
+        left = QWidget()
+        lay = QVBoxLayout(left)
+        lay.setContentsMargins(0, 0, 8, 0)
+        box, form = section("1 · 파일 형식")
         form.addRow("형식", self.format)
+        form.addRow("저장 위치", row)
+        form.addRow(self.about)
+        lay.addWidget(box)
+        box, form = section("2 · 프리셋")
+        self.presets = None
+        if self.ctl is not None:
+            self.presets = PresetBar(self.ctl.store, P.SINGLE, self.settings, self.set_settings)
+            form.addRow(self.presets)
+        form.addRow("정리 방식", self.prep.method)
+        lay.addWidget(box)
+        box, form = section("3 · 음표와 시간축")
         form.addRow("음표", self.source)
         form.addRow("구간", self.range)
-        form.addRow("", self.lyrics)
-        form.addRow("피치 곡선", self.pitch)
         form.addRow("조옮김", self.transpose)
         form.addRow("곡 음역", self.range_info)
+        form.addRow(hint("시각은 원곡 시각 그대로입니다. 일부 구간만 내보내도 원곡에서의 위치를 지킵니다."))
+        form.addRow(self.harmony_note)
+        lay.addWidget(box)
+        lay.addWidget(self.prep)
+        lay.addWidget(self.prep.protect_box)
+        box, form = section("6 · 가사와 음절")
+        form.addRow(self.lyrics)
+        form.addRow(self.prep.syllable_box)
         form.addRow("MIDI 가사 인코딩", self.midi_encoding)
         form.addRow("이어 부르는 음표 가사", self.extend_lyric)
-        form.addRow("", self.lrc_words)
-        form.addRow("저장 위치", row)
-        lay.addLayout(form)
-        lay.addWidget(self.prep)
-        self.about = QLabel("")
-        self.about.setWordWrap(True)
-        self.about.setProperty("role", "secondary")
-        lay.addWidget(self.about)
-        self.harmony_note = QLabel("화음 성부는 이 파일에 들어가지 않습니다. 내보내기 > 화음 성부 내보내기에서 따로 저장하세요.")
-        self.harmony_note.setWordWrap(True)
-        self.harmony_note.setProperty("role", "secondary")
-        self.harmony_note.setVisible(has_harmony)
-        lay.addWidget(self.harmony_note)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.button(QDialogButtonBox.StandardButton.Ok).setText("내보내기")
-        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("취소")
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
-        self.format.currentIndexChanged.connect(self._on_format)
-        self.transpose.valueChanged.connect(self._show_range)
-        self.source.currentIndexChanged.connect(self._show_range)
-        self._on_format()
+        form.addRow(self.lrc_words)
+        lay.addWidget(box)
+        box, form = section("7 · 피치 표현")
+        self.expression_form = form
+        form.addRow("피치 곡선", self.pitch)
+        lay.addWidget(box)
+        lay.addStretch(1)
+        sc = QScrollArea()
+        sc.setWidget(left)
+        sc.setWidgetResizable(True)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        sc.setMinimumWidth(470)
+        cols = QHBoxLayout()
+        cols.addWidget(sc, 2)
+        self.review = None
+        if self.ctl is not None:
+            self.review = ExportReview()
+            self.review.jump.connect(lambda a, b, ids, _v: self.ctl.jump(a, ids))
+            right = QVBoxLayout()
+            right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)와 9 · 변경 사항"))
+            right.addWidget(self.review, 1)
+            cols.addLayout(right, 3)
+        root = QVBoxLayout(self)
+        root.addLayout(cols, 1)
+        bar = QHBoxLayout()
+        self.state = hint("")
+        self.save = button("내보내기", primary=True)
+        close = button("닫기" if self.ctl is not None else "취소")
+        self.save.clicked.connect(self.export_now if self.ctl is not None else self.accept)
+        close.clicked.connect(self.reject)
+        bar.addWidget(self.state, 1)
+        for b in (self.save, close):
+            b.setAutoDefault(False)
+            bar.addWidget(b)
+        root.addLayout(bar)
+        self.resize(1120 if self.ctl is not None else 600, 760)
+
+    def _start(self) -> None:
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(350)
+        self._timer.timeout.connect(self.rebuild)
+        self._watch = QTimer(self)  # 창을 띄운 채 피아노 롤을 고칠 수 있다: 바뀌었는지 본다
+        self._watch.setInterval(400)
+        self._watch.timeout.connect(self._check_project)
+        self._watch.start()
+        for c in (self.format, self.source, self.range, self.pitch, self.midi_encoding, self.extend_lyric):
+            c.currentIndexChanged.connect(self._changed)
+        for c in (self.lyrics, self.lrc_words):
+            c.toggled.connect(self._changed)
+        self.transpose.valueChanged.connect(self._changed)
+        self.prep.changed.connect(self._changed)
+        self.presets.message.connect(self.state.setText)
+        s, source = self.ctl.store.load(P.SINGLE)
+        self.set_settings(s)
+        self.presets.set_current(s.preset, source)
+        self._counts()
+        self._changed()
+
+    # --- 설정 ------------------------------------------------------------------------------
+
+    @staticmethod
+    def _range_label(kind: str, span) -> str:
+        return f"{'반복 구간' if kind == 'loop' else '선택 음표 구간'} ({span[0]:.2f}~{span[1]:.2f}초)"
 
     def _show_range(self, *_a) -> None:
         t = self.transpose.value() if self.transpose.isEnabled() else 0
@@ -165,6 +269,11 @@ class DataExportDialog(QDialog):
         if t and r is not None:
             text += f"\n조옮김 뒤: {range_text(r, t)}"
         self.range_info.setText(text)
+
+    def _show_prep(self, *_a) -> None:
+        on = self.format.currentData() in self.prep.formats()
+        for w in (self.prep, self.prep.protect_box, self.prep.syllable_box):
+            w.setVisible(on)
 
     def _on_format(self, *_a) -> None:
         k = self.format.currentData()
@@ -175,7 +284,7 @@ class DataExportDialog(QDialog):
         if k in EXTEND_DEFAULT and k != self._last_format:
             self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
         self._last_format = k
-        self.prep.setVisible(k in PREP_FORMATS)
+        self._show_prep()
         self._show_range()
         self.lrc_words.setEnabled(k == "lrc")
         self.lyrics.setEnabled(k not in ("lrc",))
@@ -191,7 +300,7 @@ class DataExportDialog(QDialog):
             self._extend_choice[k] = self.extend_lyric.currentData()
 
     def synth_prep(self) -> SynthPrep | None:
-        if self.format.currentData() not in PREP_FORMATS or not self.prep.isChecked():
+        if self.format.currentData() not in self.prep.formats() or not self.prep.isChecked():
             return None
         return self.prep.options()
 
@@ -214,6 +323,184 @@ class DataExportDialog(QDialog):
             midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
             synth=self.synth_prep())
 
+    def settings(self) -> P.Settings:
+        """창의 지금 값. 저장 위치와 구간은 넣지 않는다 (그때그때 다르다)."""
+        k = self.format.currentData()
+        ext = {**self._extend_choice, **({k: self.extend_lyric.currentData()} if k in EXTEND_DEFAULT else {})}
+        return P.replace(self._base, preset=self.presets.current if self.presets is not None else P.LEGACY_PRESET, fmt=k, prep=self.prep.isChecked(),
+                         synth=self.prep.options(), lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), transpose=self.transpose.value(),
+                         encoding=self.midi_encoding.currentData(), extend_ufdata=ext["ufdata"], extend_midi=ext["midi"], lrc_words=self.lrc_words.isChecked(),
+                         source=self.source.currentData())
+
+    _base = P.program_default(P.SINGLE)  # 이 창이 쓰지 않는 항목(화음 성부 형식 등)은 불러온 값 그대로 둔다
+
+    def set_settings(self, s: P.Settings) -> None:
+        self._base, self._putting = s, True
+        try:
+            self._extend_choice = {"ufdata": s.extend_ufdata, "midi": s.extend_midi}
+            self._last_format = None
+            for c, v in ((self.format, s.fmt), (self.pitch, s.pitch), (self.midi_encoding, s.encoding), (self.source, s.source)):
+                if (i := c.findData(v)) >= 0:
+                    c.setCurrentIndex(i)
+            self.prep.setChecked(s.prep)
+            self.prep.set_options(s.synth)
+            self.lyrics.setChecked(s.lyrics)
+            self.lrc_words.setChecked(s.lrc_words)
+            self.transpose.setValue(s.transpose)
+            self._on_format()
+        finally:
+            self._putting = False
+        self._changed()
+
+    # --- 설정 → 파일 → 미리보기 ----------------------------------------------------------------
+
+    def _changed(self, *_a) -> None:
+        if self._timer is None or self._putting:
+            return
+        self.files, self._then_save = None, False
+        self._lyrics_off_once &= not self.lyrics.isChecked()
+        self.save.setEnabled(False)
+        self.presets.show_state()
+        self.state.setText("파일을 다시 만드는 중…")
+        self._timer.start()
+
+    def _counts(self) -> None:
+        spans = self.ctl.w.protect.main_spans()
+        n = lambda status, kind=None: sum(1 for s in spans if s.status == status and kind in (None, s.kind))  # noqa: E731
+        self.prep.set_counts(n(PT.CONFIRMED), n(PT.CANDIDATE, PT.BREATH), n(PT.CANDIDATE, PT.PHRASE))
+
+    def _check_project(self) -> None:
+        """음표·가사·보호 구간이 바뀌었으면 만들어 둔 파일을 버린다. 다른 프로젝트로 바뀌면 창을 닫는다."""
+        if self.ctl.w.session.folder is not self.ctl.dialog_folder:
+            self.reject()
+            return
+        self._refresh_ranges()
+        if self._key is not None and self._key != self.ctl.key():
+            self._key = None
+            self._ranges = {k: note_range(v) for k, v in self.ctl.range_notes().items()}
+            self._show_range()
+            self._counts()
+            self._changed()
+
+    def _refresh_ranges(self) -> None:
+        """반복 구간·선택이 바뀌면 목록을 고친다. 지금 고른 항목은 그대로 둔다 (미리보기에서 음표를 고르면 선택이 바뀌므로)."""
+        for kind, span in (("loop", self.ctl.w.player.loop_region), ("selection", self.ctl.selection_span())):
+            i = self._range_items.index(kind) if kind in self._range_items else -1
+            if i >= 0 and (i == self.range.currentIndex() or self.range.itemData(i) == (tuple(span) if span else None)):
+                continue
+            if span is None:
+                if i >= 0:
+                    self.range.removeItem(i)
+                    self._range_items.pop(i)
+            elif i >= 0:
+                self.range.setItemText(i, self._range_label(kind, span))
+                self.range.setItemData(i, tuple(span))
+            else:
+                self.range.addItem(self._range_label(kind, span), tuple(span))
+                self._range_items.append(kind)
+
+    def rebuild(self) -> None:
+        self._seq += 1
+        seq = self._seq
+        if self._handle is not None:
+            self._handle.cancel()
+        kind, _path, opts = self.values()
+        self._key = self.ctl.key()
+        self._quantized = opts.synth is not None and opts.synth.grid_beats > 0
+        project, name, durations, groups = self.ctl.inputs()
+
+        def job(_progress, _token):
+            files = S.build(kind, project, opts, name, durations, groups)
+            return files, S.lyric_issues(kind, project, opts, files), project.score.tempo
+
+        h = self._handle = self.ctl.w.runner.submit("내보내기 미리보기", job)
+        h.finished.connect(lambda out: seq == self._seq and self._ready(*out))
+        h.failed.connect(lambda msg, _d: seq == self._seq and self._failed(msg))
+
+    def _failed(self, msg: str) -> None:
+        self._handle, self._then_save = None, False
+        self.review.clear()
+        self.state.setText(f"만들지 못했습니다: {msg}")
+
+    def _ready(self, files, issues, _tempo) -> None:
+        self._handle = None
+        if self._key != self.ctl.key():
+            self._changed()
+            return
+        self.files, self.issues = files, issues
+        self.review.show_file(files[0], ["#AD96F5"], 0.0, issues, quantized=self._quantized)
+        lost = sum(1 for i in issues if i.lost)
+        self.state.setText(f"준비됨 · {sum(len(f.data) for f in files) / 1024:.1f} KB" + (f" · 빠지는 가사 {lost}개" if lost else ""))
+        self.save.setEnabled(True)
+        if self._then_save:
+            self._then_save = False
+            self._write()
+
+    # --- 저장 -----------------------------------------------------------------------------
+
+    def export_now(self) -> None:
+        if self.files is None or self._key != self.ctl.key():
+            self._changed()
+            return
+        if not self.values()[1]:
+            self.state.setText("저장 위치를 정하세요.")
+            return
+        if any(i.lost for i in self.issues):
+            choice, issue = LW.ask(self.issues, self.format.currentData() != "lrc", 0.0, self)
+            if choice == LW.JUMP and issue is not None:
+                self.ctl.jump(issue.start, list(issue.note_ids))
+            if choice in (LW.CANCEL, LW.JUMP):
+                self.state.setText("저장하지 않았습니다. 가사 연결을 고치면 미리보기를 다시 만듭니다.")
+                return
+            if choice == LW.NO_LYRICS:  # 가사를 뺀 파일을 새로 만들어 보여 준 뒤 그것을 저장한다
+                self.lyrics.setChecked(False)
+                self._then_save = self._lyrics_off_once = True
+                return
+        self._write()
+
+    def _write(self) -> None:
+        kind, path, _opts = self.values()
+        files = self.files
+        without = not self.lyrics.isChecked()
+        have = [p for f in files if os.path.exists(p := sibling(path, f.path))]
+        if have:
+            ans = QMessageBox.question(self, "덮어쓰기", f"{', '.join(os.path.basename(p) for p in have)}이(가) 이미 있습니다. 덮어쓸까요?")
+            if ans != QMessageBox.StandardButton.Yes:
+                self.state.setText("저장하지 않았습니다.")
+                return
+        self.save.setEnabled(False)
+        h = self.ctl.w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(files, path))
+
+        def done(rep) -> None:
+            self.saved = path
+            self.ctl.last_report = rep
+            s = self.settings()
+            once = self._lyrics_off_once  # 이번 파일에만 가사를 뺐다: 설정에는 남기지 않고 되돌린다
+            problem = self.ctl.store.save_project(P.SINGLE, P.replace(s, lyrics=True) if once else s)
+            self.state.setText(f"저장했습니다: {path}" + (" (가사 없이)" if without and kind != "lrc" else "") + (f"\n{problem}" if problem else ""))
+            self.ctl.w.statusBar().showMessage(f"{rep.format} 내보냄: {os.path.basename(path)}", 8000)
+            self.save.setEnabled(self.files is not None)
+            if once:
+                text = self.state.text()
+                self.lyrics.setChecked(True)
+                self.state.setText(text)
+
+        def failed(msg, _d) -> None:
+            self.state.setText(f"저장하지 못했습니다: {msg}")
+            self.save.setEnabled(self.files is not None)
+
+        h.finished.connect(done)
+        h.failed.connect(failed)
+
+    def done(self, code: int) -> None:
+        self._seq += 1
+        if self._timer is not None:
+            self._timer.stop()
+            self._watch.stop()
+        if self._handle is not None:
+            self._handle.cancel()
+        super().done(code)
+
 
 class ExportController(QObject):
     def __init__(self, window) -> None:
@@ -223,13 +510,16 @@ class ExportController(QObject):
         self.act.setToolTip("USTX·UFData·MIDI·MusicXML·JSON·CSV·LRC. 화음 성부는 들어가지 않습니다")
         self.act.triggered.connect(self.dialog)
         self.last_report = None
+        self.store = ExportSettingsStore(window)
+        self.dlg: DataExportDialog | None = None
+        self.dialog_folder = None
 
     def selection_span(self):
         ids = self.w.view.roll.selected_ids()
         notes = [self.w.doc.score.get(i) for i in ids if i in self.w.doc.score]
         return (min(n.start for n in notes), max(n.end for n in notes) + 1e-6) if notes else None
 
-    def _range_notes(self) -> dict:
+    def range_notes(self) -> dict:
         """음표 출처별 (음높이, 길이): 내보내기 창의 곡 음역이 실제로 내보낼 음표를 기준으로 하게."""
         p = self.w.doc.project
         out = {"user": [(n.pitch, n.end - n.start) for n in self.w.doc.score.notes()]}
@@ -239,52 +529,55 @@ class ExportController(QObject):
             out["reference"] = [(n.pitch, b - a) for n, a, b in p.reference.aligned_notes()]
         return out
 
+    def key(self) -> tuple:
+        """내보내기 결과를 정하는 프로젝트 상태. 하나라도 달라지면 미리보기를 다시 만든다."""
+        return id(self.w.doc.project), self.w.doc.revision, id(self.w.precision.acoustics.res)
+
+    def inputs(self) -> tuple:
+        """작업 스레드에 넘길 사본: (프로젝트, 이름, 음절 길이, 멜리스마)."""
+        w = self.w
+        return (S.snapshot(w.doc.project, w.protect.main_spans()), w.session.folder.name if w.session.folder else "SONATLAS",
+                dict(getattr(w.vocal, "durations", {}) or {}), dict(getattr(w.vocal, "groups", {}) or {}))
+
+    def jump(self, t: float, ids: list[str]) -> None:
+        """메인 보컬 피아노 롤의 그 자리로. 음표 id를 알면 고른다."""
+        w = self.w
+        if w.harmony.active:
+            w.harmony.set_active(False)
+        w.reveal_time(t)
+        known = [i for i in ids if i in w.doc.score]
+        if known:
+            w.view.roll.select_ids(known)
+
     def dialog(self) -> None:
         w = self.w
         folder = w.session.folder
         if folder is None:
             w.statusBar().showMessage("프로젝트를 먼저 여세요.", 4000)
             return
+        if self.dlg is not None:
+            self.dlg.raise_()
+            self.dlg.activateWindow()
+            return
         folder.paths.exports.mkdir(parents=True, exist_ok=True)
-        dlg = DataExportDialog(str(folder.paths.exports), w.doc.project.reference is not None,
-                               w.player.loop_region, self.selection_span(), w,
-                               notes_for_range=self._range_notes(),
-                               has_harmony=w.doc.project.harmony is not None and bool(w.doc.project.harmony.regions))
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
-        kind, path, opts = dlg.values()
-        if not path:
-            return
-        if os.path.exists(path):
-            ans = QMessageBox.question(w, "덮어쓰기", f"{os.path.basename(path)}이(가) 이미 있습니다. 덮어쓸까요?")
-            if ans != QMessageBox.StandardButton.Yes:
-                return
-        self.export(kind, path, opts)
+        self.dialog_folder = folder
+        dlg = self.dlg = DataExportDialog(str(folder.paths.exports), w.doc.project.reference is not None,
+                                          w.player.loop_region, self.selection_span(), w,
+                                          notes_for_range=self.range_notes(),
+                                          has_harmony=w.doc.project.harmony is not None and bool(w.doc.project.harmony.regions), ctl=self)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dlg.finished.connect(lambda _c: setattr(self, "dlg", None))
+        dlg.show()
+
+    def close_dialog(self) -> None:
+        if self.dlg is not None:
+            self.dlg.reject()
 
     def export(self, kind: str, path: str, opts: ExportOptions):
+        """창 없이 바로 만들어 저장한다."""
         w = self.w
-        project = w.doc.project
-        name = w.session.folder.name if w.session.folder else "SONATLAS"
-        durations = dict(getattr(w.vocal, "durations", {}) or {})
-        groups = dict(getattr(w.vocal, "groups", {}) or {})
-
-        def job(progress, token):
-            if kind == "ustx":
-                return U.export(project, path, opts, name)
-            if kind == "ufdata":
-                return UF.export(project, path, opts, name)
-            if kind == "midi":
-                return F.export_midi(project, path, opts)
-            if kind == "musicxml":
-                return F.export_musicxml(project, path, opts, title=name)
-            if kind == "json":
-                extra = {"melisma": [r for g in groups.values() if (r := g.melisma_record()) is not None]}
-                return F.export_json(project, path, opts, extra)
-            if kind == "csv":
-                return F.export_csv(project, path, opts, durations, groups)
-            return F.export_lrc(project, path, opts, title=name)
-
-        handle = w.runner.submit("채보·가사 내보내기", job)
+        project, name, durations, groups = self.inputs()
+        handle = w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(S.build(kind, project, opts, name, durations, groups), path))
 
         def done(rep) -> None:
             self.last_report = rep

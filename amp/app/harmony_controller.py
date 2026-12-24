@@ -98,6 +98,7 @@ class RegionSpace:
 class HarmonyController(QObject):
     def __init__(self, window) -> None:
         super().__init__(window)
+        self.export_dlg = None  # 화음 성부 내보내기 창 (하나만 띄운다)
         w = self.w = window
         self.active = False
         self.voice_id = ""
@@ -1539,6 +1540,11 @@ class HarmonyController(QObject):
             return
         from amp.app.harmony_export_dialog import HarmonyExportDialog
 
-        HarmonyExportDialog(self, self.w).exec()
+        if self.export_dlg is not None:
+            self.export_dlg.reject()  # 다른 구간일 수 있으니 새로 연다
+        dlg = self.export_dlg = HarmonyExportDialog(self, self.w)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dlg.finished.connect(lambda _c, d=dlg: setattr(self, "export_dlg", None) if self.export_dlg is d else None)
+        dlg.show()
 
 

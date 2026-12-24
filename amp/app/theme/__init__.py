@@ -106,7 +106,7 @@ QToolButton, QPushButton {{
 }}
 QToolButton:hover, QPushButton:hover {{ background: {T.RAISED_HOVER}; }}
 QToolButton:pressed, QPushButton:pressed {{ background: {T.BG_PANEL}; }}
-QToolButton:checked {{ background: {T.BG_PANEL}; border-color: {T.ACCENT}; color: {T.ACCENT}; }}
+QToolButton:checked, QPushButton:checked {{ background: {T.BG_PANEL}; border-color: {T.ACCENT}; color: {T.ACCENT}; }}
 QToolButton:focus, QPushButton:focus {{ border-color: {T.ACCENT}; }}
 QToolButton:disabled, QPushButton:disabled {{ color: {T.DISABLED}; border-color: {T.BG_RAISED}; }}
 QPushButton[primary="true"], QToolButton[primary="true"] {{
