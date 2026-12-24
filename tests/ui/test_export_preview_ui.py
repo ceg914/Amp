@@ -347,7 +347,7 @@ def test_vibrato_choice_in_the_single_dialog(qtbot, win, monkeypatch):
 
 
 def test_vibrato_choice_in_the_harmony_dialog(qtbot, win):
-    w, h = win, win.harmony
+    h = win.harmony
     h.add_region(result())
     h.export_dialog()
     d = h.export_dlg
@@ -358,3 +358,34 @@ def test_vibrato_choice_in_the_harmony_dialog(qtbot, win):
     assert d.options().vibrato == "params" and "섞인 보컬의 분석값은 쓰지 않습니다" in d.vibrato.about.text() and d.settings().vibrato == "params"
     d.set_settings(P.program_default(P.HARMONY))
     assert d.vibrato.value() == "none"
+
+
+def test_advanced_settings_fold_but_stay_in_force(qtbot, win):
+    w = win
+    d = opened(qtbot, w)
+    choose(d, P.NATURAL)
+    box = d.prep
+    assert not box.link.isVisibleTo(box) and not box.fit.isVisibleTo(box) and box.gap.isVisibleTo(box)
+    box.fit.setChecked(True)
+    assert "기본값과 다른 것 1개" in box.more.text() and box.options().fit_syllables  # 접혀 있어도 쓰이고, 접힌 채 알린다
+    box.more.click()
+    assert box.link.isVisibleTo(box) and box.fit.isVisibleTo(box)
+    choose(d, P.LEGACY_PRESET)
+    assert not box.link.isVisibleTo(box) and box.bars.isVisibleTo(box)
+    fmt(d, "ustx")
+    assert not d.midi_encoding.isVisibleTo(d) and not d.lrc_words.isVisibleTo(d)
+    fmt(d, "midi")
+    assert d.midi_encoding.isVisibleTo(d) and d.extend_lyric.isVisibleTo(d)
+
+
+def test_analysis_lane_has_its_own_label(qtbot, win):
+    """상태 표시줄 문구와 같은 이름을 써서 레인 이름표가 보이지 않던 문제 (v0.7.0부터)."""
+    w = win
+    assert w.analysis_lane_label is not w.analysis_label and w.analysis_lane_label.text() == "분석"
+    a = next(iter(w.lane_actions.values()))
+    was = a.isChecked()
+    a.setChecked(True)
+    w._apply_analysis_lanes()
+    assert w.analysis_lane_label.isVisibleTo(w)
+    a.setChecked(was)
+    w._apply_analysis_lanes()

@@ -364,15 +364,15 @@ class MainWindow(QMainWindow):
         from amp.app.widgets.analysis_lane import AnalysisLane
 
         # v0.7.0 분석 레인 (비브라토·호흡·발성 경계). 처음에는 모두 꺼 둔다 (보기 → 분석 레인)
-        self.analysis_label = QLabel("분석")
-        self.analysis_label.setFixedWidth(KEYBOARD_WIDTH)
-        self.analysis_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.analysis_label.setProperty("role", "secondary")
+        self.analysis_lane_label = QLabel("분석")
+        self.analysis_lane_label.setFixedWidth(KEYBOARD_WIDTH)
+        self.analysis_lane_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.analysis_lane_label.setProperty("role", "secondary")
         self.analysis_lane = AnalysisLane(self.timeline)
-        grid.addWidget(self.analysis_label, 6, 0)
+        grid.addWidget(self.analysis_lane_label, 6, 0)
         grid.addWidget(self.analysis_lane, 6, 1)
         self.analysis_lane.hide()
-        self.analysis_label.hide()
+        self.analysis_lane_label.hide()
         grid.setRowStretch(4, 1)
         grid.setColumnStretch(1, 1)
 
@@ -1617,7 +1617,7 @@ class MainWindow(QMainWindow):
     def _apply_analysis_lanes(self) -> None:
         rows = [k for k, a in self.lane_actions.items() if a.isChecked()]
         self.analysis_lane.set_rows(rows)
-        self.analysis_label.setVisible(bool(rows))
+        self.analysis_lane_label.setVisible(bool(rows))
         self.settings.setValue("view/analysis_lanes", ",".join(rows))
         if rows:
             self.sync_analysis_lane()

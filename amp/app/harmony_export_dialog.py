@@ -79,15 +79,11 @@ class HarmonyExportDialog(QDialog):
         left = QWidget()
         lay = QVBoxLayout(left)
         lay.setContentsMargins(0, 0, 8, 0)
-        voices_box = QGroupBox("3 · 성부")
-        v = QVBoxLayout(voices_box)
         self.voices = QListWidget()
         self.voices.setMaximumHeight(120)
         self._fill_voices(set())
-        v.addWidget(self.voices)
         self.only_active = button("편집 중인 성부만")
         self.only_active.clicked.connect(self._only_active)
-        v.addWidget(self.only_active)
 
         self.prep = SynthPrepBox("4 · 음표 정리 (전처리, 성부마다 따로)", on=False)
         self.prep.changed.connect(self._changed)
@@ -114,10 +110,10 @@ class HarmonyExportDialog(QDialog):
         f.addRow(self.presets)
         f.addRow("정리 방식", self.prep.method)
         lay.addWidget(box)
-        lay.addWidget(voices_box)
-
-        box = QGroupBox("3 · 음표와 시간축")
+        box = QGroupBox("3 · 성부와 시간축")
         f = QFormLayout(box)
+        f.addRow(self.voices)
+        f.addRow(self.only_active)
         self.version = QComboBox()
         self.version.addItem("편집 반영 (지금 작업본)", X.EDITED)
         for res in r.results:
@@ -214,7 +210,7 @@ class HarmonyExportDialog(QDialog):
         sc.setMinimumWidth(470)
 
         right = QVBoxLayout()
-        right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)와 9 · 변경 사항"))
+        right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)"))
         self.table = table(("파일", "형식", "음표", "크기"), stretch=0)
         self.table.itemSelectionChanged.connect(self._show_file)
         right.addWidget(self.table, 1)
@@ -238,6 +234,7 @@ class HarmonyExportDialog(QDialog):
         close = QPushButton("닫기")
         for b in (self.save_one, self.save_all, self.other, close):
             b.setAutoDefault(False)
+        bar.addWidget(QLabel("10 · 내보내기"))
         bar.addWidget(self.state, 1)
         for b in (self.save_one, self.other, self.save_all, close):
             bar.addWidget(b)
@@ -343,6 +340,7 @@ class HarmonyExportDialog(QDialog):
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
         self.only_active.setEnabled(edited)
         self.prep.setEnabled(any(self.formats[k].isChecked() for k in self.prep.formats()))
+        self.more.setVisible(any(self.formats[k].isChecked() for k in ("csv", "wav")))
         self.vibrato.show_for([k for k, c in self.formats.items() if c.isChecked()], self.pitch.currentData() != "none",
                               "성부마다 자기 피치 궤적에서 잽니다. 섞인 보컬의 분석값은 쓰지 않습니다.")
         self.presets.show_state()

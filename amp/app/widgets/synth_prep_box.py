@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QSpinBox, QToolButton, QVBoxLayout, QWidget
 
 from amp.export import synth_prep as SP
 from amp.export.synth_prep import GRID_CHOICES, SynthPrep
@@ -67,12 +67,17 @@ class SynthPrepBox(QGroupBox):
                             "실제 곡으로 효과를 확인하지 않은 규칙입니다.")
         f.addRow("빈틈 메우기", self.gap)
         f.addRow("다른 음절 사이", self.other)
-        f.addRow("잇는 기준", self.link)
         f.addRow("짧은 조각 합치기", self.minimum)
         f.addRow("박 격자 맞춤", self.grid)
         f.addRow("고친 음표 보호", self.level)
         f.addRow("늘일 수 있는 끝", self.flex)
-        for c in (self.bars, self.keep, self.fit):
+        f.addRow("", self.keep)
+        self.more = QToolButton()
+        self.more.setCheckable(True)
+        self.more.setAutoRaise(True)
+        f.addRow(self.more)
+        f.addRow("잇는 기준", self.link)
+        for c in (self.bars, self.fit):
             f.addRow("", c)
 
         self.protect_box = QGroupBox("5 · 호흡과 쉼표 보호")
@@ -102,6 +107,7 @@ class SynthPrepBox(QGroupBox):
                     *(c.currentIndexChanged for c in (self.method, self.link, self.grid, self.level)),
                     *(c.toggled for c in (self.bars, self.split, self.keep, self.fit, self.confirmed, self.breath, self.phrase, self.split_edited))):
             sig.connect(self._on_change)
+        self.more.toggled.connect(lambda _on: self._sync())
         self._sync()
 
     @property
@@ -122,8 +128,15 @@ class SynthPrepBox(QGroupBox):
 
     def _sync(self) -> None:
         g, on = self.guided, self.isChecked() and self.isEnabled()
-        for w in (self.other, self.link, self.level, self.fit):
+        for w in (self.other, self.level):
             self.form.setRowVisible(w, g)
+        more = self.more.isChecked()  # 고급 설정: 접혀 있어도 값은 쓰인다. 기본값과 다르면 단추에 알린다
+        self.form.setRowVisible(self.bars, more)
+        for w in (self.link, self.fit):
+            self.form.setRowVisible(w, g and more)
+        d = SynthPrep()
+        n = (self.bars.isChecked() != d.align_bars) + (g and self.link.currentData() != d.link) + (g and self.fit.isChecked() != d.fit_syllables)
+        self.more.setText(("▾" if more else "▸") + " 고급 설정" + (f" · 기본값과 다른 것 {n}개" if n else ""))
         self.form.setRowVisible(self.keep, not g)
         self.form.setRowVisible(self.flex, g and self.level.currentData() == SP.FLEXIBLE)
         self.form.labelForField(self.gap).setText("같은 음절 사이" if g else "빈틈 메우기")

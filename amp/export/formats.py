@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+from dataclasses import replace
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
@@ -25,6 +26,7 @@ import numpy as np
 from amp.export import vibrato as VB
 from amp.export.common import (
     BeatTickMap,
+    ExportNote,
     ExportOptions,
     ExportReport,
     first_note_info,
@@ -45,6 +47,24 @@ BEND_RANGE = 12
 # --- MIDI ----------------------------------------------------------------------------
 
 
+def trim_same_pitch(notes) -> tuple[list[ExportNote], int]:
+    """같은 채널에서 같은 음이 겹치면 앞 음의 note_off가 뒤 음을 끊는다. 앞 음을 뒤 음 시작에서 끝낸다."""
+    out: list[ExportNote] = []
+    last: dict[int, int] = {}
+    cut = 0
+    for n in sorted(notes, key=lambda n: (n.start, n.pitch)):
+        i = last.get(n.pitch)
+        if i is not None and out[i].end > n.start:
+            cut += 1
+            if n.start - out[i].start < 1e-3:  # 같은 때 시작한 같은 음: 긴 쪽 하나만
+                out[i] = replace(out[i], end=max(out[i].end, n.end), lyric=out[i].lyric or n.lyric)
+                continue
+            out[i] = replace(out[i], end=n.start)
+        last[n.pitch] = len(out)
+        out.append(n)
+    return out, cut
+
+
 def build_midi(project, options: ExportOptions) -> OutFile:
     from amp.export.synth_prep import for_export
 
@@ -52,6 +72,10 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     _pts, bpb, unit = tempo_points(project)
     log: list = []
     notes, tm, prep_lines = for_export(project, picked, options, warnings, log)
+    if options.synth is not None and options.synth.guided:  # 기존 방식은 0.7.4.1의 파일을 그대로 지킨다 (겹친 음을 잃는 것은 확인할 것으로 알린다)
+        notes, cut = trim_same_pitch(notes)
+        if cut:
+            warnings = [*warnings, f"같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다."]
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range, log=log)
     rep.info += prep_lines
     curve = project.analysis.pitch_curve if project.analysis is not None else None

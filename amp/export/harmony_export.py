@@ -260,24 +260,6 @@ def _overlaps(notes) -> int:
     return sum(1 for a, b in zip(ns, ns[1:]) if b.start < a.end - 1e-6)
 
 
-def _trim_same_pitch(notes) -> tuple[list[ExportNote], int]:
-    """같은 채널에서 같은 음이 겹치면 앞 음의 note_off가 뒤 음을 끊는다. 앞 음을 뒤 음 시작에서 끝낸다."""
-    out: list[ExportNote] = []
-    last: dict[int, int] = {}
-    cut = 0
-    for n in sorted(notes, key=lambda n: (n.start, n.pitch)):
-        i = last.get(n.pitch)
-        if i is not None and out[i].end > n.start:
-            cut += 1
-            if n.start - out[i].start < 1e-3:  # 같은 때 시작한 같은 음: 긴 쪽 하나만
-                out[i] = replace(out[i], end=max(out[i].end, n.end), lyric=out[i].lyric or n.lyric)
-                continue
-            out[i] = replace(out[i], end=n.start)
-        last[n.pitch] = len(out)
-        out.append(n)
-    return out, cut
-
-
 @dataclass(frozen=True)
 class _Check:
     """원래 음표와 파일을 견줄 때 필요한 것."""
@@ -309,7 +291,7 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
         notes, tm, lines = for_export(v.project, list(v.notes), o, warn, logs[-1])
         rep.warnings += [f"{v.voice.name}: {w}" for w in warn]
         rep.info += [f"{v.voice.name}: {x}" for x in lines]
-        notes, cut = _trim_same_pitch(notes)
+        notes, cut = F.trim_same_pitch(notes)
         ids.append([n.id for n in notes])
         if cut:
             rep.warnings.append(f"{v.voice.name}: 같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다.")

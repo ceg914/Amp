@@ -197,3 +197,23 @@ def test_musicxml_tempo_is_in_the_first_part_only_and_at_its_position(timeline):
             hit[float(el.find("sound").get("tempo"))] = pos
         pos += int(el.findtext("duration") or 0)
     assert hit == {120.0: 0, 90.0: round(p.axis.tempo.beat_at(12.0 - p.axis.offset) * 4)}
+
+
+def test_overlapping_same_pitch_notes_survive_in_the_new_method():
+    """MIDI는 같은 채널의 같은 음을 겹쳐 적지 못한다. 0.7.4.1은 단일 보컬에서 정리를 끄면 음표를 잃었다 (그 파일은 그대로 두고 알린다)."""
+    from amp.core.model import Note
+    from amp.core.tempo import TempoPoint
+    from amp.export import single as S
+    from amp.export.synth_prep import GUIDED
+    from amp.lyrics import linking
+
+    tempo = TempoMap((TempoPoint(0.0, 120.0),), 4, 4)
+    notes = [Note("u1", 1.0, 2.0, 60), Note("u2", 1.5, 2.5, 60)]  # 둘 다 직접 넣은 음표라 새 방식도 길이를 바꾸지 않는다
+    ly = ops.apply_text(LyricsState(), "가나")
+    ly = linking.link_sequential(ly, [s.id for s in ly.text.syllables], notes)
+    p = Project(score=Score(tempo, notes), lyrics=ly)
+    off = S.build("midi", p, ExportOptions())[0]
+    new = S.build("midi", p, ExportOptions(synth=SynthPrep(method=GUIDED, legato_gap_s=0.0, min_note_s=0.0, align_bars=False)))[0]
+    assert [n[3] for n in new.tracks[0].notes] == ["가", "나"] and new.tracks[0].notes[0][1] == pytest.approx(1.5, abs=0.002)
+    assert not new.diffs[0].lost_lyrics and any("앞 음표를 줄였습니다" in x for x in new.report.warnings)
+    assert off.tracks[0].notes != new.tracks[0].notes and off.diffs[0].items  # 잃은 것이 변경 내역에 나온다

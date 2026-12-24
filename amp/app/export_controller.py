@@ -185,7 +185,8 @@ class DataExportDialog(QDialog):
             form.addRow(self.presets)
         form.addRow("정리 방식", self.prep.method)
         lay.addWidget(box)
-        box, form = section("3 · 음표와 시간축")
+        box, form = section("3 · 성부와 시간축")
+        form.addRow("성부", QLabel("메인 보컬"))
         form.addRow("음표", self.source)
         form.addRow("구간", self.range)
         form.addRow("조옮김", self.transpose)
@@ -196,6 +197,7 @@ class DataExportDialog(QDialog):
         lay.addWidget(self.prep)
         lay.addWidget(self.prep.protect_box)
         box, form = section("6 · 가사와 음절")
+        self.lyric_form = form
         form.addRow(self.lyrics)
         form.addRow(self.prep.syllable_box)
         form.addRow("MIDI 가사 인코딩", self.midi_encoding)
@@ -222,7 +224,7 @@ class DataExportDialog(QDialog):
             self.review = ExportReview()
             self.review.jump.connect(lambda a, b, ids, _v: self.ctl.jump(a, ids))
             right = QVBoxLayout()
-            right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)와 9 · 변경 사항"))
+            right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)"))
             right.addWidget(self.review, 1)
             cols.addLayout(right, 3)
         root = QVBoxLayout(self)
@@ -233,6 +235,8 @@ class DataExportDialog(QDialog):
         close = button("닫기" if self.ctl is not None else "취소")
         self.save.clicked.connect(self.export_now if self.ctl is not None else self.accept)
         close.clicked.connect(self.reject)
+        if self.ctl is not None:
+            bar.addWidget(QLabel("10 · 내보내기"))
         bar.addWidget(self.state, 1)
         for b in (self.save, close):
             b.setAutoDefault(False)
@@ -287,6 +291,8 @@ class DataExportDialog(QDialog):
         self.transpose.setEnabled(k in SYNTH_FORMATS)
         self.midi_encoding.setEnabled(k == "midi")
         self.extend_lyric.setEnabled(k in EXTEND_DEFAULT)
+        for c, on in ((self.midi_encoding, k == "midi"), (self.extend_lyric, k in EXTEND_DEFAULT), (self.lrc_words, k == "lrc")):
+            self.lyric_form.setRowVisible(c, on)  # 이 형식에서 쓰지 않는 설정은 보이지 않는다
         if k in EXTEND_DEFAULT and k != self._last_format:
             self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
         self._last_format = k
