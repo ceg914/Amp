@@ -361,7 +361,7 @@ stems/
 - **비브라토** `export/vibrato.py`: 분석값(한쪽 폭 cents, Hz, 시작·끝)을 형식의 단위로 옮긴다. OpenUtau의 `depth`는 한쪽 폭, `period`는 ms, `length`는 음표 끝에서부터의 비율이다.
   피치 곡선과 같이 넣으면 곡선에서 비브라토만큼 빼고 넣는다. 시험 도구는 `python -m amp.devtools.vibrato_export_eval`.
 - **설정** `export/presets.py`, `app/export_settings.py`: 프로그램 기본값 → 사용자 기본값(QSettings) → 프로젝트의 `export_settings.json`. 더 새로운 형식의 파일은 덮어쓰지 않는다.
-- **호흡 v3 조사** `devtools/breath3_research.py`: 앱에 연결하지 않은 시제품이다.
+- **호흡 v3 조사** `devtools/breath3_research.py`: 앱에 연결하지 않은 시제품이다. 규칙을 정한 자료에서는 v2보다 나았지만 처음 보는 자료에서는 낫지 않아(−20dB F1 0.517 → 0.478) 채택하지 않았다. 결과는 `docs/eval_v0742/breath3_*.txt`.
 
 ## v0.7.4.1 통합·안정화
 
