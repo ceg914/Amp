@@ -48,6 +48,7 @@ KIND_LABELS = {
     "hm_low_score": "점수 낮은 성부 음표", "hm_crossing": "성부 교차 근처", "hm_unison": "유니즌", "hm_unison_gap": "유니즌으로 가려졌을 수 있음",
     "hm_octave": "옥타브 혼동 의심", "hm_ambiguous": "성부 배정 애매함", "hm_short": "아주 짧은 성부 음표", "hm_leap": "한 옥타브 넘는 도약",
     "hm_boundary": "음표 경계 근거 약함", "hm_unassigned": "성부에 넣지 못한 음", "hm_count_change": "성부 수 변화", "hm_redo": "재분석 필요",
+    "hm_count_short": "지정한 성부 수보다 적음",
 }
 
 # 기준값 (사유에 그대로 적는다)

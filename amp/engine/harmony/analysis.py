@@ -48,6 +48,7 @@ REASONS = {
     "clipped": ("구간 경계에서 잘림", 0),
     "unassigned": ("성부에 넣지 못한 음", 2),
     "count_change": ("성부 수가 갑자기 바뀜", 1),
+    "count_short": ("지정한 성부 수보다 적게 찾음", 2),  # 계산이 아니라 결과를 보고 붙인다 (cautions.region_items)
 }
 
 

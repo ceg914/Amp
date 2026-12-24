@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 
 from amp.compare.review import ReviewItem
+from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import REASONS
 
@@ -49,12 +50,15 @@ def items_of(region: ST.HarmonyRegion) -> list[tuple[ReviewItem, str]]:
             out.append((ReviewItem(f"{PREFIX}{kind}:{n.id}", PREFIX + kind, CATEGORY, n.start, n.end, text, _SEVERITY[sev], (n.id,), (),
                                    _fp(kind, n.start, n.end, n.pitch)), status))
     r = region.result()
-    for it in (r.items if r is not None else ()):
+    filled = sum(1 for v in region.voices if region.used_notes(v))
+    for it in [*(r.items if r is not None else ()), *CA.region_items(region)]:
         key = region_item_key(region, it)
         names = [region.voice(x).name for x in _working_ids(region, r, it)]
         text = f"{region.name}: {REASONS[it['kind']][0]}" + (f" ({', '.join(names)})" if names else "") + (f" — {it['text']}" if it.get("text") else "")
         mark = region.marks.get(key)
         status = {ST.CONFIRMED: "checked", ST.IGNORED: "ignored", ST.REDO: "recheck"}.get(mark, "open")
+        if it["kind"] == "count_short" and status == "open" and filled >= it["wanted"]:
+            status = "fixed"  # 사용자가 성부를 더해 지정한 수를 채웠다
         out.append((ReviewItem(key, PREFIX + it["kind"], CATEGORY, float(it["start"]), float(it["end"]), text,
                                _SEVERITY[REASONS[it["kind"]][1]], (), (), _fp(key)), status))
     return sorted(out, key=lambda x: (x[0].start, x[0].kind))

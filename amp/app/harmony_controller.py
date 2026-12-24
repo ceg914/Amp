@@ -29,6 +29,7 @@ from amp.app.widgets.lyric_lane import LyricLane
 from amp.compare.review import ReviewItem
 from amp.core import editing
 from amp.core.errors import EditError
+from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import intervals as IV
@@ -105,6 +106,7 @@ class HarmonyController(QObject):
         self._project = None
         self._spaces: dict[str, RegionSpace] = {}
         self._loading = False
+        self._original_ok = None  # 원본으로 분석해도 된다고 고른 프로젝트 폴더 (session.folder)
         self._owner = None  # 지금 시간축을 움직이는 뷰
         self._main_row: RollRow | None = None
         self._compare = None  # (A 쪽, B 쪽, 결과)
@@ -498,6 +500,9 @@ class HarmonyController(QObject):
             page.status.setText(str(e))
             self.error(str(e))
             return
+        if not self.confirm_source():
+            page.status.setText("분석하지 않았습니다. 보컬을 먼저 분리하거나, 다시 눌러 원본으로 분석하도록 고르세요.")
+            return
         handle = w.session.run_harmony(a, b, settings, page.force.isChecked())
         if handle is None:
             return
@@ -506,6 +511,18 @@ class HarmonyController(QObject):
         handle.finished.connect(lambda res: self._on_result(res, rid, project))
         handle.failed.connect(lambda msg, _d: page.status.setText(f"분석하지 못했습니다: {msg}\n이전 결과와 음표는 그대로입니다."))
         handle.cancelled.connect(lambda: page.status.setText("분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
+
+    def confirm_source(self) -> bool:
+        """분리한 보컬이 없으면 원본으로 분석할지 묻는다. 한 번 고르면 이 프로젝트를 닫을 때까지 다시 묻지 않는다. 분리를 대신 실행하지 않는다."""
+        src = self.w.session.pitch_source()
+        if src is None or src["kind"] != CA.ORIGINAL or self._original_ok is self.w.session.folder:
+            return True
+        ans = QMessageBox.question(self.w, "원본 음원으로 분석", CA.NO_VOCALS + "\n\n원본 음원으로 화음을 분석할까요?",
+                                   QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if ans != QMessageBox.StandardButton.Yes:
+            return False
+        self._original_ok = self.w.session.folder
+        return True
 
     def _on_result(self, result, rid: str | None, project) -> None:
         if self.w.doc.project is not project:  # 분석하는 동안 다른 프로젝트를 열었다
@@ -586,6 +603,7 @@ class HarmonyController(QObject):
             cost.append(f"최대 RAM {rs['peak_rss_mb']:.0f}MB")
         cost.append(f"장치 {str(m.get('device', 'cpu')).upper()}" + (f" (VRAM {rs['gpu_peak_mb']:.0f}MB)" if rs.get("gpu_peak_mb") else ""))
         t.append(" · ".join(cost) + (" · 저장해 둔 결과를 다시 씀" if m.get("reused") else ""))
+        t += [f"주의: {x}" for x in CA.of_result(res)]
         return "\n".join(t)
 
     def _result_label(self, region: ST.HarmonyRegion, res) -> str:
@@ -974,6 +992,7 @@ class HarmonyController(QObject):
         src = self.w.session.pitch_source()
         p = self.analyze_page
         p.source.setText(f"분석할 소리: {src['label']}" if src else "프로젝트를 먼저 여세요.")
+        set_warning(p.no_vocals, CA.NO_VOCALS if src is not None and src["kind"] == CA.ORIGINAL else "")
         r = self.current()
         res = r.result() if r is not None else None
         inp = (res.meta.get("input") or {}) if res is not None else {}

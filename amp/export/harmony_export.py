@@ -30,6 +30,7 @@ from amp.core.errors import AnalysisCancelled
 from amp.core.fileio import atomic_write_bytes
 from amp.core.model import AnalysisResult, PitchCurve, Project, Score
 from amp.core.tempo import TempoMap, TempoPoint
+from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import intervals as IV
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import REASONS
@@ -227,6 +228,11 @@ def _report(p: Prepared, fmt: str, voices, extra: list[ExportReport] | None = No
         rep.extended += r.extended
         rep.gaps_closed += r.gaps_closed
     rep.info.append(f"시간축: {TIMELINE_LABELS[p.options.timeline]}")
+    used = CA.used_results(p.region)
+    labels = list(dict.fromkeys(x for r in used if (x := (r.meta.get("input") or {}).get("label"))))
+    if labels:
+        rep.info.append("화음을 분석한 소리: " + ", ".join(labels))
+    rep.warnings += dict.fromkeys(x for r in used for x in CA.of_result(r))
     if p.options.timeline == REGION:
         rep.info.append(f"구간 시작은 원곡 {p.span[0]:.3f}초이고, 그 마디의 {p.axis.tempo.bar_beat(0.0)[1]:.2f}박 자리입니다.")
     if p.skipped and len(voices) == len(p.voices):
@@ -538,7 +544,7 @@ def review_items(p: Prepared, voices: set[str]) -> list[dict]:
                 out.append({"kind": "note", "start": n.start, "end": n.end, "voice_ids": [v.voice_id], "note_id": n.id, "state": st,
                             "reasons": [REASONS[k][0] for k in (i.reasons if i else ())]})
     r = p.region.result()
-    for it in (r.items if r else ()):
+    for it in [*(r.items if r else ()), *CA.region_items(p.region)]:
         if it["end"] > p.span[0] and it["start"] < p.span[1]:
             out.append({"kind": it["kind"], "start": it["start"], "end": it["end"], "voice_ids": list(it.get("voice_ids", ())), "note_id": None,
                         "state": ST.UNCERTAIN if REASONS[it["kind"]][1] >= 2 else ST.REVIEW, "reasons": [REASONS[it["kind"]][0]]})

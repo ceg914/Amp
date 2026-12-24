@@ -62,7 +62,8 @@ def test_runs_without_torch_and_only_copies_the_users_project(tmp_path):
     rep = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
     st = {x["name"]: x["status"] for x in rep["features"]}
     for k in ("프로젝트 만들기·다시 열기", "피치 pYIN", "비브라토·호흡 분석", "반주가 남은 소리의 호흡", "분석 저장·다시 열기", "사용자 프로젝트 복사본 열기",
-              "화음 구간 분석 (2성부)", "화음 저장·다시 열기", "화음 성부 내보내기"):
+              "화음 구간 분석 (2성부)", "화음 저장·다시 열기", "화음 성부 내보내기",
+              "합성 프로그램용 내보내기 (음절마다 음표)"):
         assert st[k] == F.PASS, (k, rep["features"])
     assert st["피치 FCPE"] == st["피치 CREPE full"] == st["피치 교차 검증"] == st["RoFormer 분리 (로컬 모델 파일)"] == F.SKIP
     assert st["화음 M0TET"] == F.NOT_RUN  # 연결하지 않은 모델을 되는 것처럼 적지 않는다

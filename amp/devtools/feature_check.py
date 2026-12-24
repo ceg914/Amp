@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -274,7 +275,49 @@ def _harmony(c: Checks, d: Path, runner) -> None:
         return
     if c.run("화음 저장·다시 열기", store) is not None:
         c.run("화음 성부 내보내기", export)
+        c.run("합성 프로그램용 내보내기 (음절마다 음표)", lambda: _synth_export(state["region"], d))
     c.add("화음 M0TET", NOT_RUN, "가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았습니다")
+
+
+def _synth_export(region, d: Path):
+    """v0.7.4.1: 한 음표에 음절 둘을 붙이고 단일 보컬·성부별 UFData와 MIDI를 만들어 다시 읽는다. 받는 프로그램에서 연 것이 아니다."""
+    from dataclasses import replace
+
+    from amp.core.model import AnalysisResult, Project, Score
+    from amp.core.tempo import TempoMap
+    from amp.export import formats as F
+    from amp.export import harmony_export as X
+    from amp.export import ufdata as UF
+    from amp.export.common import ExportOptions, TickMap
+    from amp.export.synth_prep import SynthPrep
+    from amp.lyrics import ops
+    from amp.lyrics.model import LyricsState, NoteLink
+
+    tempo, v = TempoMap.constant(120.0), region.voices[0]
+    a, b = v.notes[0], v.notes[1]
+    cut = a.start + 0.3 * (a.end - a.start)
+    st = ops.apply_text(LyricsState(), "다에 가")
+    ids = [s.id for s in st.text.syllables]
+    st = ops.set_times(st, {ids[0]: (a.start, cut), ids[1]: (cut, a.end), ids[2]: (b.start, b.end)}, source="model")
+    links = {ids[0]: [NoteLink(a.id, 0.9, "user", True)], ids[1]: [NoteLink(a.id, 0.9, "user", True)], ids[2]: [NoteLink(b.id, 0.9, "user", True)]}
+    v = replace(v, lyrics=replace(st, alignment=st.alignment.with_links(links)))
+    prep = SynthPrep(legato_gap_s=0.0)
+    single = Project(analysis=AnalysisResult(5.0, tempo, tuple(v.notes)), score=Score(tempo, list(v.notes)), lyrics=v.lyrics)
+    out = d / "합성용 내보내기"
+    out.mkdir()
+    o = ExportOptions(synth=prep)
+    UF.export(single, str(out / "보컬.ufdata"), o)
+    F.export_midi(single, str(out / "보컬.mid"), o)
+    one = json.loads((out / "보컬.ufdata").read_text(encoding="utf-8"))["project"]["tracks"][0]["notes"]
+    midi = X.read_midi((out / "보컬.mid").read_bytes(), TickMap([(0.0, 120.0)], 4))[0].notes
+    got = {}
+    for tl in (X.ORIGINAL, X.REGION):
+        p = X.prepare(region.with_voice(v), tempo, X.HarmonyExportOptions(voices=(v.voice_id,), timeline=tl, synth=prep), 5.0, "점검")
+        got[tl] = [(n[0] + p.axis.offset, n[2], n[3]) for n in X.build(p, "ufdata")[0].tracks[0].notes]
+    want = [(a.start, "다"), (cut, "에"), (b.start, "가")]
+    ok = [n["lyric"] for n in one] == ["다", "에", "가"] and [n[3] for n in midi] == ["다", "에", "가"]
+    ok &= all(abs(g[0] - t) < 0.002 and g[2] == s for x in got.values() for g, (t, s) in zip(x, want, strict=True))
+    return ok, "단일 보컬과 성부 모두 음절 시각에서 나뉨 (파일을 다시 읽은 결과이며 VOX Factory에서 연 것은 아님)", {}
 
 
 def _separation(c: Checks, by: dict, files: dict, separate: bool, device: str, d: Path, src: Path, runner) -> None:

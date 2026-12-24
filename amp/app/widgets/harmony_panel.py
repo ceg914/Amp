@@ -15,6 +15,7 @@ from amp.app import theme
 from amp.app.theme.icons import icon
 from amp.audio import voice_guide as VG
 from amp.engine.harmony import backends as BK
+from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import HarmonySettings
 
@@ -301,6 +302,8 @@ class AnalyzePage(QWidget):
         g.addLayout(rr, 1, 0, 1, 4)
         self.source = hint("")
         g.addWidget(self.source, 2, 0, 1, 4)
+        self.no_vocals = warn_label()
+        g.addWidget(self.no_vocals, 3, 0, 1, 4)
         lay.addWidget(box)
 
         box = QGroupBox("설정")
@@ -327,6 +330,8 @@ class AnalyzePage(QWidget):
             f.addRow(label, w)
         self.backend_note = hint("")
         f.addRow(self.backend_note)
+        self.limits = hint("한계: " + CA.LIMITS)
+        f.addRow(self.limits)
         for b in BK.BACKENDS.values():
             if not b.usable:
                 f.addRow(hint(f"{b.name} ({BK.STATE_LABELS[b.state]}): 코드 {b.code_license}, 가중치 라이선스 {b.weights_license}. {b.note}"))
