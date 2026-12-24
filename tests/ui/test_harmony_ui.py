@@ -663,3 +663,46 @@ def test_guide_and_display_settings_do_not_leave_main_view(qtbot, win):
     v = h.current().voice(h.voice_id)
     assert (v.mute, v.solo, v.visible, v.locked, v.gain_db) == (True, True, False, True, -6.0)
     assert not h.active and w.view.isVisible() and h.space().stack.count() == n
+
+
+def test_export_dialog_every_option_makes_files(qtbot, win):
+    """v0.7.4에서는 '합성용 정리'를 켜면 TypeError가 나고 창이 '다시 만드는 중…'에 멈췄다."""
+    from amp.app.harmony_export_dialog import HarmonyExportDialog
+    from amp.export import harmony_export as X
+
+    w, h = win, win.harmony
+    dlg = HarmonyExportDialog(h, w)
+    qtbot.addWidget(dlg)
+
+    def ready():
+        qtbot.waitUntil(lambda: dlg.files is not None, timeout=20_000)
+        return dlg.files
+
+    ready()
+    for c in dlg.formats.values():
+        c.setChecked(True)
+    ready()
+    dlg.prep.setChecked(True)
+    assert dlg.files is None
+    assert any("보컬 합성용 정리" in x for f in ready() if f.fmt in ("midi", "ufdata") for x in f.report.info)
+    assert dlg.options().synth.split_syllables and dlg.options().synth.keep_edited
+    for box in (dlg.prep.grid, dlg.version, dlg.pitch, dlg.encoding, dlg.extend, dlg.timbre, dlg.guide_mode):
+        for i in range(box.count()):
+            box.setCurrentIndex(i)
+            dlg.options()
+        ready()
+    dlg.version.setCurrentIndex(0)
+    for c in (dlg.prep.bars, dlg.prep.split, dlg.prep.keep, dlg.lyrics, dlg.span_on, *dlg.tables.values()):
+        c.setChecked(not c.isChecked())
+        assert ready() and dlg.save_all.isEnabled()
+    dlg.timeline[X.REGION].setChecked(True)
+    dlg.transpose.setValue(-3)
+    dlg.prep.gap.setValue(0)
+    dlg.prep.minimum.setValue(0)
+    ready()
+    assert dlg.options().synth.legato_gap_s == 0 and dlg.options().timeline == X.REGION
+    for k in ("midi", "ufdata"):
+        dlg.formats[k].setChecked(False)
+    assert not dlg.prep.isEnabled() and dlg.options().synth is None  # 쓰는 형식이 없으면 끈다
+    ready()
+    dlg.reject()

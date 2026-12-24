@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -27,11 +26,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from amp.app.widgets.synth_prep_box import PREP_FORMATS, SynthPrepBox
 from amp.export import formats as F
 from amp.export import ufdata as UF
 from amp.export import ustx as U
 from amp.export.common import ExportOptions, note_range, range_text
-from amp.export.synth_prep import GRID_CHOICES, SynthPrep
+from amp.export.synth_prep import SynthPrep
 
 FORMATS = {
     "ustx": ("OpenUtau 프로젝트 (.ustx)", ".ustx", "OpenUtau USTX (*.ustx)"),
@@ -63,15 +63,14 @@ NOTES_ABOUT = {
 SYNTH_FORMATS = ("ustx", "ufdata", "midi", "musicxml")  # 조옮김을 쓰는 형식
 EXTEND_CHOICES = (("-", "'-' (Synthesizer V·ACE Studio 등)"), ("+", "'+'"), ("", "빈칸"))
 EXTEND_DEFAULT = {"ufdata": "-", "midi": ""}  # MIDI 빈칸 = 가사 이벤트를 넣지 않음 (이전 동작)
-PREP_FORMATS = ("midi", "ufdata")  # 보컬 합성용 정리를 쓰는 형식
 
 
 class DataExportDialog(QDialog):
     def __init__(self, export_dir: str, has_reference: bool, region, selection, parent=None,
-                 notes_for_range=None) -> None:
+                 notes_for_range=None, has_harmony: bool = False) -> None:
         """notes_for_range: 음표 출처(user / auto / reference) → [(음높이, 길이)] 또는 그냥 목록(지금 악보)."""
         super().__init__(parent)
-        self.setWindowTitle("채보·가사 내보내기")
+        self.setWindowTitle("보컬 채보·가사 내보내기 (메인 보컬 한 성부)")
         self.setMinimumWidth(560)
         self.export_dir = export_dir
         lay = QVBoxLayout(self)
@@ -115,41 +114,9 @@ class DataExportDialog(QDialog):
         self._extend_choice = dict(EXTEND_DEFAULT)  # 형식별로 고른 값을 기억
         self._last_format = None
         self.extend_lyric.activated.connect(self._remember_extend)
-        self.prep = QGroupBox("보컬 합성용 정리 (VOX Factory 등)")
-        self.prep.setCheckable(True)
-        self.prep.setChecked(True)
-        self.prep.setToolTip("내보내는 복사본만 정리합니다. 프로젝트 음표는 바뀌지 않습니다.")
-        pf = QFormLayout(self.prep)
-        self.prep_gap = QSpinBox()
-        self.prep_gap.setRange(0, 1000)
-        self.prep_gap.setSingleStep(50)
-        self.prep_gap.setValue(int(SynthPrep.legato_gap_s * 1000))
-        self.prep_gap.setSuffix(" ms 이하")
-        self.prep_gap.setToolTip("음표 사이 빈틈이 이 길이 이하면 앞 음표 끝을 다음 음표 시작까지 늘여 붙입니다. 0 = 메우지 않음.")
-        self.prep_min = QSpinBox()
-        self.prep_min.setRange(0, 300)
-        self.prep_min.setSingleStep(10)
-        self.prep_min.setValue(int(SynthPrep.min_note_s * 1000))
-        self.prep_min.setSuffix(" ms 미만")
-        self.prep_min.setToolTip("가사가 없는 이 길이 미만 음표(피치 흔들림 조각)를 이어진 이웃 음표에 합칩니다. "
-                                 "가사가 있는 음표는 합치지 않습니다. 0 = 합치지 않음.")
-        self.prep_grid = QComboBox()
-        for v, label in GRID_CHOICES:
-            self.prep_grid.addItem(label, v)
-        self.prep_grid.setToolTip("음표 시작·끝을 박 격자에 맞춥니다. 프로젝트 템포·첫 박이 곡과 맞지 않으면 음표가 밀립니다.")
-        self.prep_bars = QCheckBox("곡의 첫 박을 마디선에 맞추기")
-        self.prep_bars.setChecked(True)
-        self.prep_bars.setToolTip("끄면 음원 0초가 0틱(마디 1 시작)입니다. 켜면 음표가 박 격자에 맞게 보이고, "
-                                  "음원 0초 위치는 내보낸 뒤 알려 드립니다.")
-        pf.addRow("빈틈 메우기", self.prep_gap)
-        pf.addRow("짧은 조각 합치기", self.prep_min)
-        pf.addRow("박 격자 맞춤", self.prep_grid)
-        self.prep_split = QCheckBox("음절마다 음표 나누기 (한 음표에 한 음절)")
-        self.prep_split.setChecked(True)
-        self.prep_split.setToolTip("음절이 둘 이상 붙은 음표('다에')를 음절 시각에서 나눕니다(시각이 없으면 같은 길이로). "
-                                   "VOX Factory는 남는 음절을 다음 음표에 넣어 그 음표의 가사를 지웁니다.")
-        pf.addRow("", self.prep_bars)
-        pf.addRow("", self.prep_split)
+        self.prep = SynthPrepBox("보컬 합성용 정리 (VOX Factory 등)", on=True)
+        self.prep_gap, self.prep_min, self.prep_grid = self.prep.gap, self.prep.minimum, self.prep.grid
+        self.prep_bars, self.prep_split, self.prep_keep = self.prep.bars, self.prep.split, self.prep.keep
         self.path = QLineEdit()
         browse = QPushButton("찾아보기…")
         browse.clicked.connect(self._browse)
@@ -173,6 +140,11 @@ class DataExportDialog(QDialog):
         self.about.setWordWrap(True)
         self.about.setProperty("role", "secondary")
         lay.addWidget(self.about)
+        self.harmony_note = QLabel("화음 성부는 이 파일에 들어가지 않습니다. 내보내기 > 화음 성부 내보내기에서 따로 저장하세요.")
+        self.harmony_note.setWordWrap(True)
+        self.harmony_note.setProperty("role", "secondary")
+        self.harmony_note.setVisible(has_harmony)
+        lay.addWidget(self.harmony_note)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.button(QDialogButtonBox.StandardButton.Ok).setText("내보내기")
         bb.button(QDialogButtonBox.StandardButton.Cancel).setText("취소")
@@ -219,9 +191,7 @@ class DataExportDialog(QDialog):
     def synth_prep(self) -> SynthPrep | None:
         if self.format.currentData() not in PREP_FORMATS or not self.prep.isChecked():
             return None
-        return SynthPrep(min_note_s=self.prep_min.value() / 1000.0, legato_gap_s=self.prep_gap.value() / 1000.0,
-                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked(),
-                         split_syllables=self.prep_split.isChecked())
+        return self.prep.options()
 
     def _browse(self) -> None:
         k = self.format.currentData()
@@ -247,7 +217,8 @@ class ExportController(QObject):
     def __init__(self, window) -> None:
         super().__init__(window)
         self.w = window
-        self.act = QAction("채보·가사 내보내기 (USTX·MIDI·MusicXML·JSON·CSV·LRC)…", window)
+        self.act = QAction("보컬 채보·가사 내보내기 (메인 보컬 한 성부)…", window)
+        self.act.setToolTip("USTX·UFData·MIDI·MusicXML·JSON·CSV·LRC. 화음 성부는 들어가지 않습니다")
         self.act.triggered.connect(self.dialog)
         self.last_report = None
 
@@ -275,7 +246,8 @@ class ExportController(QObject):
         folder.paths.exports.mkdir(parents=True, exist_ok=True)
         dlg = DataExportDialog(str(folder.paths.exports), w.doc.project.reference is not None,
                                w.player.loop_region, self.selection_span(), w,
-                               notes_for_range=self._range_notes())
+                               notes_for_range=self._range_notes(),
+                               has_harmony=w.doc.project.harmony is not None and bool(w.doc.project.harmony.regions))
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         kind, path, opts = dlg.values()

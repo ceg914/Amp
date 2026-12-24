@@ -65,10 +65,11 @@ def _pitch(curve, tm: TickMap, offset: float, span: tuple[float, float] | None) 
     return {"ticks": ticks, "values": values, "isAbsolute": True}
 
 
-def build(project, options: ExportOptions, name: str = "SONATLAS") -> tuple[dict, ExportReport]:
+def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) -> tuple[dict, ExportReport]:
+    """picked: 이미 고른 (음표, 경고). 성부별 내보내기는 구간의 상태가 붙은 음표를 넘긴다."""
     from amp.export.synth_prep import for_export
 
-    notes, warnings = pick_notes(project, options)
+    notes, warnings = picked or pick_notes(project, options)
     rep = ExportReport("UFData", warnings=list(warnings), source=options.source, range=options.range)
     _pts, bpb, unit = tempo_points(project)
     notes, tm, prep_lines = for_export(project, notes, options, rep.warnings)

@@ -166,7 +166,7 @@ class HarmonyController(QObject):
         self.act_open = w._action("화음 분석…", self.open_panel, OPEN_SHORTCUT, icon_name="list-music")
         self.act_open.setToolTip(f"고른 구간을 여러 성부로 채보합니다 ({OPEN_SHORTCUT})")
         self.act_edit = w._action("성부 피아노 롤", self.set_active, EDIT_SHORTCUT, checkable=True)
-        self.act_export = w._action("화음 성부 내보내기…", self.export_dialog)
+        self.act_export = w._action("화음 성부 내보내기 (성부별·여러 트랙)…", self.export_dialog)
         m = w.menu_analysis
         m.addSeparator()
         m.addAction(self.act_open)

@@ -90,8 +90,9 @@ def note_pitch_points(note: ExportNote, curve, mode: str, offset: float = 0.0) -
     return pts, False
 
 
-def build(project, options: ExportOptions, name: str = "SONATLAS") -> tuple[dict, ExportReport]:
-    notes, warnings = pick_notes(project, options)
+def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) -> tuple[dict, ExportReport]:
+    """picked: 이미 고른 (음표, 경고). 성부별 내보내기는 구간의 상태가 붙은 음표를 넘긴다."""
+    notes, warnings = picked or pick_notes(project, options)
     rep = ExportReport("USTX", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     pts, bpb, unit = tempo_points(project)
     if options.source == "reference" and project.reference is not None and project.reference.tempo:

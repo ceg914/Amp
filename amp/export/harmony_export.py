@@ -38,6 +38,7 @@ from amp.export import formats as F
 from amp.export import ufdata, ustx
 from amp.export.common import TICKS_PER_BEAT, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
 from amp.export.synth_prep import SynthPrep, for_export
+from amp.lyrics.model import LyricsState
 from amp.project.layout import sanitize_name
 
 ORIGINAL, REGION = "original", "region"
@@ -104,7 +105,8 @@ class VoiceOut:
     folder: str  # 파일·폴더 이름 (서로 겹치지 않음)
     project: Project  # 출력 시각으로 옮긴 음표·피치·템포 + 가사
     notes: tuple[ExportNote, ...]  # 출력 시각, 조옮김 적용, 합성용 정리 전
-    warnings: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()  # 범위·제외 음표 (성부 이름 포함)
+    picked: tuple[str, ...] = ()  # 음표를 고르며 나온 경고 (조옮김·한 음표에 여러 음절). 음절마다 나누면 형식마다 달라진다
 
 
 @dataclass(frozen=True)
@@ -153,6 +155,15 @@ def _shift_curve(c: PitchCurve | None, offset: float) -> PitchCurve | None:
     return None if c is None else PitchCurve(c.start_time - offset, c.frame_rate, c.f0_hz, c.confidence)
 
 
+def _shift_lyrics(ly: LyricsState, offset: float) -> LyricsState:
+    """음절 시각을 출력 시각으로. 합성용 정리가 음절 시각에서 음표를 나누므로 음표와 같은 축에 있어야 한다."""
+    if not offset or ly.is_empty:
+        return ly
+    t = {k: replace(x, start=None if x.start is None else x.start - offset, end=None if x.end is None else x.end - offset)
+         for k, x in ly.alignment.timings.items()}
+    return replace(ly, alignment=replace(ly.alignment, timings=t))
+
+
 def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOptions, duration: float, title: str = "SONATLAS") -> Prepared:
     """내보낼 성부를 고르고 하나의 시간축으로 옮긴다. duration: 원곡 길이(초)."""
     if options.version != EDITED:
@@ -190,11 +201,11 @@ def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOpt
             skipped.append(v.name)
             continue
         an = AnalysisResult(duration=axis.length, tempo=axis.tempo, notes=(), pitch_curve=_shift_curve(v.curve, axis.offset))
-        proj = Project(analysis=an, score=Score(axis.tempo, notes), lyrics=v.lyrics)
+        proj = Project(analysis=an, score=Score(axis.tempo, notes), lyrics=_shift_lyrics(v.lyrics, axis.offset))
         picked, w = pick_notes(proj, base)
         status = {n.id: region.note_status(v, n) for n in v.notes}
         picked = [replace(n, status=status.get(n.id, "")) for n in picked]
-        out.append(VoiceOut(v, folder, proj, tuple(picked), tuple(warn + [f"{v.name}: {x}" for x in w])))
+        out.append(VoiceOut(v, folder, proj, tuple(picked), tuple(warn), tuple(w)))
     if not out:
         raise ValueError("내보낼 음표가 없습니다.")
     return Prepared(region, options, axis, span, tuple(out), tuple(skipped), title)
@@ -203,12 +214,15 @@ def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOpt
 # --- 보고 ----------------------------------------------------------------------------------
 
 
-def _report(p: Prepared, fmt: str, voices, extra: list[ExportReport] = ()) -> ExportReport:
+def _report(p: Prepared, fmt: str, voices, extra: list[ExportReport] | None = None) -> ExportReport:
+    """extra: 성부마다 만든 보고. 있으면 음표를 고르며 나온 경고는 그쪽 것을 쓴다."""
     rep = ExportReport(LABELS[fmt], source="user" if p.options.version == EDITED else "auto",
                        range=None if p.options.span is None else p.span)
     for v in voices:
         rep.warnings += v.warnings
-    for r in extra:
+        if extra is None:
+            rep.warnings += [f"{v.voice.name}: {w}" for w in v.picked]
+    for r in extra or ():
         rep.lyrics += r.lyrics
         rep.extended += r.extended
         rep.gaps_closed += r.gaps_closed
@@ -259,7 +273,7 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
     import mido
 
     o = p.options.base()
-    rep = _report(p, "midi", voices)
+    rep = _report(p, "midi", voices, [])
     _pts, bpb, unit = tempo_points(voices[0].project)
     mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
     meta = mido.MidiTrack()
@@ -268,7 +282,9 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
     bad = 0
     enc = F.lyric_encoding(o)
     for v, ch in zip(voices, MIDI_CHANNELS):
-        notes, tm, lines = for_export(v.project, list(v.notes), o)
+        warn = list(v.picked)
+        notes, tm, lines = for_export(v.project, list(v.notes), o, warn)
+        rep.warnings += [f"{v.voice.name}: {w}" for w in warn]
         rep.info += [f"{v.voice.name}: {x}" for x in lines]
         notes, cut = _trim_same_pitch(notes)
         if cut:
@@ -335,7 +351,7 @@ def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
     o = replace(p.options.base(), synth=None)
     doc, reps = None, []
     for i, v in enumerate(voices):
-        d, r = ustx.build(v.project, o, p.title)
+        d, r = ustx.build(v.project, o, p.title, (list(v.notes), list(v.picked)))
         reps.append((v.voice.name, r))
         track = {**d["tracks"][0], "track_name": v.voice.name}
         part = {**d["voice_parts"][0], "name": v.voice.name, "track_no": i}
@@ -364,7 +380,7 @@ def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]
     o = p.options.base()
     doc, reps = None, []
     for v in voices:
-        d, r = ufdata.build(v.project, o, p.title)
+        d, r = ufdata.build(v.project, o, p.title, (list(v.notes), list(v.picked)))
         reps.append((v.voice.name, r))
         track = {**d["project"]["tracks"][0], "name": v.voice.name}
         if doc is None:

@@ -144,3 +144,10 @@ def test_export_dialog_synth_prep_for_midi_and_ufdata(qtbot, window, song, monke
     assert "보컬 합성용 정리" in shown[0] and "빈틈 1곳" in shown[0]
     assert [(n.start, n.end) for n in w.doc.score.notes()] == [(1.0, 1.5), (1.58, 2.0)]  # 프로젝트는 그대로
     assert w.errors == []
+
+
+def test_single_export_says_harmony_is_separate(qtbot, tmp_path):
+    for has in (False, True):
+        dlg = DataExportDialog(str(tmp_path), False, None, None, has_harmony=has)
+        qtbot.addWidget(dlg)
+        assert dlg.harmony_note.isHidden() is not has and "한 성부" in dlg.windowTitle()

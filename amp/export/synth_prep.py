@@ -37,8 +37,10 @@ class SynthPrep:
     grid_beats: float = 0.0  # 0 = 격자 맞춤 안 함, 0.25 = 16분음표
     align_bars: bool = True  # 곡의 첫 박을 마디선에 둔다 (음원 0초는 그만큼 뒤로)
     split_syllables: bool = True  # 음절이 둘 이상 붙은 음표를 음절마다 나눈다 (한 음표에 한 음절)
+    keep_edited: bool = True  # 사용자가 넣거나 고친 음표는 이웃에 합치지 않고 시작도 옮기지 않는다 (끝은 빈틈을 메울 때 늘어날 수 있다)
 
 
+EDITED_STATUS = ("user", "modified")  # ExportNote.status 가운데 사용자가 손댄 것
 MIN_PIECE_S = 0.04  # 음절 시각으로 나눌 때 조각의 최소 길이. 이보다 짧아지면 같은 길이로 나눈다
 
 
@@ -53,6 +55,7 @@ class PrepStats:
     dropped_same_start: int = 0  # 같은 시각에 시작한 겹친 음 (단성부로 하나만 남김)
     quantized: bool = False
     pushed: int = 0  # 격자 맞춤에서 앞 음표와 같은 칸이 돼 한 칸 밀린 음표
+    kept: int = 0  # 합칠 조건이었지만 사용자가 고친 음표라 남긴 것
     split: int = 0  # 음절마다 나눈 음표
     split_added: int = 0  # 나눠서 늘어난 음표
     split_equal: int = 0  # 음절 시각을 쓸 수 없어 같은 길이로 나눈 음표
@@ -64,6 +67,8 @@ class PrepStats:
             out.append(f"가사 없는 짧은 조각 {self.absorbed}개를 이웃 음표에 합침")
         if self.merged:
             out.append(f"같은 높이로 이어진 음표 {self.merged}개를 앞 음표에 이어 붙임 (새 음절이 시작하지 않는 음표만)")
+        if self.kept:
+            out.append(f"직접 고친 음표 {self.kept}개는 짧거나 이어져 있어도 합치지 않음")
         if self.gaps_filled:
             out.append(f"음표 사이 짧은 빈틈 {self.gaps_filled}곳을 앞 음표를 늘여 메움")
         if self.overlaps_trimmed:
@@ -79,9 +84,10 @@ class PrepStats:
 
 
 class _N:
-    __slots__ = ("end", "extend", "lyric", "pitch", "src", "start")
+    __slots__ = ("end", "extend", "keep", "lyric", "pitch", "src", "start")
 
-    def __init__(self, n: ExportNote) -> None:
+    def __init__(self, n: ExportNote, keep: bool = False) -> None:
+        self.keep = keep
         self.src, self.start, self.end, self.pitch, self.lyric, self.extend = n, n.start, n.end, n.pitch, n.lyric, n.extend
 
     @property
@@ -92,9 +98,9 @@ class _N:
 def _monophonic(ns: list[_N], st: PrepStats) -> list[_N]:
     out: list[_N] = []
     for n in ns:
-        if out and abs(n.start - out[-1].start) < 1e-6:  # 같은 시각 시작: 가사 있는 음 > 긴 음 > 높은 음
+        if out and abs(n.start - out[-1].start) < 1e-6:  # 같은 시각 시작: 가사 있는 음 > 고친 음 > 긴 음 > 높은 음
             a = out[-1]
-            keep = max((a, n), key=lambda x: (x.lyric is not None, x.dur, x.pitch))
+            keep = max((a, n), key=lambda x: (x.lyric is not None, x.keep, x.dur, x.pitch))
             out[-1] = keep
             st.dropped_same_start += 1
             continue
@@ -110,13 +116,16 @@ def _absorb_fragments(ns: list[_N], s: SynthPrep, st: PrepStats) -> list[_N]:
     def touching(a: _N, b: _N) -> bool:
         return b.start - a.end <= s.legato_gap_s
 
+    st.kept += sum(1 for n in ns if n.keep and n.lyric is None and n.dur < s.min_note_s)
     while True:
-        cand = [i for i, n in enumerate(ns) if n.lyric is None and n.dur < s.min_note_s]
+        cand = [i for i, n in enumerate(ns) if n.lyric is None and n.dur < s.min_note_s and not n.keep]
         best = None
         for i in sorted(cand, key=lambda i: ns[i].dur):
             x = ns[i]
             p = ns[i - 1] if i > 0 and touching(ns[i - 1], x) else None
             q = ns[i + 1] if i + 1 < len(ns) and touching(x, ns[i + 1]) else None
+            if q is not None and q.keep:
+                q = None  # 고친 음표의 시작은 앞당기지 않는다
             if x.extend and p is not None:
                 q = None  # 앞 음절을 이어 부르는 조각은 앞 음표로
             if p is None and q is None:
@@ -135,7 +144,7 @@ def _absorb_fragments(ns: list[_N], s: SynthPrep, st: PrepStats) -> list[_N]:
             p.end = max(p.end, x.end)
             del ns[i]
             # 조각 양쪽이 같은 높이(A-B-A)이고 뒤 음표가 새 음절이 아니면 하나로 잇는다
-            if i < len(ns) and ns[i].pitch == p.pitch and ns[i].lyric is None and touching(p, ns[i]):
+            if i < len(ns) and ns[i].pitch == p.pitch and ns[i].lyric is None and not ns[i].keep and touching(p, ns[i]):
                 p.end = max(p.end, ns[i].end)
                 del ns[i]
                 st.merged += 1
@@ -157,6 +166,10 @@ def _merge_same(ns: list[_N], s: SynthPrep, st: PrepStats) -> list[_N]:
     for n in ns:
         if (out and n.lyric is None and n.extend and n.pitch == out[-1].pitch
                 and n.start - out[-1].end <= s.legato_gap_s):
+            if n.keep:
+                st.kept += n.dur >= s.min_note_s  # 짧은 것은 앞에서 셌다
+                out.append(n)
+                continue
             out[-1].end = max(out[-1].end, n.end)
             st.merged += 1
             continue
@@ -231,7 +244,7 @@ def prepare(notes: list[ExportNote], tempo, s: SynthPrep,
 
     syllables: 음절 id → (글자, 시작 시각 또는 None). 음절마다 나눌 때 쓴다(없으면 나누지 않음)."""
     st = PrepStats(before=len(notes))
-    ns = [_N(n) for n in sorted(notes, key=lambda n: (n.start, n.pitch))]
+    ns = [_N(n, s.keep_edited and n.status in EDITED_STATUS) for n in sorted(notes, key=lambda n: (n.start, n.pitch))]
     ns = _monophonic(ns, st)
     ns = _absorb_fragments(ns, s, st)
     ns = _merge_same(ns, s, st)
@@ -264,6 +277,8 @@ def for_export(project, notes: list[ExportNote], options,
     s = options.synth
     if s is None:
         return notes, TickMap(pts, unit), []
+    if s.keep_edited and project.analysis is None:  # 자동 결과가 없으면 모든 음표가 'user'라 무엇을 고쳤는지 알 수 없다
+        s = replace(s, keep_edited=False)
     tempo = project.score.tempo
     out, st = prepare(notes, tempo, s, syllable_map(project) if s.split_syllables else None)
     if st.split and warnings is not None:

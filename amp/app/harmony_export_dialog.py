@@ -16,12 +16,14 @@ from amp.app import theme
 from amp.app.theme import tokens as T
 from amp.app.export_controller import EXTEND_CHOICES
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
+from amp.app.widgets.synth_prep_box import PREP_FORMATS, SynthPrepBox
 from amp.audio import voice_guide as VG
 from amp.export import harmony_export as X
 from amp.export import ustx as U
-from amp.export.synth_prep import GRID_CHOICES, SynthPrep
 
 DEFAULT_FORMATS = ("midi", "json")
+VOX_NOTE = ("VOX Factory에 넣을 때: MIDI 가사는 읽지 않으니 UFData를 쓰고, 정리를 켜고, 피치 곡선은 '음표와 가사만'으로 두세요. "
+            "단일 트랙 UFData만 VOX Factory에서 열어 봤습니다. 여러 성부가 든 파일은 확인하지 않았으니 '성부마다 따로' 만든 파일을 쓰세요.")
 
 
 class NotePreview(QWidget):
@@ -183,11 +185,6 @@ class HarmonyExportDialog(QDialog):
         self.extend = QComboBox()
         for k, label in EXTEND_CHOICES:
             self.extend.addItem(label, k)
-        self.prep = QCheckBox("빈틈 메우기·짧은 조각 합치기 (MIDI·UFData)")
-        self.prep.setToolTip("내보내는 복사본만 정리합니다. 켜면 피아노 롤과 음표 길이가 달라집니다.")
-        self.grid = QComboBox()
-        for val, label in GRID_CHOICES:
-            self.grid.addItem(label, val)
         self.tables = {}
         tg = QGridLayout()
         for i, (k, label) in enumerate(X.CSV_TABLES.items()):
@@ -202,19 +199,20 @@ class HarmonyExportDialog(QDialog):
         self.guide_mode.setCurrentIndex(self.guide_mode.findData("pitch"))
         f.addRow("MIDI 가사 인코딩", self.encoding)
         f.addRow("이어 부르는 음표", self.extend)
-        f.addRow("합성용 정리", self.prep)
-        f.addRow("박 격자", self.grid)
         f.addRow("CSV 표", tg)
         f.addRow("가이드 음색", self.timbre)
         f.addRow("가이드 높이", self.guide_mode)
         lay.addWidget(self.more)
+        self.prep = SynthPrepBox("보컬 합성용 정리 (MIDI·UFData, 성부마다 따로)", on=False)
+        self.prep.changed.connect(self._changed)
+        lay.addWidget(self.prep)
+        lay.addWidget(hint(VOX_NOTE))
         lay.addWidget(hint(f"WAV는 {VG.NOTICE}입니다. 원래 가수의 성부를 분리한 소리가 아닙니다."))
         lay.addStretch(1)
         self.voices.itemChanged.connect(self._changed)
-        for c in (self.version, self.pitch, self.encoding, self.extend, self.grid, self.timbre, self.guide_mode):
+        for c in (self.version, self.pitch, self.encoding, self.extend, self.timbre, self.guide_mode):
             c.currentIndexChanged.connect(self._changed)
-        for c in (self.lyrics, self.prep):
-            c.toggled.connect(self._changed)
+        self.lyrics.toggled.connect(self._changed)
         self.transpose.valueChanged.connect(self._changed)
         sc = QScrollArea()
         sc.setWidget(left)
@@ -273,7 +271,7 @@ class HarmonyExportDialog(QDialog):
         return tuple(it.data(Qt.ItemDataRole.UserRole) for it in out if it.checkState() == Qt.CheckState.Checked)
 
     def options(self) -> X.HarmonyExportOptions:
-        prep = SynthPrep(grid=self.grid.currentData()) if self.prep.isChecked() else None
+        prep = self.prep.options() if self.prep.isEnabled() and self.prep.isChecked() else None
         ext = self.extend.currentData()
         audio = self.w.session.audio
         return X.HarmonyExportOptions(
@@ -291,7 +289,7 @@ class HarmonyExportDialog(QDialog):
         edited = self.version.currentData() == X.EDITED
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
         self.only_active.setEnabled(edited)
-        self.grid.setEnabled(self.prep.isChecked())
+        self.prep.setEnabled(any(self.formats[k].isChecked() for k in PREP_FORMATS))
         self._sync_buttons()
         self.state.setText("설정이 바뀌어 파일을 다시 만드는 중…")
         self._timer.start()
