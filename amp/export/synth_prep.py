@@ -4,17 +4,22 @@
 - 목소리가 이어지는데 음표 사이에 50~100ms 빈틈이 있다(자음·피치 흔들림 구간). 합성기는 빈틈마다 소리를 끊는다.
 - 한 음절 안에서 피치가 흔들려 생긴 짧은 조각(가사 없음)이 따로 음표가 된다. 합성기는 조각마다 새로 발음한다.
 - 음원 0초를 0틱으로 쓰면 곡의 첫 박이 마디선에 오지 않아 모든 음표가 격자에서 어긋나 보인다(BeatTickMap).
+- 한 음표에 음절이 둘 이상 붙어 있으면('다에') VOX Factory는 둘째 음절부터 다음 음표에 넣고 그 음표의 가사를 지운다
+  (2026-12-08 시험: 608음 곡에서 34개 음표 때문에 다음 음표 36개의 가사가 사라짐). 합성기는 한 음표에 한 음절을 기대한다.
 
 순서: 겹침 정리 → 가사 없는 짧은 조각을 이웃에 합침 → 같은 음절·같은 높이로 이어진 음표 합침 → 짧은 빈틈 메움
-→ (선택) 박 격자에 맞춤. 가사가 있는 음표(음절 시작)는 없애거나 다른 음표에 합치지 않는다.
+→ 음절이 여럿인 음표를 음절마다 나눔 → (선택) 박 격자에 맞춤.
+가사가 있는 음표(음절 시작)는 없애거나 다른 음표에 합치지 않는다.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
 from amp.export.common import (
+    MULTI_SYLLABLE_WARNING,
     BeatTickMap,
     ExportNote,
     TickMap,
@@ -31,6 +36,10 @@ class SynthPrep:
     legato_gap_s: float = 0.30  # 이 길이 이하 빈틈은 앞 음표 끝을 다음 음표 시작까지 늘인다
     grid_beats: float = 0.0  # 0 = 격자 맞춤 안 함, 0.25 = 16분음표
     align_bars: bool = True  # 곡의 첫 박을 마디선에 둔다 (음원 0초는 그만큼 뒤로)
+    split_syllables: bool = True  # 음절이 둘 이상 붙은 음표를 음절마다 나눈다 (한 음표에 한 음절)
+
+
+MIN_PIECE_S = 0.04  # 음절 시각으로 나눌 때 조각의 최소 길이. 이보다 짧아지면 같은 길이로 나눈다
 
 
 @dataclass
@@ -44,6 +53,9 @@ class PrepStats:
     dropped_same_start: int = 0  # 같은 시각에 시작한 겹친 음 (단성부로 하나만 남김)
     quantized: bool = False
     pushed: int = 0  # 격자 맞춤에서 앞 음표와 같은 칸이 돼 한 칸 밀린 음표
+    split: int = 0  # 음절마다 나눈 음표
+    split_added: int = 0  # 나눠서 늘어난 음표
+    split_equal: int = 0  # 음절 시각을 쓸 수 없어 같은 길이로 나눈 음표
     notes: list[str] = field(default_factory=list)
 
     def lines(self) -> list[str]:
@@ -58,6 +70,9 @@ class PrepStats:
             out.append(f"겹친 음표 {self.overlaps_trimmed}곳에서 앞 음표를 줄임")
         if self.dropped_same_start:
             out.append(f"같은 시각에 시작한 겹친 음 {self.dropped_same_start}개를 뺌(한 트랙에 한 음씩)")
+        if self.split:
+            how = f"음절 시각으로 {self.split - self.split_equal}개, 같은 길이로 {self.split_equal}개"
+            out.append(f"음절이 둘 이상 붙은 음표 {self.split}개를 음절마다 나눔 (음표 {self.split_added}개 늘어남; {how})")
         if self.quantized:
             out.append("박 격자에 맞춤" + (f" (같은 칸이 돼 한 칸 밀린 음표 {self.pushed}개)" if self.pushed else ""))
         return out + self.notes
@@ -157,6 +172,38 @@ def _fill_gaps(ns: list[_N], s: SynthPrep, st: PrepStats) -> None:
             st.gaps_filled += 1
 
 
+def _cuts(a: float, b: float, starts: list[float | None]) -> list[float] | None:
+    """음절 시작 시각(둘째 음절부터)이 음표 안에 차례로 있고 조각이 너무 짧지 않으면 그 시각들. 아니면 None."""
+    k = len(starts) + 1
+    least = min(MIN_PIECE_S, 0.5 * (b - a) / k)
+    edges = [a, *starts, b]
+    if any(t is None for t in starts) or any(y - x < least for x, y in pairwise(edges)):
+        return None
+    return list(starts)
+
+
+def _split_syllables(ns: list[_N], syllables: Mapping[str, tuple[str, float | None]], st: PrepStats) -> list[_N]:
+    """음절이 둘 이상 붙은 음표를 음절마다 나눈다. 첫 조각은 음표 시작, 마지막 조각은 음표 끝을 그대로 쓴다."""
+    out: list[_N] = []
+    for n in ns:
+        ids = n.src.syllable_ids
+        if n.lyric is None or len(ids) < 2 or any(i not in syllables for i in ids):
+            out.append(n)
+            continue
+        cuts = _cuts(n.start, n.end, [syllables[i][1] for i in ids[1:]])
+        if cuts is None:
+            st.split_equal += 1
+            cuts = [n.start + (n.end - n.start) * j / len(ids) for j in range(1, len(ids))]
+        for j, (sid, a, b) in enumerate(zip(ids, [n.start, *cuts], [*cuts, n.end], strict=True)):
+            piece = _N(replace(n.src, id=n.src.id if j == 0 else f"{n.src.id}#{j + 1}", lyric=syllables[sid][0],
+                               extend=False, syllable_ids=(sid,)))
+            piece.start, piece.end = a, b
+            out.append(piece)
+        st.split += 1
+        st.split_added += len(ids) - 1
+    return out
+
+
 def _quantize(ns: list[_N], tempo, g: float, st: PrepStats) -> None:
     """시작은 가까운 격자로. 붙어 있던 음표는 붙은 채로, 끝은 가까운 격자(최소 한 칸)."""
     st.quantized = True
@@ -178,14 +225,19 @@ def _quantize(ns: list[_N], tempo, g: float, st: PrepStats) -> None:
         n.start, n.end = tempo.time_at(a), tempo.time_at(b)
 
 
-def prepare(notes: list[ExportNote], tempo, s: SynthPrep) -> tuple[list[ExportNote], PrepStats]:
-    """정리한 새 음표 목록(시작 순)과 통계. notes·프로젝트는 바꾸지 않는다."""
+def prepare(notes: list[ExportNote], tempo, s: SynthPrep,
+            syllables: Mapping[str, tuple[str, float | None]] | None = None) -> tuple[list[ExportNote], PrepStats]:
+    """정리한 새 음표 목록(시작 순)과 통계. notes·프로젝트는 바꾸지 않는다.
+
+    syllables: 음절 id → (글자, 시작 시각 또는 None). 음절마다 나눌 때 쓴다(없으면 나누지 않음)."""
     st = PrepStats(before=len(notes))
     ns = [_N(n) for n in sorted(notes, key=lambda n: (n.start, n.pitch))]
     ns = _monophonic(ns, st)
     ns = _absorb_fragments(ns, s, st)
     ns = _merge_same(ns, s, st)
     _fill_gaps(ns, s, st)
+    if s.split_syllables and syllables:
+        ns = _split_syllables(ns, syllables, st)
     if s.grid_beats > 0:
         _quantize(ns, tempo, s.grid_beats, st)
     out = [replace(n.src, start=n.start, end=n.end, extend=n.extend if n.lyric is None else False) for n in ns
@@ -194,14 +246,28 @@ def prepare(notes: list[ExportNote], tempo, s: SynthPrep) -> tuple[list[ExportNo
     return out, st
 
 
-def for_export(project, notes: list[ExportNote], options) -> tuple[list[ExportNote], object, list[str]]:
-    """내보내기용 (음표, 틱 변환, 보고 줄). options.synth가 없으면 음표 그대로 + 음원 0초 = 0틱."""
+def syllable_map(project) -> dict[str, tuple[str, float | None]]:
+    """음절 id → (글자, 정렬된 시작 시각 또는 None)."""
+    ly = project.lyrics
+    if ly is None or ly.is_empty:
+        return {}
+    al = ly.alignment
+    return {sy.id: (sy.text, al.timing(sy.id).start) for sy in ly.text.syllables}
+
+
+def for_export(project, notes: list[ExportNote], options,
+               warnings: list[str] | None = None) -> tuple[list[ExportNote], object, list[str]]:
+    """내보내기용 (음표, 틱 변환, 보고 줄). options.synth가 없으면 음표 그대로 + 음원 0초 = 0틱.
+
+    warnings: 내보내기 보고의 경고 목록. 음절마다 나눴으면 '한 음표 가사로 붙였습니다' 경고를 뺀다."""
     pts, bpb, unit = tempo_points(project)
     s = options.synth
     if s is None:
         return notes, TickMap(pts, unit), []
     tempo = project.score.tempo
-    out, st = prepare(notes, tempo, s)
+    out, st = prepare(notes, tempo, s, syllable_map(project) if s.split_syllables else None)
+    if st.split and warnings is not None:
+        warnings[:] = [w for w in warnings if MULTI_SYLLABLE_WARNING not in w]
     tm = BeatTickMap(tempo) if s.align_bars else TickMap(pts, unit)
     lines = st.lines()
     if (a := audio_start_info(tm, bpb, unit)) is not None:

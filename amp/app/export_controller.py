@@ -47,9 +47,12 @@ DEFAULT_NAMES = {"ustx": "transcription", "ufdata": "transcription", "midi": "tr
 NOTES_ABOUT = {
     "ustx": "OpenUtau 0.6 형식(최신 OpenUtau가 열 때 올림). 가수·phonemizer는 OpenUtau에서 고르세요. 같은 음절의 다음 음표는 '+~'(이어 부르기).",
     "ufdata": "음표·시각·템포·박자·가사(JSON, UTF-8). 보컬 합성 프로그램 사이 변환 형식(UtaFormatix). MIDI 가사가 깨지거나 "
-              "빠지는 프로그램에 쓰세요. 이어 부르는 음표의 가사 표기는 받는 프로그램에 맞게 고르세요.",
+              "빠지는 프로그램에 쓰세요. VOX Factory에 가사까지 넣으려면 이 형식을 쓰세요(피치 곡선은 '음표와 가사만': "
+              "VOX는 UFData 피치를 따르지 않고, 피치를 넣은 파일은 생성이 실패한 적이 있습니다). "
+              "이어 부르는 음표의 가사 표기는 받는 프로그램에 맞게 고르세요.",
     "midi": "음표·시각·템포·박자·가사(메타 이벤트, 인코딩 선택). 피치를 넣으면 피치 벤드(±12반음). "
-            "VOX Factory 등 보컬 합성 프로그램에 넣을 때는 '보컬 합성용 정리'를 켜 두세요.",
+            "VOX Factory 등 보컬 합성 프로그램에 넣을 때는 '보컬 합성용 정리'를 켜 두세요. "
+            "VOX Factory는 MIDI 가사를 읽지 않아 모든 음표가 'la'가 됩니다. 가사까지 넣으려면 UFData를 쓰세요.",
     "musicxml": "16분음표 격자로 맞춘 악보(마디·붙임줄·쉼표·가사·멜리스마 이음줄). 실제 시각·피치 곡선은 담지 못합니다.",
     "json": "음표(상태·신뢰도)·가사·발음·분석 정보 전부. 피치를 넣으면 프레임별 피치 곡선 포함.",
     "csv": "음표별 표와 음절별 표(-syllables.csv) 두 파일. Excel에서 한글이 보이도록 UTF-8 BOM.",
@@ -141,7 +144,12 @@ class DataExportDialog(QDialog):
         pf.addRow("빈틈 메우기", self.prep_gap)
         pf.addRow("짧은 조각 합치기", self.prep_min)
         pf.addRow("박 격자 맞춤", self.prep_grid)
+        self.prep_split = QCheckBox("음절마다 음표 나누기 (한 음표에 한 음절)")
+        self.prep_split.setChecked(True)
+        self.prep_split.setToolTip("음절이 둘 이상 붙은 음표('다에')를 음절 시각에서 나눕니다(시각이 없으면 같은 길이로). "
+                                   "VOX Factory는 남는 음절을 다음 음표에 넣어 그 음표의 가사를 지웁니다.")
         pf.addRow("", self.prep_bars)
+        pf.addRow("", self.prep_split)
         self.path = QLineEdit()
         browse = QPushButton("찾아보기…")
         browse.clicked.connect(self._browse)
@@ -212,7 +220,8 @@ class DataExportDialog(QDialog):
         if self.format.currentData() not in PREP_FORMATS or not self.prep.isChecked():
             return None
         return SynthPrep(min_note_s=self.prep_min.value() / 1000.0, legato_gap_s=self.prep_gap.value() / 1000.0,
-                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked())
+                         grid_beats=float(self.prep_grid.currentData()), align_bars=self.prep_bars.isChecked(),
+                         split_syllables=self.prep_split.isChecked())
 
     def _browse(self) -> None:
         k = self.format.currentData()

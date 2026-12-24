@@ -51,7 +51,7 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
 
     notes, warnings = pick_notes(project, options)
     _pts, bpb, unit = tempo_points(project)
-    notes, tm, prep_lines = for_export(project, notes, options)
+    notes, tm, prep_lines = for_export(project, notes, options, warnings)
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     rep.info += prep_lines
     mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
