@@ -193,6 +193,11 @@ def save_v06_files(paths: ProjectPaths, project: Project) -> None:
 
         atomic_write_json(paths.bass_json, bass_io.to_dict(project.bass), backup=True, indent=None)
 
+    if project.protect is not None and (len(project.protect) or paths.protect_json.exists()):  # v0.7.4.2
+        from amp.core import protect as PT
+
+        atomic_write_json(paths.protect_json, schema.stamp(schema.PROTECT, PT.to_dict(project.protect)), backup=True)
+
     if project.harmony is not None:  # v0.7.4. 화음 구간을 만들지 않았으면 폴더를 만들지 않는다 (지우지도 않는다)
         from amp.project import harmony_io
 
@@ -209,6 +214,19 @@ def load_bass_file(paths: ProjectPaths, report: "LoadReport"):
         return bass_io.from_dict(_load(paths.bass_json, schema.BASS, report))
     except Exception as e:  # noqa: BLE001
         report.warnings.append(f"베이스 TAB 파일을 읽지 못해 베이스 없이 엽니다 (파일은 그대로 둡니다): {e}")
+        return None
+
+
+def load_protect(paths: ProjectPaths, report: "LoadReport"):
+    """v0.7.4.2 보호 구간 또는 None. 읽지 못하면 경고만 남긴다 (파일은 그대로 두고, 새로 정하기 전에는 덮어쓰지 않는다)."""
+    from amp.core import protect as PT
+
+    if not paths.protect_json.exists():
+        return None
+    try:
+        return PT.from_dict(_load(paths.protect_json, schema.PROTECT, report), report.warnings)
+    except Exception as e:  # noqa: BLE001
+        report.warnings.append(f"보호 구간 파일을 읽지 못해 보호 구간 없이 엽니다 (파일은 그대로 둡니다): {e}")
         return None
 
 

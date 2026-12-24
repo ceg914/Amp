@@ -22,6 +22,7 @@ from typing import Callable
 
 import numpy as np
 
+from amp.core import protect as PT
 from amp.core.errors import ProjectFormatError
 from amp.core.fileio import atomic_write_bytes, long_path
 from amp.core.model import PitchCurve
@@ -127,9 +128,11 @@ def region_to_dict(r: HarmonyRegion) -> dict:
             d["alignment"] = schema.stamp(schema.ALIGNMENT, lyrics_io.alignment_to_dict(v.lyrics))
         voices.append(d)
     marks = {k: m for k, m in r.marks.items() if k in known or ":" in k}
-    return schema.stamp(schema.HARMONY_REGION, {"region_id": r.region_id, "name": r.name, "start": r.start, "end": r.end,
-                                                "voices": voices, "results": [x.result_id for x in r.results] + list(r.missing),
-                                                "active_result": r.active_result, "marks": marks})
+    body = {"region_id": r.region_id, "name": r.name, "start": r.start, "end": r.end, "voices": voices,
+            "results": [x.result_id for x in r.results] + list(r.missing), "active_result": r.active_result, "marks": marks}
+    if len(r.protect):  # v0.7.4.2. 정한 것이 있을 때만 적는다: 형식 번호를 올리지 않아 0.7.4·0.7.4.1도 이 구간을 연다 (보호 구간만 모른다)
+        body["protect"] = PT.to_dict(r.protect)
+    return schema.stamp(schema.HARMONY_REGION, body)
 
 
 Reader = Callable[[str], bytes]  # 상대 경로 → 내용. 없으면 FileNotFoundError·KeyError
@@ -178,7 +181,7 @@ def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
                             float(v.get("gain_db") or 0.0)))
     marks = {str(k): str(m) for k, m in (d.get("marks") or {}).items() if m in MARKS}
     return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), tuple(voices), tuple(results),
-                         str(d.get("active_result") or ""), marks, tuple(missing))
+                         str(d.get("active_result") or ""), marks, tuple(missing), PT.from_dict(d.get("protect") or {}, warnings))
 
 
 # --- 전체 ----------------------------------------------------------------------------------

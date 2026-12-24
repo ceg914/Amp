@@ -30,6 +30,7 @@ if TYPE_CHECKING:  # STEP 5 (Qt 비의존 모듈, 순환 import를 피해 실행
     from amp.engine.bass import BassState
     from amp.engine.harmony.state import HarmonyState
     from amp.compare.review import ReviewState
+    from amp.core.protect import ProtectState
 
 DEFAULT_BPM = 120.0
 
@@ -290,6 +291,8 @@ class Project:
     bass: "BassState | None" = None
     # v0.7.4: 화음 구간 (amp.engine.harmony.state.HarmonyState). None이면 화음을 분석하지 않음. 위의 음표·가사와 섞지 않는다
     harmony: "HarmonyState | None" = None
+    # v0.7.4.2: 메인 보컬의 보호 구간 (amp.core.protect.ProtectState). None이면 정한 것이 없음. 화음 성부의 것은 HarmonyRegion.protect
+    protect: "ProtectState | None" = None
 
     def note_status(self, note: Note) -> str:
         """'original'(원본 그대로), 'modified'(수정됨), 'user'(사용자 추가) 중 하나."""

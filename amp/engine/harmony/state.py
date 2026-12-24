@@ -16,6 +16,7 @@ import numpy as np
 
 from amp.core.ids import new_id
 from amp.core.model import AnalysisResult, AudioRef, ModelInfo, Note, PitchCurve, Project, Score
+from amp.core.protect import ProtectState
 from amp.core.tempo import TempoMap
 from amp.engine.harmony.analysis import REASONS, NoteInfo, RegionResult
 from amp.lyrics.model import LyricsState
@@ -70,6 +71,7 @@ class HarmonyRegion:
     active_result: str = ""  # 작업본이 마지막으로 받아들인 결과
     marks: dict = field(default_factory=dict)  # 음표 id 또는 검토 항목 키 → MARKS
     missing: tuple[str, ...] = ()  # 파일을 읽지 못한 결과 id. 다시 저장할 때 목록에서 빠지지 않게 들고 있는다
+    protect: ProtectState = field(default_factory=ProtectState)  # v0.7.4.2: 이 구간의 보호 구간 (성부마다 또는 모든 성부)
 
     # --- 찾기 --------------------------------------------------------------------------
 

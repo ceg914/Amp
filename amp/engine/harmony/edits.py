@@ -98,7 +98,7 @@ def rename_voice(region: HarmonyRegion, vid: str, name: str) -> HarmonyRegion:
 
 def delete_voice(region: HarmonyRegion, vid: str) -> HarmonyRegion:
     _voice(region, vid)
-    return replace(region, voices=tuple(v for v in region.voices if v.voice_id != vid))
+    return replace(region, voices=tuple(v for v in region.voices if v.voice_id != vid), protect=region.protect.without_voice(vid))
 
 
 def move_notes(region: HarmonyRegion, note_ids: Iterable[str], target: str) -> HarmonyRegion:
@@ -190,7 +190,7 @@ def merge_voices(region: HarmonyRegion, target: str, other: str) -> HarmonyRegio
     lyr = b.lyrics
     merged = replace(a, notes=tuple(sorted(a.notes + b.notes, key=lambda n: (n.start, n.pitch, n.id))), lyrics=LM.put(a.lyrics, lyr))
     region = region.with_voice(_with_curve(region, merged, *d))
-    return replace(region, voices=tuple(v for v in region.voices if v.voice_id != other))
+    return replace(region, voices=tuple(v for v in region.voices if v.voice_id != other), protect=region.protect.without_voice(other, target))
 
 
 def notes_in_span(notes: Iterable[Note], t0: float, t1: float) -> tuple[Note, ...]:
@@ -369,7 +369,11 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         voices.append(nv)
 
     names, skipped = [], 0
-    region = replace(region, voices=tuple(voices))
+    alive, protect = {v.voice_id for v in voices}, region.protect
+    for v in region.voices:
+        if v.voice_id not in alive:
+            protect = protect.without_voice(v.voice_id)
+    region = replace(region, voices=tuple(voices), protect=protect)
     for j, av in enumerate(result.voices):
         if j in pair.values():
             continue

@@ -100,6 +100,16 @@ class ProjectPaths:
         return self.analysis / "bass.json"
 
     @property
+    def protect_json(self) -> Path:
+        """v0.7.4.2: 메인 보컬의 보호 구간 (사용자가 정한 호흡·쉼표·프레이즈 경계)."""
+        return self.analysis / "protect.json"
+
+    @property
+    def export_settings_json(self) -> Path:
+        """v0.7.4.2: 이 프로젝트의 내보내기 설정. 분석·편집 데이터와 따로 쓴다."""
+        return self.root / "export_settings.json"
+
+    @property
     def harmony(self) -> Path:
         """v0.7.4: 화음 구간 분석 (manifest.json, region_NNN/region.json, region_NNN/results/)."""
         return self.analysis / "harmony"

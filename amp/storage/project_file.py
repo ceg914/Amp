@@ -93,6 +93,11 @@ def project_to_members(project: Project, project_path: str | None = None) -> dic
         from amp.project import bass_io
 
         members["analysis/bass.json"] = _dump(bass_io.to_dict(project.bass))
+    if project.protect is not None and len(project.protect):  # v0.7.4.2: 보호 구간
+        from amp.core import protect as PT
+        from amp.project import schema
+
+        members["analysis/protect.json"] = _dump(schema.stamp(schema.PROTECT, PT.to_dict(project.protect)))
     if project.harmony is not None:  # v0.7.4: 화음 구간의 작업본과 자동 결과
         from amp.project import harmony_io
 
@@ -164,6 +169,15 @@ def load_project(path: str) -> Project:
                     bass = bass_io.from_dict(schema.migrate(schema.BASS, read_json("analysis/bass.json"))[0])
                 except Exception:  # noqa: BLE001
                     bass = None
+            protect = None
+            if "analysis/protect.json" in names:
+                from amp.core import protect as PT
+                from amp.project import schema
+
+                try:  # 보호 구간이 깨져도 음표·가사는 복구한다
+                    protect = PT.from_dict(schema.migrate(schema.PROTECT, read_json("analysis/protect.json"))[0], warnings)
+                except Exception:  # noqa: BLE001
+                    protect = None
             harmony = None
             if "analysis/harmony/manifest.json" in names:
                 from amp.project import harmony_io
@@ -187,4 +201,4 @@ def load_project(path: str) -> Project:
             candidate = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(path)), rel))
             if os.path.exists(candidate):
                 audio = dataclasses.replace(audio, path=candidate)
-    return Project(audio=audio, analysis=analysis, score=score, lyrics=lyrics, bass=bass, harmony=harmony)
+    return Project(audio=audio, analysis=analysis, score=score, lyrics=lyrics, bass=bass, harmony=harmony, protect=protect)
