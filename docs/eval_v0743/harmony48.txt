@@ -1,0 +1,7 @@
+# 기존 48개(원채점기, harmony_eval final) 회귀. 사례별 원시 값은 harmony48_cases.tsv
+# 열: precision recall f1 voice_accuracy note_onset_f1 note_onoff_f1 voice_count_ok switches cuts octave_error unison_precision unison_recall
+harmonic_v2 자동 | 전체 | 0.971 | 0.875 | 0.921 | 0.812 | 0.829 | 0.807 | 0.875 | 74 | 34 | 0.001 | 0.0 | 0.401 |
+harmonic_v2 지정 | 전체 | 0.974 | 0.874 | 0.921 | 0.818 | 0.842 | 0.822 | 0.917 | 62 | 30 | 0.001 | 0.0 | 0.401 |
+harmonic_v3 자동 | 전체 | 0.971 | 0.875 | 0.921 | 0.805 | 0.825 | 0.803 | 0.875 | 76 | 34 | 0.001 | 0.0 | 0.401 |
+harmonic_v3 지정 | 전체 | 0.974 | 0.874 | 0.921 | 0.811 | 0.838 | 0.819 | 0.917 | 64 | 30 | 0.001 | 0.0 | 0.401 |
+# harmonic_v3가 v2와 다른 사례: 비브라토 1 (자동·지정 모두 배정 836 -> 564 프레임, 뒤바뀜 0 -> 2). 이 자료를 보고 고치지 않았다
