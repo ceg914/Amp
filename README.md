@@ -544,7 +544,7 @@ python scripts/compare_runs.py "SONATLAS Projects\노래 이름" --list
   OpenUtau의 읽기 코드(소스 `edd6c4a`, 화면 없이)로 불러와 봤습니다. 음 높이·음표 수·가사는 모두 맞았고, 다른 점은 이렇습니다.
   - MuseScore: MusicXML은 시작·길이·템포까지 같습니다. MIDI는 시작과 길이를 악보 격자에 맞춰 조금 옮깁니다(24.375박 → 24.333박).
   - OpenUtau USTX: 모두 같습니다. **OpenUtau에는 USTX를 쓰세요.**
-  - OpenUtau MIDI: 이어 부르는 음표 가사가 기본값(빈칸)이면 새 음절 'a'로 읽습니다. '이어 부르는 음표'를 '-'로 고르면 이어 부르기로 읽습니다.
+  - OpenUtau MIDI: 이어 부르는 음표 가사가 빈칸이면 새 음절 'a'로, '-'면 이어 부르기로 읽습니다. 단일 보컬 창은 빈칸이, 화음 창은 '-'가 기본입니다.
   - OpenUtau UFData: 피치 곡선은 읽지 않고, 트랙 이름이 Track2처럼 바뀝니다(파트 이름은 맞음).
   - OpenUtau MusicXML: 마디마다 첫 템포만 읽어 마디 처음에 놓습니다. 마디 중간에서 바뀌는 템포는 앞으로 당겨지고, 첫 마디 안의 변화는 빠집니다.
   - OpenUtau 화면, UtaFormatix, 여러 성부를 넣은 VOX Factory는 확인하지 못했습니다.
