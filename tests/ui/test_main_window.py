@@ -627,3 +627,42 @@ def test_addons_menu_only_in_setup_install(qtbot, window, monkeypatch):
     window.open_addons()
     assert len(started) == 1 and window.errors  # 실행 파일이 없으면 알린다
     window.errors.clear()
+
+
+def test_open_and_close_without_changes_writes_nothing(qtbot, make_window, song):
+    """v0.7.4.1 (명세 8장): 열어 보기만 한 프로젝트의 파일은 그대로다. 재생 위치를 옮기면 그때는 기억한다."""
+    w = make_window("a")
+    folder = create(qtbot, w, song)
+    w.doc.add_note(0.5, 1.0, 64)
+    w.seek(1.0)
+    assert w.save()
+    root = folder.root
+    w.close()
+
+    def files():
+        return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns) for p in root.rglob("*") if p.is_file()}
+
+    def reopen(name):
+        win = make_window(name)
+        assert win.open_project(str(root / "project.json"))
+        return win
+
+    before = files()
+    w2 = reopen("b")
+    qtbot.waitUntil(lambda: w2._opened is not None, timeout=20_000)
+    w2.harmony.open_panel()  # 다른 탭을 봤다가 돌아와도 바꾼 것이 아니다
+    w2._show_side_path(w2._opened[1]["right_panel"])
+    w2.close()
+    w3 = reopen("c")  # 소리를 다 읽기 전에 닫아도 저장된 배치를 처음 값으로 덮지 않는다
+    w3.close()
+    assert files() == before
+    w4 = reopen("d")
+    qtbot.waitUntil(lambda: w4._opened is not None, timeout=20_000)
+    w4.seek(0.25)
+    w4.close()
+    changed = {k for k, v in files().items() if v != before.get(k)}
+    assert changed == {"project.json", "project.json.bak"}
+    w5 = reopen("e")
+    qtbot.waitUntil(lambda: w5._opened is not None, timeout=20_000)
+    assert w5.current_time() == pytest.approx(0.25, abs=0.01)
+    assert [n.pitch for n in w5.doc.score.notes()] == [64]

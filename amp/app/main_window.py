@@ -233,6 +233,7 @@ class MainWindow(QMainWindow):
         self._player_error_shown = False
         self._pending_ui: dict = {}
         self._pending_playback: dict = {}
+        self._opened: tuple | None = None  # (프로젝트 폴더, 화면 상태, 재생 상태): 연 직후. 바뀐 것이 없으면 닫을 때 파일을 쓰지 않는다
         self._mute_snapshots: dict[str, dict] = {}  # v0.6.7 묶음 음소거 전 트랙 상태 (다시 누르면 되돌림)
 
         self._build_central()
@@ -1220,6 +1221,7 @@ class MainWindow(QMainWindow):
         f = self.session.folder
         self._pending_ui = dict(f.meta.ui) if f else {}
         self._pending_playback = dict(f.meta.playback) if f else {}
+        self._opened = None
         panel = self.inspector.analysis
         if f and f.meta.analysis_settings:
             panel.set_settings(AnalysisSettings.from_dict(f.meta.analysis_settings))
@@ -1264,6 +1266,18 @@ class MainWindow(QMainWindow):
         self.seek(float(self._pending_playback.get("position", 0.0) or 0.0))
         self._refresh_tracks()
         self._update_actions()
+        QTimer.singleShot(0, self._remember_opened)  # 스크롤 복원(_apply_ui_state의 singleShot) 다음에 돈다
+
+    def _remember_opened(self) -> None:
+        if self.session.folder is not None and self.session.audio is not None:
+            self._opened = (self.session.folder, self._ui_state(), self._playback_state())
+
+    def _workspace_changed(self, folder) -> bool:
+        """작업 공간·재생 위치를 project.json에 다시 적어야 하는가. 열어 보기만 했으면 아니다 (v0.7.4.1)."""
+        if self._opened is None or self._opened[0] is not folder:
+            return False  # 상태를 다 되살리기 전에 닫았다. 저장된 배치를 처음 값으로 덮지 않는다
+        now = (self._ui_state(), self._playback_state())
+        return now != self._opened[1:] and now != (folder.meta.ui, folder.meta.playback)
 
     def _ui_state(self) -> dict:
         return {
@@ -1330,6 +1344,7 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage("저장하지 않았습니다 (저장 충돌).", 8000)
         if ok:
             self.autosave.discard()
+            self._remember_opened()
         return ok
 
     def save_as(self) -> None:
@@ -1839,7 +1854,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.setValue("window/splitter", self.splitter.sizes())
         f = self.session.folder
-        if f is not None:  # 작업 공간·재생 위치만 기록 (음표 내용은 저장 여부를 따른다)
+        if f is not None and self._workspace_changed(f):  # 작업 공간·재생 위치만 기록 (음표 내용은 저장 여부를 따른다)
             try:
                 f.meta.ui = self._ui_state()
                 f.meta.playback = self._playback_state()

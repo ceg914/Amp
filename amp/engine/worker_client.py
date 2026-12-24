@@ -45,6 +45,10 @@ ERROR_HINTS = {
 }
 # Windows 예외 종료 코드 (접근 위반, 스택 오버런, 메모리 부족 등)
 _WINDOWS_CRASH_CODES = {0xC0000005, 0xC0000409, 0xC0000017, 0xC00000FD, 0xC0000374}
+# 잘못된 주소를 읽어 죽은 경우 (POSIX SIGSEGV, Windows 접근 위반). numba 캐시가 어긋났을 때 이렇게 끝난다
+_BAD_ADDRESS_CODES = {-11, 0xC0000005}
+# numba로 컴파일한 librosa 함수를 쓰는 명령 (pYIN, 박자)
+_JIT_COMMANDS = {"pitch", "pitch_region", "tempo"}
 
 
 class WorkerError(AnalysisError):
@@ -53,6 +57,7 @@ class WorkerError(AnalysisError):
         super().__init__(f"{message}\n{hint}".strip())
         self.code = code
         self.detail = detail
+        self.exit_code: int | None = None  # 오류를 알리지 못하고 죽었을 때의 종료 코드
 
 
 def worker_env(numba_cache_dir: str | None = None) -> dict:
@@ -64,7 +69,44 @@ def worker_env(numba_cache_dir: str | None = None) -> dict:
     return env
 
 
+def drop_jit_index(numba_cache_dir: str | None) -> int:
+    """numba 캐시의 색인(.nbi)만 지운다. 다음 실행이 다시 컴파일한다. 사용자가 NUMBA_CACHE_DIR로 정한 폴더는 건드리지 않는다."""
+    if not numba_cache_dir or "NUMBA_CACHE_DIR" in os.environ:
+        return 0
+    n = 0
+    for f in Path(numba_cache_dir).rglob("*.nbi"):
+        try:
+            f.unlink()
+            n += 1
+        except OSError:
+            pass  # 다른 창이 쓰는 중이면 그대로 둔다
+    return n
+
+
 def run_worker(
+    command: str,
+    args: dict,
+    progress: ProgressFn | None = None,
+    token: CancelToken | None = None,
+    numba_cache_dir: str | None = None,
+    python: str | None = None,
+) -> dict:
+    """작업 프로세스를 돌린다. 어긋난 numba 캐시 때문에 죽었을 수 있으면 캐시 색인을 지우고 한 번만 다시 한다 (v0.7.4.1).
+    두 창이 처음 분석을 동시에 하면 캐시 파일의 짝이 어긋나고, 그 뒤로는 분석할 때마다 죽었다."""
+    try:
+        return _run_once(command, args, progress, token, numba_cache_dir, python)
+    except WorkerError as e:
+        code = e.exit_code
+        if command not in _JIT_COMMANDS or code is None or (code if code < 0 else code & 0xFFFFFFFF) not in _BAD_ADDRESS_CODES:
+            raise
+        n = drop_jit_index(numba_cache_dir)
+        if not n:
+            raise
+        log.warning("분석 프로세스가 종료 코드 %s로 죽어 numba 캐시 색인 %d개를 지우고 한 번 다시 실행합니다 (명령 %s)", code, n, command)
+    return _run_once(command, args, progress, token, numba_cache_dir, python)
+
+
+def _run_once(
     command: str,
     args: dict,
     progress: ProgressFn | None = None,
@@ -151,8 +193,9 @@ def run_worker(
         code = proc.returncode
         log.error("분석 프로세스 비정상 종료 (명령 %s, 종료 코드 %s)\n%s", command, code, tail)
         killed = code is not None and (code < 0 or (code & 0xFFFFFFFF) in _WINDOWS_CRASH_CODES)
-        raise WorkerError("killed" if killed else "internal",
-                          f"분석 프로세스가 비정상 종료했습니다 (종료 코드 {code}).", tail)
+        err = WorkerError("killed" if killed else "internal", f"분석 프로세스가 비정상 종료했습니다 (종료 코드 {code}).", tail)
+        err.exit_code = code
+        raise err
     result.pop("event", None)
     return result
 
