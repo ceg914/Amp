@@ -18,6 +18,7 @@ import numpy as np
 from amp.core.model import Note, PitchCurve
 from amp.engine.dsp.multipitch import HOP, PITCH_SR, candidates, level_reference, stft_mag
 from amp.engine.harmony import backends as BK
+from amp.engine.harmony import paths as PA
 from amp.engine.harmony import tracking as TR
 from amp.engine.notes import detect_notes
 
@@ -340,6 +341,11 @@ def analyze_segment(y16: np.ndarray, first_frame: int, start: float, end: float,
     report = progress or (lambda f, m: None)
     mag = stft_mag(y16)
     tr = _track(y16, mag, settings, level_ref, lambda f, m: report(0.05 + 0.75 * f, m), is_cancelled)
+    events, line = [], None
+    if settings.backend == "harmonic_v3":  # v2의 결과에서 성부만 다시 잇는다 (v0.7.4.3)
+        report(0.81, "성부가 만나는 자리를 비교하는 중")
+        events = PA.compare(tr, y16, is_cancelled)
+        tr, line = PA.apply(tr, events)
     if is_cancelled and is_cancelled():
         from amp.core.errors import AnalysisCancelled
 
@@ -379,6 +385,8 @@ def analyze_segment(y16: np.ndarray, first_frame: int, start: float, end: float,
                           "voice_ids": [], "pitch": round(cents / 100.0, 2), "score": round(score, 3)})
     items += _flag_items(tr, id_of, a, b, first_frame)
     items += _count_changes(tr.f0_hz[:, a:b], g0)
+    if line is not None:
+        items += PA.items(events, line, id_of, a, b, first_frame, FR)
     items.sort(key=lambda x: (x["start"], x["kind"]))
     info = {**tr.info, "algorithm": {"tracking": TR.VERSION, "analysis": VERSION, "notes": NOTES_ALGORITHM},
             "context": [round(ctx0, 3), round(ctx1, 3)]}

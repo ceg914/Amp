@@ -16,6 +16,8 @@
 - 만남 유지: 창의 앞부분에서 두 정답을 따라간 추정 성부가 뒷부분에서도 같은 정답을 따라가면 '유지', 서로 바뀌면 '뒤바뀜', 그 밖은 '놓침' (전체 짝과 무관)
 - 유니즌 표시: 두 정답이 50센트 안인 프레임이 정답. UNISON·UNISON_GAP 표시나 유니즌 검토 항목이 있는 프레임이 예측. 재현율은 예측을, 정밀도는 정답을 앞뒤 0.1초 넓혀 센다
 - 독창 오경고: 정답 성부가 하나인 사례에서 유니즌·옥타브 표시가 0.1초 넘게 이어진 사례의 비율과 분당 초
+- 연결 검토 표시 (check를 돌리기 전에 더한 규칙): 앱 검토 목록의 crossing·ambiguous (구간 항목과 음표 사유 모두)가 만남 창(앞뒤 0.5초를 넣은 구간)과 겹치면 그 만남을 알린 것이다.
+  재현율은 유지하지 못한 만남(뒤바뀜·놓침) 중 알린 비율, 정밀도는 항목 중 만남 창과 겹친 비율
 - 옥타브 오탐: 다른 추정 성부와 12·24반음(±50센트) 떨어진 추정 프레임 중 그 높이의 정답이 없는 비율. 누락: 옥타브 관계인 정답 프레임 중 위 성부를 짝이 놓친 비율
 """
 
@@ -261,6 +263,8 @@ def score(o: Out, c: Case) -> dict:
     pair = {int(a): int(b) for a, b in zip(ri, ej) if match[a, b].any()}
     meet = {"cross": [0, 0, 0], "back": [0, 0, 0]}  # 유지, 뒤바뀜, 놓침
     win = {"cross": [0, 0], "back": [0, 0]}
+    links = [(int(round(i["start"] * FR)), int(round(i["end"] * FR))) for i in o.items if i["kind"] in ("crossing", "ambiguous")]
+    link = {"bad": 0, "told": 0, "items": len(links), "near": sum(any(s < m["w1"] and e > m["w0"] for m in c.meets) for s, e in links)}
     for m in c.meets:
         a, b, fr = m["a"], m["b"], np.arange(m["w0"], m["w1"])
         with np.errstate(invalid="ignore"):
@@ -280,6 +284,9 @@ def score(o: Out, c: Case) -> dict:
             meet[m["kind"]][2] += 1
         else:
             meet[m["kind"]][0 if p == q else 1 if (p[0], p[1]) == (q[1], q[0]) else 2] += 1
+        if len(p) < 2 or p != q:
+            link["bad"] += 1
+            link["told"] += any(s < m["w1"] and e > m["w0"] for s, e in links)
     want = np.zeros(T, bool)
     for i in range(len(refs)):
         for j in range(i + 1, len(refs)):
@@ -313,7 +320,7 @@ def score(o: Out, c: Case) -> dict:
             miss += int((on & ~(match[i, pair[i]] if i in pair else np.zeros(T, bool))).sum())
     warn = said | octs
     runs = [e - s for s, e in H._runs(warn) if e - s >= 10]
-    return {**row, "kind": c.name.rsplit(" ", 1)[0], "win": win, "meet": meet, "uni_want": int(want.sum()), "uni_hit": int((want & _spread(said)).sum()),
+    return {**row, "kind": c.name.rsplit(" ", 1)[0], "win": win, "meet": meet, "link": link, "uni_want": int(want.sum()), "uni_hit": int((want & _spread(said)).sum()),
             "uni_said": int(said.sum()), "uni_right": int((said & _spread(want)).sum()), "solo": len(refs) == 1, "solo_warn_s": sum(runs) / FR if len(refs) == 1 else 0.0,
             "oct_fp": fp_oct, "oct_est": n_oct, "oct_miss": miss, "oct_ref": n_up, "dur": len(c.y) / SR}
 
@@ -324,9 +331,10 @@ def aggregate(rows: list[dict]) -> dict:
     s = lambda k: sum(r[k] for r in rows)  # noqa: E731
     w = {k: [sum(r["win"][k][i] for r in rows) for i in (0, 1)] for k in ("cross", "back")}
     m = {k: [sum(r["meet"][k][i] for r in rows) for i in (0, 1, 2)] for k in ("cross", "back")}
+    lk = {k: sum(r["link"][k] for r in rows) for k in ("bad", "told", "items", "near")}
     solo = [r for r in rows if r["solo"]]
     return {**out, "switches": s("switches"), "cross_window": ratio(*w["cross"]), "cross_frames": w["cross"][1], "back_window": ratio(*w["back"]), "back_frames": w["back"][1],
-            "cross_meet": m["cross"], "back_meet": m["back"],
+            "cross_meet": m["cross"], "back_meet": m["back"], "link_recall": f"{lk['told']}/{lk['bad']}", "link_precision": f"{lk['near']}/{lk['items']}",
             "unison_precision": ratio(s("uni_right"), s("uni_said")), "unison_recall": ratio(s("uni_hit"), s("uni_want")),
             "solo_warned": f"{sum(r['solo_warn_s'] > 0 for r in solo)}/{len(solo)}" if solo else "", "solo_warn_s_per_min": ratio(60 * s("solo_warn_s"), sum(r["dur"] for r in solo)),
             "octave_false": ratio(s("oct_fp"), s("oct_est")), "octave_missed": ratio(s("oct_miss"), s("oct_ref"))}
@@ -334,7 +342,7 @@ def aggregate(rows: list[dict]) -> dict:
 
 COLS = (("cases", "사례"), ("f1", "피치 F1"), ("voice_accuracy", "성부 배정"), ("note_onset_f1", "시작 F1"), ("note_onoff_f1", "시작·끝 F1"), ("voice_count_ok", "성부 수"),
         ("switches", "뒤바뀜"), ("cross_window", "교차 창"), ("cross_meet", "교차 유지/바뀜/놓침"), ("back_window", "되돌아감 창"), ("back_meet", "되돌아감 유지/바뀜/놓침"),
-        ("unison_precision", "유니즌 정밀도"), ("unison_recall", "유니즌 재현율"), ("solo_warned", "독창 오경고"), ("octave_false", "옥타브 오탐"), ("octave_missed", "옥타브 누락"))
+        ("link_recall", "놓친 만남을 알림"), ("link_precision", "연결 표시가 만남과 겹침"), ("unison_precision", "유니즌 정밀도"), ("unison_recall", "유니즌 재현율"), ("solo_warned", "독창 오경고"), ("octave_false", "옥타브 오탐"), ("octave_missed", "옥타브 누락"))
 
 
 def table(rows: list[dict]) -> str:
@@ -353,7 +361,9 @@ def analyze(backend: str, c: Case, known: bool = False) -> Out:
     from amp.engine.harmony import analysis as HA
 
     r = HA.analyze_array(c.y, SR, HA.HarmonySettings(backend=backend, max_voices=c.max_voices, expected_voices=max(1, len(c.refs)) if known else None))
-    return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], r.items)
+    notes = [(v, n) for v in r.voices for n in v.notes if n.id in v.info]
+    links = [{"kind": k, "start": n.start, "end": n.end} for v, n in notes for k in v.info[n.id].reasons if k in ("crossing", "ambiguous")]
+    return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*r.items, *links])
 
 
 def evaluate(backend: str, split: str = "dev", kinds=None, known: bool = False, only: str = "") -> list[dict]:

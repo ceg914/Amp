@@ -17,13 +17,15 @@ from amp.engine.cache import AnalysisCache
 from amp.engine.dsp import multipitch as MP
 from amp.engine.harmony import analysis as HA
 from amp.engine.harmony import backends as BK
+from amp.engine.harmony import paths as PA
 from amp.engine.harmony import tracking as TR
 
 STAGE = "harmony"
 
 
 def versions(backend: str) -> dict:
-    return {"backend": backend, "candidates": MP.CODE_VERSION, "tracking": TR.VERSION, "analysis": HA.VERSION, "notes": HA.NOTES_ALGORITHM}
+    v = {"backend": backend, "candidates": MP.CODE_VERSION, "tracking": TR.VERSION, "analysis": HA.VERSION, "notes": HA.NOTES_ALGORITHM}
+    return {**v, "paths": PA.VERSION} if backend == "harmonic_v3" else v  # 다른 방식의 캐시 키는 0.7.4.2와 같다
 
 
 def cache_params(start: float, end: float, settings: HA.HarmonySettings) -> dict:

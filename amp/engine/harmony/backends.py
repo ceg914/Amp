@@ -63,6 +63,12 @@ BACKENDS: dict[str, Backend] = {b.backend_id: b for b in (
             ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength"), max_voices=5,
             code_license="SONATLAS 내장",
             note="모델 파일이 필요 없습니다. 점수는 배음 크기로 만든 규칙 점수이며 확률이 아닙니다."),
+    Backend("harmonic_v3", "배음 합 + 교차 경로 비교 (실험)", "3",
+            ("multi_f0", "tracking", "activity", "variable_voices"),
+            ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength"), max_voices=5,
+            code_license="SONATLAS 내장",
+            note="찾는 음은 v0.7.4 방식과 같습니다. 두 성부가 만나는 자리에서 '그대로'와 '교환'을 비교해 성부만 다시 잇습니다. "
+                 "합성 자료로 만든 실험 기능이며 실제 노래에서 확인하지 않았습니다."),
     Backend("harmonic_v1", "기존 다중 보컬 (v0.7.0)", "1", ("multi_f0", "tracking", "activity"),
             ("expected_voices", "max_voices"), max_voices=3, code_license="SONATLAS 내장",
             note="v0.7.0의 성부 추적을 그대로 씁니다. 비교용입니다."),
