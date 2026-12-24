@@ -343,7 +343,7 @@ class HarmonyController(QObject):
             return
         notes = tuple(sorted(d.score.notes(), key=lambda n: (n.start, n.pitch, n.id)))
         d.synced = replace(v, notes=notes, lyrics=d.lyrics)
-        self._set_region(d.region().with_voice(d.synced))
+        self._set_region(ST.mark_deletions(d.region(), d.region().with_voice(d.synced)))
 
     def _set_region(self, region: ST.HarmonyRegion, activate: bool = False) -> None:
         st = self.state or ST.HarmonyState()
@@ -533,6 +533,9 @@ class HarmonyController(QObject):
             self.analyze_page.status.setText("이 구간에서 성부를 찾지 못했습니다. 구간을 바꾸거나 민감도를 '높음'으로 해 보세요. 아무것도 바꾸지 않았습니다.")
             return
         region = self.region(rid) if rid else None
+        if rid and region is None:  # 분석하는 동안 그 구간을 지웠다
+            self.analyze_page.status.setText("분석하는 동안 화음 구간을 지워 결과를 넣지 않았습니다. 같은 범위를 새로 분석하면 저장해 둔 결과를 다시 씁니다.")
+            return
         if region is None:
             self.add_region(result)
         else:
@@ -562,22 +565,33 @@ class HarmonyController(QObject):
     def offer_result(self, region: ST.HarmonyRegion, result) -> None:
         dlg = ApplyDialog(region, result, self.w)
         if dlg.exec() != QDialog.DialogCode.Accepted:
-            self.apply(region, E.apply_result(region, result, E.SEPARATE))
+            now = self.region(region.region_id)
+            if now is not None:
+                self.apply(now, E.apply_result(now, result, E.SEPARATE))
             self.message("작업본에 반영하지 않았습니다. 새 결과는 '보관한 자동 결과'에 남겨 두었습니다.")
             return
-        self.apply(region, dlg.plan())
+        if not self.apply(region, dlg.plan()):  # 그래도 새 결과는 남긴다
+            now = self.region(region.region_id)
+            if now is not None:
+                self._set_region(E.apply_result(now, result, E.SEPARATE).region)
+                self.refresh()
 
-    def apply(self, region: ST.HarmonyRegion, plan: E.ApplyPlan) -> None:
+    def apply(self, region: ST.HarmonyRegion, plan: E.ApplyPlan) -> bool:
+        """region: 미리보기를 만든 작업본. 그 뒤에 작업본이 바뀌었으면 반영하지 않는다."""
+        if self.region(region.region_id) is not region:
+            self.error("미리보기를 만든 뒤 작업본이 바뀌어 반영하지 않았습니다. 바뀐 작업본으로 다시 확인하세요.")
+            return False
         if plan.mode == E.SEPARATE:  # 작업본은 그대로, 결과만 쌓는다
             if plan.region is not region:
                 self._set_region(plan.region)
             self.refresh()
             self.message(plan.text())
-            return
+            return True
         if self.state.active != region.region_id:
             self.select_region(region.region_id)
         self.push(plan.region, "화음 재분석 반영")
         self.message(plan.text().replace("\n", " "), 12000)
+        return True
 
     def apply_stored(self, result_id: str) -> None:
         r = self.current()

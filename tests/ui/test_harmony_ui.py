@@ -706,3 +706,41 @@ def test_export_dialog_every_option_makes_files(qtbot, win):
     assert not dlg.prep.isEnabled() and dlg.options().synth is None  # 쓰는 형식이 없으면 끈다
     ready()
     dlg.reject()
+
+
+def test_result_for_a_region_deleted_meanwhile_is_dropped(qtbot, win):
+    w, h = win, win.harmony
+    rid, project = h.current().region_id, w.doc.project
+    h.remove_region(rid)
+    h._on_result(result("r9"), rid, project)
+    assert not h.state.regions and "지워" in h.analyze_page.status.text()
+
+
+def test_plan_from_an_older_working_copy_is_refused(qtbot, win, monkeypatch):
+    w, h = win, win.harmony
+    old = h.current()
+    plan = E.apply_result(old, result("r2"), E.PROTECT)
+    h.doc.move_notes([h.doc.score.notes()[1].id], 0.0, 1)
+    now, count = h.current(), h.space().stack.count()
+    assert not h.apply(old, plan) and h.current() is now and h.space().stack.count() == count
+
+    class Late(Dlg):  # 확인 창이 떠 있는 동안 작업본이 바뀐 경우
+        def exec(self):
+            h.doc.move_notes([h.doc.score.notes()[0].id], 0.0, 1)
+            return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(HC, "ApplyDialog", Late)
+    pitch = h.doc.score.notes()[0].pitch
+    h.offer_result(h.current(), result("r3"))
+    assert h.doc.score.notes()[0].pitch == pitch + 1 and [r.result_id for r in h.current().results] == ["r1", "r3"]
+
+
+def test_deleting_and_undoing_in_the_piano_roll_is_tracked(qtbot, win):
+    h = win.harmony
+    n = h.doc.score.notes()[1]
+    h.doc.delete_notes([n.id])
+    assert ST.deleted_notes(h.current())[0][1].id == n.id
+    p = E.apply_result(h.current(), result("r2"), E.PROTECT)
+    assert p.deleted == 1 and [x.pitch for x in p.region.voices[0].notes] == [h.doc.score.notes()[0].pitch, h.doc.score.notes()[1].pitch]
+    win.act_undo.trigger()
+    assert ST.deleted_notes(h.current()) == [] and len(h.doc.score.notes()) == 3

@@ -513,3 +513,76 @@ def test_cancel_leaves_nothing(tmp_path, pitch_input):
     with pytest.raises(AnalysisCancelled):
         R.run_region(pitch_input, 0.5, 4.0, HA.HarmonySettings(), run_worker, tmp_path / "cache", None, token)
     assert not [p for p in (tmp_path / "cache").rglob("*") if p.is_file()]
+
+
+# --- 사용자가 지운 음표와 확정한 가사 (v0.7.4.3) -------------------------------------------------
+
+
+def _delete(reg, voice, *ids):
+    v = reg.voices[voice]
+    return ST.mark_deletions(reg, reg.with_voice(replace(v, notes=tuple(n for n in v.notes if n.id not in ids))))
+
+
+@pytest.mark.parametrize("marked", [True, False], ids=["0.7.4.3", "표시가 없는 이전 작업본"])
+@pytest.mark.parametrize("mode", [E.AUTO_ONLY, E.PROTECT])
+def test_deleted_note_does_not_come_back(two, again, mode, marked):
+    reg = region_of(two[1])
+    gone = reg.voices[0].notes[1]
+    v = reg.voices[0]
+    cut = _delete(reg, 0, gone.id) if marked else reg.with_voice(replace(v, notes=tuple(n for n in v.notes if n.id != gone.id)))
+    before = E.apply_result(reg, again, mode).region.voice(v.voice_id)
+    assert any(E.same_note(n, gone) for n in before.notes)  # 지우지 않았으면 다시 들어오는 음표다
+    p = E.apply_result(cut, again, mode)
+    after = p.region.voice(v.voice_id)
+    assert not any(E.same_note(n, gone) for n in after.notes) and p.deleted == 1 and "직접 지운" in p.text()
+    assert len(after.notes) == len(before.notes) - 1
+    third = ST.reissue(again)
+    q = E.apply_result(p.region, third, mode)  # 되풀이해도 같다
+    if marked:
+        assert not any(E.same_note(n, gone) for n in q.region.voice(v.voice_id).notes)
+    r = E.apply_result(cut, again, E.REPLACE)  # 전체 교체는 알려 주고 다시 넣는다
+    assert any(E.same_note(n, gone) for n in r.region.voice(v.voice_id).notes) and r.restored == 1 and "다시" not in p.text()
+    assert not [k for k in r.region.marks if k.startswith(ST.GONE)]
+
+
+def test_deleted_voice_is_not_recreated_unless_everything_is_replaced(two, again):
+    reg = region_of(two[1])
+    cut = E.delete_voice(reg, reg.voices[1].voice_id)
+    p = E.apply_result(cut, again, E.PROTECT)
+    assert len(p.region.voices) == 1 and p.deleted >= 1 and not p.new_voices
+    assert len(E.apply_result(cut, again, E.REPLACE).region.voices) == 2
+
+
+def test_undoing_a_deletion_clears_the_mark(two):
+    reg = region_of(two[1])
+    gone = reg.voices[0].notes[1]
+    cut = _delete(reg, 0, gone.id)
+    assert cut.marks == {ST.GONE + gone.id: ST.EXCLUDED}
+    assert ST.mark_deletions(cut, cut.with_voice(reg.voices[0])).marks == {}
+    moved = E.move_notes(reg, [gone.id], reg.voices[1].voice_id)
+    assert ST.mark_deletions(reg, moved).marks == {}  # 옮긴 것은 지운 것이 아니다
+
+
+def test_deletion_marks_survive_saving(folder, two, again):
+    from amp.project.workspace import open_folder
+
+    reg = region_of(two[1])
+    gone = reg.voices[0].notes[1]
+    folder.save(Project(score=Score(), harmony=ST.HarmonyState().with_region(_delete(reg, 0, gone.id))))
+    back = open_folder(folder.root)[0].load_project()[0].harmony.regions[0]
+    assert ST.deleted_notes(back)[0][1].id == gone.id
+    assert E.apply_result(back, again, E.PROTECT).deleted == 1
+
+
+@pytest.mark.parametrize("mode", [E.AUTO_ONLY, E.PROTECT])
+def test_confirmed_lyric_keeps_its_note(two, again, mode):
+    reg = region_of(two[1])
+    v = reg.voices[0]
+    st = lyrics_for(v, "우리 노래")
+    sid = st.text.syllables[1].id
+    st = linking.confirm_links(st, [sid])
+    reg = reg.with_voice(replace(v, lyrics=st))
+    held = st.alignment.links[sid]
+    w = E.apply_result(reg, again, mode).region.voice(v.voice_id)
+    assert w.lyrics.alignment.links[sid] == held and held[0].note_id in {n.id for n in w.notes}
+    assert w.lyrics.text == st.text

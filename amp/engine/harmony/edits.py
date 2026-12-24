@@ -20,7 +20,8 @@ from amp.core.model import Note
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import match as MT
 from amp.engine.harmony.analysis import RegionResult
-from amp.engine.harmony.state import (HarmonyRegion, Voice, auto_voice_curve, curve_of, new_voice_id, paste, working_note)
+from amp.engine.harmony.state import (GONE, HarmonyRegion, Voice, auto_voice_curve, curve_of, deleted_notes, mark_deletions, new_voice_id,
+                                      paste, working_note)
 from amp.lyrics import linking
 
 EPS = 1e-6
@@ -98,7 +99,7 @@ def rename_voice(region: HarmonyRegion, vid: str, name: str) -> HarmonyRegion:
 
 def delete_voice(region: HarmonyRegion, vid: str) -> HarmonyRegion:
     _voice(region, vid)
-    return replace(region, voices=tuple(v for v in region.voices if v.voice_id != vid), protect=region.protect.without_voice(vid))
+    return mark_deletions(region, replace(region, voices=tuple(v for v in region.voices if v.voice_id != vid), protect=region.protect.without_voice(vid)))
 
 
 def move_notes(region: HarmonyRegion, note_ids: Iterable[str], target: str) -> HarmonyRegion:
@@ -238,6 +239,8 @@ class ApplyPlan:
     added: int = 0
     kept: int = 0  # 범위 안에서 지킨 음표
     dropped: int = 0  # 지킨 음표와 겹쳐 넣지 않은 새 음표
+    deleted: int = 0  # 사용자가 지운 자리라 넣지 않은 새 음표
+    restored: int = 0  # 전체 교체: 사용자가 지운 자리에 다시 넣는 새 음표
     new_voices: tuple[str, ...] = ()
     removed_voices: tuple[str, ...] = ()
     skipped_voices: int = 0  # 새 결과에만 있어 넣지 않은 성부 (자동 음표만 교체)
@@ -253,6 +256,10 @@ class ApplyPlan:
             t.append(f"지우는 음표 가운데 {self.removed_edited}개는 직접 고치거나 표시한 음표입니다.")
         if self.dropped:
             t.append(f"지킨 음표와 겹치는 새 음표 {self.dropped}개는 넣지 않습니다.")
+        if self.deleted:
+            t.append(f"직접 지운 음표 자리의 새 음표 {self.deleted}개는 넣지 않습니다.")
+        if self.restored:
+            t.append(f"직접 지운 음표 자리에도 새 음표 {self.restored}개를 넣습니다.")
         if self.new_voices:
             t.append("새 성부: " + ", ".join(self.new_voices))
         if self.removed_voices:
@@ -297,7 +304,12 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
 
     protected: dict[str, set[str]] = {}
     for v in region.voices:
-        protected[v.voice_id] = {n.id for n in v.notes if not inside(n) or v.locked or (mode != REPLACE and region.is_protected(v, n))}
+        sung = {lk.note_id for links in v.lyrics.alignment.links.values() for lk in links if lk.confirmed}  # 사용자가 확정한 가사 연결
+        protected[v.voice_id] = {n.id for n in v.notes if not inside(n) or v.locked or (mode != REPLACE and (n.id in sung or region.is_protected(v, n)))}
+    erased: dict[str, list[Note]] = {}
+    for vid, n in deleted_notes(region):
+        if inside(n):
+            erased.setdefault(vid, []).append(n)
     taken = {n.id for v in region.voices for n in v.notes}
 
     def fresh(notes) -> list[Note]:
@@ -313,7 +325,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
 
     res_mask = np.zeros(region.frames, bool)
     paste(res_mask, region.start_frame, np.ones(result.frames, bool), result.start_frame)
-    c = dict(removed=0, removed_edited=0, added=0, kept=0, dropped=0)
+    c = dict(removed=0, removed_edited=0, added=0, kept=0, dropped=0, deleted=0, restored=0)
     voices, dead_marks, gone, unmatched, locked = [], [], [], [], []
 
     def fit(vid, candidates, kept):
@@ -322,8 +334,13 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             clash = any(_ov(n, k) > OVERLAP_LIMIT * n.duration for k in kept)
             if clash or any(w != vid and same_note(n, k) for w, k in moved_away):
                 c["dropped"] += 1
-            else:
-                out.append(n)
+                continue
+            if any(_ov(n, g) > 0.5 * n.duration and abs(n.pitch - g.pitch) <= 1 for g in erased.get(vid, ())):
+                if mode != REPLACE:
+                    c["deleted"] += 1
+                    continue
+                c["restored"] += 1
+            out.append(n)
         return out
 
     for i, v in enumerate(region.voices):
@@ -361,7 +378,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         f, conf = np.where(mask, nf, f), np.where(mask, nc, conf)
         nv = replace(v, notes=tuple(sorted(kept + added, key=lambda n: (n.start, n.pitch, n.id))), sources=src,
                      lyrics=linking.reconcile(v.lyrics, list(removed), list(added)))
-        clean = full and j is not None and not kept
+        clean = full and j is not None and not kept and (mode == REPLACE or not erased.get(v.voice_id))  # 지운 음표가 어느 성부 것인지는 출처로 찾는다
         nv = replace(nv, sources=src[:1], curve=auto_voice_curve(result, src[0][1]), curve_edited=False) if clean else _with_curve(region, nv, f, conf)
         if not nv.notes and nv.lyrics.is_empty and v.sources and (full or not v.notes):
             gone.append(v.name)
@@ -381,6 +398,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             skipped += 1
             continue
         vid = new_voice_id()
+        erased[vid] = erased.get("", [])  # 지운 성부의 음표를 새 성부로 되살리지 않는다
         add = fit(vid, fresh(av.notes), ())
         if not add:
             continue
@@ -393,6 +411,8 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             f, cf = _arrays(region, nv)
             nv = _with_curve(region, nv, f, cf)
         region = replace(region, voices=region.voices + (nv,))
+    if mode == REPLACE:  # 지운 자리까지 새 결과로 바꾸기로 했다
+        dead_marks += [GONE + n.id for vid, ns in erased.items() if vid not in {v.voice_id for v in region.voices if v.locked} for n in ns]
     region = replace(region.with_marks({k: None for k in dead_marks}), active_result=result.result_id)
     return ApplyPlan(region, mode, **c, new_voices=tuple(names), removed_voices=tuple(gone), skipped_voices=skipped,
                      unmatched=tuple(unmatched), locked=tuple(locked), pairs=pair_names)

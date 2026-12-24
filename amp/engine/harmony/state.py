@@ -24,6 +24,7 @@ from amp.lyrics.model import LyricsState
 # 사용자 표시
 CONFIRMED, IGNORED, EXCLUDED, REDO = "confirmed", "ignored", "excluded", "redo"
 MARKS = (CONFIRMED, IGNORED, EXCLUDED, REDO)
+GONE = "gone:"  # v0.7.4.3: marks의 "gone:<자동 음표 id>" = 사용자가 지운 자동 음표. 0.7.4~0.7.4.2도 이 표시를 버리지 않는다
 # 화면에 보이는 음표 상태
 AUTO, REVIEW, UNCERTAIN, EDITED = "auto", "review", "uncertain", "edited"
 STATE_LABELS = {AUTO: "자동 추정", REVIEW: "검토 필요", UNCERTAIN: "불확실", EDITED: "사용자 수정", CONFIRMED: "사용자 확정",
@@ -273,6 +274,35 @@ class HarmonyState:
 
     def new_region_id(self) -> str:
         return f"region_{self.next_number:03d}"
+
+
+def _origins(region: HarmonyRegion) -> set[str]:
+    return {o for v in region.voices for n in v.notes for o in n.origin_ids}
+
+
+def mark_deletions(old: HarmonyRegion, new: HarmonyRegion) -> HarmonyRegion:
+    """편집으로 사라진 자동 음표를 표시하고, 되살아난 것은 표시를 지운다. 재분석이 지운 음표를 도로 넣지 않게 한다."""
+    a, b = _origins(old), _origins(new)
+    up = {GONE + i: EXCLUDED for i in a - b if i in new._infos()} | {GONE + i: None for i in b - a if GONE + i in new.marks}
+    return new.with_marks(up) if up else new
+
+
+def deleted_notes(region: HarmonyRegion) -> list[tuple[str, Note]]:
+    """사용자가 지운 자동 음표: [(작업본 성부 id, 자동 음표)]. 그 성부가 이제 없으면 id는 ''."""
+    owner = {s: v.voice_id for v in region.voices for s in v.sources}
+    ids = {k[len(GONE):] for k in region.marks if k.startswith(GONE)}
+    sources = {s for v in region.voices for s in v.sources}
+    # 표시가 없던 0.7.4.2까지의 작업본: 한 결과에서 만든 뒤 다시 반영한 적이 없으면, 빠진 음표는 모두 사용자가 지운 것이다
+    first = {rid for rid, _v in sources}
+    fresh = len(first) == 1 and all(len(v.sources) <= 1 for v in region.voices)
+    have = _origins(region)
+    out = []
+    for r in region.results:
+        for av in r.voices:
+            for n in av.notes:
+                if n.id in ids or (fresh and r.result_id in first and n.id not in have):
+                    out.append((owner.get((r.result_id, av.voice_id), ""), n))
+    return out
 
 
 def region_from_result(region_id: str, result: RegionResult, name: str = "") -> HarmonyRegion:
