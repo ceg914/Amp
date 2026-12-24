@@ -63,7 +63,8 @@ def test_runs_without_torch_and_only_copies_the_users_project(tmp_path):
     st = {x["name"]: x["status"] for x in rep["features"]}
     for k in ("프로젝트 만들기·다시 열기", "피치 pYIN", "비브라토·호흡 분석", "반주가 남은 소리의 호흡", "분석 저장·다시 열기", "사용자 프로젝트 복사본 열기",
               "화음 구간 분석 (2성부)", "화음 저장·다시 열기", "화음 성부 내보내기",
-              "합성 프로그램용 내보내기 (음절마다 음표)"):
+              "합성 프로그램용 내보내기 (음절마다 음표)", "호흡·고친 음표 보호 (0.7.4.2)", "내보내기 프리셋과 프로젝트 설정 (0.7.4.2)",
+              "비브라토 내보내기 (0.7.4.2)"):
         assert st[k] == F.PASS, (k, rep["features"])
     assert st["피치 FCPE"] == st["피치 CREPE full"] == st["피치 교차 검증"] == st["RoFormer 분리 (로컬 모델 파일)"] == F.SKIP
     assert st["화음 M0TET"] == F.NOT_RUN  # 연결하지 않은 모델을 되는 것처럼 적지 않는다
@@ -99,3 +100,27 @@ def test_device_reason_only_when_cpu_was_not_chosen():
 
     assert device_reason("cpu", "cpu") == "" and device_reason("auto", "cuda:0") == ""
     assert "CPU로 계산했습니다" in device_reason("auto", "cpu")
+
+
+def test_export_checks_of_0742(tmp_path, monkeypatch):
+    """보호·프리셋·비브라토 점검이 통과하고, 보호가 고장 나면 실패로 적는다."""
+    import soundfile as sf
+
+    from amp.devtools.synth import SR, sung
+    from amp.export import guided as G
+    from amp.project import workspace as W
+    from tests.test_harmony_export import make_region
+
+    (tmp_path / "a").mkdir()
+    ok, text, _ = F._protected_export(make_region(), tmp_path / "a")
+    assert ok, text
+    wav = tmp_path / "x.wav"
+    sf.write(wav, sung([(0.2, 1.0, 64)], 1.2), SR)
+    folder = W.create_project(wav, tmp_path, "점검", audio_info={"duration": 1.2, "sample_rate": SR, "channels": 1})
+    ok, text, _ = F._export_settings(folder)
+    assert ok, text
+    ok, text, _ = F._vibrato_export()
+    assert ok and "없음" in text
+    monkeypatch.setattr(G.Evidence, "blocking", lambda *_a: None)  # 엔진이 보호 구간을 보지 않게
+    (tmp_path / "b").mkdir()
+    assert not F._protected_export(make_region(), tmp_path / "b")[0]

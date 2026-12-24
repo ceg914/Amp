@@ -1,8 +1,8 @@
-"""Windows 점검 도구 (v0.7.0, v0.7.2 기능 점검, v0.7.4 화음). 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
+"""Windows 점검 도구 (v0.7.0, v0.7.2 기능 점검, v0.7.4 화음, v0.7.4.2 내보내기). 사용자 PC(Windows + NVIDIA)에서 실행해 결과 파일을 보내 받는다.
 
     python scripts/windows_check.py            # 모델 등록 정보·GPU·프로필 확인, 결과 파일 쓰기
     python scripts/windows_check.py --hash     # RoFormer 체크포인트 해시도 계산 (큰 파일이면 수십 초)
-    python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·저장·재생을 합성 소리로 실제로 돌림
+    python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·호흡 보호·프리셋·비브라토 내보내기·저장·재생을 합성 소리로 실제로 돌림
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:

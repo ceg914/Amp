@@ -346,6 +346,23 @@ stems/
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
 
+## v0.7.4.2 내보내기 다듬기
+
+프로젝트와 분석 결과는 읽기만 하고, 내보낼 복사본에서만 고친다. 처음 값(`SynthPrep.method = "legacy"`)의 출력은 0.7.4.1과 바이트까지 같다(`tests/test_export_legacy.py`의 고정 해시).
+
+- **만들기와 쓰기를 나눔**: `export/single.py`(메인 보컬)와 `harmony_export.build*`(성부)가 `files.OutFile`(바이트 + 다시 읽은 트랙 + 원본과의 `changes.Diff`)을 만든다.
+  미리보기는 이 바이트를 다시 읽어 그리고, [내보내기]는 같은 바이트를 쓴다. 설정·음표·가사·보호 구간이 달라지면 미리보기를 버린다.
+- **보호 구간** `core/protect.py`: `Span`(호흡·쉼표·프레이즈 경계·사용자 정의 × 확정·후보·제외). 메인은 `notes.json`의 `protect`, 화음은 구간의 `region.json`에 둔다.
+  정한 것이 있을 때만 적고 형식 번호는 올리지 않는다. 자동 후보는 저장하지 않고 음향 분석 결과에서 매번 만든다.
+- **새 정리 방식** `export/guided.py`: `Evidence`(음절 연결, 발성 경계, 음량, 보호 구간)를 보고 잇는다. 병합·연장·격자·첫 박 맞춤 모두 확정 구간과 고친 음표를 확인하고,
+  막히면 이유를 `Change`로 남긴다. `synth_prep.for_export`가 두 방식의 입구이고 단일·성부별이 함께 쓴다.
+- **함께 쓰는 것**: `common.midi_events`·`TickMap`, `formats.trim_same_pitch`·`xml_measures`, `synth_prep`·`guided`, `lyric_check`, `files.compared`, `vibrato`, `presets`, 화면은 `widgets/export_preview.py`·`preset_bar.py`·`synth_prep_box.py`·`vibrato_choice.py`.
+  **일부러 나눠 둔 것**: 성부별 MIDI 채널과 벤드 범위, 성부별 파일 묶음 쓰기, JSON·CSV의 항목(단일은 가사·발음, 화음은 성부·간격).
+- **비브라토** `export/vibrato.py`: 분석값(한쪽 폭 cents, Hz, 시작·끝)을 형식의 단위로 옮긴다. OpenUtau의 `depth`는 한쪽 폭, `period`는 ms, `length`는 음표 끝에서부터의 비율이다.
+  피치 곡선과 같이 넣으면 곡선에서 비브라토만큼 빼고 넣는다. 시험 도구는 `python -m amp.devtools.vibrato_export_eval`.
+- **설정** `export/presets.py`, `app/export_settings.py`: 프로그램 기본값 → 사용자 기본값(QSettings) → 프로젝트의 `export_settings.json`. 더 새로운 형식의 파일은 덮어쓰지 않는다.
+- **호흡 v3 조사** `devtools/breath3_research.py`: 앱에 연결하지 않은 시제품이다.
+
 ## v0.7.4.1 통합·안정화
 
 `dino/zen-bardeen-xl2aii`(VOX Factory용 내보내기)를 `integration/v0.7.4.1`에서 병합했다. 저장 형식은 바꾸지 않았다.

@@ -276,6 +276,9 @@ def _harmony(c: Checks, d: Path, runner) -> None:
     if c.run("화음 저장·다시 열기", store) is not None:
         c.run("화음 성부 내보내기", export)
         c.run("합성 프로그램용 내보내기 (음절마다 음표)", lambda: _synth_export(state["region"], d))
+        c.run("호흡·고친 음표 보호 (0.7.4.2)", lambda: _protected_export(state["region"], d))
+    c.run("내보내기 프리셋과 프로젝트 설정 (0.7.4.2)", lambda: _export_settings(state["folder"]))
+    c.run("비브라토 내보내기 (0.7.4.2)", _vibrato_export)
     c.add("화음 M0TET", NOT_RUN, "가중치 라이선스와 파일 형식을 확인하지 못해 연결하지 않았습니다")
 
 
@@ -318,6 +321,66 @@ def _synth_export(region, d: Path):
     ok = [n["lyric"] for n in one] == ["다", "에", "가"] and [n[3] for n in midi] == ["다", "에", "가"]
     ok &= all(abs(g[0] - t) < 0.002 and g[2] == s for x in got.values() for g, (t, s) in zip(x, want, strict=True))
     return ok, "단일 보컬과 성부 모두 음절 시각에서 나뉨 (파일을 다시 읽은 결과이며 VOX Factory에서 연 것은 아님)", {}
+
+
+def _protected_export(region, d: Path):
+    """v0.7.4.2: 확정한 호흡을 사이에 두고 빈틈을 메우게 한 뒤, 저장한 파일을 다시 읽어 침범과 고친 음표를 센다."""
+    from dataclasses import replace
+
+    from amp.core import protect as PT
+    from amp.core.model import AnalysisResult, Project, Score
+    from amp.core.tempo import TempoMap
+    from amp.export import single as S
+    from amp.export.common import ExportOptions
+    from amp.export.files import write_single
+    from amp.export.synth_prep import GUIDED, LENGTH, SynthPrep
+
+    tempo = TempoMap.constant(120.0)
+    a, b = region.voices[0].notes[:2]
+    a, b = a.with_(id="a", origin_ids=("a",)), b.with_(id="b", origin_ids=("b",), start=a.end + 0.25)
+    e = b.with_(id="e", origin_ids=("b",), start=b.end + 0.1, end=b.end + 0.6)  # 자동 음표 b를 사용자가 옮긴 것
+    span = PT.Span("s", a.end + 0.05, a.end + 0.2, PT.BREATH, PT.CONFIRMED)
+    p = Project(analysis=AnalysisResult(5.0, tempo, (a, b)), score=Score(tempo, [a, b, e]), protect=PT.ProtectState((span,)))
+    prep = SynthPrep(method=GUIDED, link=LENGTH, legato_gap_s=0.5, other_gap_s=0.5, min_note_s=0.0, align_bars=False)
+    out = d / "보호 내보내기"
+    out.mkdir()
+    bad, n = [], 0
+    for k, ext in (("midi", ".mid"), ("ufdata", ".ufdata"), ("ustx", ".ustx")):
+        guided, legacy = (S.build(k, p, ExportOptions(synth=s)) for s in (prep, SynthPrep(legato_gap_s=0.5, align_bars=False)))
+        write_single(guided, str(out / f"보컬{ext}"))
+        same = (out / f"보컬{ext}").read_bytes() == guided[0].data
+        x = guided[0].diffs[0]
+        n += x.preserved.get(PT.BREATH, 0)
+        if not same or x.invaded or x.edited_changed or (k != "ustx" and not legacy[0].diffs[0].invaded):
+            bad.append(k)
+    return not bad and n == 3, "3형식에서 확정 호흡 침범 0곳, 고친 음표 변경 0개. 같은 설정의 기존 방식은 침범하고, 그 사실을 알려 줌" + (f" · 다른 형식 {bad}" if bad else ""), {}
+
+
+def _export_settings(folder):
+    from amp.export import presets as P
+
+    before = {p: p.read_bytes() for p in folder.root.rglob("*.json") if p.name != "export_settings.json"}
+    want = next(p for p in P.builtins(P.SINGLE) if p.id == P.NATURAL)
+    s = P.replace(P.program_default(P.SINGLE), preset=want.id, **want.values)
+    path = folder.paths.export_settings_json
+    P.save_project(path, P.ProjectSettings(single=s))
+    got = P.load_project(path)
+    ps = [p for k in (P.SINGLE, P.HARMONY) for p in P.builtins(k)]
+    round_trip = all(P.preset_from_dict(json.loads(json.dumps(P.preset_to_dict(p)))).values == p.values for p in ps)
+    kept = all(p.read_bytes() == b for p, b in before.items())
+    return got.single == s and round_trip and kept, f"프리셋 {len(ps)}개를 적고 다시 읽음, 프로젝트 설정을 저장해도 다른 파일 {len(before)}개는 그대로", {}
+
+
+def _vibrato_export():
+    import contextlib
+    import io
+
+    from amp.devtools import vibrato_export_eval as V
+
+    text = io.StringIO()
+    with contextlib.redirect_stdout(text):
+        code = V.main(24)
+    return code == 0, text.getvalue().strip().splitlines()[-1] + " (OpenUtau 식으로 다시 계산한 값이며 OpenUtau에서 연 것은 아님)", {}
 
 
 def _separation(c: Checks, by: dict, files: dict, separate: bool, device: str, d: Path, src: Path, runner) -> None:

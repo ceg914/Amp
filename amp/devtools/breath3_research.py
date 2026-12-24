@@ -1,7 +1,8 @@
 """호흡 검출 v3 연구: 여러 소스를 함께 쓰면 분리에서 줄어든 숨을 더 찾는가 (v0.7.4.2). 앱은 이 파일을 쓰지 않는다.
 
     python -m amp.devtools.breath3_research separate <작업 폴더> dev|final [반주 크기 dB]
-    python -m amp.devtools.breath3_research score <작업 폴더> dev|final
+    python -m amp.devtools.breath3_research detect <작업 폴더> dev|final      # 후보와 근거를 <이름>_events.json에
+    python -m amp.devtools.breath3_research score <작업 폴더> dev|final       # 규칙마다 채점
 
 - 자료: 합성 노래 8곡 × 20초에 합성 반주를 섞어 htdemucs(이미 받아 둔 것)로 실제로 분리한다. 규칙은 dev로만 정하고 final은 정한 뒤에 잰다
 - 소스: 원본(mix) · 보컬(htdemucs) · 반주를 이루는 드럼·베이스·나머지(htdemucs)
@@ -12,20 +13,25 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
+for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):  # 네 프로세스가 스레드를 다투지 않게
+    os.environ.setdefault(_k, "1")
 
-from amp.devtools import acoustic_cases as C
-from amp.devtools import acoustic_eval as E
-from amp.devtools.separated_breath_eval import KINDS
+import numpy as np  # noqa: E402
+
+from amp.devtools import acoustic_cases as C  # noqa: E402
+from amp.devtools import acoustic_eval as E  # noqa: E402
+from amp.devtools.separated_breath_eval import KINDS  # noqa: E402
 
 SEEDS = {"dev": 752100, "final": 864200}  # v0.7.2 자료(5100·640700·642560)와 겹치지 않는다
 SONGS, DUR = 8, 20.0
 LEVELS = (0.0, -10.0, -20.0)  # 반주 크기 (노래 기준 dB). 같은 노래를 세 조건으로 잰 것
 STEMS = ("vocals", "drums", "bass", "other")
+DRUM_RISE_DB, DRUM_STEP_DB = 9.0, 5.0  # 이보다 크면 타악기로 보고 더하지 않는다 (dev에서 정함)
 METHODS = ("v2 보컬", "v2 드럼·베이스 뺀 원본", "합침", "합침+드럼 확인")
 
 
@@ -61,59 +67,68 @@ def separate(work: Path, which: str, level: float) -> None:
     (out / "done").write_text("ok")
 
 
-def _pick(events, vocal_kinds=("breath_candidate",)):
-    return [e for e in events if e.kind in vocal_kinds]
-
-
-def drum_hit(drums: np.ndarray, sr: int, a: float, b: float) -> bool:
-    """그 자리에서 드럼 소리가 갑자기 커지는가 (하이햇·스네어가 숨처럼 보이는 것을 거른다)."""
+def drum_level(drums: np.ndarray, sr: int) -> np.ndarray:
+    """드럼 stem의 1~6.8kHz 세기 (dB, 100프레임/초)."""
     from amp.engine.acoustics.breath2 import CORE, FRAME_RATE, band_levels
 
     lv, _ = band_levels(drums, sr, int(len(drums) / sr * FRAME_RATE))
-    s = 10 * np.log10(np.sum(10 ** (lv[CORE] / 10), 0) + 1e-12)
-    i, j = int(a * FRAME_RATE), int(b * FRAME_RATE)
+    return 10 * np.log10(np.sum(10 ** (lv[CORE] / 10), 0) + 1e-12)
+
+
+def drum_change(s: np.ndarray, a: float, b: float) -> tuple[float, float]:
+    """(그 자리의 드럼이 앞 0.3초보다 커진 dB, 10ms 사이 가장 크게 오른 dB). 하이햇·스네어는 둘 다 크다."""
+    i = min(len(s) - 2, int(a * 100))
+    j = max(i + 1, min(len(s), int(b * 100)))
     pre = np.percentile(s[max(0, i - 30):max(1, i)], 30) if i > 3 else s[0]
-    return bool(np.max(s[i:j]) - pre > 9.0 and np.max(np.diff(s[max(0, i - 2):j + 1], prepend=s[max(0, i - 2)])) > 5.0)
+    k = max(0, i - 2)
+    return float(np.max(s[i:j]) - pre), float(np.max(np.diff(s[k:j + 1], prepend=s[k])))
 
 
-def detect(stems: dict[str, np.ndarray], sr: int) -> dict[str, list[tuple[float, float]]]:
-    """방법마다 찾은 숨."""
+def _find(job) -> dict:
+    """한 곡에서 v2가 두 소스에서 찾은 숨 후보와 판단 근거. 규칙은 여기서 정하지 않는다."""
+    import soundfile as sf
+
     from amp.engine.acoustics import breath2 as B2
     from amp.engine.dsp.pitch import track_pitch
 
-    f0 = track_pitch(stems["vocals"], sr).f0_hz
-    v = _pick(B2.detect(stems["vocals"], sr, f0).breaths)
-    rest = np.ascontiguousarray(stems["mix"] - stems["drums"] - stems["bass"], dtype=np.float32)
-    o = _pick(B2.detect(rest, sr, f0).breaths)
-    add = [e for e in o if not any(min(e.end, x.end) > max(e.start, x.start) for x in v)]
-    checked = [e for e in add if not drum_hit(stems["drums"], sr, e.start, e.end)]
-    span = lambda es: sorted((e.start, e.end) for e in es)  # noqa: E731
+    folder, i, which = job
+    n = len(cases(which)[i].y)
+    st = {}
+    for k in ("mix", *STEMS):
+        y = sf.read(folder / f"{k}.wav", start=i * n, frames=n, always_2d=True, dtype="float32")[0].mean(1)
+        st[k] = np.ascontiguousarray(np.pad(y, (0, n - len(y))), dtype=np.float32)
+    f0 = track_pitch(st["vocals"], C.SR).f0_hz  # 노래가 나는 자리는 언제나 분리한 보컬로
+    drums = drum_level(st["drums"], C.SR)
+    out = {}
+    for name, y in (("vocal", st["vocals"]), ("rest", st["mix"] - st["drums"] - st["bass"])):
+        ev = [e for e in B2.detect(np.ascontiguousarray(y, dtype=np.float32), C.SR, f0).breaths if e.kind == "breath_candidate"]
+        out[name] = [{"start": e.start, "end": e.end, "score": e.score, "snr_db": e.snr_db, "peak_pos": e.peak_pos, "drum": drum_change(drums, e.start, e.end)} for e in ev]
+    return out
+
+
+def detect(work: Path, which: str) -> None:
+    """찾은 후보를 <which>_events.json에 남긴다 (오래 걸리는 계산은 한 번만)."""
+    todo = [(work / f"{which}{lv:g}", i, which) for lv in LEVELS if (work / f"{which}{lv:g}" / "done").exists() for i in range(SONGS)]
+    with ProcessPoolExecutor(4) as ex:
+        got = list(ex.map(_find, todo))
+    (work / f"{which}_events.json").write_text(json.dumps([{"level": f"{f.name[len(which):]}dB", "song": i, **g} for (f, i, _w), g in zip(todo, got, strict=True)]), encoding="utf-8")
+
+
+def rules(ev: dict) -> dict[str, list[tuple[float, float]]]:
+    """방법마다 고른 숨."""
+    v, o = ev["vocal"], ev["rest"]
+    add = [e for e in o if not any(min(e["end"], x["end"]) > max(e["start"], x["start"]) for x in v)]
+    checked = [e for e in add if not (e["drum"][0] > DRUM_RISE_DB and e["drum"][1] > DRUM_STEP_DB)]
+    span = lambda es: sorted((e["start"], e["end"]) for e in es)  # noqa: E731
     return dict(zip(METHODS, (span(v), span(o), span(v + add), span(v + checked)), strict=True))
 
 
-def _score(job) -> list[tuple[str, dict]]:
-    folder, i, which = job
-    import soundfile as sf
-
-    c = cases(which)[i]
-    n = len(c.y)
-    stems = {}
-    for k in ("mix", *STEMS):
-        y = sf.read(folder / f"{k}.wav", start=i * n, frames=n, always_2d=True, dtype="float32")[0].mean(1)
-        stems[k] = np.ascontiguousarray(np.pad(y, (0, n - len(y))), dtype=np.float32)
-    return [(m, E.score_breath(c, s)) for m, s in detect(stems, C.SR).items()]
-
-
 def score(work: Path, which: str) -> dict:
-    out = {}
-    with ProcessPoolExecutor(4) as ex:
-        for lv in LEVELS:
-            folder = work / f"{which}{lv:g}"
-            if not (folder / "done").exists():
-                continue
-            rows = [r for got in ex.map(_score, [(folder, i, which) for i in range(SONGS)]) for r in got]
-            out[f"{lv:g}dB"] = {m: E.summarize_breath([r for k, r in rows if k == m])["all"] for m in METHODS}
-    return out
+    cs, rows = cases(which), {}
+    for ev in json.loads((work / f"{which}_events.json").read_text(encoding="utf-8")):
+        for m, found in rules(ev).items():
+            rows.setdefault(ev["level"], {}).setdefault(m, []).append(E.score_breath(cs[ev["song"]], found))
+    return {lv: {m: E.summarize_breath(r)["all"] for m, r in by.items()} for lv, by in rows.items()}
 
 
 def main(argv: list[str]) -> int:
@@ -122,6 +137,9 @@ def main(argv: list[str]) -> int:
         for lv in [float(x) for x in argv[3:]] or LEVELS:
             separate(work, which, lv)
             print(which, lv, "분리함", flush=True)
+        return 0
+    if cmd == "detect":
+        detect(work, which)
         return 0
     got = score(work, which)
     (work / f"{which}.json").write_text(json.dumps(got, ensure_ascii=False, indent=1), encoding="utf-8")
