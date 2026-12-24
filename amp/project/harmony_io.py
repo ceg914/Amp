@@ -2,6 +2,7 @@
 
     analysis/harmony/
     ├── manifest.json                      구간 목록. 마지막에 쓴다
+    ├── protect_recovery.json              v0.7.4.3: 보호 구간 복구 자료 (protect_recovery.py)
     └── region_001/
         ├── region.json                    작업본: 성부·음표·가사·검토 표시·고친 피치 궤적 (.bak 한 세대)
         └── results/<결과 id>.npz, .json    자동 분석 결과. 한 번 쓰면 고치지 않는다 (json이 완료 표시)
@@ -26,10 +27,22 @@ from amp.core import protect as PT
 from amp.core.errors import ProjectFormatError
 from amp.core.fileio import atomic_write_bytes, long_path
 from amp.core.model import PitchCurve
-from amp.engine.harmony.analysis import AutoVoice, HarmonySettings, NoteInfo, RegionResult
-from amp.engine.harmony.state import (MARKS, HarmonyRegion, HarmonyState, Voice, auto_voice_curve)
+from amp.engine.harmony.analysis import (
+    AutoVoice,
+    HarmonySettings,
+    NoteInfo,
+    RegionResult,
+)
+from amp.engine.harmony.state import (
+    MARKS,
+    HarmonyRegion,
+    HarmonyState,
+    Voice,
+    auto_voice_curve,
+)
 from amp.lyrics import io as lyrics_io
 from amp.lyrics.model import LyricsState
+from amp.project import protect_recovery as PR
 from amp.project import schema
 from amp.storage import serialization as ser
 
@@ -113,7 +126,8 @@ def _curve_from(d: dict) -> PitchCurve:
     return PitchCurve(float(d["start_time"]), float(d["frame_rate"]), arr("f0_hz", np.nan), arr("confidence", 0.0))
 
 
-def region_to_dict(r: HarmonyRegion) -> dict:
+def region_to_dict(r: HarmonyRegion, mark: int | None = None) -> dict:
+    """mark: 보호 구간 기록에 함께 적을 세대 (v0.7.4.3). 주면 비어 있어도 적는다."""
     voices = []
     known = set()
     for v in r.voices:
@@ -130,8 +144,8 @@ def region_to_dict(r: HarmonyRegion) -> dict:
     marks = {k: m for k, m in r.marks.items() if k in known or ":" in k}
     body = {"region_id": r.region_id, "name": r.name, "start": r.start, "end": r.end, "voices": voices,
             "results": [x.result_id for x in r.results] + list(r.missing), "active_result": r.active_result, "marks": marks}
-    if len(r.protect):  # v0.7.4.2. 정한 것이 있을 때만 적는다: 형식 번호를 올리지 않아 0.7.4·0.7.4.1도 이 구간을 연다 (보호 구간만 모른다)
-        body["protect"] = PT.to_dict(r.protect)
+    if len(r.protect) or mark is not None:  # v0.7.4.2. 형식 번호를 올리지 않아 0.7.4·0.7.4.1도 이 구간을 연다 (보호 구간만 모른다)
+        body["protect"] = PT.to_dict(r.protect) if mark is None else {**PT.to_dict(r.protect), "generation": mark}
     return schema.stamp(schema.HARMONY_REGION, body)
 
 
@@ -180,8 +194,11 @@ def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
                             sources, edited, bool(v.get("locked")), bool(v.get("visible", True)), bool(v.get("solo")), bool(v.get("mute")),
                             float(v.get("gain_db") or 0.0)))
     marks = {str(k): str(m) for k, m in (d.get("marks") or {}).items() if m in MARKS}
+    kept = d.get("protect") if isinstance(d.get("protect"), dict) else None
+    gen = kept.get("generation") if kept is not None else None
     return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), tuple(voices), tuple(results),
-                         str(d.get("active_result") or ""), marks, tuple(missing), PT.from_dict(d.get("protect") or {}, warnings))
+                         str(d.get("active_result") or ""), marks, tuple(missing), PT.from_dict(kept or {}, warnings),
+                         (kept is not None, gen if isinstance(gen, int) else None), PR.Lost.from_dict(d.get("protect_lost")))
 
 
 # --- 전체 ----------------------------------------------------------------------------------
@@ -193,14 +210,20 @@ def manifest_to_dict(state: HarmonyState) -> dict:
     return schema.stamp(schema.HARMONY, {"active": state.active, "next_number": state.next_number, "regions": regs + [dict(x) for x in state.unread]})
 
 
-def to_members(state: HarmonyState) -> list[tuple[str, bytes]]:
-    """(analysis/harmony 기준 상대 경로, 내용) 목록. 쓰는 순서대로: 결과 → 작업본 → 목록."""
+def to_members(state: HarmonyState, marks: dict[str, int] | None = None, autosave: bool = False) -> list[tuple[str, bytes]]:
+    """(analysis/harmony 기준 상대 경로, 내용) 목록. 쓰는 순서대로: 결과 → 작업본 → 목록.
+
+    marks: 구간 → 보호 구간 기록에 적을 세대. autosave: 복구 파일에는 복구 자료를 따로 두지 않으므로 아직 정하지 않은 것까지 함께 담는다."""
     out = []
+    marks = marks or {}
     for r in state.regions:
         for x in r.results:
             npz, js = result_to_bytes(x)
             out += [(f"{r.region_id}/results/{x.result_id}.npz", npz), (f"{r.region_id}/results/{x.result_id}.json", js)]
-        out.append((f"{r.region_id}/region.json", _dump(region_to_dict(r))))
+        d = region_to_dict(r, PR.AUTOSAVE if autosave and (r.lost is None or len(r.protect)) else marks.get(r.region_id))
+        if autosave and r.lost is not None:
+            d["protect_lost"] = r.lost.to_dict()
+        out.append((f"{r.region_id}/region.json", _dump(d)))
     out.append((MANIFEST, _dump(manifest_to_dict(state))))
     return out
 
@@ -247,8 +270,9 @@ def next_number(root: Path) -> int:
     return max([int(x.rsplit("_", 1)[1]) + 1 for x in region_folders(root) if x.rsplit("_", 1)[-1].isdigit()] + [1])
 
 
-def save(root: Path, state: HarmonyState) -> None:
-    for rel, data in to_members(state):
+def save(root: Path, state: HarmonyState, plan: PR.Plan | None = None) -> None:
+    """plan: 이번 저장의 보호 구간 세대 (protect_recovery.plan). 복구 자료는 작업본과 목록을 다 쓴 뒤에 쓴다."""
+    for rel, data in to_members(state, plan.marks if plan is not None else None):
         path = root / rel
         if "/results/" in rel:
             if (root / rel).with_suffix(".json").exists() and path.exists():
@@ -262,6 +286,8 @@ def save(root: Path, state: HarmonyState) -> None:
         except OSError:
             pass
         atomic_write_bytes(path, data, backup=True)
+    if plan is not None:
+        PR.write(root, plan)
 
 
 def load(root: Path, warnings: list[str]) -> HarmonyState | None:
@@ -279,7 +305,7 @@ def disk_files(root: Path) -> dict[str, Path]:
     """저장 충돌 확인용: 사용자가 고치는 파일 (표시 이름 → 경로)."""
     out = {}
     if root.exists():
-        for p in [root / MANIFEST, *root.glob("region_*/region.json")]:
+        for p in [root / MANIFEST, root / PR.FILE, *root.glob("region_*/region.json")]:
             if p.exists():
                 out["harmony/" + p.relative_to(root).as_posix()] = p
     return out

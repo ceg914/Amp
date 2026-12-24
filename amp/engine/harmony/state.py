@@ -72,6 +72,9 @@ class HarmonyRegion:
     marks: dict = field(default_factory=dict)  # 음표 id 또는 검토 항목 키 → MARKS
     missing: tuple[str, ...] = ()  # 파일을 읽지 못한 결과 id. 다시 저장할 때 목록에서 빠지지 않게 들고 있는다
     protect: ProtectState = field(default_factory=ProtectState)  # v0.7.4.2: 이 구간의 보호 구간 (성부마다 또는 모든 성부)
+    # v0.7.4.3 (amp.project.protect_recovery)
+    protect_file: tuple[bool, int | None] = (False, None)  # 읽은 파일에 보호 구간 기록이 있었는지, 그 세대
+    lost: object | None = None  # 구버전이 저장하면서 빠진 보호 구간. 사용자가 정할 때까지 달아 둔다
 
     # --- 찾기 --------------------------------------------------------------------------
 

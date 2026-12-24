@@ -294,8 +294,11 @@ class MainWindow(QMainWindow):
 
         self.harmony = HarmonyController(self)  # v0.7.4 화음 구간 (성부별 피아노 롤). '화음' 탭은 처음 열 때 붙는다
         from amp.app.protect_controller import ProtectController
+        from amp.app.protect_recovery_dialog import ProtectRecovery
 
         self.protect = ProtectController(self)  # v0.7.4.2 보호 구간 (호흡·쉼표). 메인 보컬과 화음 성부가 함께 쓴다
+        self.protect_recovery = ProtectRecovery(self)  # v0.7.4.3 구버전이 버린 화음 보호 구간 되돌리기
+        self.menu_analysis.addAction(self.protect_recovery.act)
         self.menu_lanes.addAction(self.protect.act_lane)
         self.view.extend_menu = self.fill_roll_menu
         self.inspector.analysis.set_settings(AnalysisSettings.from_dict(self._stored_settings()))
@@ -1440,6 +1443,7 @@ class MainWindow(QMainWindow):
         folder = entry.original_path
         if folder and is_project_folder(folder) and self.session.open_folder(folder):
             recovered.audio = self.doc.project.audio
+            recovered.harmony = self.session.folder.attach_protect(recovered.harmony)  # 구버전이 만든 자동 저장본일 수 있다
             self.doc.reset(recovered, folder, dirty=True)
         else:
             self.doc.reset(recovered, None, dirty=True)

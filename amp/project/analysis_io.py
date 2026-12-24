@@ -146,17 +146,18 @@ class LoadReport:
     legacy_lyrics: dict | None = None  # notes.json v1에서 꺼낸 STEP 1 가사 (새 형식으로 옮길 것)
 
 
-def save_analysis_files(paths: ProjectPaths, project: Project, *, write_pitch: bool = True) -> None:
+def save_analysis_files(paths: ProjectPaths, project: Project, *, write_pitch: bool = True, protect_plan=None) -> None:
+    """protect_plan: 화음 보호 구간의 이번 저장 세대 (protect_recovery.Plan). 없으면 복구 자료를 쓰지 않는다."""
     paths.analysis.mkdir(parents=True, exist_ok=True)
     if write_pitch and project.analysis is not None and project.analysis.pitch_curve is not None:
         atomic_write_json(paths.pitch_json, pitch_to_dict(project.analysis), indent=None)
     atomic_write_json(paths.notes_json, notes_to_dict(project), backup=True)
     atomic_write_json(paths.tempo_json, tempo_to_dict(project), backup=True)
     save_lyrics_files(paths, project.lyrics)
-    save_step5_files(paths, project)
+    save_step5_files(paths, project, protect_plan)
 
 
-def save_step5_files(paths: ProjectPaths, project: Project) -> None:
+def save_step5_files(paths: ProjectPaths, project: Project, protect_plan=None) -> None:
     """검토 상태·참조 악보. 내용이 없고 파일도 없으면 만들지 않는다(이전 프로젝트 구조 그대로)."""
     from amp.compare import reference as ref_io
     from amp.compare import review as review_io
@@ -170,10 +171,10 @@ def save_step5_files(paths: ProjectPaths, project: Project) -> None:
     elif paths.reference_json.exists():  # 참조 악보를 지웠다: 파일은 백업으로 남기고 지운다
         backup = paths.reference_json.with_name(paths.reference_json.name + ".removed.bak")
         paths.reference_json.replace(backup)
-    save_v06_files(paths, project)
+    save_v06_files(paths, project, protect_plan)
 
 
-def save_v06_files(paths: ProjectPaths, project: Project) -> None:
+def save_v06_files(paths: ProjectPaths, project: Project, protect_plan=None) -> None:
     """Hybrid 구간 계획·교정 제안. 없고 파일도 없으면 만들지 않는다. 계획을 지웠으면 파일을 백업으로 돌린다."""
     from amp.compare import suggestions as sug
     from amp.engine import hybrid
@@ -193,15 +194,18 @@ def save_v06_files(paths: ProjectPaths, project: Project) -> None:
 
         atomic_write_json(paths.bass_json, bass_io.to_dict(project.bass), backup=True, indent=None)
 
-    if project.protect is not None and (len(project.protect) or paths.protect_json.exists()):  # v0.7.4.2
+    gen = protect_plan.generation if protect_plan is not None else 0
+    if (project.protect is not None and (len(project.protect) or paths.protect_json.exists())) or (gen and (project.protect is not None or not paths.protect_json.exists())):  # v0.7.4.2
         from amp.core import protect as PT
+        from amp.project.protect_recovery import STAMP
 
-        atomic_write_json(paths.protect_json, schema.stamp(schema.PROTECT, PT.to_dict(project.protect)), backup=True)
+        d = schema.stamp(schema.PROTECT, PT.to_dict(project.protect or PT.ProtectState()))
+        atomic_write_json(paths.protect_json, {**d, STAMP: gen} if gen else d, backup=True)
 
     if project.harmony is not None:  # v0.7.4. 화음 구간을 만들지 않았으면 폴더를 만들지 않는다 (지우지도 않는다)
         from amp.project import harmony_io
 
-        harmony_io.save(paths.harmony, project.harmony)
+        harmony_io.save(paths.harmony, project.harmony, protect_plan)
 
 
 def load_bass_file(paths: ProjectPaths, report: "LoadReport"):
@@ -232,10 +236,11 @@ def load_protect(paths: ProjectPaths, report: "LoadReport"):
 
 def load_harmony(paths: ProjectPaths, report: "LoadReport"):
     """v0.7.4 화음 구간 상태 또는 None. 읽지 못한 부분은 경고만 남긴다 (파일은 그대로 둔다)."""
-    from amp.project import harmony_io
+    from amp.project import harmony_io, protect_recovery
 
     try:
-        return harmony_io.load(paths.harmony, report.warnings)
+        state = harmony_io.load(paths.harmony, report.warnings)
+        return protect_recovery.attach(paths.harmony, paths.protect_json, state, report.warnings)
     except Exception as e:  # noqa: BLE001
         report.warnings.append(f"화음 구간을 읽지 못해 화음 없이 엽니다 (파일은 그대로 둡니다): {e}")
         return None

@@ -307,7 +307,8 @@ class ProjectFolder:
                 "덮어쓰지 않았습니다. 지금 작업은 '다른 이름으로 저장'으로 따로 남길 수 있습니다.", changed)
         self.paths.ensure_dirs()
         write_pitch = project.analysis is not None and project.analysis is not self._analysis_written
-        save_analysis_files(self.paths, project, write_pitch=write_pitch)
+        plan = self._protect_plan(project.harmony)
+        save_analysis_files(self.paths, project, write_pitch=write_pitch, protect_plan=plan)
         if write_pitch:
             self._analysis_written = project.analysis
         s = summarize(project)
@@ -342,6 +343,49 @@ class ProjectFolder:
             self.meta.playback = playback
         self.write_meta()
         self._known_state = self._disk_state()  # 이후 저장은 이 상태와 비교한다
+
+    # --- 화음 보호 구간의 복구 자료 (v0.7.4.3) -----------------------------------------
+
+    def _protect_plan(self, harmony):
+        from amp.project import protect_recovery as PR
+
+        o = self.meta.original
+        plan = PR.plan(self.paths.harmony, self.paths.protect_json, harmony, self.meta.id, {"sha256": o.sha256, "duration": o.duration})
+        if plan.to_backup:  # 사용자가 정했거나 깨진 복구 자료: 새 세대를 쓰기 전에 남긴다
+            try:
+                backup_file(self, plan.to_backup, "protect-recovery")
+            except OSError as e:
+                raise storage_error(e, plan.to_backup) from e
+        return plan
+
+    def attach_protect(self, harmony):
+        """자동 저장본에서 되살린 화음 상태를 이 폴더의 복구 자료와 대조한다 (구버전이 만든 자동 저장본일 수 있다)."""
+        from amp.project import protect_recovery as PR
+
+        return PR.attach(self.paths.harmony, self.paths.protect_json, harmony)
+
+    def protect_at_risk(self, harmony) -> bool:
+        from amp.project import protect_recovery as PR
+
+        return PR.at_risk(self.paths.harmony, harmony)
+
+    def make_protect_recovery(self) -> bool:
+        """'복구본 만들기': 지금 저장된 화음 구간을 읽어 복구 자료만 만든다. 작업본 파일은 쓰지 않는다. 만들 것이 없으면 False."""
+        from amp.project import harmony_io
+        from amp.project import protect_recovery as PR
+
+        warnings: list[str] = []
+        state = harmony_io.load(self.paths.harmony, warnings)
+        if not self.protect_at_risk(state):
+            return False
+        plan = self._protect_plan(state)
+        before = self._disk_state()
+        PR.write(self.paths.harmony, plan)
+        PR.write_stamp(self.paths.protect_json, plan.generation)
+        if getattr(self, "_known_state", None) is not None:  # 방금 쓴 두 파일만 내가 쓴 것으로 본다
+            now = self._disk_state()
+            self._known_state = {**self._known_state, **{k: v for k, v in now.items() if before.get(k) != v}}
+        return True
 
     def load_project(self) -> tuple[Project, LoadReport]:
         report = LoadReport()

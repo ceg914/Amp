@@ -101,7 +101,7 @@ def project_to_members(project: Project, project_path: str | None = None) -> dic
     if project.harmony is not None:  # v0.7.4: 화음 구간의 작업본과 자동 결과
         from amp.project import harmony_io
 
-        for name, data in harmony_io.to_members(project.harmony):
+        for name, data in harmony_io.to_members(project.harmony, autosave=True):
             members["analysis/harmony/" + name] = data
     return members
 
