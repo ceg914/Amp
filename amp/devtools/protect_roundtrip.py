@@ -60,7 +60,8 @@ def _open(app, w, root: str) -> None:
 def _content(h) -> dict:
     r = h.current()
     return {"notes": [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], "lyrics": [" ".join(s.text for s in v.lyrics.text.syllables) for v in r.voices],
-            "spans": [[s.span_id, s.start, s.end, s.kind, s.status, list(s.voice_ids)] for s in getattr(r, "protect", None).spans] if hasattr(r, "protect") else None}
+            "spans": [[s.span_id, s.start, s.end, s.kind, s.status, list(s.voice_ids)] for s in getattr(r, "protect", None).spans] if hasattr(r, "protect") else None,
+            "gone": sorted(k for k in r.marks if k.startswith("gone:"))}  # 0.7.4.3이 적는 '사용자가 지운 자동 음표'. 구버전은 뜻을 모른 채 들고 있는다
 
 
 def step(name: str, root: str, tmp: Path) -> dict:
@@ -98,6 +99,7 @@ def step(name: str, root: str, tmp: Path) -> dict:
             h.apply_lyrics(LYRICS_OLD)
             for a, b, kind in spans:
                 w.protect.add(a, b, kind)
+        h.doc.delete_notes([h.doc.score.notes()[-1].id])  # 둘째 성부의 마지막 자동 음표를 지운다
         out["root"] = str(w.session.folder.root)
     else:
         _open(app, w, root)
@@ -106,7 +108,7 @@ def step(name: str, root: str, tmp: Path) -> dict:
         h.select_voice(h.current().voices[0].voice_id)
         h.apply_lyrics(LYRICS_NEW)
     elif name == "drop_one":  # 보호 구간 하나를 지운다
-        w.protect.delete([h.current().protect.spans[0].span_id])
+        w.protect.delete([w.protect.spans()[0].span_id])  # 고른 성부에 보이는 것만 지울 수 있다
     elif name == "clear":  # 보이는 성부마다 모두 지운다
         for v in h.current().voices:
             h.select_voice(v.voice_id)
@@ -146,13 +148,14 @@ def roundtrip(new: str, version: str, old: str) -> list[tuple[str, bool, str]]:
         tmp = Path(d)
         a = run(new, "create", "", tmp)
         root = a["root"]
-        out.append((f"{a['version']}에서 저장", a["saved"] and len(a["spans"]) == 3, f"보호 구간 {len(a['spans'])}개"))
+        out.append((f"{a['version']}에서 저장", a["saved"] and len(a["spans"]) == 3 and len(a["gone"]) == 1, f"보호 구간 {len(a['spans'])}개, 지운 음표 표시 {len(a['gone'])}개"))
         knows = version == "0.7.4.2"
         b = run(old, "lyrics", root, tmp)
         out.append((f"{b['version']} 창에서 열어 가사 수정·저장", b["version"] == version and b["saved"] and b["lyrics"][0] == LYRICS_NEW, f"메시지 {len(b['messages'])}개"))
         if knows:
             c = run(new, "look", root, tmp)
             out.append(("다시 열어도 보호 구간이 그대로고 묻지 않는다", c["spans"] == a["spans"] and not c["asks"] and c["lyrics"][0] == LYRICS_NEW, ""))
+            out.append((f"{version}가 저장해도 지운 음표의 표시가 남는다", c["gone"] == a["gone"], f"{len(c['gone'])}개"))
             run(new, "resave", root, tmp)
             b = run(old, "drop_one", root, tmp)
             c = run(new, "look", root, tmp)
@@ -169,6 +172,7 @@ def roundtrip(new: str, version: str, old: str) -> list[tuple[str, bool, str]]:
         c = run(new, "later", root, tmp)
         same = files == {p: p.read_bytes() for p in (Path(root) / "analysis").rglob("*") if p.is_file()}
         out.append(("새 버전에서 열면 알려 주고, 나중에 정하면 파일이 그대로다", c["dialog"] is not None and same and not c["dirty"], str(c["dialog"])))
+        out.append((f"{version}가 저장해도 지운 음표의 표시가 남는다", c["gone"] == a["gone"], f"{len(c['gone'])}개"))
         c = run(new, "restore", root, tmp)
         out.append(("보호 구간만 되돌아온다", c["spans"] == a["spans"], f"{len(c['spans'])}개"))
         out.append(("구버전에서 고친 가사와 음표는 그대로다", c["lyrics"] == b["lyrics"] and c["notes"] == b["notes"], c["lyrics"][0]))

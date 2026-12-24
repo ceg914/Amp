@@ -171,6 +171,42 @@ def test_saving_before_deciding_keeps_the_question_open(folder):
     assert set(reg(q).lost.spans) == {*spans.spans, new}
 
 
+def test_restoring_some_keeps_asking_about_the_rest(folder):
+    """고르지 않은 것과 되돌릴 수 없는 것은 '비워 두기'로 한 것이 아니다."""
+    p = saved(folder, state())
+    old = reg(p).protect.spans
+    gone = reg(p).voices[1].voice_id
+    as_0741(folder, lambda d: d["voices"].pop(1))  # 옛 버전에서 둘째 성부를 지웠다: 그 성부의 쉼표와 '모든 성부' 프레이즈는 되돌릴 수 없다
+    f, q, _w = reopen(folder)
+    sha = f.meta.original.sha256
+    items = PR.check(reg(q), sha)
+    assert [i.ok for i in items] == [True, False, False] and old[1].voice_ids == (gone,)
+    back = PR.restore(reg(q), sha, [s.span_id for s in old])
+    assert back.protect.spans == old[:1] and back.lost.spans == old[1:]
+    q.harmony = q.harmony.with_region(back)
+    f.save(q)
+    for _ in range(2):  # 저장하고 다시 열어도, 한 번 더 저장해도 남은 것을 묻는다
+        f, q, w = reopen(folder)
+        assert not w and reg(q).protect.spans == old[:1] and reg(q).lost.spans == old[1:]
+        f.save(q)
+    q.harmony = q.harmony.with_region(PR.dismiss(reg(q)))
+    f.save(q)
+    _f, q, _w = reopen(folder)
+    assert reg(q).lost is None and reg(q).protect.spans == old[:1]
+
+
+def test_restored_span_dropped_again_is_offered_with_the_rest(folder):
+    saved(folder, state())
+    as_0741(folder)
+    f, q, _w = reopen(folder)
+    old = reg(q).lost.spans
+    q.harmony = q.harmony.with_region(PR.restore(reg(q), f.meta.original.sha256, [old[0].span_id]))
+    f.save(q)
+    as_0741(folder)
+    _f, q, _w = reopen(folder)
+    assert set(reg(q).lost.spans) == set(old)
+
+
 def test_choosing_to_leave_it_empty_is_final_and_undoable_until_saved(folder):
     saved(folder, state())
     as_0741(folder)
@@ -387,6 +423,14 @@ def test_0742_project_is_untouched_until_saved_or_asked(folder):
     as_0741(folder)
     _f, z, _w = reopen(folder)
     assert reg(z).lost.evidence == PR.OLD_APP and set(reg(z).lost.spans) == set(reg(q).protect.spans)
+
+
+def test_autosave_from_another_version_is_never_taken_for_a_sure_loss(folder):
+    """자동 저장본을 어느 버전이 만들었는지는 폴더의 세대로 알 수 없다. 0.7.4.2에서 직접 비운 것일 수 있다."""
+    p = saved(folder, state())
+    bare = replace(reg(p), protect=PT.ProtectState(), protect_file=(False, None))
+    r = reg(replace(p, harmony=folder.attach_protect(p.harmony.with_region(bare))))
+    assert r.lost.evidence == PR.UNCLEAR and set(r.lost.spans) == set(reg(p).protect.spans)
 
 
 def test_autosave_keeps_the_question_and_tells_empty_from_missing(folder, tmp_path):

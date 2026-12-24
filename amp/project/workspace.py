@@ -362,7 +362,7 @@ class ProjectFolder:
         """자동 저장본에서 되살린 화음 상태를 이 폴더의 복구 자료와 대조한다 (구버전이 만든 자동 저장본일 수 있다)."""
         from amp.project import protect_recovery as PR
 
-        return PR.attach(self.paths.harmony, self.paths.protect_json, harmony)
+        return PR.attach(self.paths.harmony, self.paths.protect_json, harmony, autosave=True)
 
     def protect_at_risk(self, harmony) -> bool:
         from amp.project import protect_recovery as PR

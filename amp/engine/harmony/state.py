@@ -292,15 +292,16 @@ def deleted_notes(region: HarmonyRegion) -> list[tuple[str, Note]]:
     owner = {s: v.voice_id for v in region.voices for s in v.sources}
     ids = {k[len(GONE):] for k in region.marks if k.startswith(GONE)}
     sources = {s for v in region.voices for s in v.sources}
-    # 표시가 없던 0.7.4.2까지의 작업본: 한 결과에서 만든 뒤 다시 반영한 적이 없으면, 빠진 음표는 모두 사용자가 지운 것이다
+    # 표시가 없던 0.7.4.2까지의 작업본: 첫 결과에서 만든 뒤 다시 반영한 적이 없으면, 빠진 음표는 모두 사용자가 지운 것이다.
+    # 한 번이라도 반영했으면 반영하면서 넣지 않은 음표와 가릴 수 없다. 대신 반영할 때 그때까지 지운 것을 표시로 옮겨 적는다(edits.apply_result)
     first = {rid for rid, _v in sources}
-    fresh = len(first) == 1 and all(len(v.sources) <= 1 for v in region.voices)
+    fresh = bool(region.results) and region.active_result == region.results[0].result_id and first <= {region.active_result} and all(len(v.sources) <= 1 for v in region.voices)
     have = _origins(region)
     out = []
     for r in region.results:
         for av in r.voices:
             for n in av.notes:
-                if n.id in ids or (fresh and r.result_id in first and n.id not in have):
+                if n.id in ids or (fresh and r is region.results[0] and n.id not in have):
                     out.append((owner.get((r.result_id, av.voice_id), ""), n))
     return out
 

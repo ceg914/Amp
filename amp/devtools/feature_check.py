@@ -328,6 +328,7 @@ def _protected_export(region, d: Path):
     from dataclasses import replace
 
     from amp.core import protect as PT
+    from amp.core.errors import ExportBlockedError
     from amp.core.model import AnalysisResult, Project, Score
     from amp.core.tempo import TempoMap
     from amp.export import single as S
@@ -347,7 +348,11 @@ def _protected_export(region, d: Path):
     bad, n = [], 0
     for k, ext in (("midi", ".mid"), ("ufdata", ".ufdata"), ("ustx", ".ustx")):
         guided, legacy = (S.build(k, p, ExportOptions(synth=s)) for s in (prep, SynthPrep(legato_gap_s=0.5, align_bars=False)))
-        write_single(guided, str(out / f"보컬{ext}"))
+        try:
+            write_single(guided, str(out / f"보컬{ext}"))
+        except ExportBlockedError as e:  # v0.7.4.3: 확정한 보호 구간을 덮는 파일은 저장하지 않는다
+            bad.append(f"{k}(저장 차단: {e})")
+            continue
         same = (out / f"보컬{ext}").read_bytes() == guided[0].data
         x = guided[0].diffs[0]
         n += x.preserved.get(PT.BREATH, 0)

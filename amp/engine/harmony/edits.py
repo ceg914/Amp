@@ -20,7 +20,7 @@ from amp.core.model import Note
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import match as MT
 from amp.engine.harmony.analysis import RegionResult
-from amp.engine.harmony.state import (GONE, HarmonyRegion, Voice, auto_voice_curve, curve_of, deleted_notes, mark_deletions, new_voice_id,
+from amp.engine.harmony.state import (EXCLUDED, GONE, HarmonyRegion, Voice, auto_voice_curve, curve_of, deleted_notes, mark_deletions, new_voice_id,
                                       paste, working_note)
 from amp.lyrics import linking
 
@@ -253,7 +253,7 @@ class ApplyPlan:
             return "새 결과를 따로 보관했습니다. 작업본은 바뀌지 않습니다."
         t = [f"음표 {self.removed}개를 지우고 {self.added}개를 넣습니다. 범위 안에서 {self.kept}개를 그대로 둡니다."]
         if self.removed_edited:
-            t.append(f"지우는 음표 가운데 {self.removed_edited}개는 직접 고치거나 표시한 음표입니다.")
+            t.append(f"지우는 음표 가운데 {self.removed_edited}개는 직접 고치거나 표시한 음표, 또는 가사를 확정한 음표입니다.")
         if self.dropped:
             t.append(f"지킨 음표와 겹치는 새 음표 {self.dropped}개는 넣지 않습니다.")
         if self.deleted:
@@ -303,11 +303,14 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
     overall = lambda n: n.end > r0 and n.start < r1  # noqa: E731
 
     protected: dict[str, set[str]] = {}
+    lyric_held: set[str] = set()
     for v in region.voices:
         sung = {lk.note_id for links in v.lyrics.alignment.links.values() for lk in links if lk.confirmed}  # 사용자가 확정한 가사 연결
+        lyric_held |= sung
         protected[v.voice_id] = {n.id for n in v.notes if not inside(n) or v.locked or (mode != REPLACE and (n.id in sung or region.is_protected(v, n)))}
     erased: dict[str, list[Note]] = {}
-    for vid, n in deleted_notes(region):
+    dropped_by_user = deleted_notes(region)
+    for vid, n in dropped_by_user:
         if inside(n):
             erased.setdefault(vid, []).append(n)
     taken = {n.id for v in region.voices for n in v.notes}
@@ -362,7 +365,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         removed = tuple(n for n in v.notes if n.id not in keep_ids)
         added = tuple(fit(v.voice_id, fresh_of.get(i, ()), kept))
         c["removed"] += len(removed)
-        c["removed_edited"] += sum(1 for n in removed if region.is_protected(v, n))
+        c["removed_edited"] += sum(1 for n in removed if n.id in lyric_held or region.is_protected(v, n))
         c["added"] += len(added)
         c["kept"] += sum(1 for n in kept if overall(n))
         dead_marks += [n.id for n in removed]
@@ -411,6 +414,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             f, cf = _arrays(region, nv)
             nv = _with_curve(region, nv, f, cf)
         region = replace(region, voices=region.voices + (nv,))
+    region = region.with_marks({GONE + n.id: EXCLUDED for _vid, n in dropped_by_user})  # 표시가 없던 작업본은 여기서 옮겨 적는다. 반영한 뒤에는 가릴 수 없다
     if mode == REPLACE:  # 지운 자리까지 새 결과로 바꾸기로 했다
         dead_marks += [GONE + n.id for vid, ns in erased.items() if vid not in {v.voice_id for v in region.voices if v.locked} for n in ns]
     region = replace(region.with_marks({k: None for k in dead_marks}), active_result=result.result_id)

@@ -1,6 +1,7 @@
 """구버전이 버린 화음 보호 구간을 창에서 되돌린다 (v0.7.4.3)."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -50,7 +51,8 @@ def test_restore_undo_save_and_reopen(qtbot, lost):
     d = w.protect_recovery.dlg
     d.table.item(1, 0).setCheckState(Qt.CheckState.Unchecked)
     d.put.click()
-    assert w.harmony.current().protect.spans == spans.spans[:1] and w.harmony.current().lost is None
+    assert w.harmony.current().protect.spans == spans.spans[:1] and w.harmony.current().lost.spans == spans.spans[1:]  # 고르지 않은 것은 남아 있다
+    assert "1개" in w.statusBar().currentMessage() and "남은" in w.statusBar().currentMessage()
     w.undo_group.undo()
     assert w.harmony.current().lost is not None and len(w.harmony.current().protect) == 0
     w.protect_recovery.act.trigger()
@@ -63,6 +65,26 @@ def test_restore_undo_save_and_reopen(qtbot, lost):
     qtbot.waitUntil(lambda: not w.session.busy, timeout=20_000)
     qtbot.wait(20)
     assert w.harmony.current().protect == spans and w.harmony.current().lost is None and not (w.protect_recovery.dlg and w.protect_recovery.dlg.isVisible())
+
+
+def test_restoring_one_region_leaves_the_other_question_open(qtbot, lost):
+    w, folder, spans = lost
+    root = folder.paths.harmony
+    d = json.loads((root / "region_001" / "region.json").read_text(encoding="utf-8"))
+    assert "protect" not in d
+    opened(qtbot, w, folder).later.click()
+    h = w.harmony
+    r1 = h.current()
+    r2 = replace(h.region("region_001"), region_id="region_002", name="구간 2", lost=replace(r1.lost, evidence=PR.UNCLEAR))
+    w.doc.project.harmony = w.doc.project.harmony.with_region(r2, activate=False)
+    w.protect_recovery.act.trigger()
+    d = w.protect_recovery.dlg
+    assert d.table.rowCount() == 4 and set(d.picked()) == {"region_001"}  # 확실하지 않은 구간은 미리 고르지 않는다
+    d.put.click()
+    assert h.region("region_001").protect == spans and h.region("region_001").lost is None
+    assert len(h.region("region_002").protect) == 0 and h.region("region_002").lost.spans == spans.spans
+    w.protect_recovery.act.trigger()
+    assert w.protect_recovery.dlg.table.rowCount() == 2
 
 
 def test_leaving_it_empty_is_recorded(qtbot, lost):

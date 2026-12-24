@@ -9,6 +9,7 @@ v0.7.4와 v0.7.4.1은 region.json의 보호 구간을 모르고, 저장할 때 �
 
 - 열 때는 대조만 하고 파일을 쓰지 않는다. 빠진 것이 있으면 ``HarmonyRegion.lost`` 에 달아 두고 사용자가 정하게 한다
 - 정하기 전에 저장하면 빠진 내용을 복구 자료에 그대로 옮겨 적고, region.json에는 '비웠다'고 적지 않는다
+- 고른 것만 되돌리면 나머지는 정하지 않은 채로 남는다. 묻기를 끝내는 것은 '비워 두기'뿐이다
 - 정한 뒤 처음 저장할 때 이전 복구 자료를 backup/에 남긴다
 - 소리·구간·성부가 그대로인 항목만 되돌릴 수 있다. 나머지는 이유와 함께 보여 주기만 한다
 """
@@ -176,8 +177,10 @@ def _find(r: HarmonyRegion, e: dict, rec: Record, stamp: int | None) -> Lost | N
                 rec.source if rec.source == before.source else "")
 
 
-def attach(root: Path, protect_json: Path, state: HarmonyState | None, warnings: list[str] | None = None) -> HarmonyState | None:
-    """연 상태를 복구 자료와 대조해 빠진 것을 달아 준다. 파일은 바꾸지 않는다."""
+def attach(root: Path, protect_json: Path, state: HarmonyState | None, warnings: list[str] | None = None, autosave: bool = False) -> HarmonyState | None:
+    """연 상태를 복구 자료와 대조해 빠진 것을 달아 준다. 파일은 바꾸지 않는다.
+
+    autosave: state가 자동 저장본에서 왔다. 폴더에 적힌 세대는 그것을 어느 버전이 만들었는지 말해 주지 않으므로 '확실히 버려졌다'고 하지 않는다."""
     if state is None:
         return None
     rec, problem = read(root)
@@ -185,7 +188,7 @@ def attach(root: Path, protect_json: Path, state: HarmonyState | None, warnings:
         warnings.append(f"화음 보호 구간의 복구 자료를 읽지 못했습니다{' (직전 세대로 대조합니다)' if rec else ''}. 파일은 그대로 둡니다: {root / FILE} — {problem}")
     if rec is None:
         return state
-    stamp, entries = stamp_of(protect_json), rec.entries
+    stamp, entries = None if autosave else stamp_of(protect_json), rec.entries
     return replace(state, regions=tuple(r if r.lost is not None or r.region_id not in entries else replace(r, lost=_find(r, entries[r.region_id], rec, stamp))
                                         for r in state.regions))
 
@@ -239,16 +242,20 @@ def check(r: HarmonyRegion, sha256: str) -> list[Item]:
 
 
 def restore(r: HarmonyRegion, sha256: str, span_ids) -> HarmonyRegion:
-    """고른 보호 구간만 되돌린다. 음표·가사·성부는 지금 것 그대로다."""
+    """고른 보호 구간만 되돌린다. 음표·가사·성부는 지금 것 그대로다. 고르지 않았거나 되돌릴 수 없는 것은 계속 '빠진 것'으로 남는다."""
+    if r.lost is None:
+        return r
     ids, state = set(span_ids), r.protect
     for it in check(r, sha256):
         if it.ok and it.span.span_id in ids:
             state = state.put(it.span)
-    return replace(r, protect=state, lost=None)
+    have = {s.span_id for s in state.spans}
+    left = [s for s in r.lost.entry.get("spans", ()) if s.get("id") not in have]
+    return replace(r, protect=state, lost=replace(r.lost, entry={**r.lost.entry, "spans": left}) if left else None)
 
 
 def dismiss(r: HarmonyRegion) -> HarmonyRegion:
-    """빠진 채로 두기로 했다. 다음 저장이 새 세대에 적는다."""
+    """남은 것을 모두 빠진 채로 두기로 했다. 다음 저장이 새 세대에 적는다."""
     return replace(r, lost=None)
 
 

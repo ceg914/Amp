@@ -46,8 +46,8 @@ class ProtectRecoveryDialog(QDialog):
         lay.addWidget(self.table, 1)
         lay.addWidget(hint("음표와 가사는 지금 작업본 그대로 둡니다. 되돌리기와 비워 두기는 Ctrl+Z로 취소할 수 있고, 저장할 때 기록합니다.\n"
                            f"복구 자료: {where}\n정한 뒤 처음 저장할 때 이 파일의 사본을 프로젝트의 backup 폴더에 남깁니다."))
-        self.put = button("고른 구간 되돌리기", primary=True)
-        self.leave = button("비워 두기", "보호 구간을 되돌리지 않습니다. 다음 저장부터 다시 묻지 않습니다")
+        self.put = button("고른 구간 되돌리기", "고르지 않은 것은 그대로 남아 다음에 다시 정할 수 있습니다", primary=True)
+        self.leave = button("모두 비워 두기", "여기 보이는 보호 구간을 되돌리지 않습니다. 저장하면 다시 묻지 않습니다")
         self.later = button("나중에 정하기", "아무것도 바꾸지 않습니다. 저장해도 빠진 내용은 복구 자료에 남습니다")
         row = QHBoxLayout()
         row.addWidget(self.leave)
@@ -128,19 +128,24 @@ class ProtectRecovery:
         self.w.statusBar().showMessage(f"복구본을 만들었습니다: {self._folder.paths.harmony / PR.FILE}" if done else "만들 복구본이 없습니다.", 8000)
 
     def _apply(self, d: ProtectRecoveryDialog) -> None:
-        h, ids, n = self.w.harmony, d.picked(), 0
+        h, ids, n, left = self.w.harmony, d.picked(), 0, 0
         first = self._state.active
         for rid in dict.fromkeys(rid for rid, _it in d.rows):
             r = h.region(rid)
             if r is None or r.lost is None:
                 continue
+            if d.choice == "restore" and rid not in ids:  # 고른 것이 없는 구간은 건드리지 않는다
+                left += len(r.lost.spans)
+                continue
             h.select_region(rid)
             if d.choice == "restore":
                 new = PR.restore(r, self._folder.meta.original.sha256, ids.get(rid, ()))
                 n += len(new.protect) - len(r.protect)
+                left += len(new.lost.spans) if new.lost is not None else 0
                 h.push(new, "보호 구간 되돌리기")
             else:
                 h.push(PR.dismiss(r), "보호 구간 비워 두기")
         if h.region(first) is not None:
             h.select_region(first)
-        self.w.statusBar().showMessage(f"보호 구간 {n}개를 되돌렸습니다. 저장하면 기록됩니다." if d.choice == "restore" else "보호 구간을 비워 두었습니다. 저장하면 기록됩니다.", 8000)
+        more = f" 남은 {left}개는 '화음 보호 구간 복구…'에서 다시 정할 수 있습니다." if left else ""
+        self.w.statusBar().showMessage(f"보호 구간 {n}개를 되돌렸습니다. 저장하면 기록됩니다.{more}" if d.choice == "restore" else "보호 구간을 비워 두었습니다. 저장하면 기록됩니다.", 8000)

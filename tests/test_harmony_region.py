@@ -536,10 +536,11 @@ def test_deleted_note_does_not_come_back(two, again, mode, marked):
     after = p.region.voice(v.voice_id)
     assert not any(E.same_note(n, gone) for n in after.notes) and p.deleted == 1 and "직접 지운" in p.text()
     assert len(after.notes) == len(before.notes) - 1
-    third = ST.reissue(again)
-    q = E.apply_result(p.region, third, mode)  # 되풀이해도 같다
-    if marked:
-        assert not any(E.same_note(n, gone) for n in q.region.voice(v.voice_id).notes)
+    r = p.region
+    for _ in range(2):  # 되풀이해도 같다. 표시가 없던 작업본도 첫 반영에서 표시를 적는다
+        r = E.apply_result(r, ST.reissue(again), mode).region
+        assert not any(E.same_note(n, gone) for n in r.voice(v.voice_id).notes)
+        assert r.marks[ST.GONE + gone.id] == ST.EXCLUDED
     r = E.apply_result(cut, again, E.REPLACE)  # 전체 교체는 알려 주고 다시 넣는다
     assert any(E.same_note(n, gone) for n in r.region.voice(v.voice_id).notes) and r.restored == 1 and "다시" not in p.text()
     assert not [k for k in r.region.marks if k.startswith(ST.GONE)]
@@ -551,6 +552,52 @@ def test_deleted_voice_is_not_recreated_unless_everything_is_replaced(two, again
     p = E.apply_result(cut, again, E.PROTECT)
     assert len(p.region.voices) == 1 and p.deleted >= 1 and not p.new_voices
     assert len(E.apply_result(cut, again, E.REPLACE).region.voices) == 2
+
+
+def _with_third(r):
+    """r에 없던 성부 하나를 더한 결과 (첫 성부보다 7반음 아래)."""
+    r = ST.reissue(r)
+    v = r.voices[0]
+    notes = tuple(n.with_(id=ST.new_id(), pitch=n.pitch - 7) for n in v.notes)
+    low = replace(v, voice_id="v_low", name="Voice 03", f0_hz=(v.f0_hz * 2 ** (-7 / 12)).astype(np.float32), notes=notes,
+                  info={n.id: v.info[o.id] for o, n in zip(v.notes, notes)})
+    return replace(r, voices=(*r.voices, low))
+
+
+def test_a_voice_that_was_only_skipped_is_not_taken_for_deleted(two, again):
+    """자동 음표만 교체하면서 넣지 않은 성부는 사용자가 지운 것이 아니다. 다음 재분석에서 넣을 수 있어야 한다."""
+    reg = region_of(two[1])
+    three = _with_third(again)
+    p = E.apply_result(reg, three, E.AUTO_ONLY)
+    assert p.skipped_voices == 1 and p.deleted == 0 and len(p.region.voices) == 2
+    assert ST.deleted_notes(p.region) == []
+    q = E.apply_result(p.region, _with_third(again), E.PROTECT)
+    assert len(q.new_voices) == 1 and q.deleted == 0 and "직접 지운" not in q.text()
+
+
+def test_replacing_part_of_the_region_keeps_deletions_outside_it(two, again):
+    """표시가 없던 작업본도 일부 구간을 전체 교체한 뒤, 범위 밖에서 지운 음표를 기억한다."""
+    reg = region_of(two[1])
+    v = reg.voices[0]
+    first, last = v.notes[0], v.notes[-1]
+    cut = reg.with_voice(replace(v, notes=v.notes[1:-1]))
+    mid = (first.end + last.start) / 2
+    part = replace(again, result_id="r_part", start=mid)
+    part = replace(part, start_frame=int(np.ceil(mid * 100)), voices=tuple(replace(
+        x, f0_hz=x.f0_hz[int(np.ceil(mid * 100)) - again.start_frame:], confidence=x.confidence[int(np.ceil(mid * 100)) - again.start_frame:],
+        flags=x.flags[int(np.ceil(mid * 100)) - again.start_frame:], notes=tuple(n for n in x.notes if n.start >= mid)) for x in again.voices))
+    p = E.apply_result(cut, part, E.REPLACE).region
+    assert p.marks == {ST.GONE + first.id: ST.EXCLUDED}
+    assert not any(E.same_note(n, first) for n in E.apply_result(p, ST.reissue(again), E.PROTECT).region.voice(v.voice_id).notes)
+
+
+def test_replace_counts_notes_with_confirmed_lyrics(two, again):
+    reg = region_of(two[1])
+    v = reg.voices[0]
+    st = lyrics_for(v, "우리 노래")
+    st = linking.confirm_links(st, [st.text.syllables[1].id])
+    p = E.apply_result(reg.with_voice(replace(v, lyrics=st)), again, E.REPLACE)
+    assert p.removed_edited == 1 and "가사" in p.text()
 
 
 def test_undoing_a_deletion_clears_the_mark(two):
