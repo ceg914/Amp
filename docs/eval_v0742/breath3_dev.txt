@@ -1,0 +1,23 @@
+Breath v3 조사 - 규칙을 정할 때 쓴 자료(dev). 독립 평가가 아니다. 합성 노래와 합성 반주, htdemucs(CPU) 분리.
+
+[dev] 반주 0dB, 숨 31개
+  v2 보컬            R 0.226 P 0.333 F1 0.269 분당 오검출 5.25 {'consonant': 1, 'backing_only': 4, 'rest': 5, 'voice': 4}
+  v2 드럼·베이스 뺀 원본   R 0.097 P 0.214 F1 0.133 분당 오검출 4.12 {'consonant': 3, 'rest': 5, 'voice': 3}
+  합침               R 0.290 P 0.290 F1 0.290 분당 오검출 8.25 {'consonant': 4, 'backing_only': 4, 'rest': 8, 'voice': 6}
+  합침+드럼 확인         R 0.226 P 0.333 F1 0.269 분당 오검출 5.25 {'consonant': 1, 'backing_only': 4, 'rest': 5, 'voice': 4}
+  합침+점수            R 0.290 P 0.321 F1 0.305 분당 오검출 7.12 {'consonant': 4, 'backing_only': 4, 'rest': 6, 'voice': 5}
+  소스 고르기           R 0.290 P 0.321 F1 0.305 분당 오검출 7.12 {'consonant': 4, 'backing_only': 4, 'rest': 6, 'voice': 5}
+[dev] 반주 -10dB, 숨 31개
+  v2 보컬            R 0.452 P 0.467 F1 0.459 분당 오검출 6.00 {'consonant': 1, 'backing_only': 4, 'rest': 9, 'voice': 2}
+  v2 드럼·베이스 뺀 원본   R 0.290 P 0.474 F1 0.360 분당 오검출 3.75 {'rest': 8, 'voice': 2}
+  합침               R 0.548 P 0.436 F1 0.486 분당 오검출 8.25 {'consonant': 1, 'backing_only': 4, 'rest': 14, 'voice': 3}
+  합침+드럼 확인         R 0.452 P 0.438 F1 0.444 분당 오검출 6.75 {'consonant': 1, 'backing_only': 4, 'rest': 10, 'voice': 3}
+  합침+점수            R 0.548 P 0.472 F1 0.507 분당 오검출 7.12 {'consonant': 1, 'backing_only': 4, 'rest': 11, 'voice': 3}
+  소스 고르기           R 0.548 P 0.472 F1 0.507 분당 오검출 7.12 {'consonant': 1, 'backing_only': 4, 'rest': 11, 'voice': 3}
+[dev] 반주 -20dB, 숨 31개
+  v2 보컬            R 0.516 P 0.516 F1 0.516 분당 오검출 5.62 {'consonant': 1, 'backing_only': 6, 'rest': 7, 'voice': 1}
+  v2 드럼·베이스 뺀 원본   R 0.613 P 1.000 F1 0.760 분당 오검출 0.00 {}
+  합침               R 0.645 P 0.571 F1 0.606 분당 오검출 5.62 {'consonant': 1, 'backing_only': 6, 'rest': 7, 'voice': 1}
+  합침+드럼 확인         R 0.548 P 0.531 F1 0.540 분당 오검출 5.62 {'consonant': 1, 'backing_only': 6, 'rest': 7, 'voice': 1}
+  합침+점수            R 0.613 P 0.559 F1 0.585 분당 오검출 5.62 {'consonant': 1, 'backing_only': 6, 'rest': 7, 'voice': 1}
+  소스 고르기           R 0.548 P 0.739 F1 0.630 분당 오검출 2.25 {'consonant': 1, 'backing_only': 1, 'rest': 3, 'voice': 1}

@@ -1,0 +1,24 @@
+Breath v3 조사 - final. 규칙을 97d374c에 고정한 뒤 한 번만 쟀다. 합성 노래와 합성 반주이며 실제 노래가 아니다.
+RoFormer와 Hybrid 보컬은 재지 않았다.
+
+[final] 반주 0dB, 숨 26개
+  v2 보컬            R 0.308 P 0.258 F1 0.281 분당 오검출 8.62 {'consonant': 3, 'backing_only': 1, 'rest': 14, 'voice': 5}
+  v2 드럼·베이스 뺀 원본   R 0.038 P 0.200 F1 0.065 분당 오검출 1.50 {'consonant': 1, 'rest': 1, 'voice': 2}
+  합침               R 0.308 P 0.242 F1 0.271 분당 오검출 9.38 {'consonant': 3, 'backing_only': 1, 'rest': 15, 'voice': 6}
+  합침+드럼 확인         R 0.308 P 0.258 F1 0.281 분당 오검출 8.62 {'consonant': 3, 'backing_only': 1, 'rest': 14, 'voice': 5}
+  합침+점수            R 0.308 P 0.250 F1 0.276 분당 오검출 9.00 {'consonant': 3, 'backing_only': 1, 'rest': 15, 'voice': 5}
+  소스 고르기           R 0.308 P 0.250 F1 0.276 분당 오검출 9.00 {'consonant': 3, 'backing_only': 1, 'rest': 15, 'voice': 5}
+[final] 반주 -10dB, 숨 26개
+  v2 보컬            R 0.462 P 0.364 F1 0.407 분당 오검출 7.88 {'consonant': 4, 'backing_only': 2, 'rest': 10, 'voice': 5}
+  v2 드럼·베이스 뺀 원본   R 0.115 P 0.429 F1 0.182 분당 오검출 1.50 {'consonant': 1, 'rest': 2, 'voice': 1}
+  합침               R 0.462 P 0.364 F1 0.407 분당 오검출 7.88 {'consonant': 4, 'backing_only': 2, 'rest': 10, 'voice': 5}
+  합침+드럼 확인         R 0.462 P 0.364 F1 0.407 분당 오검출 7.88 {'consonant': 4, 'backing_only': 2, 'rest': 10, 'voice': 5}
+  합침+점수            R 0.462 P 0.364 F1 0.407 분당 오검출 7.88 {'consonant': 4, 'backing_only': 2, 'rest': 10, 'voice': 5}
+  소스 고르기           R 0.462 P 0.364 F1 0.407 분당 오검출 7.88 {'consonant': 4, 'backing_only': 2, 'rest': 10, 'voice': 5}
+[final] 반주 -20dB, 숨 26개
+  v2 보컬            R 0.577 P 0.469 F1 0.517 분당 오검출 6.38 {'backing_only': 7, 'rest': 10}
+  v2 드럼·베이스 뺀 원본   R 0.462 P 0.600 F1 0.522 분당 오검출 3.00 {'consonant': 2, 'rest': 4, 'voice': 2}
+  합침               R 0.615 P 0.432 F1 0.508 분당 오검출 7.88 {'consonant': 2, 'backing_only': 7, 'rest': 10, 'voice': 2}
+  합침+드럼 확인         R 0.577 P 0.441 F1 0.500 분당 오검출 7.12 {'backing_only': 7, 'rest': 10, 'voice': 2}
+  합침+점수            R 0.577 P 0.455 F1 0.508 분당 오검출 6.75 {'consonant': 1, 'backing_only': 7, 'rest': 10}
+  소스 고르기           R 0.423 P 0.550 F1 0.478 분당 오검출 3.38 {'consonant': 2, 'rest': 7}
