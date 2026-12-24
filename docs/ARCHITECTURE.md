@@ -83,7 +83,7 @@ amp/
 │   ├── export.py               WAV/MP3 내보내기
 │   └── legacy.py               .ampproj → 프로젝트 폴더 변환 (+백업)
 ├── storage/                    STEP 1 단일 파일(.ampproj) 형식 — 이전 파일 읽기와 자동 복구 스냅샷에 사용
-├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). feature_check.py: v0.7.2 기능 점검(windows_check --run, v0.7.4 화음 분석·저장·내보내기). harmony_eval.py: v0.7.4 화음 합성 자료와 채점. acoustic_cases.py·acoustic_eval.py·separated_breath_eval.py: v0.7.2 비브라토·호흡 합성 평가. multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
+├── devtools/                   검증용 도구 (앱 실행에는 쓰지 않음). windows_check.py: v0.7.0 사용자 PC 점검(모델·GPU·프로필 → 결과 파일). feature_check.py: v0.7.2 기능 점검(windows_check --run, v0.7.4 화음 분석·저장·내보내기, v0.7.4.1 합성 프로그램용 내보내기). harmony_eval.py: v0.7.4 화음 합성 자료와 채점. acoustic_cases.py·acoustic_eval.py·separated_breath_eval.py: v0.7.2 비브라토·호흡 합성 평가. multipitch_eval.py·final_eval_v07.py: v0.7.0 합성 평가 (final_eval은 최종 보고에만 쓴 새 사례)
 │   ├── synth.py                합성 노래·반주·숨소리 (시험·벤치마크·검증 도구 자가 점검)
 │   ├── evaluation.py           음표 F1·시작/끝 오차, 프레임 피치 cent 오차·옥타브 오류·무성 오경보
 │   ├── benchmark.py            v1↔v2 비교 (기본 사례 8개 + 변형 사례 8개)
@@ -345,6 +345,20 @@ stems/
 - 평가 순서: 생성기 고정(`0b684dc`) → 개발 자료로 규칙 정함 → 규칙 커밋(`e705a70`, `e345c47`, `0a9dc3f`) → 최종 자료를 한 번 측정(`docs/eval_v072/`).
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
+
+## v0.7.4.1 통합·안정화
+
+`dino/zen-bardeen-xl2aii`(VOX Factory용 내보내기)를 `integration/v0.7.4.1`에서 병합했다. 저장 형식은 바꾸지 않았다.
+
+- 합성용 정리는 `export/synth_prep.py` 하나다. 단일 보컬은 `formats.export_midi`·`ufdata`에서, 화음은 `harmony_export`가 성부마다 만든 `Project`로 같은 함수를
+  부른다. 성부끼리는 서로의 음표를 모른다. 설정 화면도 `widgets/synth_prep_box.py` 하나를 두 창이 쓴다.
+- `keep_edited`(기본 켬): 고치거나 직접 넣은 음표는 이웃에 합치지 않고 시작도 옮기지 않는다. 끄면 병합 전 dino 브랜치와 바이트까지 같다.
+- `ustx.build`·`ufdata.build(picked=…)`: 화음 내보내기는 정리한 음표를 그대로 넘긴다. 미리보기가 만든 바이트를 저장하는 규칙은 v0.7.4 그대로다.
+- `engine/harmony/cautions.py`: 결과를 읽을 때 주의할 점(원본으로 분석함, 정한 수보다 적은 성부). 저장하지 않고 결과에서 바로 만들어 화면·검토 목록·내보내기 보고가
+  같이 쓴다. 0.7.4가 만든 구간에도 나온다. 추적 계산(`tracking.py`·`dsp/multipitch.py`)은 `909bf2a` 그대로다.
+- `worker_client.run_worker`: pYIN·박자 명령이 접근 위반으로 죽으면 numba 캐시 색인(.nbi)만 지우고 한 번 다시 실행한다.
+  두 프로세스가 처음 컴파일을 동시에 하면 gufunc 캐시의 짝이 어긋나 계속 죽던 문제다.
+- 창을 닫을 때 `project.json`에는 연 직후와 달라진 작업 공간·재생 위치만 적는다. 열어 보기만 한 프로젝트의 파일은 그대로다(잠금 파일 `.sonatlas.owner.json` 제외).
 
 ## v0.7.4 화음 구간 (Polyphonic Vocals)
 
