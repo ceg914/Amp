@@ -157,7 +157,8 @@ def candidates(acoustic) -> tuple[Span, ...]:
 def effective(state: ProtectState | None, auto: Iterable[Span] = ()) -> tuple[Span, ...]:
     """화면과 내보내기가 쓰는 목록: 사용자가 정한 것 + 아직 결정하지 않은 자동 후보. 같은 자리의 후보는 사용자 결정이 가린다."""
     mine = state.spans if state is not None else ()
-    decided = [(s.kind, s.origin or (s.start, s.end)) for s in mine]
+    # 후보에서 온 결정은 후보의 종류와 시각으로 견준다 (유형을 쉼표로 바꿔도 원래 숨 후보가 다시 나오지 않게)
+    decided = [(s.kind, (s.start, s.end)) if s.origin is None else (s.source.split("/")[0], s.origin) for s in mine]
     rest = [c for c in auto if not any(k == c.kind and same_place(at, (c.start, c.end)) >= MATCH for k, at in decided)]
     return tuple(sorted((*mine, *rest), key=lambda s: (s.start, s.end, s.span_id)))
 

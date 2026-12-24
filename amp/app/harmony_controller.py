@@ -778,6 +778,19 @@ class HarmonyController(QObject):
             vw.roll.set_playhead(t)
         self._refresh_list()
         self._refresh_ghosts()
+        self._refresh_protect()
+
+    def _refresh_protect(self) -> None:
+        if getattr(self.w, "protect", None) is not None:
+            self.w.protect.refresh()
+
+    def set_protect_bands(self, pick) -> None:
+        """v0.7.4.2: 성부마다 걸린 보호 구간을 피아노 롤 배경에. pick(구간들) → 그릴 것."""
+        r, s = self.current(), self.space()
+        if not self.active or r is None or s is None:
+            return
+        for vid, row in s.rows.items():
+            row.view.roll.set_protect_spans(pick([x for x in r.protect.spans if x.applies_to(vid)]))
 
     def _drop_main_row(self) -> None:
         if self._main_row is not None:
@@ -970,6 +983,7 @@ class HarmonyController(QObject):
         self._refresh_source()
         self._refresh_list()
         self._refresh_ghosts()
+        self._refresh_protect()
         self.refresh_details()
         self.w._update_actions()
 
@@ -1320,6 +1334,8 @@ class HarmonyController(QObject):
             add(menu, "구간에서 성부 서로 바꾸기…", lambda: self.on_action("swap"), len(r.voices) > 1)
             if view.roll.loop_region is not None:
                 add(menu, "반복 구간 다시 분석…", lambda: self.request_span(*view.roll.loop_region))
+        menu.addSeparator()
+        self.w.fill_roll_menu(menu, note, t)  # v0.7.4.2: 보호 구간 등 보컬 피아노 롤과 같은 항목
 
     def _reanalyze_selected(self) -> None:
         notes = self.selected()

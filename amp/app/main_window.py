@@ -284,6 +284,11 @@ class MainWindow(QMainWindow):
         from amp.app.harmony_controller import HarmonyController
 
         self.harmony = HarmonyController(self)  # v0.7.4 화음 구간 (성부별 피아노 롤). '화음' 탭은 처음 열 때 붙는다
+        from amp.app.protect_controller import ProtectController
+
+        self.protect = ProtectController(self)  # v0.7.4.2 보호 구간 (호흡·쉼표). 메인 보컬과 화음 성부가 함께 쓴다
+        self.menu_lanes.addAction(self.protect.act_lane)
+        self.view.extend_menu = self.fill_roll_menu
         self.inspector.analysis.set_settings(AnalysisSettings.from_dict(self._stored_settings()))
         self._set_model_files(self._stored_model_files())
         self.lite = lite_mode()
@@ -531,7 +536,7 @@ class MainWindow(QMainWindow):
         self.compare.build_menu(self.menu_project, m)
         m.addSeparator()
         self.vocal.build_menu(m, self.lyrics.menu)
-        lanes = m.addMenu("분석 레인")
+        lanes = self.menu_lanes = m.addMenu("분석 레인")
         for a in self.lane_actions.values():
             lanes.addAction(a)
         self.view_menu = m
@@ -1608,7 +1613,17 @@ class MainWindow(QMainWindow):
         if rows:
             self.sync_analysis_lane()
 
+    def fill_roll_menu(self, menu, note, t: float) -> None:
+        """v0.7.4.2: 보컬·성부 피아노 롤의 오른쪽 클릭 메뉴에 함께 붙는 항목."""
+        view = self.roll_view()
+        ids = view.selected_ids()
+        notes = [n for i in ids if (n := self.roll_doc().score.get(i)) is not None]
+        span = view.roll.loop_region if len(notes) < 2 else (min(n.end for n in notes), max(n.start for n in notes))
+        self.protect.fill_menu(menu, span if span and span[1] > span[0] else None, t)
+
     def sync_analysis_lane(self) -> None:
+        if hasattr(self, "protect"):
+            self.protect.refresh()  # 새 음향 분석의 호흡 후보
         prec = getattr(self, "precision", None)
         self.analysis_lane.set_result(prec.acoustics.res if prec is not None else None)
 

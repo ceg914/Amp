@@ -67,6 +67,7 @@ class PianoRollView(QGraphicsView):
         self.follow_playhead = True
         # v0.6.3: 피아노 롤이 둘(보컬·베이스)이라 보이는 쪽만 눈금자·파형과 시간축을 주고받는다
         self.timeline_owner = True
+        self.extend_menu = None  # v0.7.4.2 창이 오른쪽 클릭 메뉴에 붙일 항목: (메뉴, 음표 또는 None, 시각)
         self.offers_harmony = False  # v0.7.4 오른쪽 클릭 메뉴에 화음 분석을 넣는다 (보컬 피아노 롤만)
 
         self._drag = _Drag.NONE
@@ -404,6 +405,9 @@ class PianoRollView(QGraphicsView):
             menu.addAction(add)
             if self.offers_harmony and self.roll.loop_region is not None:
                 self._harmony_action(menu, "반복 구간 화음 분석…", self.roll.loop_region)
+        if self.extend_menu is not None:  # v0.7.4.2: 보호 구간 등 창이 더 붙이는 항목
+            menu.addSeparator()
+            self.extend_menu(menu, item.note if item is not None else None, self.mapper.x_to_time(scene_pos.x()))
         menu.exec(event.globalPos())
 
     def _harmony_action(self, menu: QMenu, text: str, span: tuple[float, float]) -> None:

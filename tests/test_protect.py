@@ -46,6 +46,8 @@ def test_auto_candidates_follow_acoustic_decisions_and_user_decisions_win():
     again = PT.candidates(acoustic([(1.02, 1.31, "candidate"), (2.0, 2.3, "confirmed")]))
     eff = PT.effective(st, again)
     assert [(s.start, s.status) for s in eff] == [(0.9, "confirmed"), (2.0, "confirmed")] and eff[0].user_edited
+    # 유형을 바꿔도 원래 후보가 다시 나오지 않는다
+    assert [s.kind for s in PT.effective(PT.ProtectState().put(PT.decide(first, PT.CONFIRMED, kind=PT.REST)), again)] == ["rest", "breath"]
     # 제외가 음향 탭의 확정보다 우선한다 (나중에 피아노 롤에서 정한 것)
     st = PT.ProtectState().put(PT.decide(again[1], PT.EXCLUDED))
     assert [s.status for s in PT.effective(st, again)] == ["candidate", "excluded"]

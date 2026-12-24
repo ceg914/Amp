@@ -43,6 +43,7 @@ class PianoRollScene(QGraphicsScene):
         self.addItem(self.playhead)
         self._playhead_time = 0.0
         self.no_vocal_ranges: tuple = ()  # 보컬 없는 구간 (초). 배경에 빗금 띠로 그린다
+        self.protect_spans: tuple = ()
         self.loop_region: tuple[float, float] | None = None  # 반복 재생 구간 (초). 배경에 옅은 바이올렛 띠
         # STEP 5: 참조 악보 음표 [(음원 시작, 끝, 음높이, 표시: "" / high / low / missing / uncertain)]. 편집할 수 없는 그림
         self.reference_notes: list[tuple[float, float, int, str]] = []
@@ -371,6 +372,35 @@ class PianoRollScene(QGraphicsScene):
         self.loop_region = tuple(region) if region else None
         self.invalidate(self.sceneRect(), QGraphicsScene.SceneLayer.BackgroundLayer)
 
+    def set_protect_spans(self, spans) -> None:
+        """v0.7.4.2 보호 구간 (amp.core.protect.Span). 배경에 세로 띠로 그린다."""
+        spans = tuple(spans)
+        if spans != self.protect_spans:
+            self.protect_spans = spans
+            self.invalidate(self.sceneRect(), QGraphicsScene.SceneLayer.BackgroundLayer)
+
+    def _draw_protect(self, painter: QPainter, rect: QRectF) -> None:
+        """확정: 옅은 채움 + 세로 빗금 + 양 끝 실선. 후보: 양 끝 점선만."""
+        from amp.app.widgets.protect_lane import COLORS
+
+        m = self.mapper
+        for s in self.protect_spans:
+            x0, x1 = m.time_to_x(s.start), m.time_to_x(s.end)
+            if x1 < rect.left() or x0 > rect.right():
+                continue
+            c = QColor(COLORS[s.kind])
+            if s.status == "confirmed":
+                band = QRectF(max(rect.left(), x0), rect.top(), min(rect.right(), x1) - max(rect.left(), x0), rect.height())
+                c.setAlpha(30)
+                painter.fillRect(band, c)
+                c.setAlpha(70)
+                painter.fillRect(band, QBrush(c, Qt.BrushStyle.VerPattern))
+            c.setAlpha(170)
+            pen = QPen(c, 1.0, Qt.PenStyle.SolidLine if s.status == "confirmed" else Qt.PenStyle.DashLine)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.drawLines([QLineF(x, rect.top(), x, rect.bottom()) for x in (x0, x1)])
+
     def set_no_vocal_ranges(self, ranges) -> None:
         self.no_vocal_ranges = tuple(ranges)
         self.invalidate(self.sceneRect(), QGraphicsScene.SceneLayer.BackgroundLayer)
@@ -457,6 +487,8 @@ class PianoRollScene(QGraphicsScene):
                 if left <= x <= right:
                     painter.drawLine(QLineF(x, rect.top(), x, rect.bottom()))
 
+        if self.protect_spans:
+            self._draw_protect(painter, rect)
         self._draw_reference(painter, rect)  # STEP 5: 참조 악보 (격자 위, 자동 채보 음표 아래)
         if self.model_layers:
             self._draw_model_notes(painter, rect)  # STEP 5: 모델 비교용 A/B 자동 음표 (작업본 음표 아래)

@@ -149,6 +149,7 @@ class ProjectDocument(QObject):
     referenceChanged = Signal()  # STEP 5: 참조 악보·정렬
     hybridChanged = Signal()  # v0.6: Hybrid 보컬 구간 계획
     suggestionsChanged = Signal()  # v0.6: 교정 제안 상태
+    protectChanged = Signal()  # v0.7.4.2: 보호 구간 (호흡·쉼표)
     selectionRequested = Signal(list)  # 선택할 음표 id 목록
     dirtyChanged = Signal(bool)
     filePathChanged = Signal(str)
@@ -283,6 +284,13 @@ class ProjectDocument(QObject):
         self.undo_stack.push(SetFieldCommand(self, "hybrid", self.project.hybrid, new, text))
         return True
 
+    def set_protect(self, new, text: str = "보호 구간") -> bool:
+        """v0.7.4.2: 보호 구간 교체 (실행 취소 가능)."""
+        if new == self.project.protect:
+            return False
+        self.undo_stack.push(SetFieldCommand(self, "protect", self.project.protect, new, text))
+        return True
+
     def set_suggestions(self, new, text: str = "교정 제안") -> bool:
         """v0.6: 교정 제안 목록·처리 상태 교체 (실행 취소 가능)."""
         if new == self.project.suggestions:
@@ -339,7 +347,7 @@ class ProjectDocument(QObject):
         setattr(self.project, name, value)  # Project는 다른 곳도 같은 객체를 들고 있어 자리에서 바꾼다
         self._touch()
         {"review": self.reviewChanged, "reference": self.referenceChanged, "hybrid": self.hybridChanged,
-         "suggestions": self.suggestionsChanged}[name].emit()
+         "suggestions": self.suggestionsChanged, "protect": self.protectChanged}[name].emit()
 
     def push_lyrics(self, new: LyricsState, text: str) -> bool:
         """가사 편집 결과를 실행 취소 기록에 넣는다. 바뀐 것이 없으면 넣지 않는다.
