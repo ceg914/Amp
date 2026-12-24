@@ -40,13 +40,14 @@ class ReplaceNotesCommand(QUndoCommand):
     실행 취소하면 연결도 명령 전 상태로 정확히 돌아간다.
     """
 
-    def __init__(self, doc: "ProjectDocument", removed: list[Note], added: list[Note], text: str) -> None:
+    def __init__(self, doc: "ProjectDocument", removed: list[Note], added: list[Note], text: str, lyrics: LyricsState | None = None) -> None:
+        """lyrics: 연결까지 정해 둔 가사 (음절마다 나누기). 비우면 시간으로 다시 잇는다."""
         super().__init__(text)
         self._doc = doc
         self._removed = list(removed)
         self._added = list(added)
         self._old_lyrics = doc.project.lyrics
-        self._new_lyrics = linking.reconcile(self._old_lyrics, self._removed, self._added)
+        self._new_lyrics = lyrics if lyrics is not None else linking.reconcile(self._old_lyrics, self._removed, self._added)
 
     def redo(self) -> None:
         self._doc._apply_notes([n.id for n in self._removed], self._added)
@@ -368,8 +369,8 @@ class ProjectDocument(QObject):
         self._touch()
         self.tempoChanged.emit()
 
-    def _push(self, removed: list[Note], added: list[Note], text: str) -> None:
-        self.undo_stack.push(ReplaceNotesCommand(self, removed, added, text))
+    def _push(self, removed: list[Note], added: list[Note], text: str, lyrics: LyricsState | None = None) -> None:
+        self.undo_stack.push(ReplaceNotesCommand(self, removed, added, text, lyrics))
 
     def _notes(self, ids: Iterable[str]) -> list[Note]:
         return [self.score.get(i) for i in dict.fromkeys(ids)]
@@ -422,6 +423,15 @@ class ProjectDocument(QObject):
             added.extend(editing.split_note(n, at))
         self._push(targets, added, f"음표 {len(targets)}개 분할")
         return len(targets)
+
+    def split_by_syllables(self, ids: Iterable[str], equal: bool = False):
+        """v0.7.4.2: 음표를 연결된 음절마다 나눈다 (음표·가사 연결이 한 번에 실행 취소된다). 계획(SplitPlan)을 돌려준다."""
+        from amp.lyrics import split
+
+        plan = split.plan(self.score.notes(), ids, self.lyrics, equal)
+        if plan.removed:
+            self._push(list(plan.removed), list(plan.added), f"음절마다 나누기: 음표 {len(plan.removed)}개", plan.lyrics)
+        return plan
 
     def merge_notes(self, ids: Iterable[str]) -> str:
         notes = self._notes(ids)

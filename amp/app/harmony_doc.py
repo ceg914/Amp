@@ -65,9 +65,9 @@ class VoiceDocument(ProjectDocument):
         if any(n.end <= r.start or n.start >= r.end for n in added):
             raise EditError(f"화음 구간({r.start:.2f}~{r.end:.2f}초) 밖에는 음표를 둘 수 없습니다.")
 
-    def _push(self, removed: list[Note], added: list[Note], text: str) -> None:
+    def _push(self, removed: list[Note], added: list[Note], text: str, lyrics=None) -> None:
         self._check(added)
-        super()._push(removed, added, text)
+        super()._push(removed, added, text, lyrics)
 
     def push_lyrics(self, new, text: str) -> bool:
         self._check()

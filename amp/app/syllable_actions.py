@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QInputDialog
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from amp.core.errors import EditError
-from amp.lyrics import linking, ops, pronunciation, vocal
+from amp.lyrics import linking, ops, pronunciation, split, vocal
 
 LINK_KINDS = {"link_replace", "link_add", "link_sequential", "toggle_approach", "confirm", "unlink", "times_from_notes", "split", "merge", "clear_times"}
 VOCAL_KINDS = {"pron_confirm", "pron_reset", "pron_regen", "mel_set", "mel_not", "mel_clear", "mel_add", "mel_remove", "mel_reviewed"}
@@ -112,3 +112,36 @@ def vocal_action(doc, groups: dict, chosen: list[str], kind: str, ids: list, err
     elif kind == "mel_reviewed":
         doc.push_lyrics(vocal.mark_reviewed(st, ids), "멜리스마 판정 확인")
     return True
+
+
+SPLIT_SCOPES = {"selected": "선택한 음표를 음절마다 나누기", "loop": "선택 구간(반복 구간)의 음표를 음절마다 나누기", "all": "이 성부의 모든 음표를 음절마다 나누기"}
+
+
+def split_notes(w, scope: str) -> int:
+    """v0.7.4.2: 음표를 음절마다 나눈다 (보컬·화음 성부 공통). 나눈 음표 수를 돌려준다."""
+    doc, view = w.roll_doc(), w.roll_view()
+    if scope == "selected":
+        ids = view.selected_ids()
+    elif scope == "loop":
+        r = w.player.loop_region  # 반복을 꺼 두었어도 정해 둔 구간이면 쓴다
+        ids = [n.id for n in doc.score.notes() if r is not None and n.start >= r[0] - 1e-6 and n.start < r[1]]
+    else:
+        ids = [n.id for n in doc.score.notes()]
+    if not ids:
+        w._show_status_error({"selected": "나눌 음표를 고르세요.", "loop": "반복 구간을 정하고 그 안에 음표가 있어야 합니다."}.get(scope, "음표가 없습니다."))
+        return 0
+    try:
+        plan = split.plan(doc.score.notes(), ids, doc.lyrics)
+        equal = False
+        if (n := plan.count(split.NO_TIME)):
+            equal = QMessageBox.question(w, "음절마다 나누기", f"음절 시각이 없거나 음표 밖에 있는 음표가 {n}개입니다. 이 음표는 같은 길이로 나눌까요?\n"
+                                         "'아니요'를 고르면 그 음표는 그대로 둡니다.",
+                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+        plan = doc.split_by_syllables(ids, equal)
+    except EditError as e:
+        w._show_status_error(str(e))
+        return 0
+    left = [f"{split.REASONS[r]} {c}개" for r in (split.NO_TIME, split.TOO_SHORT, split.SAME_START) if (c := plan.count(r))]
+    msg = f"음표 {len(plan.removed)}개를 {len(plan.added)}개로 나눴습니다" + (f" (같은 길이 {plan.equal}개)" if plan.equal else "") if plan.removed else "나눌 음표가 없습니다 (한 음표에 음절이 둘 이상 연결돼 있어야 합니다)"
+    w.statusBar().showMessage(msg + (". 그대로 둔 음표: " + ", ".join(left) if left else "."), 8000)
+    return len(plan.removed)

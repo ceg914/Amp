@@ -33,8 +33,7 @@ from amp.export.synth_prep import (
     PrepStats,
     SynthPrep,
 )
-from amp.lyrics.split import cuts as syllable_cuts
-from amp.lyrics.split import equal_cuts
+from amp.lyrics.split import equal_cuts, head_cuts
 from amp.lyrics.vocal import REARTIC_ONSET, VOICED_CONF
 
 EPS = 1e-6
@@ -334,9 +333,9 @@ class _Prep:
                 continue
             how = "음절 시작 시각"
             pieces: list[tuple[str | None, float, float]] = []
-            at = syllable_cuts(n.start, n.end, starts) if head else syllable_cuts(n.start, n.end, starts[1:])
+            at = head_cuts(n.start, n.end, starts, head)
             if head and at is None:
-                head, at = False, (syllable_cuts(n.start, n.end, starts[1:]) if len(ids) > 1 else [])
+                head, at = False, (head_cuts(n.start, n.end, starts, False) if len(ids) > 1 else [])
             if at is None:
                 at, how = equal_cuts(n.start, n.end, len(ids)), "음절 시각을 쓸 수 없어 같은 길이"
                 self.st.split_equal += 1

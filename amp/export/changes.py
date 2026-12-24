@@ -29,6 +29,8 @@ KINDS: dict[str, tuple[str, str]] = {  # 종류 → (묶음, 이름)
     "conflict_edited": (CONFLICT, "고친 음표가 바뀜"),
 }
 
+LYRIC_NEAR_S = 1.0  # 가사 글자를 견줄 때 음표에서 이만큼 떨어진 글자까지 같은 글자로 본다
+
 
 @dataclass(frozen=True)
 class Change:
@@ -66,6 +68,7 @@ class Diff:
     split: int = 0
     merged: int = 0
     lyric_changes: int = 0
+    lost_lyrics: list[Change] = field(default_factory=list)  # 파일 어디에도 없는 글자 (형식 한계·합치기). 이웃 음표로 옮겨 간 것은 넣지 않는다
     quantize_mean: float = 0.0
     quantize_max: float = 0.0
     conflicts: int = 0
@@ -136,6 +139,47 @@ def _pair(o, f, ids) -> tuple[list[int | None], list[int | None]]:
         hit = [(_ov(n.start, n.end, f[j][0], f[j][1]) + 1e-3 * (f[j][2] == n.pitch), j) for j in near if _ov(n.start, n.end, f[j][0], f[j][1]) > 1e-6]
         home.append(max(hit)[1] if hit else None)
     return owner, home
+
+
+def _lost(o: Sequence, f: Sequence, default_lyric: str) -> list[Change]:
+    """원래 가사 가운데 파일에 없는 글자를 음표별로.
+
+    순서를 지키면서 시각이 가까운 글자끼리 가장 많이 짝짓고, 짝이 없는 글자를 빠진 것으로 본다 (같은 가사가 되풀이돼도 자리를 헷갈리지 않는다)."""
+    src = [(c, i) for i, n in enumerate(o) if n.lyric and n.lyric != default_lyric for c in n.lyric]
+    dst = [(c, x[0]) for x in f if (t := plain_lyric(x[3])) != default_lyric for c in t]
+    if [c for c, _i in src] == [c for c, _t in dst]:
+        return []
+    times = [t for _c, t in dst]
+    tree: list[tuple[float, tuple | None]] = [(0.0, None)] * (len(dst) + 1)  # 앞쪽 최댓값 (펜윅 트리): (점수, (src 번호, 앞 사슬))
+    for k, (c, i) in enumerate(src):
+        n = o[i]
+        found = []
+        for j in range(bisect.bisect_left(times, n.start - LYRIC_NEAR_S), bisect.bisect_right(times, n.end + LYRIC_NEAR_S)):
+            if dst[j][0] == c:
+                best, x = (0.0, None), j
+                while x > 0:
+                    best = max(best, tree[x], key=lambda v: v[0])
+                    x -= x & -x
+                found.append((j, (best[0] + 1.0 - 0.01 * min(1.0, abs(times[j] - n.start)), (k, best[1]))))
+        for j, v in found:
+            x = j + 1
+            while x <= len(dst):
+                if v[0] > tree[x][0]:
+                    tree[x] = v
+                x += x & -x
+    best, x = (0.0, None), len(dst)
+    while x > 0:
+        best = max(best, tree[x], key=lambda v: v[0])
+        x -= x & -x
+    kept, link = set(), best[1]
+    while link is not None:
+        kept.add(link[0])
+        link = link[1]
+    out: dict[int, str] = {}
+    for k, (c, i) in enumerate(src):
+        if k not in kept:
+            out[i] = out.get(i, "") + c
+    return [Change("lyric", o[i].start, o[i].end, (o[i].id,), t) for i, t in out.items()]
 
 
 def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], *, spans: Iterable[PT.Span] = (), log: Iterable[Change] = (),
@@ -209,6 +253,7 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
             if got.get(i, "") != want or (len(parts[i]) > 1 and want):
                 d.lyric_changes += 1
                 d.items.append(Change("lyric", n.start, n.end, (n.id,), f"'{want or '없음'}' → " + (" / ".join(f"'{plain_lyric(f[j][3]) or '이어짐'}'" for j in parts[i]) or "빠짐")))
+        d.lost_lyrics = _lost(o, f, default_lyric)
     # 빈틈: 원래 비어 있던 자리가 메워진 길이
     io, if_ = _Intervals([(n.start, n.end) for n in o]), _Intervals([(s, e) for s, e, *_ in f])
     reach = 0.0

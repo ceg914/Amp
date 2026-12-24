@@ -441,6 +441,9 @@ class MainWindow(QMainWindow):
         self.act_redo.setIcon(icon("redo-2"))
         self.act_delete = A("삭제", self.delete_selected, [QKeySequence.StandardKey.Delete, "Backspace"], icon_name="trash-2")
         self.act_split = A("재생 위치에서 분할", self.split_selected_at_playhead, "Ctrl+E", icon_name="scissors")
+        from amp.app.syllable_actions import SPLIT_SCOPES, split_notes
+
+        self.split_syllable_actions = {k: A(text, lambda _on=False, k=k: split_notes(self, k)) for k, text in SPLIT_SCOPES.items()}  # v0.7.4.2
         self.act_merge = A("선택한 음표 병합", self.merge_selected, "Ctrl+M", icon_name="merge")
         self.act_select_all = A("모두 선택", self.select_all, QKeySequence.StandardKey.SelectAll)
         self.act_revert = A("분석 원본으로 되돌리기", self.revert_to_analysis, icon_name="rotate-ccw")
@@ -505,6 +508,9 @@ class MainWindow(QMainWindow):
         for a in (self.act_undo, self.act_redo, None, self.act_delete, self.act_split, self.act_merge, None,
                   self.act_select_all, None, self.act_revert):
             m.addSeparator() if a is None else m.addAction(a)
+            if a is self.act_split:
+                sub = m.addMenu("음절마다 나누기")
+                sub.addActions(list(self.split_syllable_actions.values()))
         m = mb.addMenu("재생(&L)")
         for a in (self.act_play, self.act_stop, self.act_home):
             m.addAction(a)
@@ -834,6 +840,9 @@ class MainWindow(QMainWindow):
         self.act_delete.setEnabled(n_sel > 0)
         self.act_split.setEnabled(n_sel > 0)
         self.act_merge.setEnabled(n_sel >= 2)
+        lyr = not self.roll_doc().lyrics.is_empty
+        for k, a in self.split_syllable_actions.items():
+            a.setEnabled(lyr and (k != "selected" or n_sel > 0) and (k != "loop" or self.player.loop_region is not None))
         self.act_revert.setEnabled(self.doc.project.analysis is not None)
         self.act_analyze.setEnabled(has_audio and is_open and not busy)
         self.act_reseparate.setEnabled(has_audio and is_open and not busy)
@@ -1619,6 +1628,8 @@ class MainWindow(QMainWindow):
         ids = view.selected_ids()
         notes = [n for i in ids if (n := self.roll_doc().score.get(i)) is not None]
         span = view.roll.loop_region if len(notes) < 2 else (min(n.end for n in notes), max(n.start for n in notes))
+        self._update_actions()
+        menu.addMenu("음절마다 나누기").addActions(list(self.split_syllable_actions.values()))
         self.protect.fill_menu(menu, span if span and span[1] > span[0] else None, t)
 
     def sync_analysis_lane(self) -> None:

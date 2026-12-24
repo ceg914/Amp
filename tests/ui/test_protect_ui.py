@@ -82,7 +82,7 @@ def test_menu_protects_the_gap_between_notes(win):
     w, c = win, win.protect
     m = QMenu()
     w.fill_roll_menu(m, None, 1.7)
-    sub = m.actions()[0].menu()
+    sub = next(a for a in m.actions() if a.text() == "보호 구간").menu()
     next(a for a in sub.actions() if a.text().startswith("이 빈틈: 호흡")).trigger()
     s = c.spans()[0]
     assert (s.start, s.end, s.kind) == (1.5, 2.0, PT.BREATH) and c.lane.isVisible()
@@ -150,3 +150,65 @@ def test_harmony_menu_and_locked_view(win):
     assert "보호 구간" in texts
     sub = next(a for a in m.actions() if a.text() == "보호 구간").menu()
     assert "메인 보컬의 호흡·쉼표 가져오기" in [a.text() for a in sub.actions()]
+
+
+# --- 음절마다 나누기 (피아노 롤 명령) -----------------------------------------------------------
+
+
+def _lyrics(notes, pairs):
+    """pairs: (글자, 시작, [음표…])"""
+    from dataclasses import replace
+
+    from amp.lyrics import ops
+    from amp.lyrics.model import LyricsState, NoteLink
+
+    st = ops.apply_text(LyricsState(), " ".join(p[0] for p in pairs))
+    ids = [s.id for s in st.text.syllables]
+    st = ops.set_times(st, {i: (p[1], p[1] + 0.2) for i, p in zip(ids, pairs) if p[1] is not None}, source="model")
+    return replace(st, alignment=st.alignment.with_links({i: [NoteLink(n, 0.9, "user", True) for n in p[2]] for i, p in zip(ids, pairs)}))
+
+
+def test_split_by_syllables_is_one_undo_step(win, monkeypatch):
+    w = win
+    w.doc.push_lyrics(_lyrics(None, [("가", 1.0, ["p1"]), ("나", 1.2, ["p1"]), ("다", 2.0, ["p2"]), ("라", None, ["p2"])]), "가사")
+    before, lyr, n = w.doc.score.notes(), w.doc.lyrics, w.doc.undo_stack.count()
+    acts = w.split_syllable_actions
+    w.view.roll.clearSelection()
+    w._update_actions()
+    assert not acts["selected"].isEnabled() and acts["all"].isEnabled()
+    asked = []
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
+    acts["all"].trigger()
+    assert len(asked) == 1 and "1개" in asked[0]  # 시각이 없는 음표는 묻고, 아니요면 그대로 둔다
+    assert len(w.doc.score) == 4 and w.doc.undo_stack.count() == n + 1 and "p2" in w.doc.score
+    w.doc.undo_stack.undo()
+    assert w.doc.score.notes() == before and w.doc.lyrics is lyr
+    w.doc.undo_stack.redo()
+    assert len(w.doc.score) == 4
+    w.view.roll.select_ids(["p2"])
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    acts["selected"].trigger()
+    assert len(w.doc.score) == 5 and "같은 길이" in w.statusBar().currentMessage()
+
+
+def test_split_by_syllables_in_a_harmony_voice(win):
+    w, h = win, win.harmony
+    h.add_region(result())
+    v1, v2 = (v.voice_id for v in h.current().voices)
+    h.select_voice(v1)
+    nid = h.doc.score.notes()[0].id
+    h.doc.push_lyrics(_lyrics(None, [("가", 1.0, [nid]), ("나", 1.4, [nid])]), "가사")
+    other, main = h.current().voices[1], w.doc.score.notes()
+    w.player.set_loop_region((0.9, 1.85))
+    w._update_actions()
+    w.split_syllable_actions["loop"].trigger()
+    v = h.current().voices[0]
+    assert len(v.notes) == 4 and [round(n.start, 2) for n in v.notes][:2] == [1.0, 1.4]
+    assert h.current().voices[1] == other and w.doc.score.notes() == main
+    h.space().stack.undo()
+    assert [n.id for n in h.current().voices[0].notes][0] == nid
+    h.set_voice_fields(v1, {"locked": True})
+    w.split_syllable_actions["loop"].trigger()  # 잠근 성부는 나누지 않는다
+    assert [n.id for n in h.current().voices[0].notes][0] == nid
