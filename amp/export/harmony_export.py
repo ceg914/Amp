@@ -37,7 +37,8 @@ from amp.engine.harmony.analysis import REASONS
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
 from amp.export import ufdata, ustx
-from amp.export.common import TICKS_PER_BEAT, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
+from amp.export.common import ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
+from amp.export.files import OutFile, Track, midi_bytes, read_midi, read_ufdata, read_ustx, write_file  # noqa: F401 - 화면·시험이 여기서 가져다 쓴다
 from amp.export.synth_prep import SynthPrep, for_export
 from amp.lyrics.model import LyricsState
 from amp.project.layout import sanitize_name
@@ -119,24 +120,6 @@ class Prepared:
     voices: tuple[VoiceOut, ...]
     skipped: tuple[str, ...] = ()  # 음표가 없어 뺀 성부
     title: str = "SONATLAS"
-
-
-@dataclass(frozen=True)
-class Track:
-    """미리보기 한 트랙: 저장할 파일을 다시 읽은 음표 (출력 시각)."""
-
-    name: str
-    notes: tuple[tuple[float, float, int, str], ...]
-
-
-@dataclass(frozen=True)
-class OutFile:
-    path: str  # 상대 경로
-    fmt: str
-    data: bytes
-    report: ExportReport
-    tracks: tuple[Track, ...] = ()
-    voices: tuple[str, ...] = ()
 
 
 def _unique(names: list[str]) -> list[str]:
@@ -276,15 +259,11 @@ def _trim_same_pitch(notes) -> tuple[list[ExportNote], int]:
 
 
 def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
-    import mido
-
     o = p.options.base()
     rep = _report(p, "midi", voices, [])
     _pts, bpb, unit = tempo_points(voices[0].project)
-    mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
-    meta = mido.MidiTrack()
-    mid.tracks.append(meta)
     tm = None
+    tracks = []
     bad = 0
     enc = F.lyric_encoding(o)
     for v, ch in zip(voices, MIDI_CHANNELS):
@@ -299,16 +278,10 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
         if curve is not None and (k := _overlaps(notes)):
             rep.warnings.append(f"{v.voice.name}: 겹친 음표가 {k}쌍 있어 피치 벤드를 넣지 않았습니다 (벤드는 채널의 모든 음을 함께 움직입니다).")
             curve = None
-        tr = mido.MidiTrack()
-        mid.tracks.append(tr)
         ev, b = F.midi_events(notes, curve, tm, o, rep, v.voice.name, ch)
         bad += b
-        F._write_track(tr, ev)
+        tracks.append(ev)
         rep.notes += len(notes)
-    ev = [(0, mido.MetaMessage("track_name", name=p.title.encode(enc, errors="replace").decode("latin-1")))]
-    ev += [(tk, mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(b))) for tk, b in tm.tempo_ticks()]
-    ev.append((0, mido.MetaMessage("time_signature", numerator=bpb, denominator=unit)))
-    F._write_track(meta, ev)
     if bad:
         rep.warnings.append(f"가사 {bad}개에 {enc.upper()}로 쓸 수 없는 글자가 있어 '?'로 바꿨습니다.")
     rep.info.append(f"성부마다 트랙과 채널을 따로 씁니다 (채널 {', '.join(str(c + 1) for _v, c in zip(voices, MIDI_CHANNELS))}).")
@@ -318,42 +291,14 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
     else:
         rep.omitted.append("실제 피치 곡선")
     rep.omitted += ["음표 점수·검토 상태·수정 여부", "발음 표기·IPA"]
-    buf = io.BytesIO()
-    mid.save(file=buf)
-    data = buf.getvalue()
+    data = midi_bytes(p.title, tm, bpb, unit, tracks, enc)
     return data, rep, read_midi(data, tm, enc)
-
-
-def read_midi(data: bytes, tm, encoding: str = "utf-8") -> tuple[Track, ...]:
-    """MIDI 바이트 → 트랙별 음표 (초)."""
-    import mido
-
-    out = []
-    for tr in mido.MidiFile(file=io.BytesIO(data)).tracks:
-        t, name, lyric, on, notes = 0, "", None, {}, []
-        for m in tr:
-            t += m.time
-            if m.type == "track_name":
-                name = m.name.encode("latin-1").decode(encoding, errors="replace")
-            elif m.type == "lyrics":
-                lyric = m.text.encode("latin-1").decode(encoding, errors="replace")
-            elif m.type == "note_on" and m.velocity > 0:
-                on[m.note] = (t, lyric or "")
-                lyric = None
-            elif m.type in ("note_off", "note_on") and m.note in on:
-                a, ly = on.pop(m.note)
-                notes.append((tm.seconds(a), tm.seconds(t), int(m.note), ly))
-        if notes:
-            out.append(Track(name, tuple(sorted(notes))))
-    return tuple(out)
 
 
 # --- USTX·UFData ---------------------------------------------------------------------------
 
 
 def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
-    from amp.export.common import TickMap
-
     o = replace(p.options.base(), synth=None)
     doc, reps = None, []
     for i, v in enumerate(voices):
@@ -370,16 +315,8 @@ def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
     if p.options.synth is not None:
         rep.info.append("USTX에는 '보컬 합성용 정리'를 쓰지 않습니다 (같은 음절의 빈틈만 메웁니다).")
     rep.notes = sum(len(x["notes"]) for x in doc["voice_parts"])
-    pts, _b, unit = tempo_points(voices[0].project)
-    tm = TickMap(pts, unit)
     data = ustx.dumps(doc).encode("utf-8")
-    import yaml
-
-    back = yaml.safe_load(data.decode("utf-8"))
-    names = [t["track_name"] for t in back["tracks"]]
-    tracks = tuple(Track(names[x["track_no"]], tuple((tm.seconds(x["position"] + n["position"]), tm.seconds(x["position"] + n["position"] + n["duration"]),
-                                                      int(n["tone"]), str(n["lyric"])) for n in x["notes"])) for x in back["voice_parts"])
-    return data, rep, tracks
+    return data, rep, read_ustx(data, ustx.tick_map(voices[0].project))
 
 
 def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]]:
@@ -396,12 +333,8 @@ def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]
             doc["project"]["tracks"].append(track)
     rep = _merge_reports(_report(p, "ufdata", voices, [r for _n, r in reps]), reps)
     rep.notes = sum(len(t["notes"]) for t in doc["project"]["tracks"])
-    _n, tm, _l = for_export(voices[0].project, [], o)
     data = ufdata.dumps(doc).encode("utf-8")
-    back = json.loads(data.decode("utf-8"))
-    tracks = tuple(Track(t["name"], tuple((tm.seconds(n["tickOn"]), tm.seconds(n["tickOff"]), int(n["key"]), n["lyric"]) for n in t["notes"]))
-                   for t in back["project"]["tracks"])
-    return data, rep, tracks
+    return data, rep, read_ufdata(data, ufdata.tick_map(voices[0].project, o))
 
 
 # --- MusicXML ------------------------------------------------------------------------------
@@ -707,13 +640,6 @@ def _manifest(p: Prepared, files: list[OutFile]) -> bytes:
                       "warnings": f.report.warnings, "omitted": f.report.omitted} for f in files],
            "about": [IDENTITY_NOTE, COMPAT_NOTE, "WAV 파일은 " + VG.NOTICE + "입니다."]}
     return json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
-
-
-def write_file(f: OutFile, path: str) -> ExportReport:
-    """파일 하나를 고른 자리에 (원자적으로)."""
-    atomic_write_bytes(path, f.data)
-    f.report.path = path
-    return f.report
 
 
 def write_package(files: list[OutFile], parent: str | os.PathLike, name: str, is_cancelled=None) -> Path:

@@ -22,9 +22,7 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 
-from amp.core.fileio import atomic_write_bytes
 from amp.export.common import (
-    TICKS_PER_BEAT,
     ExportOptions,
     ExportReport,
     first_note_info,
@@ -33,6 +31,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
+from amp.export.files import OutFile, Track, midi_bytes, read_midi, read_musicxml, sibling, write_single
 
 SHARP_NAMES = (("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0))
 DIV = 4  # MusicXML divisions: 4분음표 = 4 (16분음표 격자)
@@ -44,9 +43,7 @@ BEND_RANGE = 12
 # --- MIDI ----------------------------------------------------------------------------
 
 
-def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
-    import mido
-
+def build_midi(project, options: ExportOptions) -> OutFile:
     from amp.export.synth_prep import for_export
 
     notes, warnings = pick_notes(project, options)
@@ -54,31 +51,18 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
     notes, tm, prep_lines = for_export(project, notes, options, warnings)
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     rep.info += prep_lines
-    mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
-    meta = mido.MidiTrack()
-    mid.tracks.append(meta)
-    ev = [(0, mido.MetaMessage("track_name", name="SONATLAS"))]
-    ev += [(tk, mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(b))) for tk, b in tm.tempo_ticks()]
-    ev.append((0, mido.MetaMessage("time_signature", numerator=bpb, denominator=unit)))
-    _write_track(meta, ev)
     curve = project.analysis.pitch_curve if project.analysis is not None else None
     bend = options.pitch != "none" and curve is not None and options.source != "reference"
     enc = lyric_encoding(options)
     ext = options.midi_extend_lyric if options.midi_extend_lyric in ("-", "+") else ""
-    tr = mido.MidiTrack()
-    mid.tracks.append(tr)
     ev, bad_lyrics = midi_events(notes, curve if bend else None, tm, options, rep, "Vocal")
-    _write_track(tr, ev)
     if bad_lyrics:
         rep.warnings.append(f"가사 {bad_lyrics}개에 {enc.upper()}로 쓸 수 없는 글자가 있어 '?'로 바꿨습니다.")
     rep.info += [f"가사 인코딩: {enc.upper()} (lyrics 메타 이벤트)",
                  f"음역: {range_text(note_range((n.pitch, n.end - n.start) for n in notes))}"]
     if (fi := first_note_info(notes, tm, bpb, unit)) is not None:
         rep.info.append(fi)
-    buf = io.BytesIO()
-    mid.save(file=buf)
-    atomic_write_bytes(path, buf.getvalue())
-    rep.path = path
+    data = midi_bytes("SONATLAS", tm, bpb, unit, [ev], enc)
     if rep.extended:
         rep.info.append(f"같은 음절을 이어 부르는 음표 {rep.extended}개의 가사: {ext!r}")
     melisma = "멜리스마 판정" + ("" if ext else " (같은 음절 음표는 가사 없이 이어짐)")
@@ -87,7 +71,11 @@ def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
         rep.omitted.append("실제 피치 곡선")
     else:
         rep.warnings.append(f"피치 곡선을 피치 벤드(±{BEND_RANGE}반음, 50ms 간격)로 넣었습니다. 재생기에 따라 벤드 범위 설정(RPN)을 무시할 수 있습니다.")
-    return rep
+    return OutFile("", "midi", data, rep, read_midi(data, tm, enc))
+
+
+def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
+    return write_single([build_midi(project, options)], path)
 
 
 def lyric_encoding(options: ExportOptions) -> str:
@@ -147,14 +135,6 @@ def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0) -> list:
             last = val
     out.append((max(tm.tick(n.end), tm.tick(n.start) + 1), mido.Message("pitchwheel", channel=channel, pitch=0)))
     return out
-
-
-def _write_track(track, events) -> None:
-    order = {"note_off": 0, "pitchwheel": 1, "lyrics": 2, "note_on": 3}
-    last = 0
-    for t, msg in sorted(events, key=lambda e: (e[0], order.get(e[1].type, 1))):
-        track.append(msg.copy(time=max(0, t - last)))
-        last = max(last, t)
 
 
 # --- MusicXML ------------------------------------------------------------------------
@@ -319,7 +299,7 @@ def xml_document(parts: list[tuple[str, str]], title: str) -> str:
 XML_OMITTED = ["실제 시각 (16분음표 격자로 맞춤)", "피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA", "이명동음 표기 (모두 ♯로 적음)"]
 
 
-def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
+def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> OutFile:
     notes, warnings = pick_notes(project, options)
     rep = ExportReport("MusicXML", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     tm = project.score.tempo
@@ -330,13 +310,16 @@ def export_musicxml(project, path: str, options: ExportOptions, title: str = "SO
     end_div = max((x[1] for x in mono), default=bar_div)
     n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
     xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep))], title)
-    atomic_write_bytes(path, xml.encode("utf-8"))
-    rep.path = path
+    data = xml.encode("utf-8")
     rep.omitted += XML_OMITTED
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))
-    return rep
+    return OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / DIV)))
+
+
+def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
+    return write_single([build_musicxml(project, options, title)], path)
 
 
 # --- JSON·CSV·LRC ---------------------------------------------------------------------
@@ -347,7 +330,7 @@ def _timing(ly, sid):
     return (t.start, t.end) if t.aligned else (None, None)
 
 
-def export_json(project, path: str, options: ExportOptions, extra: dict | None = None) -> ExportReport:
+def build_json(project, options: ExportOptions, extra: dict | None = None) -> OutFile:
     from amp import __version__
 
     notes, warnings = pick_notes(project, options)
@@ -388,9 +371,13 @@ def export_json(project, path: str, options: ExportOptions, extra: dict | None =
                          "pronunciation_note": "가사 텍스트에서 규칙으로 추정한 발음 (가수의 실제 발음 인식이 아님)"}
     if extra:
         doc.update(extra)
-    atomic_write_bytes(path, json.dumps(doc, ensure_ascii=False, indent=1, default=_json_default).encode("utf-8"))
-    rep.path = path
-    return rep
+    data = json.dumps(doc, ensure_ascii=False, indent=1, default=_json_default).encode("utf-8")
+    back = json.loads(data)
+    return OutFile("", "json", data, rep, (Track("Vocal", tuple((n["start"], n["end"], n["pitch"], n["lyric"] or "") for n in back["notes"])),))
+
+
+def export_json(project, path: str, options: ExportOptions, extra: dict | None = None) -> ExportReport:
+    return write_single([build_json(project, options, extra)], path)
 
 
 def _json_default(o):
@@ -401,8 +388,11 @@ def _json_default(o):
     return str(o)
 
 
-def export_csv(project, path: str, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> ExportReport:
-    """path = 음표 표. 음절 표는 같은 이름에 '-syllables'를 붙인다."""
+SYLLABLE_SUFFIX = "-syllables"
+
+
+def build_csv(project, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> list[OutFile]:
+    """음표 표와 (가사가 있으면) 음절 표. 음절 표는 같은 이름에 '-syllables'를 붙인다."""
     notes, warnings = pick_notes(project, options)
     rep = ExportReport("CSV", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     enc = "utf-8-sig" if options.csv_bom else "utf-8"
@@ -412,11 +402,9 @@ def export_csv(project, path: str, options: ExportOptions, durations: dict | Non
     for n in notes:
         w.writerow([n.id, f"{n.start:.4f}", f"{n.end:.4f}", f"{n.end - n.start:.4f}", n.pitch, n.lyric or "",
                     int(n.extend), n.status, "" if n.confidence is None else f"{n.confidence:.3f}"])
-    atomic_write_bytes(path, buf.getvalue().encode(enc))
+    files = [OutFile("", "csv", buf.getvalue().encode(enc), rep, (Track("Vocal", tuple((n.start, n.end, n.pitch, n.lyric or "") for n in notes)),))]
     ly = project.lyrics
     if not ly.is_empty and options.lyrics:
-        root, ext = os.path.splitext(path)
-        spath = f"{root}-syllables{ext or '.csv'}"
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["syllable_id", "text", "start_s", "end_s", "span_s", "voiced_s", "pronunciation", "ipa",
@@ -435,9 +423,14 @@ def export_csv(project, path: str, options: ExportOptions, durations: dict | Non
                         " ".join(ly.alignment.linked_notes(s.id)),
                         "" if g is None else ("melisma" if g.is_melisma else g.kind)])
             rep.lyrics += 1
-        atomic_write_bytes(spath, buf.getvalue().encode(enc))
-        rep.warnings.append(f"음절 표: {os.path.basename(spath)}")
-    rep.path = path
+        files.append(OutFile(SYLLABLE_SUFFIX, "csv", buf.getvalue().encode(enc), ExportReport("CSV · 음절", lyrics=rep.lyrics, source=options.source, range=options.range)))
+    return files
+
+
+def export_csv(project, path: str, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> ExportReport:
+    files = build_csv(project, options, durations, groups)
+    rep = write_single(files, path)
+    rep.warnings += [f"음절 표: {os.path.basename(sibling(path, f.path))}" for f in files[1:]]
     return rep
 
 
@@ -446,7 +439,7 @@ def _lrc_time(t: float) -> str:
     return f"{int(m):02d}:{s:05.2f}"
 
 
-def export_lrc(project, path: str, options: ExportOptions, title: str = "") -> ExportReport:
+def build_lrc(project, options: ExportOptions, title: str = "") -> OutFile:
     ly = project.lyrics
     rep = ExportReport("LRC", source=options.source, range=options.range)
     if ly.is_empty:
@@ -477,9 +470,11 @@ def export_lrc(project, path: str, options: ExportOptions, title: str = "") -> E
         else:
             lines.append(f"[{_lrc_time(start)}]{line.text}")
         rep.lyrics += 1
-    atomic_write_bytes(path, ("\n".join(lines) + "\n").encode("utf-8"))
-    rep.path = path
     if skipped:
         rep.warnings.append(f"시각이 없는 가사 줄 {skipped}개는 넣지 않았습니다.")
     rep.omitted += ["음표·음높이", "줄 끝 시각 (LRC는 줄 시작만)"]
-    return rep
+    return OutFile("", "lrc", ("\n".join(lines) + "\n").encode("utf-8"), rep)
+
+
+def export_lrc(project, path: str, options: ExportOptions, title: str = "") -> ExportReport:
+    return write_single([build_lrc(project, options, title)], path)

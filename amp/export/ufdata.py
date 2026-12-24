@@ -29,6 +29,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
+from amp.export.files import OutFile, read_ufdata, write_single
 
 FORMAT_VERSION = 1
 MIN_CONF = 0.05
@@ -63,6 +64,13 @@ def _pitch(curve, tm: TickMap, offset: float, span: tuple[float, float] | None) 
             values.append(v)
         last = v
     return {"ticks": ticks, "values": values, "isAbsolute": True}
+
+
+def tick_map(project, options: ExportOptions):
+    """이 옵션으로 쓴 UFData의 초 ↔ 틱 (합성용 정리가 첫 박을 마디선에 두면 0틱이 음원 0초가 아니다)."""
+    from amp.export.synth_prep import for_export
+
+    return for_export(project, [], options)[1]
 
 
 def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) -> tuple[dict, ExportReport]:
@@ -131,10 +139,11 @@ def dumps(doc: dict) -> str:
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
 
 
-def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
-    from amp.core.fileio import atomic_write_bytes
-
+def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
     doc, rep = build(project, options, name)
-    atomic_write_bytes(path, dumps(doc).encode("utf-8"))
-    rep.path = path
-    return rep
+    data = dumps(doc).encode("utf-8")
+    return OutFile("", "ufdata", data, rep, read_ufdata(data, tick_map(project, options)))
+
+
+def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
+    return write_single([build_file(project, options, name)], path)

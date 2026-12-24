@@ -30,6 +30,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
+from amp.export.files import OutFile, read_ustx, write_single
 
 USTX_VERSION = "0.6"
 GAP_CLOSE_S = 0.5
@@ -90,15 +91,21 @@ def note_pitch_points(note: ExportNote, curve, mode: str, offset: float = 0.0) -
     return pts, False
 
 
+def tick_map(project, options: ExportOptions | None = None) -> TickMap:
+    """USTX는 언제나 음원 0초 = 0틱."""
+    pts, _bpb, unit = tempo_points(project)
+    return TickMap(pts, unit)
+
+
 def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) -> tuple[dict, ExportReport]:
     """picked: 이미 고른 (음표, 경고). 성부별 내보내기는 구간의 상태가 붙은 음표를 넘긴다."""
     notes, warnings = picked or pick_notes(project, options)
     rep = ExportReport("USTX", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
-    pts, bpb, unit = tempo_points(project)
+    _pts, bpb, unit = tempo_points(project)
     if options.source == "reference" and project.reference is not None and project.reference.tempo:
         # 참조 악보는 정렬된 음원 시각으로 내보내므로 박자 격자는 프로젝트 템포를 쓴다
         rep.warnings.append("참조 악보 음표를 음원 시각(정렬 결과)으로 내보냈습니다. 악보 자체의 템포 변화는 담지 않습니다.")
-    tm = TickMap(pts, unit)
+    tm = tick_map(project)
     curve = project.analysis.pitch_curve if project.analysis is not None else None
     if options.source == "reference" and options.pitch != "none":
         rep.warnings.append("참조 악보에는 실제 피치 곡선을 붙이지 않았습니다(악보 음높이 그대로).")
@@ -165,10 +172,11 @@ def dumps(doc: dict) -> str:
     return yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, default_flow_style=False, width=4096)
 
 
-def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
-    from amp.core.fileio import atomic_write_bytes
-
+def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
     doc, rep = build(project, options, name)
-    atomic_write_bytes(path, dumps(doc).encode("utf-8"))
-    rep.path = path
-    return rep
+    data = dumps(doc).encode("utf-8")
+    return OutFile("", "ustx", data, rep, read_ustx(data, tick_map(project, options)))
+
+
+def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
+    return write_single([build_file(project, options, name)], path)
