@@ -37,10 +37,12 @@ from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.synth_prep_box import SynthPrepBox
+from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.core import protect as PT
 from amp.export import presets as P
 from amp.export import single as S
 from amp.export import ustx as U
+from amp.export import vibrato as VB
 from amp.export.common import ExportOptions, note_range, range_text
 from amp.export.files import sibling, write_single
 from amp.export.synth_prep import SynthPrep
@@ -75,6 +77,7 @@ NOTES_ABOUT = {
 
 
 SYNTH_FORMATS = ("ustx", "ufdata", "midi", "musicxml")  # 조옮김을 쓰는 형식
+VIBRATO_FORMATS = ("ustx", "midi", "ufdata", "json", "csv")
 EXTEND_CHOICES = (("-", "'-' (Synthesizer V·ACE Studio 등)"), ("+", "'+'"), ("", "빈칸"))
 EXTEND_DEFAULT = {"ufdata": "-", "midi": ""}  # MIDI 빈칸 = 가사 이벤트를 넣지 않음 (이전 동작)
 SOURCES = {"user": "사용자 수정 포함 (지금 악보)", "auto": "자동 분석 원본", "reference": "참조 악보 (정렬 위치)"}
@@ -202,6 +205,9 @@ class DataExportDialog(QDialog):
         box, form = section("7 · 피치 표현")
         self.expression_form = form
         form.addRow("피치 곡선", self.pitch)
+        self.vibrato = VibratoChoice()
+        self.vibrato.changed.connect(self._changed)
+        form.addRow("비브라토", self.vibrato)
         lay.addWidget(box)
         lay.addStretch(1)
         sc = QScrollArea()
@@ -294,6 +300,15 @@ class DataExportDialog(QDialog):
         if not cur or os.path.dirname(cur) == self.export_dir:
             self.path.setText(os.path.join(self.export_dir, DEFAULT_NAMES[k] + ext))
 
+    def _show_vibrato(self) -> None:
+        k = self.format.currentData()
+        self.vibrato.combo.setEnabled(k in VIBRATO_FORMATS)
+        v = self.ctl.vibratos()
+        good = sum(1 for x in v if x.usable)
+        found = f"분석한 비브라토 {good}곳" + (f" (불확실 {len(v) - good}곳은 넣지 않음)" if good < len(v) else "") if v else \
+            "비브라토 분석 결과가 없습니다. 오른쪽 '정밀 분석'에서 음향 분석을 실행하면 넣을 수 있습니다."
+        self.vibrato.show_for((k,), self.pitch.isEnabled() and self.pitch.currentData() != "none", found)
+
     def _remember_extend(self, *_a) -> None:
         k = self.format.currentData()
         if k in self._extend_choice:
@@ -319,6 +334,7 @@ class DataExportDialog(QDialog):
             source=self.source.currentData(), range=self.range.currentData(), lyrics=self.lyrics.isChecked(), pitch=pitch,
             lrc_words=self.lrc_words.isChecked(), transpose=self.transpose.value() if k in SYNTH_FORMATS else 0,
             midi_lyric_encoding=self.midi_encoding.currentData(),
+            vibrato=self.vibrato.value() if k in VIBRATO_FORMATS else "none", vibratos=self.ctl.vibratos() if self.ctl is not None else (),
             extend_lyric=self._extend_choice["ufdata"] if k != "ufdata" else self.extend_lyric.currentData(),
             midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
             synth=self.synth_prep())
@@ -328,7 +344,7 @@ class DataExportDialog(QDialog):
         k = self.format.currentData()
         ext = {**self._extend_choice, **({k: self.extend_lyric.currentData()} if k in EXTEND_DEFAULT else {})}
         return P.replace(self._base, preset=self.presets.current if self.presets is not None else P.LEGACY_PRESET, fmt=k, prep=self.prep.isChecked(),
-                         synth=self.prep.options(), lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), transpose=self.transpose.value(),
+                         synth=self.prep.options(), lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(),
                          encoding=self.midi_encoding.currentData(), extend_ufdata=ext["ufdata"], extend_midi=ext["midi"], lrc_words=self.lrc_words.isChecked(),
                          source=self.source.currentData())
 
@@ -347,6 +363,7 @@ class DataExportDialog(QDialog):
             self.lyrics.setChecked(s.lyrics)
             self.lrc_words.setChecked(s.lrc_words)
             self.transpose.setValue(s.transpose)
+            self.vibrato.set_value(s.vibrato)
             self._on_format()
         finally:
             self._putting = False
@@ -360,6 +377,7 @@ class DataExportDialog(QDialog):
         self.files, self._then_save = None, False
         self._lyrics_off_once &= not self.lyrics.isChecked()
         self.save.setEnabled(False)
+        self._show_vibrato()
         self.presets.show_state()
         self.state.setText("파일을 다시 만드는 중…")
         self._timer.start()
@@ -531,7 +549,13 @@ class ExportController(QObject):
 
     def key(self) -> tuple:
         """내보내기 결과를 정하는 프로젝트 상태. 하나라도 달라지면 미리보기를 다시 만든다."""
-        return id(self.w.doc.project), self.w.doc.revision, id(self.w.precision.acoustics.res)
+        res = self.w.precision.acoustics.res
+        m = res.meta.get("vibrato") if res is not None else None
+        return id(self.w.doc.project), self.w.doc.revision, id(res), m.status if m is not None else ""
+
+    def vibratos(self) -> tuple:
+        """음향 분석이 잰 메인 보컬의 비브라토."""
+        return VB.from_acoustics(self.w.precision.acoustics.res)
 
     def inputs(self) -> tuple:
         """작업 스레드에 넘길 사본: (프로젝트, 이름, 음절 길이, 멜리스마)."""

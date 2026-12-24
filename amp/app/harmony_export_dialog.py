@@ -19,6 +19,7 @@ from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
 from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.synth_prep_box import SynthPrepBox
+from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.audio import voice_guide as VG
 from amp.core import protect as PT
 from amp.export import harmony_export as X
@@ -187,6 +188,9 @@ class HarmonyExportDialog(QDialog):
         box = QGroupBox("7 · 피치 표현")
         f = self.expression_form = QFormLayout(box)
         f.addRow("피치 곡선", self.pitch)
+        self.vibrato = VibratoChoice()
+        self.vibrato.changed.connect(self._changed)
+        f.addRow("비브라토", self.vibrato)
         lay.addWidget(box)
         self.more = QGroupBox("형식별 설정 (CSV·WAV)")
         f = QFormLayout(self.more)
@@ -278,7 +282,7 @@ class HarmonyExportDialog(QDialog):
             voices=self.chosen_voices() if self.version.currentData() == X.EDITED else (),
             version=self.version.currentData(), timeline=next(k for k, b in self.timeline.items() if b.isChecked()),
             span=(self.start.value(), self.end.value()) if self.span_on.isChecked() else None, lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(),
-            transpose=self.transpose.value(), midi_lyric_encoding=self.encoding.currentData(), extend_lyric=ext, midi_extend_lyric=ext, synth=prep,
+            vibrato=self.vibrato.value(), transpose=self.transpose.value(), midi_lyric_encoding=self.encoding.currentData(), extend_lyric=ext, midi_extend_lyric=ext, synth=prep,
             csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(), timbre=self.timbre.currentData(),
             sample_rate=audio.sample_rate if audio is not None else 44100)
 
@@ -286,7 +290,7 @@ class HarmonyExportDialog(QDialog):
         ext = self.extend.currentData()
         return P.replace(self._base, preset=self.presets.current, formats=tuple(k for k, c in self.formats.items() if c.isChecked()),
                          combined=self.combined.isChecked(), individual=self.individual.isChecked(), prep=self.prep.isChecked(), synth=self.prep.options(),
-                         lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), transpose=self.transpose.value(), encoding=self.encoding.currentData(),
+                         lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(), encoding=self.encoding.currentData(),
                          extend_ufdata=ext, extend_midi=ext, timeline=next(k for k, b in self.timeline.items() if b.isChecked()),
                          csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(),
                          timbre=self.timbre.currentData())
@@ -310,6 +314,7 @@ class HarmonyExportDialog(QDialog):
             self.prep.set_options(s.synth)
             self.lyrics.setChecked(s.lyrics)
             self.transpose.setValue(s.transpose)
+            self.vibrato.set_value(s.vibrato)
         finally:
             self._putting = False
         self._changed()
@@ -338,6 +343,8 @@ class HarmonyExportDialog(QDialog):
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
         self.only_active.setEnabled(edited)
         self.prep.setEnabled(any(self.formats[k].isChecked() for k in self.prep.formats()))
+        self.vibrato.show_for([k for k, c in self.formats.items() if c.isChecked()], self.pitch.currentData() != "none",
+                              "성부마다 자기 피치 궤적에서 잽니다. 섞인 보컬의 분석값은 쓰지 않습니다.")
         self.presets.show_state()
         self._sync_buttons()
         self.state.setText("설정이 바뀌어 파일을 다시 만드는 중…")

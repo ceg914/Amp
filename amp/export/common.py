@@ -30,6 +30,8 @@ class ExportOptions:
     extend_lyric: str = "-"  # UFData: 앞 음절을 이어 부르는 음표의 가사 표기 ("-", "+", "" 빈칸)
     midi_extend_lyric: str = ""  # MIDI: 같은 표기. "" = 가사 이벤트를 넣지 않음(이전 동작)
     synth: SynthPrep | None = None  # 보컬 합성용 정리(MIDI·UFData). None = 분석 시각 그대로
+    vibrato: str = "none"  # none / params: 분석한 비브라토를 형식의 비브라토 항목·벤드·표로 (amp.export.vibrato)
+    vibratos: tuple = ()  # 분석한 비브라토 (amp.export.vibrato.Vibrato, 출력 시각)
 
 
 @dataclass

@@ -15,9 +15,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import yaml
 
+from amp.export import vibrato as VB
 from amp.export.common import (
     EXTEND,
     ExportNote,
@@ -31,6 +34,7 @@ from amp.export.common import (
     tempo_points,
 )
 from amp.export.files import OutFile, compared, read_ustx, write_single
+from amp.export.vibrato import OnNote
 
 USTX_VERSION = "0.6"
 GAP_CLOSE_S = 0.5
@@ -58,8 +62,8 @@ def _rdp(xs: np.ndarray, ys: np.ndarray, eps: float) -> list[int]:
     return sorted(keep)
 
 
-def note_pitch_points(note: ExportNote, curve, mode: str, offset: float = 0.0) -> tuple[list[dict], bool]:
-    """(피치점, snap_first). 곡선이 모자라면 OpenUtau 기본 두 점."""
+def note_pitch_points(note: ExportNote, curve, mode: str, offset: float = 0.0, without: OnNote | None = None) -> tuple[list[dict], bool]:
+    """(피치점, snap_first). 곡선이 모자라면 OpenUtau 기본 두 점. without: 음표의 비브라토로 따로 적어 곡선에서 덜어 낼 흔들림."""
     default = [{"x": -40.0, "y": 0.0, "shape": "io"}, {"x": 40.0, "y": 0.0, "shape": "io"}]
     if mode == "none" or curve is None:
         return default, True
@@ -77,6 +81,8 @@ def note_pitch_points(note: ExportNote, curve, mode: str, offset: float = 0.0) -
     t_ms = (curve.start_time + (np.arange(i0, i1) / fr) - note.start) * 1000.0
     semi = 69 + 12 * np.log2(np.where(ok, f0, 440.0) / 440.0) + offset - note.pitch  # offset: 조옮김 (음표와 함께 옮김)
     t_ms, semi = t_ms[ok], semi[ok]
+    if without is not None:
+        semi = VB.still(note.start + t_ms / 1000.0, semi * 100.0, without, note.end, mode == "detailed") / 100.0
     w = max(1, int(round(win * fr)))
     if w > 1 and semi.size >= w:
         pad = w // 2
@@ -152,6 +158,8 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
                 "phoneme_expressions": [], "phoneme_overrides": []}
         out_notes.append(note)
         prev_note, prev_end_tick = note, end
+    if options.vibrato == VB.PARAMS and options.source != "reference":
+        _vibrato(sorted(notes, key=lambda x: (x.start, x.pitch)), out_notes, curve, mode, options, tm, rep)
     if options.lyrics and not any(n.lyric for n in notes):
         rep.warnings.append("연결된 가사가 없어 모든 음표에 OpenUtau 기본 가사('a')를 넣었습니다.")
     part_end = max((x["position"] + x["duration"] for x in out_notes), default=0)
@@ -174,6 +182,33 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
     if mode == "none":
         rep.omitted.append("실제 피치 곡선 (옵션: 음표와 가사만)")
     return doc, rep
+
+
+def _vibrato(notes, written: list[dict], curve, mode: str, options: ExportOptions, tm: TickMap, rep: ExportReport) -> None:
+    """분석한 비브라토를 음표의 비브라토로 적고, 그만큼 피치 곡선에서 덜어 낸다. 음표 길이가 정해진 뒤에 부른다 (비브라토는 음표 끝 기준)."""
+    vibs = VB.in_range(options.vibratos, options.range)
+    done, skipped = 0, {}
+    final = [replace(n, start=tm.seconds(d["position"]), end=tm.seconds(d["position"] + d["duration"])) for n, d in zip(notes, written, strict=True)]
+    found = VB.on_notes(final, vibs)
+    for n, d in zip(final, written, strict=True):
+        xs = found.get(n.id, [])
+        last = None
+        if xs:
+            got = VB.for_ustx(n, xs, curve)
+            if isinstance(got, str):
+                why = got
+            else:
+                d["vibrato"], cut = got
+                last, why = max(xs, key=lambda x: x.end), "음표 하나에 비브라토는 하나"
+                rep.log.append(VB.change(last, n.id, True, cut))
+                done += 1
+                if mode != "none":
+                    d["pitch"]["data"], d["pitch"]["snap_first"] = note_pitch_points(n, curve, mode, options.transpose, last)
+        for x in xs:
+            if x is not last:
+                rep.log.append(VB.change(x, n.id, False, why + ("" if mode == "none" else " (피치 곡선에는 있음)")))
+                skipped[why] = skipped.get(why, 0) + 1
+    VB.tell(rep, vibs, done, skipped, "적음 (주기 ms, 깊이는 한쪽 진폭 센트)" + ("" if mode == "none" else ". 그 구간의 피치 곡선에서는 흔들림을 덜어 냄"))
 
 
 def dumps(doc: dict) -> str:

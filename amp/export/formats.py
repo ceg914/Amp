@@ -22,6 +22,7 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 
+from amp.export import vibrato as VB
 from amp.export.common import (
     BeatTickMap,
     ExportOptions,
@@ -57,7 +58,7 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     bend = options.pitch != "none" and curve is not None and options.source != "reference"
     enc = lyric_encoding(options)
     ext = options.midi_extend_lyric if options.midi_extend_lyric in ("-", "+") else ""
-    ev, bad_lyrics = midi_events(notes, curve if bend else None, tm, options, rep, "Vocal")
+    ev, bad_lyrics = midi_events(notes, curve if bend else None, tm, options, rep, "Vocal", shape=curve)
     if bad_lyrics:
         rep.warnings.append(f"가사 {bad_lyrics}개에 {enc.upper()}로 쓸 수 없는 글자가 있어 '?'로 바꿨습니다.")
     rep.info += [f"가사 인코딩: {enc.upper()} (lyrics 메타 이벤트)",
@@ -71,6 +72,8 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     rep.omitted += ["음표 신뢰도·수정 여부", "발음 표기·IPA", melisma]
     if not bend:
         rep.omitted.append("실제 피치 곡선")
+        if options.vibrato == VB.PARAMS and any(c.kind == "vibrato" for c in log):
+            rep.warnings.append(f"비브라토를 피치 벤드(±{BEND_RANGE}반음)로 넣었습니다. 재생기에 따라 벤드 범위 설정(RPN)을 무시할 수 있습니다.")
     else:
         rep.warnings.append(f"피치 곡선을 피치 벤드(±{BEND_RANGE}반음, 50ms 간격)로 넣었습니다. 재생기에 따라 벤드 범위 설정(RPN)을 무시할 수 있습니다.")
     return compared(OutFile("", "midi", data, rep, read_midi(data, tm, enc)), [picked], [project], [log], options.synth, tm,
@@ -85,8 +88,9 @@ def lyric_encoding(options: ExportOptions) -> str:
     return options.midi_lyric_encoding if options.midi_lyric_encoding in ("utf-8", "cp949") else "utf-8"
 
 
-def midi_events(notes, curve, tm, options: ExportOptions, rep: ExportReport, name: str, channel: int = 0) -> tuple[list, int]:
+def midi_events(notes, curve, tm, options: ExportOptions, rep: ExportReport, name: str, channel: int = 0, shape=None) -> tuple[list, int]:
     """한 트랙의 (틱, 메시지) 목록과 인코딩하지 못한 가사 수. curve가 None이면 피치 벤드를 넣지 않는다.
+    shape: 비브라토를 넣을 때 위상을 맞출 곡선. 피치 벤드를 켜면 곡선에 이미 흔들림이 있으므로 비브라토 구간의 간격만 좁힌다.
     벤드 범위 설정(RPN)·벤드·음표는 모두 이 트랙의 채널에만 쓴다."""
     import mido
 
@@ -95,7 +99,12 @@ def midi_events(notes, curve, tm, options: ExportOptions, rep: ExportReport, nam
     raw_name = name.encode(enc, errors="replace").decode("latin-1")  # mido는 메타 텍스트를 latin-1로 쓴다: 가사와 같은 인코딩의 바이트를 넣는다
     ev = [(0, mido.MetaMessage("track_name", name=raw_name))]
     bad_lyrics = 0
-    if curve is not None:  # 피치 벤드 범위 ±12반음 (RPN 0)
+    vibs = VB.in_range(options.vibratos, options.range) if options.vibrato == VB.PARAMS and options.source != "reference" else None
+    found = VB.on_notes(notes, vibs) if vibs else {}
+    if vibs is not None:
+        VB.tell(rep, vibs, len(found), {}, f"{'피치 곡선의 벤드를 ' + format(VB.BEND_STEP_S * 1000, '.0f') + 'ms 간격으로 적음' if curve is not None else '측정한 속도·한쪽 진폭의 사인으로 피치 벤드를 적음'}")
+        rep.log += [VB.change(x, k, True) for k, xs in found.items() for x in xs]
+    if curve is not None or found:  # 피치 벤드 범위 ±12반음 (RPN 0)
         for cc, val in ((101, 0), (100, 0), (6, BEND_RANGE), (38, 0), (101, 127), (100, 127)):
             ev.append((0, mido.Message("control_change", channel=channel, control=cc, value=val)))
     for n in notes:
@@ -114,11 +123,27 @@ def midi_events(notes, curve, tm, options: ExportOptions, rep: ExportReport, nam
         ev.append((on, mido.Message("note_on", channel=channel, note=int(n.pitch), velocity=90)))
         ev.append((off, mido.Message("note_off", channel=channel, note=int(n.pitch), velocity=0)))
         if curve is not None:
-            ev += _bends(n, curve, tm, options.transpose, channel)
+            ev += _bends(n, curve, tm, options.transpose, channel, found.get(n.id, ()))
+        elif n.id in found:
+            ev += _vibrato_bends(n, found[n.id], shape, tm, channel)
     return ev, bad_lyrics
 
 
-def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0) -> list:
+def _vibrato_bends(n, xs, shape, tm, channel: int) -> list:
+    """음높이는 음표 그대로 두고 비브라토만 벤드로."""
+    import mido
+
+    out = []
+    for x in xs:
+        t = np.arange(x.start, x.end, VB.BEND_STEP_S)
+        for ti, v in zip(t, VB.sine(x, shape, t)):
+            out.append((tm.tick(float(ti)), mido.Message("pitchwheel", channel=channel, pitch=int(round(max(-1.0, min(1.0, v / BEND_RANGE)) * 8191)))))
+        out.append((min(tm.tick(x.end), max(tm.tick(n.end), tm.tick(n.start) + 1)), mido.Message("pitchwheel", channel=channel, pitch=0)))
+    return out
+
+
+def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0, fine=()) -> list:
+    """fine: 간격을 좁혀 적을 비브라토 구간."""
     import mido
 
     out = []
@@ -127,7 +152,11 @@ def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0) -> list:
     i0 = max(0, int((n.start - curve.start_time) * fr))
     i1 = min(len(curve.f0_hz), int((n.end - curve.start_time) * fr))
     last = None
-    for i in range(i0, i1, step):
+    at = range(i0, i1, step)
+    if fine:
+        s = max(1, int(round(VB.BEND_STEP_S * fr)))
+        at = sorted(set(at) | {i for x in fine for i in range(max(i0, math.ceil((x.start - curve.start_time) * fr)), min(i1, math.ceil((x.end - curve.start_time) * fr)), s)})
+    for i in at:
         f = curve.f0_hz[i]
         if not np.isfinite(f) or f <= 0:
             continue
@@ -319,7 +348,7 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
     xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep))], title)
     data = xml.encode("utf-8")
-    rep.omitted += XML_OMITTED
+    rep.omitted += [*XML_OMITTED, *(["비브라토 속도·폭"] if options.vibrato != VB.NONE else [])]
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))
@@ -380,6 +409,10 @@ def build_json(project, options: ExportOptions, extra: dict | None = None) -> Ou
                                                                            "source": e.source, "user_edited": e.user_edited}})
         doc["lyrics"] = {"text": ly.text.text, "syllables": sylls,
                          "pronunciation_note": "가사 텍스트에서 규칙으로 추정한 발음 (가수의 실제 발음 인식이 아님)"}
+    if options.vibrato != VB.NONE:
+        vibs = VB.in_range(options.vibratos, options.range)
+        doc["vibrato"] = {"definitions": VB.DEFINITIONS, "segments": [{**v.record(), "note_ids": VB.notes_of(v, notes)} for v in vibs]}
+        rep.info.append(f"비브라토 분석 {len(vibs)}곳 (불확실 {sum(1 for v in vibs if not v.usable)}곳 포함, 상태를 함께 적음)")
     if extra:
         doc.update(extra)
     data = json.dumps(doc, ensure_ascii=False, indent=1, default=_json_default).encode("utf-8")
@@ -400,11 +433,11 @@ def _json_default(o):
     return str(o)
 
 
-SYLLABLE_SUFFIX = "-syllables"
+SYLLABLE_SUFFIX, VIBRATO_SUFFIX = "-syllables", "-vibrato"
 
 
 def build_csv(project, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> list[OutFile]:
-    """음표 표와 (가사가 있으면) 음절 표. 음절 표는 같은 이름에 '-syllables'를 붙인다."""
+    """음표 표와 (가사가 있으면) 음절 표, (고르면) 비브라토 표. 같은 이름에 '-syllables', '-vibrato'를 붙인다."""
     notes, warnings = pick_notes(project, options)
     rep = ExportReport("CSV", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     enc = "utf-8-sig" if options.csv_bom else "utf-8"
@@ -436,13 +469,21 @@ def build_csv(project, options: ExportOptions, durations: dict | None = None, gr
                         "" if g is None else ("melisma" if g.is_melisma else g.kind)])
             rep.lyrics += 1
         files.append(OutFile(SYLLABLE_SUFFIX, "csv", buf.getvalue().encode(enc), ExportReport("CSV · 음절", lyrics=rep.lyrics, source=options.source, range=options.range)))
+    if options.vibrato != VB.NONE:
+        vibs = VB.in_range(options.vibratos, options.range)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow([*VB.COLUMNS, "note_ids"])
+        w.writerows([*VB.row(v), " ".join(VB.notes_of(v, notes))] for v in vibs)
+        files.append(OutFile(VIBRATO_SUFFIX, "csv", buf.getvalue().encode(enc), ExportReport("CSV · 비브라토", source=options.source, range=options.range)))
+        rep.info.append(f"비브라토 표: {len(vibs)}곳. extent_cents는 한쪽 진폭, extent_pp_cents는 봉우리 간 폭")
     return files
 
 
 def export_csv(project, path: str, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> ExportReport:
     files = build_csv(project, options, durations, groups)
     rep = write_single(files, path)
-    rep.warnings += [f"음절 표: {os.path.basename(sibling(path, f.path))}" for f in files[1:]]
+    rep.warnings += [f"{'음절' if f.path == SYLLABLE_SUFFIX else '비브라토'} 표: {os.path.basename(sibling(path, f.path))}" for f in files[1:]]
     return rep
 
 

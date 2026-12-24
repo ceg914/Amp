@@ -38,6 +38,7 @@ from amp.engine.harmony.analysis import REASONS
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
 from amp.export import ufdata, ustx
+from amp.export import vibrato as VB
 from amp.export.common import BeatTickMap, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
 from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_ufdata, read_ustx, write_file  # noqa: F401 - 화면·시험이 여기서 가져다 쓴다
 from amp.export.synth_prep import SynthPrep, for_export, for_plain
@@ -69,6 +70,7 @@ class HarmonyExportOptions:
     extend_lyric: str = "-"
     midi_extend_lyric: str = ""
     synth: SynthPrep | None = None
+    vibrato: str = "none"  # none / params. 성부마다 자기 피치 곡선에서 잰 것만 쓴다
     csv_tables: tuple[str, ...] = tuple(CSV_TABLES)
     csv_bom: bool = True
     guide_mode: str = "pitch"
@@ -78,7 +80,7 @@ class HarmonyExportOptions:
     def base(self) -> ExportOptions:
         return ExportOptions(lyrics=self.lyrics, pitch=self.pitch, csv_bom=self.csv_bom, transpose=self.transpose,
                              midi_lyric_encoding=self.midi_lyric_encoding, extend_lyric=self.extend_lyric,
-                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth)
+                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth, vibrato=self.vibrato)
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,7 @@ class VoiceOut:
     project: Project  # 출력 시각으로 옮긴 음표·피치·템포 + 가사
     notes: tuple[ExportNote, ...]  # 출력 시각, 조옮김 적용, 합성용 정리 전
     warnings: tuple[str, ...] = ()  # 범위·제외 음표 (성부 이름 포함)
+    vibratos: tuple[VB.Vibrato, ...] = ()  # 이 성부의 곡선에서 잰 비브라토 (출력 시각)
     picked: tuple[str, ...] = ()  # 음표를 고르며 나온 경고 (조옮김·한 음표에 여러 음절). 음절마다 나누면 형식마다 달라진다
 
 
@@ -147,6 +150,20 @@ def _shift_lyrics(ly: LyricsState, offset: float) -> LyricsState:
     t = {k: replace(x, start=None if x.start is None else x.start - offset, end=None if x.end is None else x.end - offset)
          for k, x in ly.alignment.timings.items()}
     return replace(ly, alignment=replace(ly.alignment, timings=t))
+
+
+VOICE_CURVE = "harmony-voice-curve"  # 비브라토를 잰 곡선: 화음 분석이 나눈 이 성부의 피치 궤적
+
+
+def voice_vibratos(v: ST.Voice, span: tuple[float, float], offset: float) -> tuple[VB.Vibrato, ...]:
+    """이 성부의 피치 궤적에서만 잰다. 섞인 보컬에서 잰 값을 성부에 나눠 주지 않는다. 겹친 소리라 파형으로 다시 재지 않는다."""
+    from amp.engine.acoustics import vibrato as VA
+
+    c = v.curve
+    if c is None or len(c.f0_hz) < 20:
+        return ()
+    segs = VA.analyze(np.asarray(c.f0_hz, dtype=float), None, c.frame_rate, c.start_time, onsets=[n.start for n in v.notes])
+    return tuple(VB.in_range(VB.from_segments(segs, offset=offset, model=VOICE_CURVE, version=VA.ANALYSIS_VERSION), (span[0] - offset, span[1] - offset)))
 
 
 def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOptions, duration: float, title: str = "SONATLAS") -> Prepared:
@@ -191,7 +208,8 @@ def prepare(region: ST.HarmonyRegion, tempo: TempoMap, options: HarmonyExportOpt
         picked, w = pick_notes(proj, base)
         status = {n.id: region.note_status(v, n) for n in v.notes}
         picked = [replace(n, status=status.get(n.id, "")) for n in picked]
-        out.append(VoiceOut(v, folder, proj, tuple(picked), tuple(warn), tuple(w)))
+        vibs = voice_vibratos(v, span, axis.offset) if options.vibrato != VB.NONE else ()
+        out.append(VoiceOut(v, folder, proj, tuple(picked), tuple(warn), vibs, tuple(w)))
     if not out:
         raise ValueError("내보낼 음표가 없습니다.")
     return Prepared(region, options, axis, span, tuple(out), tuple(skipped), title)
@@ -296,10 +314,17 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
         if cut:
             rep.warnings.append(f"{v.voice.name}: 같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다.")
         curve = v.project.analysis.pitch_curve if o.pitch != "none" else None
-        if curve is not None and (k := _overlaps(notes)):
-            rep.warnings.append(f"{v.voice.name}: 겹친 음표가 {k}쌍 있어 피치 벤드를 넣지 않았습니다 (벤드는 채널의 모든 음을 함께 움직입니다).")
+        over = _overlaps(notes) if curve is not None or o.vibrato != VB.NONE else 0
+        if over:
+            rep.warnings.append(f"{v.voice.name}: 겹친 음표가 {over}쌍 있어 피치 벤드를 넣지 않았습니다 (벤드는 채널의 모든 음을 함께 움직입니다).")
             curve = None
-        ev, b = F.midi_events(notes, curve, tm, o, rep, v.voice.name, ch)
+        vo = replace(o, vibratos=v.vibratos, vibrato=VB.NONE if over else o.vibrato)
+        one = ExportReport("MIDI", log=logs[-1])
+        ev, b = F.midi_events(notes, curve, tm, vo, one, v.voice.name, ch, shape=v.project.analysis.pitch_curve)
+        rep.lyrics += one.lyrics
+        rep.extended += one.extended
+        rep.info += [f"{v.voice.name}: {x}" for x in one.info]
+        rep.warnings += [f"{v.voice.name}: {x}" for x in one.warnings]
         bad += b
         tracks.append(ev)
         rep.notes += len(notes)
@@ -323,7 +348,7 @@ def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
     o = replace(p.options.base(), synth=_guided(p))  # 기존 방식의 정리는 USTX에 쓰지 않는다
     doc, reps = None, []
     for i, v in enumerate(voices):
-        d, r = ustx.build(v.project, o, p.title, (list(v.notes), list(v.picked)))
+        d, r = ustx.build(v.project, replace(o, vibratos=v.vibratos), p.title, (list(v.notes), list(v.picked)))
         reps.append((v.voice.name, r))
         track = {**d["tracks"][0], "track_name": v.voice.name}
         part = {**d["voice_parts"][0], "name": v.voice.name, "track_no": i}
@@ -386,7 +411,7 @@ def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ..
     _merge_reports(rep, reps)
     rep.notes = sum(len(g) for g in grids)
     rep.info.append("모든 성부의 마디 수와 시작 위치를 같게 맞췄습니다.")
-    rep.omitted += F.XML_OMITTED
+    rep.omitted += [*F.XML_OMITTED, *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
     return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks), _Check([r.log for _n, r in reps], _guided(p), BeatTickMap(tempo), grid_limit=True, ids=[[x[5] for x in g] for g in grids])
 
 
@@ -472,6 +497,8 @@ def _json(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
                              "rule_score": [round(float(x), 3) for x in c]},
                    "activity": [list(x) for x in _activity(p, v)],
                    "lyrics": {"text": v.voice.lyrics.text.text, "syllables": syl} if syl else None})
+        if p.options.vibrato != VB.NONE:
+            vs[-1]["vibrato"] = {"definitions": VB.DEFINITIONS, "segments": [{**x.record(), "note_ids": VB.notes_of(x, v.notes)} for x in v.vibratos]}
     shown = {v.voice.voice_id for v in voices}
     items = [{**it, "start": round(it["start"] - p.axis.offset, 4), "end": round(it["end"] - p.axis.offset, 4)} for it in review_items(p, shown)]
     doc = {"schema": SCHEMA, "schema_version": SCHEMA_VERSION, "app_version": __version__, "created": _now(), "title": p.title,
@@ -517,7 +544,7 @@ def _csv_bytes(header, rows, bom: bool) -> bytes:
 
 
 def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tuple[Track, ...]]]:
-    from amp.engine.acoustics import vibrato as VB
+    from amp.engine.acoustics import vibrato as VA
 
     out = []
     names = {v.voice.voice_id: v.voice.name for v in voices}
@@ -560,13 +587,17 @@ def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tup
                             rows.append([a.voice.name, b.voice.name, fmt(s.start - off), fmt(s.end - off), fmt(s.duration), s.semitones, fmt(s.cents, 1), s.name, int(s.uncertain)])
             rows.sort(key=lambda r: float(r[2]))
             data = _csv_bytes(["voice_a", "voice_b", "start_s", "end_s", "duration_s", "semitones", "cents", "interval", "uncertain"], rows, bom)
+        elif table == "vibrato" and p.options.vibrato != VB.NONE:
+            rep.info.append("비브라토는 성부 피치 궤적으로만 쟀습니다. extent_cents는 한쪽 진폭, extent_pp_cents는 봉우리 간 폭입니다.")
+            data = _csv_bytes(["voice_id", "voice", *VB.COLUMNS, "note_ids"],
+                              [[v.voice.voice_id, v.voice.name, *VB.row(x), " ".join(VB.notes_of(x, v.notes))] for v in voices for x in v.vibratos], bom)
         elif table == "vibrato":
             rows = []
             for v in voices:
                 t, s, f, _c = _curve_window(p, v)
                 if len(f) < 20:
                     continue
-                for g in VB.analyze(f, None, v.voice.curve.frame_rate, float(s[0]), onsets=[n.start for n in v.voice.notes]):
+                for g in VA.analyze(f, None, v.voice.curve.frame_rate, float(s[0]), onsets=[n.start for n in v.voice.notes]):
                     rows.append([v.voice.name, fmt(g.start - off), fmt(g.end - off), fmt(g.rate_hz, 2), fmt(g.extent_cents, 1), fmt(g.cycles, 1), g.status, g.reason])
             rep.info.append("비브라토는 성부 피치 궤적으로만 쟀습니다 (겹친 소리에서는 파형으로 다시 재지 않습니다).")
             data = _csv_bytes(["voice", "start_s", "end_s", "rate_hz", "extent_cents", "cycles", "status", "reason"], rows, bom)

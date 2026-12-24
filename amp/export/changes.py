@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from amp.core import protect as PT
 
-CHANGED, KEPT, CONFLICT = "changed", "kept", "conflict"
+CHANGED, KEPT, CONFLICT, EXPRESSION = "changed", "kept", "conflict", "expression"
 KINDS: dict[str, tuple[str, str]] = {  # 종류 → (묶음, 이름)
     "absorbed": (CHANGED, "짧은 조각을 이웃에 합침"), "merged": (CHANGED, "이어진 음표 합침"), "gap_filled": (CHANGED, "빈틈 메움"),
     "trimmed": (CHANGED, "겹친 끝을 줄임"), "shifted": (CHANGED, "시작을 옮김"), "dropped": (CHANGED, "음표를 뺌"),
@@ -27,6 +27,7 @@ KINDS: dict[str, tuple[str, str]] = {  # 종류 → (묶음, 이름)
     "conflict_split": (CONFLICT, "고친 음표에 음절이 여러 개"), "conflict_lyric": (CONFLICT, "가사가 있는 음표가 빠짐"),
     "conflict_grid": (CONFLICT, "격자에 둘 자리가 없음"), "conflict_invaded": (CONFLICT, "보호 구간을 침범함"),
     "conflict_edited": (CONFLICT, "고친 음표가 바뀜"),
+    "vibrato": (EXPRESSION, "비브라토를 적음"), "vibrato_skipped": (EXPRESSION, "비브라토를 적지 못함"),
 }
 
 LYRIC_NEAR_S = 1.0  # 가사 글자를 견줄 때 음표에서 이만큼 떨어진 글자까지 같은 글자로 본다
@@ -280,7 +281,7 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
         by = {n.id: n for n in o}
         d.items += [Change("conflict_edited", by[x].start, by[x].end, (x,), "보호 수준을 벗어나 바뀜") for x in d.edited_changed if x not in edited_conflict]
     # 엔진 기록 가운데 파일 비교로 알 수 없는 것 (지킨 이유, 충돌, 격자 맞춤, 실험 기능)
-    d.items += [c for c in log if c.group in (KEPT, CONFLICT) or c.kind in ("quantized", "fitted")]
+    d.items += [c for c in log if c.group in (KEPT, CONFLICT, EXPRESSION) or c.kind in ("quantized", "fitted")]
     d.items.sort(key=lambda c: (c.start, c.end, c.kind))
     d.conflicts = sum(1 for c in d.items if c.group == CONFLICT)
     return d

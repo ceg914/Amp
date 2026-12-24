@@ -133,6 +133,11 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
         rep.info.append(f"피치 곡선: 절대 음높이(반음) {len(pitch['ticks'])}점, {PITCH_STEP_S * 1000:.0f}ms 간격, 무성 구간은 null")
     if options.source == "reference":
         rep.warnings.append("참조 악보 음표를 음원 시각(정렬 결과)으로 내보냈습니다.")
+    if options.vibrato != "none":
+        if pitch is None:
+            rep.warnings.append("UFData에는 비브라토 항목이 없습니다. 피치 곡선을 켜야 곡선 안의 흔들림으로 들어갑니다.")
+        else:
+            rep.info.append("UFData에는 비브라토 항목이 없어 피치 곡선 안의 흔들림으로만 들어갑니다 (따로 더하지 않음).")
     return doc, rep
 
 

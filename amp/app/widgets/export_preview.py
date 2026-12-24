@@ -16,17 +16,17 @@ from amp.app.theme import tokens as T
 from amp.app.widgets.harmony_panel import button, fill, fmt_time, hint, row_data, table
 from amp.app.widgets.protect_lane import COLORS as SPAN_COLORS
 from amp.core import protect as PT
-from amp.export.changes import CHANGED, CONFLICT, KEPT
+from amp.export.changes import CHANGED, CONFLICT, EXPRESSION, KEPT
 from amp.export.lyric_check import Issue
 
 ORIGINAL, PROCESSED, OVERLAY, DIFFERENCE = "original", "processed", "overlay", "difference"
 MODES = {ORIGINAL: ("원본", "정리하기 전 음표"), PROCESSED: ("처리 후", "저장할 파일을 다시 읽은 음표"),
          OVERLAY: ("겹쳐 보기", "원본(빈 테두리) 위에 처리 후 음표"), DIFFERENCE: ("차이", "바뀐 음표만 색으로")}
 LYRIC = "lyric"
-GROUPS = {"": "모두", CHANGED: "바뀐 것", KEPT: "지킨 것", CONFLICT: "확인할 것", LYRIC: "가사"}
+GROUPS = {"": "모두", CHANGED: "바뀐 것", KEPT: "지킨 것", CONFLICT: "확인할 것", LYRIC: "가사", EXPRESSION: "비브라토"}
 KIND_COLORS = {"split": T.ACCENT, "merged": "#7FA6E0", "absorbed": "#7FA6E0", "deleted": T.ERROR, "dropped": T.ERROR, "length": T.ACCENT_2,
                "gap_filled": T.ACCENT_2, "trimmed": T.ACCENT_2, "moved": "#E3A86B", "shifted": "#E3A86B", "quantized": "#D2A066", "fitted": "#D2A066",
-               "lyric": "#DC8FA6", "pitch": T.WARNING, "added": T.SUCCESS}
+               "lyric": "#DC8FA6", "pitch": T.WARNING, "added": T.SUCCESS, "vibrato": T.TEXT}
 LEGEND = (("split", "나눔"), ("merged", "합침"), ("deleted", "빠짐"), ("length", "길이"), ("moved", "이동"), ("quantized", "격자"), ("lyric", "가사"))
 MAX_ROWS = 3000
 
@@ -191,6 +191,8 @@ class ComparePreview(QWidget):
                     draw(n, dim, dimline, False)
         if mode == DIFFERENCE:
             self._differences(p, rect, a, b)
+        if mode != ORIGINAL:
+            self._waves(p, rect, a, b)
         if self.mark is not None:
             x0, x1 = self._x(self.mark[0]), self._x(self.mark[1])
             p.setPen(QPen(QColor(T.TEXT), 1, Qt.PenStyle.DashLine))
@@ -207,7 +209,7 @@ class ComparePreview(QWidget):
     def _differences(self, p: QPainter, rect, a: float, b: float) -> None:
         for d in self.diffs:
             for c in d.items:
-                if c.group == KEPT or c.end < a or c.start > b:
+                if c.group in (KEPT, EXPRESSION) or c.end < a or c.start > b:
                     continue
                 col = QColor(change_color(c.kind))
                 pitch = d.pitches.get(c.note_ids[0]) if c.note_ids else None
@@ -228,6 +230,20 @@ class ComparePreview(QWidget):
                 else:
                     col.setAlpha(170)
                     p.fillRect(r, col)
+
+
+    def _waves(self, p: QPainter, rect, a: float, b: float) -> None:
+        """비브라토를 적은 자리에 물결. 모양은 표시일 뿐 실제 속도·폭이 아니다."""
+        p.setPen(QPen(QColor(change_color("vibrato")), 1.2))
+        for d in self.diffs:
+            for c in d.items:
+                pitch = d.pitches.get(c.note_ids[0]) if c.kind == "vibrato" and c.note_ids else None
+                if pitch is None or c.end < a or c.start > b:
+                    continue
+                r = rect((c.start, c.end, pitch, ""))
+                n = max(2, int(r.width() / 2))
+                p.drawPolyline([QPointF(r.left() + r.width() * i / n, r.center().y() + min(3.0, r.height() / 3) * (1 if i % 4 == 1 else -1 if i % 4 == 3 else 0))
+                                for i in range(n + 1)])
 
 
 class ExportReview(QWidget):

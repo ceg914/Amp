@@ -304,3 +304,57 @@ def test_preview_zoom_and_fit(qtbot):
     v.grab()
     v.set_tracks([], [], 1.0)
     v.grab()
+
+
+def _acoustics(segs, status="completed"):
+    from amp.core import result_meta as RM
+    from amp.engine.acoustics.run import AcousticResult
+
+    m = RM.make_meta("vibrato", 2, "h", status=status)
+    return AcousticResult(segs, {}, [], [], [], {}, [], [], [], [], meta={"vibrato": m})
+
+
+def test_vibrato_choice_in_the_single_dialog(qtbot, win, monkeypatch):
+    from amp.engine.acoustics.vibrato import VibratoSegment
+
+    w = win
+    d = opened(qtbot, w)
+    assert d.vibrato.value() == "none" and "분석 결과가 없습니다" in d.vibrato.about.text()  # 기본은 넣지 않음
+    plain = d.files[0].data
+    seg = lambda a, b, st="completed": VibratoSegment(a, b, 6.0, 40.0, 80.0, 45.0, 60.0, 0.9, 0.0, 0.0, None, (b - a) * 6, status=st, measured_from="waveform")  # noqa: E731
+    monkeypatch.setattr(w.precision.acoustics, "res", _acoustics([seg(1.05, 1.5), seg(3.0, 3.4, "uncertain")]))
+    qtbot.waitUntil(lambda: d.files is None, timeout=5_000)  # 분석이 끝나면 창도 안다
+    ready(qtbot, d)
+    assert d.files[0].data == plain and "분석한 비브라토 1곳 (불확실 1곳은 넣지 않음)" in d.vibrato.about.text()
+    d.vibrato.set_value("params")
+    notes = yaml.safe_load(ready(qtbot, d)[0].data)["voice_parts"][0]["notes"]
+    assert [round(n["vibrato"]["depth"]) for n in notes if n["vibrato"]["length"]] == [40] and notes[0]["vibrato"]["period"] == pytest.approx(166.67, abs=0.01)
+    d.review.filter.setCurrentIndex(d.review.filter.findData("expression"))
+    assert d.review.table.rowCount() == 1 and "6.0Hz" in d.review.table.item(0, 2).text()
+    d.review.modes[EP.OVERLAY].click()
+    assert not d.review.preview.grab().isNull()
+    for k, want in (("midi", "사인"), ("ufdata", "피치 곡선을 켜야"), ("csv", "표를 따로")):
+        fmt(d, k)
+        files = ready(qtbot, d)
+        assert want in d.vibrato.about.text()
+    assert files[-1].path == "-vibrato" and len(files[-1].data.decode("utf-8-sig").splitlines()) == 3
+    fmt(d, "musicxml")
+    assert not d.vibrato.combo.isEnabled() and d.values()[2].vibrato == "none"
+    monkeypatch.setattr(w.precision.acoustics, "res", _acoustics([seg(1.05, 1.5)], "stale"))
+    fmt(d, "ustx")
+    assert not any(n["vibrato"]["length"] for n in yaml.safe_load(ready(qtbot, d)[0].data)["voice_parts"][0]["notes"])  # 오래된 분석은 쓰지 않는다
+    assert d.settings().vibrato == "params"
+
+
+def test_vibrato_choice_in_the_harmony_dialog(qtbot, win):
+    w, h = win, win.harmony
+    h.add_region(result())
+    h.export_dialog()
+    d = h.export_dlg
+    ready(qtbot, d)
+    assert d.options().vibrato == "none"
+    d.vibrato.set_value("params")
+    ready(qtbot, d)
+    assert d.options().vibrato == "params" and "섞인 보컬의 분석값은 쓰지 않습니다" in d.vibrato.about.text() and d.settings().vibrato == "params"
+    d.set_settings(P.program_default(P.HARMONY))
+    assert d.vibrato.value() == "none"
