@@ -263,6 +263,7 @@ def parse_musicxml(data: bytes, compressed: bool = False) -> ParsedScore:
         measure_start = 0.0  # 4분음표 단위
         notes: list[dict] = []
         open_ties: dict[tuple[str, int], dict] = {}
+        melisma: dict[str, bool] = {}  # 성부 → 가사에 <extend>가 있고 이음줄이 아직 끝나지 않았다
         for measure in part.findall("measure"):
             pos = measure_start
             longest = 0.0
@@ -321,11 +322,18 @@ def parse_musicxml(data: bytes, compressed: bool = False) -> ParsedScore:
                     voice = el.findtext("voice") or "1"
                     ties = {t.get("type") for t in el.findall("tie")}
                     lyric_el = el.find("lyric")
+                    slurs = {s.get("type") for s in el.iter("slur")}
                     text = None
                     extend = False
                     if lyric_el is not None:
                         text = "".join(x.text or "" for x in lyric_el.findall("text")).strip() or None
                         extend = lyric_el.find("extend") is not None and text is None
+                        if text is not None:
+                            melisma[voice] = lyric_el.find("extend") is not None and "start" in slurs
+                    elif melisma.get(voice):  # 가사 없이 이음줄로만 이은 음표 (v0.7.4.1부터 이렇게 내보낸다)
+                        extend = True
+                    if "stop" in slurs:
+                        melisma[voice] = False
                     key = (voice, midi)
                     if "stop" in ties and key in open_ties:
                         prev = open_ties[key]

@@ -7,12 +7,12 @@ import pytest
 import yaml
 
 from amp.compare.score_io import parse_midi, parse_musicxml
-from amp.core.model import AnalysisResult, PitchCurve, Project, Score
+from amp.core.model import AnalysisResult, Note, PitchCurve, Project, Score
 from amp.core.tempo import TempoMap, TempoPoint
 from amp.export import formats as F
 from amp.export import ustx as U
 from amp.export.common import EXTEND, ExportOptions, TickMap
-from amp.lyrics import ops
+from amp.lyrics import linking, ops
 from amp.lyrics.model import LyricsState, NoteLink
 from tests.conftest import note
 
@@ -308,3 +308,60 @@ def test_note_range_uses_duration_weighted_core():
     assert (r["core_low"], r["core_high"]) == (60, 64)  # 아주 짧은 끝 음은 주 음역에서 빠진다
     assert range_text(r).startswith("C3(48) ~ G5(79)") and "주 음역 C4(60) ~ E4(64)" in range_text(r)
     assert "A#3(58)" in range_text(r, -2)
+
+
+def test_musicxml_melisma_is_readable_by_openutau(tmp_path):
+    """v0.7.4.1: OpenUtau(edd6c4a)는 글자 없는 <lyric>을 읽다가 멈추고, 가사 없이 이음줄 continue·stop이 있는 음표를 '+~'로 읽는다."""
+    import xml.etree.ElementTree as ET
+
+    tempo = TempoMap((TempoPoint(0.0, 120.0),), 4)
+    notes = [Note("a", 0.5, 1.0, 60), Note("b", 1.0, 1.5, 62), Note("c", 1.5, 2.5, 64), Note("d", 2.5, 3.0, 65), Note("e", 3.0, 3.5, 67)]
+    st = ops.apply_text(LyricsState(), "가 나")
+    ids = [s.id for s in st.text.syllables]
+    st = linking.set_links(st, ids[0], ["a", "b", "c", "d"])  # c는 마디선(2.0초)을 넘어 붙임줄로 나뉜다
+    st = linking.set_links(st, ids[1], ["e"])
+    p = Project(score=Score(tempo, notes), lyrics=st)
+    path = tmp_path / "곡.musicxml"
+    rep = F.export_musicxml(p, str(path), ExportOptions())
+    assert rep.lyrics == 2 and rep.extended == 3
+    root = ET.fromstring(path.read_bytes())
+    els = [n for n in root.iter("note") if n.find("rest") is None]
+    for n in els:
+        for ly in n.findall("lyric"):
+            assert ly.findtext("text")
+    first = [n for n in els if not any(t.get("type") == "stop" for t in n.findall("tie"))]  # OpenUtau는 붙임줄의 첫 조각에서 정한다
+    assert [[s.get("type") for s in n.iter("slur")] for n in first] == [["start"], ["continue"], ["continue"], ["stop"], []]
+    got = parse_musicxml(path.read_bytes()).notes["P1"]
+    assert [(n.lyric, n.lyric_extend) for n in got] == [("가", False), (None, True), (None, True), (None, True), ("나", False)]
+    # 0.7.4까지 내보낸 파일(이어 부르는 음표마다 <extend>)도 같게 읽는다
+    old = path.read_text(encoding="utf-8").replace('<slur type="continue" number="1"/>', "").replace("<notations></notations>", "")
+    parts = old.split("<note>")
+    old = "<note>".join(x.replace("</note>", '<lyric number="1"><extend type="continue"/></lyric></note>')
+                        if "<pitch>" in x and "<lyric" not in x and '<tie type="stop"/>' not in x else x for x in parts)
+    assert old.count('<extend type="continue"/>') == 3
+    assert [(n.lyric, n.lyric_extend) for n in parse_musicxml(old.encode()).notes["P1"]] == [(n.lyric, n.lyric_extend) for n in got]
+
+
+@pytest.mark.parametrize("beat", [2.0, 3.0, 5.0, 9.5, 14.0])
+def test_musicxml_writes_tempo_changes_where_they_happen(tmp_path, beat):
+    """v0.7.4.1: 템포가 바뀌는 곳에 음표가 없으면(쉼표·음표 중간) 단일 보컬 MusicXML에서 변화가 빠지고, 그 뒤 시각이 모두 밀렸다."""
+    import xml.etree.ElementTree as ET
+
+    t = beat * 0.5
+    tempo = TempoMap((TempoPoint(0.0, 120.0), TempoPoint(t, 90.0)), 4)
+    spans = [(2.0, 4.0, 60), (5.0, 6.0, 62), (8.0, 10.0, 64), (12.0, 13.0, 65)]  # 박. 9.5는 음표 중간, 3은 음표 중간, 14는 끝난 뒤
+    notes = [Note(f"n{i}", tempo.time_at(a), tempo.time_at(b), p) for i, (a, b, p) in enumerate(spans)]
+    path = tmp_path / "곡.musicxml"
+    F.export_musicxml(Project(score=Score(tempo, notes)), str(path), ExportOptions())
+    ps = parse_musicxml(path.read_bytes())
+    assert [(round(x.start, 3), round(x.end, 3), x.pitch) for x in ps.notes["P1"]] == [(round(n.start, 3), round(n.end, 3), n.pitch) for n in notes]
+    assert [(round(a, 3), b) for a, b in ps.tempo] == [(0.0, 120.0), (round(t, 3), 90.0)]
+    root = ET.fromstring(path.read_bytes())
+    assert {sum(int(d.text) for d in m.iter("duration")) for m in root.iter("measure")} == {16} and not list(root.iter("offset"))
+
+
+def test_musicxml_starting_after_a_tempo_change_uses_that_tempo(tmp_path):
+    tempo = TempoMap((TempoPoint(0.0, 120.0), TempoPoint(2.0, 90.0)), 4)
+    path = tmp_path / "곡.musicxml"
+    F.export_musicxml(Project(score=Score(tempo, [Note("a", tempo.time_at(8.0), tempo.time_at(9.0), 60)])), str(path), ExportOptions())
+    assert parse_musicxml(path.read_bytes()).tempo == [(0.0, 90.0)]

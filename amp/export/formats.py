@@ -198,24 +198,15 @@ def xml_bar_div(tempo) -> int:
     return int(tempo.beats_per_bar) * DIV * 4 // int(getattr(tempo, "beat_unit", 4) or 4)
 
 
-def xml_tempo_marks(tempo, first_bar: int, n_bars: int) -> dict[int, str]:
-    """{마디 번호(0부터): 그 마디 처음에 넣을 템포 지시}. 마디 중간의 템포 변화는 <offset>으로 적는다. 첫 템포는 빼고."""
-    out: dict[int, str] = {}
-    bar_div = xml_bar_div(tempo)
-    for p in tempo.points[1:]:
-        d = int(round(tempo.beat_at(p.time) * DIV))
-        bar = d // bar_div - first_bar
-        if 0 <= bar < n_bars:
-            off = d - (d // bar_div) * bar_div
-            out[bar] = out.get(bar, "") + (
-                f'<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{p.bpm:.1f}</per-minute>'
-                f'</metronome></direction-type>{f"""<offset sound="yes">{off}</offset>""" if off else ""}<sound tempo="{p.bpm:.2f}"/></direction>')
-    return out
+def _xml_tempo(bpm: float) -> str:
+    return (f'<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{bpm:.1f}</per-minute>'
+            f'</metronome></direction-type><sound tempo="{bpm:.2f}"/></direction>')
 
 
-def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: ExportReport, marks: dict[int, str] | None = None) -> str:
+def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: ExportReport, with_tempo: bool = True) -> str:
     """한 파트의 <measure>들. 여러 성부는 같은 first_bar·n_bars로 불러야 마디가 맞는다.
-    marks(xml_tempo_marks)를 주면 템포 변화를 마디 처음에 적는다. 없으면 이전처럼 그 자리에서 음표가 시작할 때만 적는다."""
+    with_tempo: 템포는 첫 파트에만 적는다. 변화는 그 자리(16분음표 격자)에 적고, 음표나 쉼표 중간이면 거기서 나눠 붙임줄로 잇는다.
+    <offset>으로 적으면 MuseScore 3은 마디 처음에 적용하면서 그 앞 템포까지 지운다 (v0.7.4.1에서 확인)."""
     tm = tempo
     bpb, unit = int(tm.beats_per_bar), int(getattr(tm, "beat_unit", 4) or 4)
     bar_div = xml_bar_div(tm)
@@ -227,26 +218,35 @@ def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: Expo
             t, dot = next((t, d) for vv, t, d in NOTE_TYPES if vv == v)
             bars[bar].append(f"<note><rest/><duration>{v}</duration><voice>1</voice><type>{t}</type>{'<dot/>' * dot}</note>")
 
-    cursor = first_bar * bar_div
-    tempo_marks = {int(round(tm.beat_at(p.time) * DIV)): p.bpm for p in tm.points} if marks is None else {}
+    cursor = start = first_bar * bar_div
+    points = {int(round(tm.beat_at(p.time) * DIV)): p.bpm for p in tm.points}
+    first_bpm = next((points[d] for d in sorted(points, reverse=True) if d <= start), tm.points[0].bpm if tm.points else 120.0)
+    changes = {d: bpm for d, bpm in points.items() if start < d and d != min(points)} if with_tempo else {}
+
+    def step_end(pos: int, limit: int) -> int:
+        """pos에서 시작하는 조각이 끝나는 곳: 마디선, 템포 변화, limit 가운데 먼저 오는 것."""
+        return min([limit, (pos // bar_div + 1) * bar_div, *(d for d in changes if d > pos)])
+
+    def mark_tempo(pos: int) -> None:
+        if pos in changes:
+            bars[pos // bar_div - first_bar].append(_xml_tempo(changes[pos]))
+
     for i, (a, b, pitch, lyric, ext) in enumerate(mono):
         nxt_ext = i + 1 < len(mono) and mono[i + 1][4]
         while cursor < a:  # 쉼표 (마디 경계에서 나눔)
-            bar = cursor // bar_div - first_bar
-            take = min(a, (cursor // bar_div + 1) * bar_div) - cursor
-            add_rest(bar, take)
+            take = step_end(cursor, a) - cursor
+            mark_tempo(cursor)
+            add_rest(cursor // bar_div - first_bar, take)
             cursor += take
         pos = a
         pieces = []
         while pos < b:
-            bar_end = (pos // bar_div + 1) * bar_div
-            take = min(b, bar_end) - pos
-            for v in _split_value(take):
-                pieces.append((pos // bar_div - first_bar, v))
+            for v in _split_value(step_end(pos, b) - pos):
+                pieces.append((pos, v))
                 pos += v
         step, alter = SHARP_NAMES[pitch % 12]
         octave = pitch // 12 - 1
-        for k, (bar, v) in enumerate(pieces):
+        for k, (at, v) in enumerate(pieces):
             t, dot = next((t, d) for vv, t, d in NOTE_TYPES if vv == v)
             xml = [f"<note><pitch><step>{step}</step>" + (f"<alter>{alter}</alter>" if alter else "")
                    + f"<octave>{octave}</octave></pitch><duration>{v}</duration>"]
@@ -268,38 +268,34 @@ def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: Expo
             if k == len(pieces) - 1 and ext and melisma_open and not nxt_ext:
                 notations.append('<slur type="stop" number="1"/>')
                 melisma_open = False
+            elif k == 0 and ext and melisma_open:  # 가운데 음. 이음줄 표시가 없으면 OpenUtau는 새 음절로 읽는다
+                notations.append('<slur type="continue" number="1"/>')
             if notations:
                 xml.append("<notations>" + "".join(notations) + "</notations>")
             if k == 0 and lyric:
                 xml.append(f'<lyric number="1"><syllabic>single</syllabic><text>{escape(lyric)}</text>'
                            + ('<extend type="start"/>' if nxt_ext else "") + "</lyric>")
                 rep.lyrics += 1
-            elif k == 0 and ext:
-                xml.append('<lyric number="1"><extend type="continue"/></lyric>')
+            elif k == 0 and ext:  # 글자 없는 <lyric><extend/></lyric>는 규격에 맞지만 OpenUtau가 읽다가 멈춘다. 이음줄로만 잇는다
                 rep.extended += 1
             xml.append("</note>")
-            if k == 0 and a in tempo_marks:
-                bars[bar].append(f'<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>'
-                                 f'<per-minute>{tempo_marks[a]:.1f}</per-minute></metronome></direction-type>'
-                                 f'<sound tempo="{tempo_marks[a]:.2f}"/></direction>')
-            bars[bar].append("".join(xml))
+            mark_tempo(at)
+            bars[at // bar_div - first_bar].append("".join(xml))
         cursor = b
     while cursor < (first_bar + n_bars) * bar_div:
-        bar = cursor // bar_div - first_bar
-        take = (cursor // bar_div + 1) * bar_div - cursor
-        add_rest(bar, take)
+        take = step_end(cursor, (first_bar + n_bars) * bar_div) - cursor
+        mark_tempo(cursor)
+        add_rest(cursor // bar_div - first_bar, take)
         cursor += take
-    first_bpm = tm.points[0].bpm if tm.points else 120.0
     parts = []
     for i, content in enumerate(bars):
         attrs = ""
         if i == 0:
             attrs = (f"<attributes><divisions>{DIV}</divisions><key><fifths>0</fifths></key>"
                      f"<time><beats>{bpb}</beats><beat-type>{unit}</beat-type></time><clef><sign>G</sign><line>2</line></clef>"
-                     f"</attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit>"
-                     f"<per-minute>{first_bpm:.1f}</per-minute></metronome></direction-type><sound tempo=\"{first_bpm:.2f}\"/>"
-                     f"</direction>")
-        attrs += (marks or {}).get(i, "")
+                     f"</attributes>")
+            if with_tempo:
+                attrs += _xml_tempo(first_bpm)
         parts.append(f'<measure number="{i + 1}">{attrs}{"".join(content)}</measure>')
     return "".join(parts)
 

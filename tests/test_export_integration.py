@@ -181,3 +181,19 @@ def test_single_and_voice_exports_share_the_same_ufdata_notes():
             a = UF.build(single, ExportOptions(synth=s, pitch=pitch))[0]["project"]
             b = json.loads(one(prep(r, synth=s, pitch=pitch), "ufdata", voices=prep(r, synth=s, pitch=pitch).voices[:1]).data)["project"]
             assert a["tempos"] == b["tempos"] and a["tracks"][0]["notes"] == b["tracks"][0]["notes"] and a["tracks"][0]["pitch"] == b["tracks"][0]["pitch"]
+
+
+@pytest.mark.parametrize("timeline", [X.ORIGINAL, X.REGION])
+def test_musicxml_tempo_is_in_the_first_part_only_and_at_its_position(timeline):
+    """템포가 12.0초(음표 사이 쉼표)에서 바뀐다. 파트마다 적으면 OpenUtau에 같은 템포가 여러 번 들어간다."""
+    import xml.etree.ElementTree as ET
+
+    p = prep(timeline=timeline)
+    parts = ET.fromstring(one(p, "musicxml").data).findall("part")
+    assert [len(list(x.iter("sound"))) for x in parts] == [2, 0]
+    pos, hit = 0, {}
+    for el in (e for m in parts[0].findall("measure") for e in m):
+        if el.tag == "direction":
+            hit[float(el.find("sound").get("tempo"))] = pos
+        pos += int(el.findtext("duration") or 0)
+    assert hit == {120.0: 0, 90.0: round(p.axis.tempo.beat_at(12.0 - p.axis.offset) * 4)}

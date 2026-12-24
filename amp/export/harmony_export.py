@@ -419,10 +419,9 @@ def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ..
     bar = F.xml_bar_div(tempo)
     first = min(0, min(math.floor(g[0][0] / bar) for g in grids))  # 마디 1 = 곡의 첫 마디(원곡 기준) 또는 구간이 시작하는 마디
     n_bars = max(math.ceil(g[-1][1] / bar) for g in grids) - first
-    marks = F.xml_tempo_marks(tempo, first, n_bars)
     parts, tracks = [], []
     for i, (v, g, (_n, r)) in enumerate(zip(voices, grids, reps)):
-        parts.append((v.voice.name, F.xml_measures(g, tempo, first, n_bars, r, marks if i == 0 else {})))
+        parts.append((v.voice.name, F.xml_measures(g, tempo, first, n_bars, r, with_tempo=i == 0)))
         tracks.append(Track(v.voice.name, tuple((tempo.time_at(a / F.DIV), tempo.time_at(b / F.DIV), int(k), ly or "") for a, b, k, ly, _e in g)))
         rep.lyrics += r.lyrics
         rep.extended += r.extended
