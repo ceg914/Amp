@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app.export_settings import ExportSettingsStore
+from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, hint
@@ -39,6 +40,7 @@ from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.core import protect as PT
+from amp.export import guard as G
 from amp.export import presets as P
 from amp.export import single as S
 from amp.export import ustx as U
@@ -103,6 +105,9 @@ class DataExportDialog(QDialog):
         self._key = self._handle = None
         self._seq = 0
         self._then_save = self._lyrics_off_once = False
+        self._trim = False  # 이번 파일만 앞 음 줄이기. 파일을 다시 만들게 되면 꺼진다
+        self._shown: frozenset | None = None  # 사용자가 보고 동의한 목록
+        self._consent: G.Consent | None = None  # 지금 만든 바이트에 대한 동의
         self._open = True
         self._timer = None
         self._putting = False
@@ -344,7 +349,7 @@ class DataExportDialog(QDialog):
             vibrato=self.vibrato.value() if k in VIBRATO_FORMATS else "none", vibratos=self.ctl.vibratos() if self.ctl is not None else (),
             extend_lyric=self._extend_choice["ufdata"] if k != "ufdata" else self.extend_lyric.currentData(),
             midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
-            synth=self.synth_prep())
+            synth=self.synth_prep(), trim_overlaps=self._trim)
 
     def settings(self) -> P.Settings:
         """창의 지금 값. 저장 위치와 구간은 넣지 않는다 (그때그때 다르다)."""
@@ -382,6 +387,7 @@ class DataExportDialog(QDialog):
         if self._timer is None or self._putting:
             return
         self.files, self._then_save = None, False
+        self._trim, self._shown, self._consent = False, None, None
         self._lyrics_off_once &= not self.lyrics.isChecked()
         self.save.setEnabled(False)
         self._show_vibrato()
@@ -455,11 +461,15 @@ class DataExportDialog(QDialog):
         self.files, self.issues = files, issues
         self.review.show_file(files[0], ["#AD96F5"], 0.0, issues, quantized=self._quantized)
         lost = sum(1 for i in issues if i.lost)
-        self.state.setText(f"준비됨 · {sum(len(f.data) for f in files) / 1024:.1f} KB" + (f" · 빠지는 가사 {lost}개" if lost else ""))
+        if self._shown is not None:
+            self._consent, self._shown = G.consent(files, self._shown), None
+        left = G.pending(files, self._consent)
+        self.state.setText(f"준비됨 · {sum(len(f.data) for f in files) / 1024:.1f} KB" + (f" · 빠지는 가사 {lost}개" if lost else "")
+                           + (f" · 저장 전에 확인할 충돌 {len(left)}곳" if left else ""))
         self.save.setEnabled(True)
         if self._then_save:
             self._then_save = False
-            self._write()
+            self.export_now()
 
     # --- 저장 -----------------------------------------------------------------------------
 
@@ -469,6 +479,8 @@ class DataExportDialog(QDialog):
             return
         if not self.values()[1]:
             self.state.setText("저장 위치를 정하세요.")
+            return
+        if not self._settled():
             return
         if any(i.lost for i in self.issues):
             choice, issue = LW.ask(self.issues, self.format.currentData() != "lrc", 0.0, self)
@@ -483,9 +495,30 @@ class DataExportDialog(QDialog):
                 return
         self._write()
 
+    def _settled(self) -> bool:
+        """음표를 잃는 자리가 모두 풀렸는가. 남았으면 묻는다."""
+        left = G.pending(self.files, self._consent)
+        if not left:
+            return True
+        choice, b = GW.ask(left, 0.0, "", self)
+        if choice == GW.JUMP and b is not None:
+            self.ctl.jump(b.start, list(b.note_ids))
+        if choice != GW.ACCEPT or not all(x.fixable for x in left):
+            self.state.setText("저장하지 않았습니다. 음표를 고치면 미리보기를 다시 만듭니다.")
+            return False
+        if self.format.currentData() == "midi" and not self._trim:  # 줄인 파일을 만들어 보여 준 뒤 그것을 저장한다
+            self._trim, self._shown, self._then_save = True, G.agreed_cuts(left), True
+            self.files = None
+            self.save.setEnabled(False)
+            self.state.setText("동의한 만큼 줄인 파일을 만드는 중…")
+            self.rebuild()
+            return False
+        self._consent = G.consent(self.files, G.agreed_cuts(left))
+        return self._consent is not None
+
     def _write(self) -> None:
         kind, path, _opts = self.values()
-        files = self.files
+        files, given = self.files, self._consent
         without = not self.lyrics.isChecked()
         have = [p for f in files if os.path.exists(p := sibling(path, f.path))]
         if have:
@@ -497,7 +530,7 @@ class DataExportDialog(QDialog):
         # 저장이 끝나기 전에 창이나 프로젝트를 닫을 수 있으므로 필요한 것은 지금 읽어 둔다
         w, folder, s = self.ctl.w, self.ctl.w.session.folder, self.settings()
         once = self._lyrics_off_once  # 이번 파일에만 가사를 뺐다: 설정에는 남기지 않고 되돌린다
-        h = w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(files, path))
+        h = w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(files, path, given))
 
         def done(rep) -> None:
             self.saved = path
@@ -508,9 +541,13 @@ class DataExportDialog(QDialog):
                 return
             self.state.setText(f"저장했습니다: {path}" + (" (가사 없이)" if without and kind != "lrc" else "") + (f"\n{problem}" if problem else ""))
             self.save.setEnabled(self.files is not None)
-            if once:
+            trimmed, self._consent = self._trim, None  # 동의는 방금 저장한 한 번에만 쓴다
+            if once or trimmed:
                 text = self.state.text()
-                self.lyrics.setChecked(True)
+                if once:
+                    self.lyrics.setChecked(True)
+                else:
+                    self._changed()
                 self.state.setText(text)
 
         def failed(msg, _d) -> None:

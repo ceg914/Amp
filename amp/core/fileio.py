@@ -78,6 +78,40 @@ def atomic_write_bytes(path: str | os.PathLike, data: bytes, *, backup: bool = F
         raise
 
 
+def staged(path: str | os.PathLike, data: bytes) -> str:
+    """path와 같은 폴더의 임시 파일에 쓰고, 다시 읽어 같은 내용인지 확인한다. 임시 파일 경로. path는 건드리지 않는다."""
+    path = long_path(path)
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    tmp = ""
+    try:
+        os.makedirs(directory, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".sonatlas-", suffix=".tmp", dir=directory)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        with open(tmp, "rb") as f:
+            same = f.read() == data
+    except BaseException as e:
+        if tmp:
+            _silent_remove(tmp)
+        if isinstance(e, OSError):
+            raise storage_error(e, path) from e
+        raise
+    if not same:
+        _silent_remove(tmp)
+        raise StorageError(f"쓴 내용이 만든 내용과 달라 저장하지 않았습니다: {os.fspath(path)}")
+    return tmp
+
+
+def replace_file(tmp: str, path: str | os.PathLike) -> None:
+    """``staged`` 가 만든 임시 파일을 제자리로 옮긴다."""
+    try:
+        _replace(tmp, long_path(path))
+    except OSError as e:
+        raise storage_error(e, path) from e
+
+
 def atomic_write_json(path: str | os.PathLike, obj, *, backup: bool = False, indent: int | None = 1) -> None:
     text = json.dumps(obj, ensure_ascii=False, indent=indent, allow_nan=False)
     atomic_write_bytes(path, text.encode("utf-8"), backup=backup)

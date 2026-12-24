@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
 
 from amp.app import theme
 from amp.app.export_controller import EXTEND_CHOICES
+from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
@@ -22,6 +23,7 @@ from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.audio import voice_guide as VG
 from amp.core import protect as PT
+from amp.export import guard as G
 from amp.export import harmony_export as X
 from amp.export import lyric_check as LC
 from amp.export import presets as P
@@ -48,6 +50,7 @@ class HarmonyExportDialog(QDialog):
         self._seq = 0
         self._putting = False
         self._after = None  # 가사 없이 다시 만든 뒤 할 저장
+        self._consent: G.Consent | None = None  # 지금 만든 바이트에서 앞 음 줄이기에 동의한 것
         self._lyrics_off_once = False
         self._open = True
         self._base = P.program_default(P.HARMONY)
@@ -335,7 +338,7 @@ class HarmonyExportDialog(QDialog):
     def _changed(self, *_a) -> None:
         if not hasattr(self, "_timer") or self._putting:
             return
-        self.files, self._after = None, None
+        self.files, self._after, self._consent = None, None, None
         self._lyrics_off_once &= not self.lyrics.isChecked()
         edited = self.version.currentData() == X.EDITED
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
@@ -411,7 +414,8 @@ class HarmonyExportDialog(QDialog):
         self.table.selectRow(0)
         skipped = f" · 음표가 없어 뺀 성부: {', '.join(prepared.skipped)}" if prepared.skipped else ""
         lost = sum(1 for i in self._issues() if i.lost)
-        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else ""))
+        left = len(G.pending(files))
+        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else "") + (f" · 저장 전에 확인할 충돌 {left}곳" if left else ""))
         self._show_file()
         self._sync_buttons()
         if self._after is not None:
@@ -447,12 +451,30 @@ class HarmonyExportDialog(QDialog):
 
     # --- 저장 -----------------------------------------------------------------------------
 
+    def _settled(self, files: list[X.OutFile]) -> bool:
+        """저장할 파일에서 음표를 잃는 자리가 모두 풀렸는가. 남았으면 묻는다."""
+        left = G.pending(files, self._consent)
+        if not left:
+            return True
+        bad = [f.path for f in files if G.pending([f], self._consent)]
+        scope = f"막힌 파일 {len(bad)}개: {', '.join(bad[:4])}{' …' if len(bad) > 4 else ''}. 문제없는 파일 {len(files) - len(bad)}개는 '고른 파일만 저장'으로 따로 저장할 수 있습니다." if len(files) > 1 else ""
+        choice, b = GW.ask(left, self._prepared.axis.offset, scope, self)
+        if choice == GW.JUMP and b is not None:
+            self._jump(b.start, b.end, list(b.note_ids), b.voice)
+        if choice != GW.ACCEPT or not all(x.fixable for x in left):
+            self.state.setText("저장하지 않았습니다. 음표를 고치면 미리보기를 다시 만듭니다.")
+            return False
+        self._consent = G.consent(files, G.agreed_cuts(left))
+        return self._consent is not None
+
     def _ask_lyrics(self, run, f: X.OutFile | None = None) -> None:
-        """빠지는 가사가 있으면 먼저 묻는다. run: 저장."""
+        """음표를 잃는 자리와 빠지는 가사가 있으면 먼저 묻는다. run: 저장."""
         if not self.files:
             return
         if self.ctl.region(self.region.region_id) is not self.region:
             self._check_region()
+            return
+        if not self._settled([f] if f is not None else self.files):
             return
         issues = self._issues(f)
         if any(i.lost for i in issues):
@@ -466,7 +488,7 @@ class HarmonyExportDialog(QDialog):
                 row = self.table.currentRow()
                 self.lyrics.setChecked(False)
                 self._lyrics_off_once = True
-                self._after = lambda: (self.table.selectRow(row), run())
+                self._after = lambda: (self.table.selectRow(row), self._ask_lyrics(run, f if f is None else self.files[row]))
                 return
         run()
 
@@ -491,12 +513,12 @@ class HarmonyExportDialog(QDialog):
     def export_all(self, parent: str | None = None) -> None:
         if not self.files:
             return
-        files = self.files
+        files, given = self.files, self._consent
         parent = parent or str(self.w.session.folder.paths.exports / "harmony")
         name = self.region.region_id
         self.save_all.setEnabled(False)
         keep = self._settings_to_keep()
-        h = self.w.runner.submit("화음 내보내기", lambda progress, token: X.write_package(files, parent, name, lambda: token.cancelled))
+        h = self.w.runner.submit("화음 내보내기", lambda progress, token: X.write_package(files, parent, name, lambda: token.cancelled, given=given))
 
         def done(folder) -> None:
             self.saved = folder
@@ -504,6 +526,7 @@ class HarmonyExportDialog(QDialog):
             self.w.statusBar().showMessage(f"화음 성부 내보냄: {folder}", 8000)
             if not self._open:
                 return
+            self._consent = None  # 동의는 방금 저장한 한 번에만 쓴다
             self._sync_buttons()
             self.state.setText(f"저장했습니다: {folder}{more}")
 
@@ -543,10 +566,11 @@ class HarmonyExportDialog(QDialog):
         if not path.lower().endswith(X.EXT[f.fmt]):
             path += X.EXT[f.fmt]
         try:
-            X.write_file(f, path)
+            X.write_file(f, path, self._consent)
         except Exception as e:  # noqa: BLE001 - 저장 실패(권한·공간)를 창에 보여 준다
             self.state.setText(f"저장하지 못했습니다: {e}")
         else:
+            self._consent = None
             more = self._settings_to_keep()()
             self.state.setText(f"저장했습니다: {path}{more}")
 

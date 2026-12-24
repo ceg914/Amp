@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from amp.audio import voice_guide as VG
-from amp.core.errors import AnalysisCancelled
+from amp.core.errors import AnalysisCancelled, StorageError
 from amp.core.fileio import atomic_write_bytes
 from amp.core.model import AnalysisResult, PitchCurve, Project, Score
 from amp.core.protect import ProtectState
@@ -37,6 +37,7 @@ from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import REASONS
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
+from amp.export import guard as G
 from amp.export import ufdata, ustx
 from amp.export import vibrato as VB
 from amp.export.common import BeatTickMap, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
@@ -270,6 +271,8 @@ class _Check:
     default_lyric: str = ""
     grid_limit: bool = False
     ids: list | None = None
+    prepared: tuple = ()  # 트랙마다 작성기에 넘긴 음표 (amp.export.guard)
+    grids: list | None = None
 
 
 def _guided(p: Prepared) -> SynthPrep | None:
@@ -282,7 +285,7 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
     rep = _report(p, "midi", voices, [])
     _pts, bpb, unit = tempo_points(voices[0].project)
     tm = None
-    tracks, logs, ids = [], [], []
+    tracks, logs, ids, prepared = [], [], [], []
     bad = 0
     enc = F.lyric_encoding(o)
     for v, ch in zip(voices, MIDI_CHANNELS):
@@ -291,6 +294,7 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
         notes, tm, lines = for_export(v.project, list(v.notes), o, warn, logs[-1])
         rep.warnings += [f"{v.voice.name}: {w}" for w in warn]
         rep.info += [f"{v.voice.name}: {x}" for x in lines]
+        prepared.append(tuple(notes))
         notes, cut = F.trim_same_pitch(notes)
         ids.append([n.id for n in notes])
         if cut:
@@ -320,7 +324,7 @@ def _midi(p: Prepared, voices: tuple[VoiceOut, ...]) -> tuple[bytes, ExportRepor
         rep.omitted.append("실제 피치 곡선")
     rep.omitted += ["음표 점수·검토 상태·수정 여부", "발음 표기·IPA"]
     data = midi_bytes(p.title, tm, bpb, unit, tracks, enc)
-    return data, rep, read_midi(data, tm, enc), _Check(logs, o.synth, tm, ids=ids)
+    return data, rep, read_midi(data, tm, enc), _Check(logs, o.synth, tm, ids=ids, prepared=tuple(prepared))
 
 
 # --- USTX·UFData ---------------------------------------------------------------------------
@@ -345,7 +349,8 @@ def _ustx(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
     rep.notes = sum(len(x["notes"]) for x in doc["voice_parts"])
     data = ustx.dumps(doc).encode("utf-8")
     tm = ustx.tick_map(voices[0].project)
-    return data, rep, read_ustx(data, tm), _Check([r.log for _n, r in reps], o.synth, tm, ustx.DEFAULT_LYRIC, ids=[r.final_ids for _n, r in reps])
+    return data, rep, read_ustx(data, tm), _Check([r.log for _n, r in reps], o.synth, tm, ustx.DEFAULT_LYRIC, ids=[r.final_ids for _n, r in reps],
+                                                  prepared=tuple(r.prepared for _n, r in reps))
 
 
 def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], _Check]:
@@ -364,7 +369,8 @@ def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]
     rep.notes = sum(len(t["notes"]) for t in doc["project"]["tracks"])
     data = ufdata.dumps(doc).encode("utf-8")
     tm = ufdata.tick_map(voices[0].project, o)
-    return data, rep, read_ufdata(data, tm), _Check([r.log for _n, r in reps], o.synth, tm, ids=[r.final_ids for _n, r in reps])
+    return data, rep, read_ufdata(data, tm), _Check([r.log for _n, r in reps], o.synth, tm, ids=[r.final_ids for _n, r in reps],
+                                                    prepared=tuple(r.prepared for _n, r in reps))
 
 
 # --- MusicXML ------------------------------------------------------------------------------
@@ -374,11 +380,12 @@ def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ..
     tempo = p.axis.tempo
     rep = _report(p, "musicxml", voices)
     o = p.options.base()
-    grids, reps = [], []
+    grids, reps, prepared = [], [], []
     for v in voices:
         r = ExportReport("MusicXML")
         notes, lines = for_plain(v.project, list(v.notes), o, r.warnings, r.log)
         r.info += lines
+        prepared.append(tuple(notes))
         grids.append(F.xml_grid(notes, tempo, o, r))
         reps.append((v.voice.name, r))
     bar = F.xml_bar_div(tempo)
@@ -394,7 +401,8 @@ def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ..
     rep.notes = sum(len(g) for g in grids)
     rep.info.append("모든 성부의 마디 수와 시작 위치를 같게 맞췄습니다.")
     rep.omitted += [*F.XML_OMITTED, *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
-    return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks), _Check([r.log for _n, r in reps], _guided(p), BeatTickMap(tempo), grid_limit=True, ids=[[x[5] for x in g] for g in grids])
+    return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks), _Check([r.log for _n, r in reps], _guided(p), BeatTickMap(tempo), grid_limit=True, ids=[[x[5] for x in g] for g in grids],
+                                                                                          prepared=tuple(prepared), grids=grids)
 
 
 # --- JSON·CSV ------------------------------------------------------------------------------
@@ -638,19 +646,20 @@ def build(p: Prepared, fmt: str, voices: tuple[VoiceOut, ...] | None = None, ste
         for n, i in enumerate(range(0, len(vs), k), 1):
             d, r, tr, ck = _midi(p, vs[i:i + k])
             r.warnings.append(f"MIDI 채널이 모자라 성부 {len(vs)}개를 파일 여러 개로 나눴습니다 ({n}번째).")
-            out.append(_checked(OutFile(f"{stem}{'' if n == 1 else f'_{n}'}.mid", fmt, d, r, tr, ids[i:i + k]), vs[i:i + k], ck))
+            out.append(_checked(p, OutFile(f"{stem}{'' if n == 1 else f'_{n}'}.mid", fmt, d, r, tr, ids[i:i + k]), vs[i:i + k], ck))
         return out
     d, r, tr, ck = _BUILD[fmt](p, vs)
     if fmt != "json":
         r.info.append(COMPAT_NOTE)
-    return [_checked(OutFile(stem + EXT[fmt], fmt, d, r, tr, ids), vs, ck)]
+    return [_checked(p, OutFile(stem + EXT[fmt], fmt, d, r, tr, ids), vs, ck)]
 
 
-def _checked(f: OutFile, voices, ck: _Check | None) -> OutFile:
+def _checked(p: Prepared, f: OutFile, voices, ck: _Check | None) -> OutFile:
     if ck is None:
         return f
     f.report.log = [c for log in ck.logs for c in log]
-    return compared(f, [list(v.notes) for v in voices], [v.project for v in voices], ck.logs, ck.synth, ck.tm, ck.default_lyric, ck.grid_limit, ck.ids)
+    guard = G.Input(ck.prepared, p.options.base(), F.lyric_encoding(p.options.base()), ck.grids, p.axis.tempo, [v.voice.name for v in voices])
+    return compared(f, [list(v.notes) for v in voices], [v.project for v in voices], ck.logs, ck.synth, ck.tm, ck.default_lyric, ck.grid_limit, ck.ids, guard)
 
 
 def build_package(p: Prepared, formats, combined: bool = True, individual: bool = True, progress=None, is_cancelled=None) -> list[OutFile]:
@@ -687,8 +696,11 @@ def _manifest(p: Prepared, files: list[OutFile]) -> bytes:
     return json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
 
 
-def write_package(files: list[OutFile], parent: str | os.PathLike, name: str, is_cancelled=None) -> Path:
-    """parent 아래 새 폴더에 모두 쓴다. 있던 폴더는 건드리지 않고 이름 뒤에 번호를 붙인다."""
+def write_package(files: list[OutFile], parent: str | os.PathLike, name: str, is_cancelled=None, given: G.Consent | None = None) -> Path:
+    """parent 아래 새 폴더에 모두 쓴다. 있던 폴더는 건드리지 않고 이름 뒤에 번호를 붙인다.
+
+    음표나 가사를 잃는 파일이 하나라도 있으면 폴더를 만들지 않는다 (given: 앞 음 줄이기 동의). 도중에 실패해도 일부만 남지 않는다."""
+    G.check_files(files, given)
     from amp.core.fileio import storage_error
     from amp.project.layout import unique_folder
 
@@ -701,6 +713,9 @@ def write_package(files: list[OutFile], parent: str | os.PathLike, name: str, is
             if is_cancelled and is_cancelled():
                 raise AnalysisCancelled("내보내기를 취소했습니다.")
             atomic_write_bytes(tmp / f.path, f.data)
+        for f in files:  # 이름을 확정하기 전에 디스크에 쓴 것을 다시 읽어 견준다
+            if (tmp / f.path).read_bytes() != f.data:
+                raise StorageError(f"쓴 내용이 만든 내용과 달라 내보내기를 멈췄습니다: {f.path}")
         final = unique_folder(parent, name)
         os.replace(tmp, final)
     except OSError as e:

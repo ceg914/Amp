@@ -20,6 +20,7 @@ from dataclasses import replace
 import numpy as np
 import yaml
 
+from amp.export import guard as G
 from amp.export import vibrato as VB
 from amp.export.common import (
     EXTEND,
@@ -33,7 +34,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, compared, read_ustx, write_single
+from amp.export.files import OutFile, compared, read_ustx, write_unchecked
 from amp.export.vibrato import OnNote
 
 USTX_VERSION = "0.6"
@@ -113,6 +114,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
     rep = ExportReport("USTX", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range)
     notes, prep_lines = for_plain(project, notes, options, rep.warnings, rep.log)
     rep.info += prep_lines
+    rep.prepared = tuple(notes)
     guided = options.synth is not None and options.synth.guided
     _pts, bpb, unit = tempo_points(project)
     if options.source == "reference" and project.reference is not None and project.reference.tempo:
@@ -221,8 +223,9 @@ def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFi
     data = dumps(doc).encode("utf-8")
     tm = tick_map(project, options)
     synth = options.synth if options.synth is not None and options.synth.guided else None
-    return compared(OutFile("", "ustx", data, rep, read_ustx(data, tm)), [picked[0]], [project], [rep.log], synth, tm, DEFAULT_LYRIC, ids=[rep.final_ids])
+    return compared(OutFile("", "ustx", data, rep, read_ustx(data, tm)), [picked[0]], [project], [rep.log], synth, tm, DEFAULT_LYRIC, ids=[rep.final_ids],
+                    guard=G.Input([rep.prepared], options))
 
 
 def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
-    return write_single([build_file(project, options, name)], path)
+    return write_unchecked([build_file(project, options, name)], path)

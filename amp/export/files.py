@@ -12,7 +12,9 @@ import os
 from dataclasses import dataclass, replace
 
 from amp.core import protect as PT
-from amp.core.fileio import atomic_write_bytes
+from amp.core.errors import StorageError
+from amp.core.fileio import atomic_write_bytes, long_path, replace_file, staged
+from amp.export import guard as G
 from amp.export.changes import Diff, compare
 from amp.export.common import TICKS_PER_BEAT, ExportReport
 
@@ -35,13 +37,17 @@ class OutFile:
     voices: tuple[str, ...] = ()
     originals: tuple[Track, ...] = ()  # 정리하기 전 음표 (tracks와 같은 순서)
     diffs: tuple[Diff, ...] = ()  # 원래 음표와 파일을 견준 결과 (tracks와 같은 순서)
+    blocks: tuple[G.Block, ...] = ()  # 저장하면 음표나 가사를 잃는 자리. 비어 있거나 모두 동의해야 저장한다
 
 
 def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], synth, tm, default_lyric: str = "", grid_limit: bool = False,
-             ids: list | None = None) -> OutFile:
+             ids: list | None = None, guard: G.Input | None = None) -> OutFile:
     """파일을 다시 읽은 음표와 원래 음표를 견준다. notes·projects·logs·ids는 트랙마다 하나씩.
 
-    보호 구간은 정리 방식과 상관없이 검사한다: 기존 방식으로 내보내도 확정한 호흡을 덮으면 알려 준다."""
+    보호 구간은 정리 방식과 상관없이 검사한다: 기존 방식으로 내보내도 확정한 호흡을 덮으면 알려 준다.
+    guard: 작성기에 넘긴 음표. 주면 잃는 음표·가사가 있는지 판정해 blocks에 적는다 (amp.export.guard)."""
+    if guard is not None:
+        f = replace(f, blocks=tuple(G.judge(f, notes, projects, logs, synth, tm, default_lyric, guard)))
     if len(f.tracks) != len(notes):
         return f
     level = synth.edit_level if synth is not None and synth.guided else "legacy"
@@ -56,11 +62,10 @@ def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], sy
     return replace(f, originals=tracks, diffs=tuple(out))
 
 
-def write_file(f: OutFile, path: str) -> ExportReport:
-    """파일 하나를 고른 자리에 (원자적으로)."""
-    atomic_write_bytes(path, f.data)
-    f.report.path = path
-    return f.report
+def write_file(f: OutFile, path: str, given: G.Consent | None = None) -> ExportReport:
+    """파일 하나를 고른 자리에. 음표나 가사를 잃는 파일이면 쓰지 않는다 (given: 앞 음 줄이기 동의)."""
+    G.check_files([f], given)
+    return _commit([(f, path)])
 
 
 def sibling(path: str, suffix: str) -> str:
@@ -71,11 +76,50 @@ def sibling(path: str, suffix: str) -> str:
     return f"{root}{suffix}{ext or '.csv'}"
 
 
-def write_single(files: list[OutFile], path: str) -> ExportReport:
-    """단일 보컬 내보내기 한 벌을 고른 이름으로 쓴다 (CSV는 음절 표가 하나 더 있다). 첫 파일의 보고를 돌려준다."""
-    for f in files:
-        write_file(f, sibling(path, f.path))
-    return files[0].report
+def write_single(files: list[OutFile], path: str, given: G.Consent | None = None) -> ExportReport:
+    """단일 보컬 내보내기 한 벌을 고른 이름으로 쓴다 (CSV는 음절 표가 하나 더 있다). 첫 파일의 보고를 돌려준다.
+
+    사용자가 저장하는 길은 모두 여기나 write_file·harmony_export.write_package를 지난다. 음표나 가사를 잃는 파일이 있으면 아무것도 쓰지 않는다."""
+    G.check_files(files, given)
+    return write_unchecked(files, path)
+
+
+def write_unchecked(files: list[OutFile], path: str) -> ExportReport:
+    """검사 없이 쓴다. 작성 함수(export_midi 등)의 출력을 옛 판과 견주는 시험과 도구만 쓴다."""
+    return _commit([(f, sibling(path, f.path)) for f in files])
+
+
+def _commit(jobs: list[tuple[OutFile, str]]) -> ExportReport:
+    """임시 파일에 모두 쓰고 다시 읽어 확인한 뒤 이름을 바꾼다. 도중에 실패하면 먼저 바꾼 파일도 되돌린다."""
+    tmps: list[str] = []
+    old: list[tuple[str, bytes | None]] = []
+    try:
+        for f, path in jobs:
+            tmps.append(staged(path, f.data))
+        for (_f, path), tmp in zip(jobs, tmps, strict=True):
+            before = None
+            if os.path.exists(long_path(path)):
+                with open(long_path(path), "rb") as h:
+                    before = h.read()
+            replace_file(tmp, path)
+            old.append((path, before))
+    except BaseException as e:
+        failed = []
+        for path, before in old:
+            try:
+                atomic_write_bytes(path, before) if before is not None else os.remove(long_path(path))
+            except (OSError, StorageError):
+                failed.append(os.path.basename(path))
+        if failed:
+            raise StorageError(f"파일 {len(jobs)}개 가운데 {', '.join(failed)}만 새 내용으로 바뀌고 나머지는 쓰지 못했습니다: {e}") from e
+        raise
+    finally:
+        for t in tmps:
+            if os.path.exists(t):
+                os.remove(t)
+    for f, path in jobs:
+        f.report.path = path
+    return jobs[0][0].report
 
 
 # --- MIDI ----------------------------------------------------------------------------

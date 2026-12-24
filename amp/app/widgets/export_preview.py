@@ -16,6 +16,7 @@ from amp.app.theme import tokens as T
 from amp.app.widgets.harmony_panel import button, fill, fmt_time, hint, row_data, table
 from amp.app.widgets.protect_lane import COLORS as SPAN_COLORS
 from amp.core import protect as PT
+from amp.export import guard as GD
 from amp.export.changes import CHANGED, CONFLICT, EXPRESSION, KEPT
 from amp.export.lyric_check import Issue
 
@@ -333,7 +334,8 @@ class ExportReview(QWidget):
         else:
             self.stack.setCurrentWidget(self.preview)
         rows = [(LYRIC, i.start, i.end, i.label, f"'{i.text}'", i.voice, list(i.note_ids)) for i in issues]
-        lines = []
+        rows += [(CONFLICT, b.start, b.end, b.label, b.text + (f" · {b.cut_text()}" if b.cut is not None else ""), b.voice, list(b.note_ids)) for b in f.blocks]
+        lines = [f"저장 전에 확인: {x}" for x in GD.summary(f.blocks)]
         for i, d in enumerate(f.diffs):
             voice = f.tracks[i].name if len(f.diffs) > 1 else ""
             lines += ([f"[{voice}]"] if voice else []) + d.summary(quantized)

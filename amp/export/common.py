@@ -32,6 +32,7 @@ class ExportOptions:
     synth: SynthPrep | None = None  # 보컬 합성용 정리(MIDI·UFData). None = 분석 시각 그대로
     vibrato: str = "none"  # none / params: 분석한 비브라토를 형식의 비브라토 항목·벤드·표로 (amp.export.vibrato)
     vibratos: tuple = ()  # 분석한 비브라토 (amp.export.vibrato.Vibrato, 출력 시각)
+    trim_overlaps: bool = False  # MIDI: 같은 높이로 겹친 앞 음표를 뒤 음표 시작에서 끝낸다. 사용자가 목록을 보고 동의한 이번 내보내기에만 켠다
 
 
 @dataclass
@@ -50,6 +51,7 @@ class ExportReport:
     log: list = field(default_factory=list)  # 음표 정리 기록 (amp.export.changes.Change). 새 방식으로 정리할 때만
 
     final_ids: tuple[str, ...] | None = None  # 파일에 적은 순서대로 음표 id (정리한 뒤의 음표, 파일을 원래 음표와 견줄 때)
+    prepared: tuple = ()  # 작성기에 넘긴 음표 (정리한 뒤, 작성기가 줄이거나 빼기 전). amp.export.guard가 파일과 견준다
 
     def summary(self) -> str:
         src = {"user": "사용자 수정 포함", "auto": "자동 분석 원본", "reference": "참조 악보"}.get(self.source, self.source)

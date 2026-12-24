@@ -29,7 +29,8 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, compared, read_ufdata, write_single
+from amp.export import guard as G
+from amp.export.files import OutFile, compared, read_ufdata, write_unchecked
 
 FORMAT_VERSION = 1
 MIN_CONF = 0.05
@@ -82,6 +83,7 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
     _pts, bpb, unit = tempo_points(project)
     notes, tm, prep_lines = for_export(project, notes, options, rep.warnings, rep.log)
     rep.info += prep_lines
+    rep.prepared = tuple(notes)
     out = []
     prev = None
     for n in sorted(notes, key=lambda x: (x.start, x.pitch)):
@@ -150,8 +152,9 @@ def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFi
     doc, rep = build(project, options, name, picked)
     data = dumps(doc).encode("utf-8")
     tm = tick_map(project, options)
-    return compared(OutFile("", "ufdata", data, rep, read_ufdata(data, tm)), [picked[0]], [project], [rep.log], options.synth, tm, ids=[rep.final_ids])
+    return compared(OutFile("", "ufdata", data, rep, read_ufdata(data, tm)), [picked[0]], [project], [rep.log], options.synth, tm, ids=[rep.final_ids],
+                    guard=G.Input([rep.prepared], options))
 
 
 def export(project, path: str, options: ExportOptions, name: str = "SONATLAS") -> ExportReport:
-    return write_single([build_file(project, options, name)], path)
+    return write_unchecked([build_file(project, options, name)], path)

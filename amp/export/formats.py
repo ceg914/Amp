@@ -23,6 +23,7 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 
+from amp.export import guard as G
 from amp.export import vibrato as VB
 from amp.export.common import (
     BeatTickMap,
@@ -35,7 +36,7 @@ from amp.export.common import (
     range_text,
     tempo_points,
 )
-from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_musicxml, sibling, write_single
+from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_musicxml, sibling, write_unchecked
 
 SHARP_NAMES = (("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0))
 DIV = 4  # MusicXML divisions: 4분음표 = 4 (16분음표 격자)
@@ -72,10 +73,15 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     _pts, bpb, unit = tempo_points(project)
     log: list = []
     notes, tm, prep_lines = for_export(project, picked, options, warnings, log)
+    prepared = tuple(notes)
     if options.synth is not None and options.synth.guided:  # 기존 방식은 0.7.4.1의 파일을 그대로 지킨다 (겹친 음을 잃는 것은 확인할 것으로 알린다)
         notes, cut = trim_same_pitch(notes)
         if cut:
             warnings = [*warnings, f"같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다."]
+    elif options.trim_overlaps:  # 사용자가 바뀔 끝 시각을 보고 이번 파일에만 동의했다
+        notes, cut = trim_same_pitch(notes)
+        if cut:
+            warnings = [*warnings, f"동의한 대로 같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다."]
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range, log=log)
     rep.info += prep_lines
     curve = project.analysis.pitch_curve if project.analysis is not None else None
@@ -101,11 +107,11 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     else:
         rep.warnings.append(f"피치 곡선을 피치 벤드(±{BEND_RANGE}반음, 50ms 간격)로 넣었습니다. 재생기에 따라 벤드 범위 설정(RPN)을 무시할 수 있습니다.")
     return compared(OutFile("", "midi", data, rep, read_midi(data, tm, enc)), [picked], [project], [log], options.synth, tm,
-                    ids=[[n.id for n in sorted(notes, key=lambda n: (n.start, n.pitch))]])
+                    ids=[[n.id for n in sorted(notes, key=lambda n: (n.start, n.pitch))]], guard=G.Input([prepared], options, encoding=enc))
 
 
 def export_midi(project, path: str, options: ExportOptions) -> ExportReport:
-    return write_single([build_midi(project, options)], path)
+    return write_unchecked([build_midi(project, options)], path)
 
 
 def lyric_encoding(options: ExportOptions) -> str:
@@ -379,11 +385,11 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     f = OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / DIV)))
     synth = options.synth if options.synth is not None and options.synth.guided else None
     return compared(f, [picked], [project], [rep.log], synth, BeatTickMap(tm), grid_limit=True,
-                    ids=[[x[5] for x in mono]])
+                    ids=[[x[5] for x in mono]], guard=G.Input([notes], options, grids=[mono], tempo=tm))
 
 
 def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:
-    return write_single([build_musicxml(project, options, title)], path)
+    return write_unchecked([build_musicxml(project, options, title)], path)
 
 
 # --- JSON·CSV·LRC ---------------------------------------------------------------------
@@ -446,7 +452,7 @@ def build_json(project, options: ExportOptions, extra: dict | None = None) -> Ou
 
 
 def export_json(project, path: str, options: ExportOptions, extra: dict | None = None) -> ExportReport:
-    return write_single([build_json(project, options, extra)], path)
+    return write_unchecked([build_json(project, options, extra)], path)
 
 
 def _json_default(o):
@@ -506,7 +512,7 @@ def build_csv(project, options: ExportOptions, durations: dict | None = None, gr
 
 def export_csv(project, path: str, options: ExportOptions, durations: dict | None = None, groups: dict | None = None) -> ExportReport:
     files = build_csv(project, options, durations, groups)
-    rep = write_single(files, path)
+    rep = write_unchecked(files, path)
     rep.warnings += [f"{'음절' if f.path == SYLLABLE_SUFFIX else '비브라토'} 표: {os.path.basename(sibling(path, f.path))}" for f in files[1:]]
     return rep
 
@@ -554,4 +560,4 @@ def build_lrc(project, options: ExportOptions, title: str = "") -> OutFile:
 
 
 def export_lrc(project, path: str, options: ExportOptions, title: str = "") -> ExportReport:
-    return write_single([build_lrc(project, options, title)], path)
+    return write_unchecked([build_lrc(project, options, title)], path)

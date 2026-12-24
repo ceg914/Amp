@@ -35,3 +35,11 @@ class SaveConflictError(StorageError):
     def __init__(self, message: str, changed: list[str]) -> None:
         super().__init__(message)
         self.changed = changed
+
+
+class ExportBlockedError(AmpError):
+    """저장하면 음표나 가사를 잃는 내보내기를 멈췄을 때."""
+
+    def __init__(self, message: str, blocks: list) -> None:
+        super().__init__(message)
+        self.blocks = blocks
