@@ -233,11 +233,12 @@ def cmd_harmony_region(args: dict) -> dict:
     audio = _load(args["input"])
     _progress(0.05, "오디오 디코딩 완료")
     y, sr = audio.mono(), audio.sample_rate
+    window = HA.window_info(len(y), sr, audio.samples.shape, float(args["start"]), float(args["end"]))
     del audio
     t0 = time.perf_counter()
     r = HA.analyze_array(y, sr, settings, float(args["start"]), float(args["end"]), lambda f, m: _progress(0.05 + 0.93 * f, m))
     elapsed = round(time.perf_counter() - t0, 3)
-    r.meta.update(elapsed_s=elapsed, device="cpu", versions=_versions(), resources=_resources())
+    r.meta.update(elapsed_s=elapsed, device="cpu", precision="float32", versions=_versions(), resources=_resources(), window=window)
     npz, js = harmony_io.result_to_bytes(r)
     for name, data in (("result.npz", npz), ("result.json", js)):
         with open(os.path.join(args["out_dir"], name), "wb") as f:

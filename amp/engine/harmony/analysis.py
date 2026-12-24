@@ -434,6 +434,23 @@ def check_region(start: float, end: float, duration: float) -> tuple[float, floa
     return a, b
 
 
+def _read_range(total: int, sr: int, a: float, b: float) -> tuple[int, int, int]:
+    """[a, b]초를 분석할 때 읽는 첫 격자 프레임과 원본 샘플 범위 [i0, i1)."""
+    f0 = max(0, int(np.floor((a - PAD_S) * FR)))
+    f1 = int(np.ceil((b + PAD_S) * FR))
+    return f0, int(round(f0 / FR * sr)), min(total, int(round(f1 / FR * sr)) + 1)
+
+
+def window_info(total: int, sr: int, shape: tuple, start: float, end: float) -> dict:
+    """결과에 남기는 입력 범위 (v0.7.4.3): 원본 샘플 기준 반열린 구간, 앞뒤 문맥까지 읽은 범위, 채널과 분석 샘플레이트."""
+    from amp.engine.dsp.pitch import PITCH_SR
+
+    a, b = check_region(start, end, total / sr)
+    _f, i0, i1 = _read_range(total, sr, a, b)
+    return {"sample_rate": int(sr), "selection": [int(round(a * sr)), min(total, int(round(b * sr)))], "read": [i0, i1], "padding": [0, 0],
+            "channels": int(shape[1]) if len(shape) > 1 else 1, "downmix": "mean", "analysis_rate": int(PITCH_SR)}
+
+
 def analyze_array(y: np.ndarray, sr: int, settings: HarmonySettings = HarmonySettings(), start: float | None = None,
                   end: float | None = None, progress=None, is_cancelled=None) -> RegionResult:
     """곡 전체 모노 소리에서 [start, end] 구간을 분석한다. 구간을 비우면 전체."""
@@ -443,8 +460,6 @@ def analyze_array(y: np.ndarray, sr: int, settings: HarmonySettings = HarmonySet
     dur = len(y) / sr
     a, b = check_region(0.0 if start is None else start, dur if end is None else end, dur)
     ref = level_reference(y, sr)
-    f0 = max(0, int(np.floor((a - PAD_S) * FR)))
-    f1 = int(np.ceil((b + PAD_S) * FR))
-    i0, i1 = int(round(f0 / FR * sr)), min(len(y), int(round(f1 / FR * sr)) + 1)
+    f0, i0, i1 = _read_range(len(y), sr, a, b)
     seg = to_pitch_sr(y[i0:i1], sr)
     return analyze_segment(seg, f0, a, b, settings, ref, progress, is_cancelled)

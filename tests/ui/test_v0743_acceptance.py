@@ -130,6 +130,44 @@ def test_t06_edit_cancel_and_project_switch_during_reanalysis(qtbot, ready, make
     assert len(h.current().results) == 2
 
 
+# --- T05 -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["계단 교차 1", "합류 후 교차 2"])
+def test_t05_flagged_meeting_can_be_visited_from_the_review_list(qtbot, make_window, tmp_path, name):
+    """표시가 붙은 만남을 검토 목록에서 찾아간다. 합류 뒤 교차는 표시 없이 지나가는 사례가 더 많다 (docs/eval_v0743의 '놓친 만남을 알림')."""
+    from amp.devtools import harmony_track_eval as T
+
+    c = next(x for x in T.cases("dev", [name[:-2]]) if x.name == name)
+    p = tmp_path / "만남.wav"
+    sf.write(p, np.stack([c.y, c.y], 1), T.SR)
+    w = make_window()
+    create(qtbot, w, str(p))
+    idle(qtbot, w)
+    w.harmony.act_open.trigger()
+    page, h = w.harmony.analyze_page, w.harmony
+    page.start.setValue(0.0)
+    page.end.setValue(len(c.y) / T.SR)
+    page.backend.setCurrentIndex(page.backend.findData("harmonic_v3"))
+    page.run_new.click()
+    qtbot.waitUntil(lambda: h.current() is not None, timeout=90_000)
+    idle(qtbot, w)
+    h.refresh_details()
+    panel = w.review.panel
+    panel.category.setCurrentIndex(panel.category.findData("harmony"))
+    meet = c.meets[0]
+    rows = [i for i, (it, _s) in enumerate(panel._rows)
+            if it.kind in ("hm_crossing", "hm_ambiguous") and it.start < meet["w1"] / 100 + 0.3 and it.end > meet["w0"] / 100 - 0.3]
+    assert rows, [(it.kind, it.start) for it, _s in panel._rows]
+    for _ in range(12):  # 구간의 일부만 보이게 확대해 두고, 고르면 그 자리로 옮겨지는지 본다
+        w.act_zoom_in.trigger()
+    for i in rows[:3]:
+        qtbot.mouseClick(panel.table.viewport(), Qt.MouseButton.LeftButton, pos=panel.table.visualItemRect(panel.table.item(i, 0)).center())
+        it = panel._rows[i][0]
+        t0, t1 = w.timeline_view().visible_time_range()
+        assert t0 <= it.start <= t1 and t1 - t0 < 3.0 and it.reason and h.active
+
+
 # --- T07 -------------------------------------------------------------------------------------
 
 
