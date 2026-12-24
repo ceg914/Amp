@@ -22,13 +22,14 @@ from amp.app import syllable_actions as SA
 from amp.app.harmony_dialogs import ApplyDialog, MergeDialog, SwapDialog
 from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
 from amp.app.harmony_guide import HarmonyGuide
-from amp.app.pianoroll.voices import Ghost, ReadOnlyView, VoiceView, curve_layer
-from amp.app.widgets.harmony_panel import AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
+from amp.app.pianoroll.voices import Ghost, ReadOnlyView, SideView, VoiceView, curve_layer
+from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
 from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
 from amp.app.widgets.lyric_lane import LyricLane
 from amp.compare.review import ReviewItem
 from amp.core import editing
 from amp.core.errors import EditError
+from amp.engine.harmony import backends as BK
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP
 from amp.engine.harmony import edits as E
@@ -40,8 +41,8 @@ from amp.engine.harmony.analysis import check_region
 from amp.lyrics import linking, ops, pronunciation, vocal
 
 OPEN_SHORTCUT, EDIT_SHORTCUT = "Shift+F8", "Ctrl+Shift+V"
-OVERLAY, SPLIT, FOCUS, COMPARE = "overlay", "split", "focus", "compare"
-VIEW_MODES = {OVERLAY: "겹쳐 보기", SPLIT: "나눠 보기", FOCUS: "한 성부만", COMPARE: "원래 보컬과 비교"}
+OVERLAY, SPLIT, FOCUS, COMPARE, SIDES = "overlay", "split", "focus", "compare", "sides"
+VIEW_MODES = {OVERLAY: "겹쳐 보기", SPLIT: "나눠 보기", FOCUS: "한 성부만", COMPARE: "원래 보컬과 비교", SIDES: "A/B 두 결과 (보기만)"}
 _DOUBTFUL = (ST.REVIEW, ST.UNCERTAIN, ST.REDO)
 
 
@@ -111,6 +112,8 @@ class HarmonyController(QObject):
         self._owner = None  # 지금 시간축을 움직이는 뷰
         self._main_row: RollRow | None = None
         self._compare = None  # (A 쪽, B 쪽, 결과)
+        self._compare_of = None  # 비교를 만든 (구간 id, 작업본, A 열쇠, B 열쇠)
+        self._side_rows: list[RollRow] = []  # 두 결과를 나란히 볼 때의 줄 (A, B)
         self._curves: dict[int, tuple] = {}
         self._build_panel()
         self._build_host()
@@ -174,6 +177,12 @@ class HarmonyController(QObject):
         m.addSeparator()
         m.addAction(self.act_open)
         m.addAction(self.act_edit)
+        self.act_prev_diff = w._action("이전 차이 (화음 결과 비교)", lambda: self.step_diff(-1), PREV_DIFF)
+        self.act_next_diff = w._action("다음 차이 (화음 결과 비교)", lambda: self.step_diff(1), NEXT_DIFF)
+        self.act_end_diff = w._action("비교 끝내기 (화음 결과 비교)", self.end_compare, END_DIFF)
+        for a in (self.act_prev_diff, self.act_next_diff, self.act_end_diff):
+            a.setEnabled(False)
+            m.addAction(a)
         w.menu_export.addSeparator()
         w.menu_export.addAction(self.act_export)
         b = QToolButton()
@@ -207,6 +216,8 @@ class HarmonyController(QObject):
         a.use_region.clicked.connect(self._use_region)
         a.run_new.clicked.connect(lambda: self.analyze(False))
         a.run_again.clicked.connect(lambda: self.analyze(True))
+        a.compare_same.clicked.connect(self.compare_same)
+        a.model_settings.clicked.connect(self.open_model_settings)
         a.results.currentIndexChanged.connect(self._show_result_info)
         a.apply_result.clicked.connect(lambda: self.apply_stored(a.results.currentData()))
         v.actionRequested.connect(self.on_action)
@@ -216,6 +227,8 @@ class HarmonyController(QObject):
         i.changed.connect(self._refresh_intervals)
         i.compareRequested.connect(self.run_compare)
         i.rowActivated.connect(self._go)
+        i.endRequested.connect(self.end_compare)
+        i.both.toggled.connect(lambda on: self.set_mode(SIDES if on else OVERLAY) if on != (self.mode == SIDES) else None)
         y.applyRequested.connect(self.apply_lyrics)
         y.copyRequested.connect(self.copy_main_lyrics)
         y.actionRequested.connect(lambda k: self.on_syllable_action(k, y.selected()))
@@ -510,8 +523,94 @@ class HarmonyController(QObject):
         rid, project = (region.region_id if region is not None else None), w.doc.project
         page.status.setText(f"{a:.2f}~{b:.2f}초를 분석하는 중… (상태 표시줄의 '취소'로 멈출 수 있습니다)")
         handle.finished.connect(lambda res: self._on_result(res, rid, project))
-        handle.failed.connect(lambda msg, _d: page.status.setText(f"분석하지 못했습니다: {msg}\n이전 결과와 음표는 그대로입니다."))
+        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, lambda: self.analyze(again)))
         handle.cancelled.connect(lambda: page.status.setText("분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
+
+    def _on_failed(self, msg: str, settings, retry) -> None:
+        """실패하면 아무것도 바꾸지 않는다. 다른 방식으로 몰래 대신하지 않고, 기본 방식으로 다시 할지는 사용자가 고른다."""
+        page = self.analyze_page
+        page.status.setText(f"분석하지 못했습니다: {msg}\n이전 결과와 음표는 그대로입니다.")
+        if settings.backend == BK.DEFAULT:
+            return
+        box = self.failed_box = QMessageBox(QMessageBox.Icon.Warning, "화음 분석", "선택한 모델을 실행할 수 없습니다. 기존 분석 결과는 그대로 남아 있습니다.", parent=self.w)
+        box.setInformativeText(f"{BK.get(settings.backend).name}: {msg}")
+        again = box.addButton("Harmonic v2로 분석", QMessageBox.ButtonRole.ActionRole)
+        models = box.addButton("모델 설정 열기", QMessageBox.ButtonRole.ActionRole)
+        box.setEscapeButton(box.addButton("닫기", QMessageBox.ButtonRole.RejectRole))
+
+        def done(_r) -> None:
+            if box.clickedButton() is again:
+                page.set_settings(replace(settings, backend=BK.DEFAULT))
+                retry()
+            elif box.clickedButton() is models:
+                self.open_model_settings()
+
+        box.finished.connect(done)
+        box.open()
+
+    def open_model_settings(self) -> None:
+        self.w.show_model_manager("m0tet")
+        self._refresh_models()
+
+    def _refresh_models(self) -> None:
+        """고를 수 없는 모델의 이유를 패널에 적는다. 폴더의 파일 이름·머리말만 본다."""
+        st = self.w.session.model_status("m0tet")
+        self.analyze_page.set_model_state({"m0tet": st.reason} if st is not None else {})
+
+    def compare_same(self) -> None:
+        """같은 구간·지금 소스를 고른 방식으로 분석해 따로 보관하고, 작업본의 바탕이 된 결과와 견준다. 작업본은 바꾸지 않는다."""
+        w, page, r = self.w, self.analyze_page, self.current()
+        base = r.result() if r is not None else None
+        if base is None:
+            self.error("비교할 화음 결과가 없습니다. 먼저 구간을 분석하세요.")
+            return
+        if w.session.audio is None or w.session.folder is None or w.session.busy:
+            self.error("다른 분석이 끝난 뒤에 실행하세요." if w.session.busy else "프로젝트와 오디오를 먼저 여세요.")
+            return
+        try:
+            settings = page.settings()
+            settings.validate()
+        except ValueError as e:
+            self.error(str(e))
+            return
+        if settings.normalized().to_dict() == base.settings.normalized().to_dict():
+            self.error("작업본의 바탕이 된 결과와 분석 방식·설정이 같습니다. '분석 방식'이나 설정을 바꾼 뒤 비교하세요.")
+            return
+        if not self.confirm_source():
+            page.status.setText("분석하지 않았습니다. 보컬을 먼저 분리하거나, 다시 눌러 원본으로 분석하도록 고르세요.")
+            return
+        handle = w.session.run_harmony(base.start, base.end, settings, page.force.isChecked())
+        if handle is None:
+            return
+        rid, bid, project = r.region_id, base.result_id, w.doc.project
+        page.status.setText(f"{base.start:.2f}~{base.end:.2f}초를 '{BK.get(settings.backend).name}'(으)로 분석하는 중… 작업본은 바꾸지 않습니다.")
+        handle.finished.connect(lambda res: self._on_compare_result(res, rid, bid, project))
+        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, self.compare_same))
+        handle.cancelled.connect(lambda: page.status.setText("비교할 분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
+
+    def _on_compare_result(self, result, rid: str, base_id: str, project) -> None:
+        if self.w.doc.project is not project:
+            return
+        page, r = self.analyze_page, self.region(rid)
+        if r is None:
+            page.status.setText("분석하는 동안 화음 구간을 지워 비교하지 않았습니다.")
+            return
+        page.status.setText(self._result_text(result))
+        same = next((x for x in r.results if x.settings.to_dict() == result.settings.to_dict() and (x.start, x.end) == (result.start, result.end)
+                     and (x.meta.get("input") or {}).get("hash") == (result.meta.get("input") or {}).get("hash") and x.meta.get("versions_code") == result.meta.get("versions_code")), None)
+        if same is None:  # 같은 조건의 결과가 이미 있으면 그것과 견준다
+            if any(x.result_id == result.result_id for y in self.state.regions for x in y.results):
+                result = ST.reissue(result)
+            self._set_region(E.apply_result(r, result, E.SEPARATE).region)
+        result = same or result
+        if self.state.active != rid:
+            self.select_region(rid)
+        self.refresh()
+        p = self.interval_page
+        p.side_a.setCurrentIndex(p.side_a.findData(base_id))
+        p.side_b.setCurrentIndex(p.side_b.findData(result.result_id))
+        self.show_page(p)
+        self.run_compare()
 
     def confirm_source(self) -> bool:
         """분리한 보컬이 없으면 원본으로 분석할지 묻는다. 한 번 고르면 이 프로젝트를 닫을 때까지 다시 묻지 않는다. 분리를 대신 실행하지 않는다."""
@@ -570,11 +669,22 @@ class HarmonyController(QObject):
                 self.apply(now, E.apply_result(now, result, E.SEPARATE))
             self.message("작업본에 반영하지 않았습니다. 새 결과는 '보관한 자동 결과'에 남겨 두었습니다.")
             return
-        if not self.apply(region, dlg.plan()):  # 그래도 새 결과는 남긴다
+        plan = dlg.plan()
+        if not self.apply(region, plan):  # 그래도 새 결과는 남긴다
             now = self.region(region.region_id)
             if now is not None:
                 self._set_region(E.apply_result(now, result, E.SEPARATE).region)
                 self.refresh()
+                self._replan(region.region_id, result, plan.mode)
+
+    def _replan(self, rid: str, result, mode: str) -> None:
+        """미리보기 뒤에 작업본이 바뀌었을 때: 지금 작업본으로 다시 계산한 개수를 보여 준다. 반영은 사용자가 다시 연 확인 창에서 한다."""
+        now = self.region(rid)
+        if now is None or mode == E.SEPARATE:
+            return
+        counts = " · ".join(f"{k} {n}" for k, n in E.apply_result(now, result, mode).counts().items())
+        self.analyze_page.status.setText("미리보기를 만든 뒤 작업본이 바뀌어 반영하지 않았습니다.\n"
+                                         f"지금 작업본으로 다시 계산한 내역: {counts}\n'보관한 자동 결과'에서 골라 다시 확인하세요.")
 
     def apply(self, region: ST.HarmonyRegion, plan: E.ApplyPlan) -> bool:
         """region: 미리보기를 만든 작업본. 그 뒤에 작업본이 바뀌었으면 반영하지 않는다."""
@@ -599,8 +709,8 @@ class HarmonyController(QObject):
         if res is None:
             return
         dlg = ApplyDialog(r, res, self.w)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            self.apply(r, dlg.plan())
+        if dlg.exec() == QDialog.DialogCode.Accepted and not self.apply(r, dlg.plan()):
+            self._replan(r.region_id, res, dlg.plan().mode)
 
     @staticmethod
     def _result_text(res) -> str:
@@ -666,6 +776,7 @@ class HarmonyController(QObject):
                 self._owner.timeline_owner = False
                 self._owner = None
             self._drop_main_row()
+            self._drop_side_rows()
             w.view.timeline_owner = True
             w.view.match_timeline()
             w.view.set_playhead(w.current_time())
@@ -684,6 +795,11 @@ class HarmonyController(QObject):
 
     def set_mode(self, mode: str) -> None:
         self.mode = mode
+        both = self.interval_page.both
+        if both.isChecked() != (mode == SIDES):
+            both.setChecked(mode == SIDES)
+        if mode == SIDES and not self.active and self._compare is not None:
+            self.set_active(True)
         i = self.view_mode.findData(mode)
         if self.view_mode.currentIndex() != i:
             self.view_mode.setCurrentIndex(i)
@@ -746,6 +862,8 @@ class HarmonyController(QObject):
     def _shown_ids(self, region: ST.HarmonyRegion) -> list[str]:
         if self.mode == SPLIT:
             return [v.voice_id for v in region.voices if v.visible or v.voice_id == self.voice_id]
+        if self.mode == SIDES and self._compare is not None:
+            return []
         return [self.voice_id]
 
     def _layout(self, old_view: VoiceView | None = None) -> None:
@@ -753,10 +871,17 @@ class HarmonyController(QObject):
         r, s = self.current(), self.space()
         if r is None or s is None or not self.active:
             return
+        if self.mode == SIDES and self._compare is None:
+            self.message("먼저 '음정·비교' 쪽에서 두 결과를 비교하세요.")
+            self.set_mode(OVERLAY)
+            return
         shown = self._shown_ids(r)
-        for vid in shown:
+        for vid in shown or [self.voice_id]:
             if vid not in s.rows:
                 self._make_row(s, vid)
+        self._drop_side_rows()
+        if self.mode == SIDES:
+            self._make_side_rows(r)
         if self.mode == COMPARE and self._main_row is None:
             view = ReadOnlyView(self.w.doc, self.w.timeline)
             view.timeline_owner = False
@@ -786,7 +911,7 @@ class HarmonyController(QObject):
             view.mapper.row_height = old_view.mapper.row_height
             view.roll.relayout()
             view.verticalScrollBar().setValue(old_view.verticalScrollBar().value())
-        self._own(view)
+        self._own(self._side_rows[0].view if self._side_rows else view)
         t = self.w.current_time()
         for vw in self.shown_views():
             vw.match_timeline()
@@ -809,18 +934,53 @@ class HarmonyController(QObject):
 
     def _drop_main_row(self) -> None:
         if self._main_row is not None:
-            if self._owner is self._main_row.view:
-                self._owner = None
-            self._main_row.hide()
-            self._main_row.setParent(None)
-            self._main_row.deleteLater()
+            self._drop_row(self._main_row)
             self._main_row = None
+
+    def _drop_row(self, row: RollRow) -> None:
+        if self._owner is row.view:
+            self._owner = None
+        row.hide()
+        row.setParent(None)
+        row.deleteLater()
+
+    def _drop_side_rows(self) -> None:
+        for row in self._side_rows:
+            self._drop_row(row)
+        self._side_rows = []
+
+    def _make_side_rows(self, region: ST.HarmonyRegion) -> None:
+        """비교한 두 결과를 위아래 두 줄로. 짝지은 성부는 두 줄에서 같은 색이고, 확인할 차이는 두 줄에 함께 칠한다."""
+        a, b, out = self._compare
+        pair = {a.names.index(p["a"]): b.names.index(p["b"]) for p in out["pairs"]}
+        color = {i: ST.PALETTE[i % len(ST.PALETTE)] for i in range(len(a.names))}
+        rest = [j for j in range(len(b.names)) if j not in pair.values()]
+        color_b = {**{j: color[i] for i, j in pair.items()}, **{j: ST.PALETTE[(len(a.names) + k) % len(ST.PALETTE)] for k, j in enumerate(rest)}}
+        marks = [{"start": d["start"], "end": d["end"]} for d in out["review"]]
+        for tag, side, colors in (("A", a, color), ("B", b, color_b)):
+            d = VoiceDocument(self, region.region_id, "", QUndoStack(self))
+            d.reset(ST.voice_project(region, ST.Voice("", side.label), self.w.doc.project.audio, self._tempo(), self._duration()))
+            view = SideView(d, self.w.timeline)
+            view.timeline_owner = False
+            view.mapper.row_height = self.w.view.mapper.row_height
+            view.roll.relayout()
+            if self.w.session.audio is not None:
+                view.roll.set_audio_duration(self.w.session.audio.duration)
+            view.roll.set_ghosts([Ghost(f"{tag}{i}", f"{i + 1}", colors[i], tuple((n.start, n.end, n.pitch) for n in notes)) for i, notes in enumerate(side.notes)])
+            view.roll.set_region_items(marks)
+            view.entered.connect(self._own)
+            view.hoverInfoChanged.connect(self.w.hover_label.setText)
+            row = RollRow(view)
+            row.set_head(f"{tag}: {side.label} (보기만)", ST.PALETTE[0] if tag == "A" else ST.PALETTE[1], False)
+            self.splitter.addWidget(row)
+            self._side_rows.append(row)
+            view.center_on_content()
 
     def shown_views(self) -> list:
         s, r = self.space(), self.current()
         if not self.active or s is None or r is None:
             return []
-        out = [s.rows[v].view for v in self._shown_ids(r) if v in s.rows]
+        out = [s.rows[v].view for v in self._shown_ids(r) if v in s.rows] + [x.view for x in self._side_rows]
         return out + ([self._main_row.view] if self._main_row is not None else [])
 
     def _own(self, view) -> None:
@@ -898,6 +1058,11 @@ class HarmonyController(QObject):
     def _go(self, a: float, b: float) -> None:
         self.w.reveal_time(a)
         self.w.seek(a)
+        if self._side_rows and self._compare is not None:  # 두 줄의 세로 위치도 그 자리의 음에 함께 맞춘다
+            near = sorted(n.pitch for side in self._compare[:2] for notes in side.notes for n in notes if n.end > a and n.start < b)
+            if near:
+                for row in self._side_rows:
+                    row.view.center_on_pitch((near[0] + near[-1]) / 2)
 
     def _curve_layer(self, curve):
         """피치 곡선 → 겹쳐 그릴 MIDI 배열. 같은 곡선이면 다시 계산하지 않는다."""
@@ -941,6 +1106,7 @@ class HarmonyController(QObject):
         """음표 하나를 고칠 때마다 부르는 가벼운 갱신. 나머지는 잠깐 뒤 한 번에."""
         self._refresh_list()
         self._refresh_ghosts()
+        self._sync_compare()
         self._timer.start()
 
     def refresh(self) -> None:
@@ -996,6 +1162,8 @@ class HarmonyController(QObject):
             i = c.findData(keep)
             c.setCurrentIndex(i if i >= 0 else min(default, c.count() - 1))
         self._refresh_source()
+        self._refresh_models()
+        self._sync_compare()
         self._refresh_list()
         self._refresh_ghosts()
         self._refresh_protect()
@@ -1384,9 +1552,42 @@ class HarmonyController(QObject):
             p.result.setText(str(e))
             return
         self._compare = (a, b, out)
+        self._compare_of = (r.region_id, r, p.side_a.currentData(), p.side_b.currentData())
+        p.set_running(True)
         p.result.setText(self.compare_text(out))
-        fill(p.diffs, [(fmt_time(d["start"]), f"{d['end'] - d['start']:.2f}초", CMP.KIND_LABELS[d["kind"]], d["voices"]) for d in out["differences"]],
-             [(d["start"], d["end"]) for d in out["differences"]])
+        warn = CMP.OCTAVE, CMP.CROSS, CMP.JOINT
+        fill(p.diffs, [(fmt_time(d["start"]), f"{d['end'] - d['start']:.2f}초", ("⚠ " if d["group"] in warn else "") + CMP.GROUP_LABELS[d["group"]], d["voices"])
+                       for d in out["review"]], [(d["start"], d["end"], d["text"]) for d in out["review"]])
+        self._sync_compare()
+        if self.active and self.mode == SIDES:
+            self._layout()
+        self._refresh_ghosts()
+
+    def _sync_compare(self) -> None:
+        """비교 뒤에 작업본이나 구간이 바뀌었는지 보고, 지난 비교를 지금 것처럼 보이지 않게 한다."""
+        r = self.current()
+        if self._compare_of is not None:
+            rid, was, a, b = self._compare_of
+            if r is None or r.region_id != rid or any(k != "work" and r.result(k) is None for k in (a, b)):
+                self.end_compare()
+            else:
+                set_warning(self.interval_page.stale, "비교한 뒤 작업본이 바뀌었습니다. '비교'를 다시 누르세요." if "work" in (a, b) and r is not was else "")
+        for x in (self.act_prev_diff, self.act_next_diff):
+            x.setEnabled(self._compare is not None and self.interval_page.diffs.rowCount() > 0)
+        self.act_end_diff.setEnabled(self._compare is not None)
+
+    def step_diff(self, by: int) -> None:
+        if self._compare is None:
+            return
+        if not self.interval_page.step(by):
+            self.message("더 이상 차이가 없습니다." if by > 0 else "첫 차이입니다.", 3000)
+
+    def end_compare(self, *_a) -> None:
+        self._compare = self._compare_of = None
+        self.interval_page.set_running(False)
+        if self.mode == SIDES:
+            self.set_mode(OVERLAY)
+        self._sync_compare()
         self._refresh_ghosts()
 
     @staticmethod
@@ -1408,7 +1609,12 @@ class HarmonyController(QObject):
         if c["onset_diff_ms"] is not None:
             lines.append(f"같은 음표의 시작 차이 중앙값 {c['onset_diff_ms']:.0f}ms, 끝 차이 {c['offset_diff_ms']:.0f}ms")
         if not c["same_input"]:
-            lines.append("두 결과는 분석한 소리가 다릅니다.")
+            lines.append("⚠ 두 결과는 분석한 소리가 다릅니다. 방식의 차이와 소리의 차이가 섞여 있으므로 분석 방식끼리 견주는 근거로 쓰지 마세요.")
+        if c["review"]:
+            n = {g: sum(d["group"] == g for d in c["review"]) for g in CMP.GROUP_LABELS}
+            lines.append("확인할 차이: " + " · ".join(f"{CMP.GROUP_LABELS[g]} {k}곳" for g, k in n.items() if k))
+        else:
+            lines.append("확인할 차이를 찾지 못했습니다.")
         return "\n".join(lines + ["성부는 번호가 아니라 음높이가 이어지는 모양으로 짝지었습니다. 어느 쪽이 맞는지는 판단하지 않습니다."])
 
     # --- 성부별 가사 -----------------------------------------------------------------------------------

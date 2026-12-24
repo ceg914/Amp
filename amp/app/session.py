@@ -1039,6 +1039,12 @@ class ProjectSession(QObject):
                 pass  # 기록을 못 해도 등록 정보는 쓴다
         return statuses
 
+    def model_status(self, model_id: str):
+        """모델 하나의 지금 상태 (해시는 계산하지 않는다)."""
+        from amp.engine import model_registry as R
+
+        return R.status_of(R.scan(self.registry_context()[0], ids=(model_id,)), model_id)
+
     def lyrics_install_status(self) -> dict:
         """GUI 프로세스에서 무거운 라이브러리를 불러오지 않고 설치·내려받기 상태만 본다."""
         import importlib.util

@@ -294,6 +294,16 @@ class ReadOnlyView(PianoRollView):
         event.accept()
 
 
+class SideView(ReadOnlyView):
+    """비교하는 결과 한쪽의 모든 성부를 색으로 겹쳐 보여 주는 뷰 (v0.7.4.3). 음표는 모두 Ghost라 고칠 수 없다."""
+
+    scene_class = VoiceScene
+
+    def center_on_content(self) -> None:
+        pitches = sorted(p for g in self.roll.ghosts for _a, _b, p in g.notes)
+        self.center_on_pitch((pitches[0] + pitches[-1]) / 2 if pitches else 60)
+
+
 def curve_layer(curve) -> tuple | None:
     if curve is None:
         return None

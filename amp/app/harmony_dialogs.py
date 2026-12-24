@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel, QRadioButton, QVBoxLayout
+from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel, QRadioButton, QVBoxLayout
 
 from amp.app import theme
 from amp.app.widgets.harmony_panel import hint
@@ -39,16 +39,38 @@ class ApplyDialog(QDialog):
             self.group.addButton(r)
             lay.addWidget(r)
             r.toggled.connect(lambda on, m=mode: on and self._preview(m))
+        self.counts = QLabel("")
+        self.counts.setFont(theme.mono_font())
+        self.counts.setToolTip("유지: 그대로 두는 음표 · 추가: 빈 자리에 넣는 새 음표 · 교체: 지우는 자동 음표 자리에 넣는 새 음표 · "
+                               "제외: 직접 지운 자리, 잠근 성부, 작업본에 없는 성부라 넣지 않는 새 음표 · 충돌: 지킨 음표와 겹쳐 넣지 않는 새 음표 · 지움: 대신할 새 음표 없이 없어지는 음표")
+        lay.addWidget(self.counts)
         self.preview = hint("")
         lay.addWidget(self.preview)
+        self.consent = QCheckBox("")
+        self.consent.hide()
+        self.consent.toggled.connect(lambda _on: self._sync_ok())
+        lay.addWidget(self.consent)
         lay.addWidget(hint("작업본을 바꾸는 방식은 모두 실행 취소할 수 있습니다. 구간 밖의 음표는 어느 방식에서도 바뀌지 않습니다."))
-        lay.addWidget(_buttons(self, "반영"))
+        self.box = _buttons(self, "반영")
+        lay.addWidget(self.box)
         self.radios[default].setChecked(True)
 
     def _preview(self, mode: str) -> None:
         if mode not in self.plans:
             self.plans[mode] = E.apply_result(self.region, self.result, mode)
-        self.preview.setText(self.plans[mode].text())
+        plan = self.plans[mode]
+        self.preview.setText(plan.text())
+        self.counts.setText("" if mode == E.SEPARATE else " · ".join(f"{k} {n}" for k, n in plan.counts().items()))
+        self.counts.setVisible(mode != E.SEPARATE)
+        self.consent.setChecked(False)
+        self.consent.setText(" ".join(x for x in (
+            f"직접 고치거나 확정한 음표 {plan.removed_edited}개를 지웁니다." if plan.removed_edited else "",
+            f"직접 지운 자리에 음표 {plan.restored}개를 다시 넣습니다." if plan.restored else "", "확인했습니다.") if x))
+        self.consent.setVisible(plan.needs_consent)
+        self._sync_ok()
+
+    def _sync_ok(self) -> None:
+        self.box.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not self.plans[self.mode].needs_consent or self.consent.isChecked())
 
     @property
     def mode(self) -> str:

@@ -22,6 +22,7 @@ from amp.engine.harmony.analysis import HarmonySettings
 SENSITIVITY = {"low": "낮음 (약한 성부를 덜 찾음)", "normal": "보통", "high": "높음 (약한 성부도 찾음, 잘못 찾는 음이 늘 수 있음)"}
 STRENGTH = {"weak": "약함 (자주 끊음)", "normal": "보통", "strong": "강함 (빈틈을 넘어 잇기)"}
 LISTEN = {"with": "원곡과 함께", "only": "가이드만"}
+PREV_DIFF, NEXT_DIFF, END_DIFF = "Alt+PgUp", "Alt+PgDown", "Alt+End"
 MARK_BUTTONS = ((ST.CONFIRMED, "✓ 확정", "자동 추정이 맞다고 정합니다. 다시 분석해도 바뀌지 않습니다."),
                 (ST.IGNORED, "– 무시", "검토 목록에서 뺍니다. 음표는 그대로 씁니다."),
                 (ST.EXCLUDED, "× 제외", "내보내기와 가이드 소리에서 뺍니다. 음표는 남습니다."),
@@ -332,9 +333,10 @@ class AnalyzePage(QWidget):
         f.addRow(self.backend_note)
         self.limits = hint("한계: " + CA.LIMITS)
         f.addRow(self.limits)
-        for b in BK.BACKENDS.values():
-            if not b.usable:
-                f.addRow(hint(f"{b.name} ({BK.STATE_LABELS[b.state]}): 코드 {b.code_license}, 가중치 라이선스 {b.weights_license}. {b.note}"))
+        self.model_state = hint("")  # 지금 고른 방식의 준비 상태와, 고를 수 없는 모델의 이유 (set_model_state)
+        f.addRow("모델 상태", self.model_state)
+        self.model_settings = button("모델 설정 열기…", "모델 관리 창에서 받아 둔 모델 폴더를 정하거나 상태를 확인합니다. 이 프로그램이 모델을 내려받지는 않습니다")
+        f.addRow("", self.model_settings)
         lay.addWidget(box)
 
         self.run_new = button("새 구간으로 분석", "고른 구간을 새 화음 구간으로 만듭니다", primary=True)
@@ -344,6 +346,8 @@ class AnalyzePage(QWidget):
         r.addWidget(self.run_new)
         r.addWidget(self.run_again)
         lay.addLayout(r)
+        self.compare_same = button("같은 구간 비교", "이 화음 구간 전체를 위에서 고른 분석 방식으로 다시 분석해 따로 보관하고, 작업본의 바탕이 된 결과와 견줍니다. 작업본은 바뀌지 않습니다")
+        lay.addWidget(self.compare_same)
         lay.addWidget(self.force)
         self.status = hint("")
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -363,6 +367,7 @@ class AnalyzePage(QWidget):
         self.backend.currentIndexChanged.connect(self._sync)
         self.count.currentIndexChanged.connect(self._sync)
         self.set_settings(HarmonySettings())
+        self.set_model_state({})
 
     @staticmethod
     def _spin() -> QDoubleSpinBox:
@@ -412,6 +417,16 @@ class AnalyzePage(QWidget):
         self.sensitivity.setCurrentIndex(max(0, self.sensitivity.findData(s.sensitivity)))
         self.strength.setCurrentIndex(max(0, self.strength.findData(s.strength)))
         self._sync()
+
+    def set_model_state(self, reasons: dict[str, str]) -> None:
+        """reasons: 고를 수 없는 방식의 id → 이유."""
+        lines = ["✓ 내장 방식은 모델 파일 없이 바로 쓸 수 있습니다."]
+        for b in BK.BACKENDS.values():
+            if not b.usable:
+                lines.append(f"✕ {b.name}: {BK.STATE_LABELS[b.state]}. {reasons.get(b.backend_id) or b.note} 코드 {b.code_license}, 가중치 {b.weights_license}.")
+                i = self.backend.findData(b.backend_id)
+                self.backend.setItemData(i, reasons.get(b.backend_id) or b.note, Qt.ItemDataRole.ToolTipRole)
+        self.model_state.setText("\n".join(lines))
 
     def span(self) -> tuple[float, float]:
         return self.start.value(), self.end.value()
@@ -509,6 +524,7 @@ class IntervalPage(QWidget):
     changed = Signal()
     rowActivated = Signal(float, float)
     compareRequested = Signal()
+    endRequested = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -545,15 +561,53 @@ class IntervalPage(QWidget):
         self.result = hint("")
         self.result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.result)
+        self.stale = warn_label()
+        v.addWidget(self.stale)
+        r = QHBoxLayout()
+        self.prev, self.next = button("◀ 이전 차이", f"앞 차이로 ({PREV_DIFF})"), button("다음 차이 ▶", f"다음 차이로 ({NEXT_DIFF})")
+        self.both = QCheckBox("두 결과를 나란히 보기")
+        self.both.setToolTip("가운데에 A와 B의 피아노 롤을 위아래로 보여 줍니다. 보기만 하고 고치지 않습니다")
+        self.end = button("비교 끝내기", f"비교 표시를 지웁니다 ({END_DIFF}). 결과와 작업본은 그대로입니다")
+        for x in (self.prev, self.next, self.end):
+            r.addWidget(x)
+        v.addLayout(r)
+        v.addWidget(self.both)
         self.diffs = table(("시각", "길이", "차이", "성부"))
         v.addWidget(self.diffs, 1)
+        self.detail = hint("")
+        v.addWidget(self.detail)
+        self.end.clicked.connect(self.endRequested.emit)
+        self.prev.clicked.connect(lambda: self.step(-1))
+        self.next.clicked.connect(lambda: self.step(1))
         lay.addWidget(box, 3)
         self.a.currentIndexChanged.connect(lambda _i: self.changed.emit())
         self.b.currentIndexChanged.connect(lambda _i: self.changed.emit())
         self.overlay.toggled.connect(lambda _o: self.compareRequested.emit())
         self.compare.clicked.connect(self.compareRequested.emit)
         for t in (self.segments, self.diffs):
-            t.itemSelectionChanged.connect(lambda t=t: row_data(t) and self.rowActivated.emit(*row_data(t)))
+            t.itemSelectionChanged.connect(lambda t=t: row_data(t) and self.rowActivated.emit(*row_data(t)[:2]))
+        self.diffs.itemSelectionChanged.connect(lambda: self.detail.setText((row_data(self.diffs) or (0, 0, ""))[2]))
+        self.set_running(False)
+
+    def step(self, by: int) -> bool:
+        """차이 목록에서 앞뒤로 옮긴다. 끝에서는 멈춘다."""
+        n, now = self.diffs.rowCount(), self.diffs.currentRow()
+        row = 0 if now < 0 and by > 0 else n - 1 if now < 0 else now + by
+        if not 0 <= row < n:
+            return False
+        self.diffs.selectRow(row)
+        self.diffs.scrollToItem(self.diffs.item(row, 0))
+        return True
+
+    def set_running(self, on: bool) -> None:
+        for x in (self.prev, self.next, self.end, self.both, self.diffs):
+            x.setEnabled(on)
+        if not on:
+            fill(self.diffs, [])
+            self.result.setText("")
+            self.detail.setText("")
+            set_warning(self.stale, "")
+            self.both.setChecked(False)
 
 
 # --- 오른쪽: 가사 --------------------------------------------------------------------------

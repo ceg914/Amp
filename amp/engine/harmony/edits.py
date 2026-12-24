@@ -244,9 +244,23 @@ class ApplyPlan:
     new_voices: tuple[str, ...] = ()
     removed_voices: tuple[str, ...] = ()
     skipped_voices: int = 0  # 새 결과에만 있어 넣지 않은 성부 (자동 음표만 교체)
+    skipped_notes: int = 0  # 그 성부들의 음표
+    replaced: int = 0  # 넣는 음표 가운데 같은 성부에서 지우는 음표와 겹치는 것
+    vanished: int = 0  # 지우는 음표 가운데 겹치는 새 음표가 없는 것
+    held: int = 0  # 잠근 성부에 들어갈 자리라 넣지 않은 새 음표
     unmatched: tuple[str, ...] = ()  # 새 결과에서 짝을 찾지 못한 기존 성부
     locked: tuple[str, ...] = ()
     pairs: tuple[tuple[str, str], ...] = field(default=())  # (기존 성부 이름, 새 결과의 성부 이름)
+
+    def counts(self) -> dict[str, int]:
+        """미리보기의 개수 (v0.7.4.3). 유지·지움은 작업본 음표, 나머지는 새 결과의 음표를 센다."""
+        return {"유지": self.kept, "추가": self.added - self.replaced, "교체": self.replaced, "제외": self.deleted + self.skipped_notes + self.held,
+                "충돌": self.dropped, "지움": self.vanished}
+
+    @property
+    def needs_consent(self) -> bool:
+        """사용자가 고치거나 지운 내용을 되돌리는 반영인가. 확인을 따로 받는다."""
+        return self.mode == REPLACE and self.removed_edited + self.restored > 0
 
     def text(self) -> str:
         if self.mode == SEPARATE:
@@ -328,7 +342,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
 
     res_mask = np.zeros(region.frames, bool)
     paste(res_mask, region.start_frame, np.ones(result.frames, bool), result.start_frame)
-    c = dict(removed=0, removed_edited=0, added=0, kept=0, dropped=0, deleted=0, restored=0)
+    c = dict(removed=0, removed_edited=0, added=0, kept=0, dropped=0, deleted=0, restored=0, replaced=0, vanished=0, held=0)
     voices, dead_marks, gone, unmatched, locked = [], [], [], [], []
 
     def fit(vid, candidates, kept):
@@ -349,6 +363,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
     for i, v in enumerate(region.voices):
         if v.locked:
             locked.append(v.name)
+            c["held"] += len(fresh_of.get(i, ()))
             voices.append(v)
             c["kept"] += sum(1 for n in v.notes if overall(n))
             continue
@@ -367,6 +382,8 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         c["removed"] += len(removed)
         c["removed_edited"] += sum(1 for n in removed if n.id in lyric_held or region.is_protected(v, n))
         c["added"] += len(added)
+        c["replaced"] += sum(1 for n in added if any(_ov(n, x) > 0 for x in removed))
+        c["vanished"] += sum(1 for x in removed if not any(_ov(n, x) > 0 for n in added))
         c["kept"] += sum(1 for n in kept if overall(n))
         dead_marks += [n.id for n in removed]
         f, conf = _arrays(region, v)
@@ -388,7 +405,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             continue
         voices.append(nv)
 
-    names, skipped = [], 0
+    names, skipped, skipped_notes = [], 0, 0
     alive, protect = {v.voice_id for v in voices}, region.protect
     for v in region.voices:
         if v.voice_id not in alive:
@@ -399,6 +416,7 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
             continue
         if mode == AUTO_ONLY:
             skipped += 1
+            skipped_notes += len(av.notes)
             continue
         vid = new_voice_id()
         erased[vid] = erased.get("", [])  # 지운 성부의 음표를 새 성부로 되살리지 않는다
@@ -418,5 +436,5 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
     if mode == REPLACE:  # 지운 자리까지 새 결과로 바꾸기로 했다
         dead_marks += [GONE + n.id for vid, ns in erased.items() if vid not in {v.voice_id for v in region.voices if v.locked} for n in ns]
     region = replace(region.with_marks({k: None for k in dead_marks}), active_result=result.result_id)
-    return ApplyPlan(region, mode, **c, new_voices=tuple(names), removed_voices=tuple(gone), skipped_voices=skipped,
+    return ApplyPlan(region, mode, **c, new_voices=tuple(names), removed_voices=tuple(gone), skipped_voices=skipped, skipped_notes=skipped_notes,
                      unmatched=tuple(unmatched), locked=tuple(locked), pairs=pair_names)
