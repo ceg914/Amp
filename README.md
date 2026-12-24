@@ -540,8 +540,14 @@ python scripts/compare_runs.py "SONATLAS Projects\노래 이름" --list
   Wine에 없는 함수는 위와 같은 대역과 `KMP_TOPOLOGY_METHOD=flat`으로 넘겼습니다.
   실제 Windows 실행, GPU판 PyTorch 설치, 가사 인식 추가 기능, 소리 재생은 확인하지 못했습니다.
 - 화음 성부(v0.7.4): 합성 자료로만 평가했습니다. 화음이 든 실제 노래, 실제 Windows, GPU에서는 확인하지 못했고 설치 파일은 Wine 10에서만 돌려 봤습니다.
-  내보낸 파일은 다시 읽어 음표가 같은지까지 봤습니다. v0.7.4.1에서는 2성부 합성 예제를 MuseScore 3.2.3(MusicXML·MIDI)과 OpenUtau의 읽기 코드(소스 `edd6c4a`, 화면 없이)로
-  불러와 음표·가사가 맞는지 확인했습니다. OpenUtau 화면, UtaFormatix, 여러 성부를 넣은 VOX Factory는 확인하지 못했습니다.
+  내보낸 파일은 다시 읽어 음표가 같은지까지 봤습니다. v0.7.4.1에서는 음표가 몇 개씩 든 1·2성부 합성 예제를 MuseScore 3.2.3(MusicXML·MIDI)과
+  OpenUtau의 읽기 코드(소스 `edd6c4a`, 화면 없이)로 불러와 봤습니다. 음 높이·음표 수·가사는 모두 맞았고, 다른 점은 이렇습니다.
+  - MuseScore: MusicXML은 시작·길이·템포까지 같습니다. MIDI는 시작과 길이를 악보 격자에 맞춰 조금 옮깁니다(24.375박 → 24.333박).
+  - OpenUtau USTX: 모두 같습니다. **OpenUtau에는 USTX를 쓰세요.**
+  - OpenUtau MIDI: 이어 부르는 음표 가사가 기본값(빈칸)이면 새 음절 'a'로 읽습니다. '이어 부르는 음표'를 '-'로 고르면 이어 부르기로 읽습니다.
+  - OpenUtau UFData: 피치 곡선은 읽지 않고, 트랙 이름이 Track2처럼 바뀝니다(파트 이름은 맞음).
+  - OpenUtau MusicXML: 마디마다 첫 템포만 읽어 마디 처음에 놓습니다. 마디 중간에서 바뀌는 템포는 앞으로 당겨지고, 첫 마디 안의 변화는 빠집니다.
+  - OpenUtau 화면, UtaFormatix, 여러 성부를 넣은 VOX Factory는 확인하지 못했습니다.
   처음부터 끝까지 같은 음을 부르는 두 성부는 한 성부로 나오고 검토 표시도 거의 붙지 않습니다.
 - 합성 노래(포먼트 목소리 + 반주, 13초)에서 htdemucs 분리부터 음표 10개 검출까지 정답과 일치했고, CPU 4코어에서 약 12초 걸렸습니다.
 - 실제 MP3 4곡(4분 36초~5분 47초)은 CPU 4코어에서 분리에 곡 길이의 약 0.4배, 피치 추출에 17~22초가 걸렸고,

@@ -355,7 +355,8 @@ stems/
 - `keep_edited`(기본 켬): 고치거나 직접 넣은 음표는 이웃에 합치지 않고 시작도 옮기지 않는다. 끄면 병합 전 dino 브랜치와 바이트까지 같다.
 - `ustx.build`·`ufdata.build(picked=…)`: 화음 내보내기는 정리한 음표를 그대로 넘긴다. 미리보기가 만든 바이트를 저장하는 규칙은 v0.7.4 그대로다.
 - MusicXML은 단일 보컬과 성부별이 `formats.xml_measures` 하나를 쓴다. 템포 변화는 실제 자리에 적고(음표·쉼표 중간이면 나눠 붙임줄로 이음) 첫 파트에만 둔다.
-  이어 부르는 음표에는 글자 없는 `<lyric>`을 쓰지 않고 이음줄(start·continue·stop)만 둔다. OpenUtau는 앞의 것을 읽다가 멈추고, MuseScore 3은 `<offset>`을 무시한다.
+  이어 부르는 음표에는 글자 없는 `<lyric>`을 쓰지 않고 이음줄(start·continue·stop)만 둔다. OpenUtau는 앞의 것을 읽다가 멈추고, MuseScore 3은 `<offset>`을 무시하고 마디 처음에 적용한다.
+  OpenUtau는 마디마다 첫 템포 하나만 읽으므로 마디 중간의 변화는 MusicXML로는 넘어가지 않는다(USTX·UFData·MIDI는 넘어간다).
 - `engine/harmony/cautions.py`: 결과를 읽을 때 주의할 점(원본으로 분석함, 정한 수보다 적은 성부). 저장하지 않고 결과에서 바로 만들어 화면·검토 목록·내보내기 보고가
   같이 쓴다. 0.7.4가 만든 구간에도 나온다. 추적 계산(`tracking.py`·`dsp/multipitch.py`)은 `909bf2a` 그대로다.
 - `worker_client.run_worker`: pYIN·박자 명령이 접근 위반으로 죽으면 numba 캐시 색인(.nbi)만 지우고 한 번 다시 실행한다.

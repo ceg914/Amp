@@ -22,6 +22,8 @@ from amp.export import harmony_export as X
 from amp.export import ustx as U
 
 DEFAULT_FORMATS = ("midi", "json")
+OPENUTAU_NOTE = ("OpenUtau에 넣을 때: USTX를 쓰세요. MIDI로 넣는다면 '이어 부르는 음표'를 '-'로 고르세요(빈칸이면 새 음절 'a'로 읽음). "
+                 "MusicXML은 마디 중간에서 바뀌는 템포를 마디 처음으로 옮기거나 빠뜨립니다.")
 VOX_NOTE = ("VOX Factory에 넣을 때: MIDI 가사는 읽지 않으니 UFData를 쓰고, 정리를 켜고, 피치 곡선은 '음표와 가사만'으로 두세요. "
             "단일 트랙 UFData만 VOX Factory에서 열어 봤습니다. 여러 성부가 든 파일은 확인하지 않았으니 '성부마다 따로' 만든 파일을 쓰세요.")
 
@@ -207,6 +209,7 @@ class HarmonyExportDialog(QDialog):
         self.prep.changed.connect(self._changed)
         lay.addWidget(self.prep)
         lay.addWidget(hint(VOX_NOTE))
+        lay.addWidget(hint(OPENUTAU_NOTE))
         lay.addWidget(hint(f"WAV는 {VG.NOTICE}입니다. 원래 가수의 성부를 분리한 소리가 아닙니다."))
         lay.addStretch(1)
         self.voices.itemChanged.connect(self._changed)
