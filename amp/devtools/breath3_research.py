@@ -31,8 +31,10 @@ SEEDS = {"dev": 752100, "final": 864200}  # v0.7.2 자료(5100·640700·642560)�
 SONGS, DUR = 8, 20.0
 LEVELS = (0.0, -10.0, -20.0)  # 반주 크기 (노래 기준 dB). 같은 노래를 세 조건으로 잰 것
 STEMS = ("vocals", "drums", "bass", "other")
-DRUM_RISE_DB, DRUM_STEP_DB = 9.0, 5.0  # 이보다 크면 타악기로 보고 더하지 않는다 (dev에서 정함)
-METHODS = ("v2 보컬", "v2 드럼·베이스 뺀 원본", "합침", "합침+드럼 확인")
+DRUM_RISE_DB, DRUM_STEP_DB = 9.0, 5.0  # 이보다 크면 타악기로 본다. dev에서 맞는 후보까지 모두 걸러 내 쓰지 않기로 함 (분리한 드럼이 거의 무음이라 작은 누설도 크게 오른다)
+ADD_SCORE = 0.6  # 다른 소스에서 더할 후보의 최소 점수 (dev에서 정함)
+QUIET_DB = -9.0  # 반주가 보컬보다 이만큼 작으면 분리한 보컬 대신 드럼·베이스 뺀 원본을 쓴다 (dev에서 정함)
+METHODS = ("v2 보컬", "v2 드럼·베이스 뺀 원본", "합침", "합침+드럼 확인", "합침+점수", "소스 고르기")
 
 
 def cases(which: str) -> list[C.Case]:
@@ -99,7 +101,7 @@ def _find(job) -> dict:
         st[k] = np.ascontiguousarray(np.pad(y, (0, n - len(y))), dtype=np.float32)
     f0 = track_pitch(st["vocals"], C.SR).f0_hz  # 노래가 나는 자리는 언제나 분리한 보컬로
     drums = drum_level(st["drums"], C.SR)
-    out = {}
+    out = {"backing_db": round(20 * float(np.log10(C.rms(st["mix"] - st["vocals"]) / C.rms(st["vocals"]))), 1)}
     for name, y in (("vocal", st["vocals"]), ("rest", st["mix"] - st["drums"] - st["bass"])):
         ev = [e for e in B2.detect(np.ascontiguousarray(y, dtype=np.float32), C.SR, f0).breaths if e.kind == "breath_candidate"]
         out[name] = [{"start": e.start, "end": e.end, "score": e.score, "snr_db": e.snr_db, "peak_pos": e.peak_pos, "drum": drum_change(drums, e.start, e.end)} for e in ev]
@@ -119,8 +121,10 @@ def rules(ev: dict) -> dict[str, list[tuple[float, float]]]:
     v, o = ev["vocal"], ev["rest"]
     add = [e for e in o if not any(min(e["end"], x["end"]) > max(e["start"], x["start"]) for x in v)]
     checked = [e for e in add if not (e["drum"][0] > DRUM_RISE_DB and e["drum"][1] > DRUM_STEP_DB)]
+    good = [e for e in add if e["score"] >= ADD_SCORE]
     span = lambda es: sorted((e["start"], e["end"]) for e in es)  # noqa: E731
-    return dict(zip(METHODS, (span(v), span(o), span(v + add), span(v + checked)), strict=True))
+    pick = o if ev["backing_db"] < QUIET_DB else v + good
+    return dict(zip(METHODS, (span(v), span(o), span(v + add), span(v + checked), span(v + good), span(pick)), strict=True))
 
 
 def score(work: Path, which: str) -> dict:
