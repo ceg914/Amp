@@ -142,7 +142,7 @@ def test_harmony_voices_have_their_own_spans(win):
 
 
 def test_harmony_menu_and_locked_view(win):
-    w, c = win, win.protect
+    w = win
     w.harmony.add_region(result())
     m = QMenu()
     w.harmony.fill_menu(m, w.harmony.view, None, w.harmony.view.mapToScene(w.harmony.view.viewport().rect().center()))
@@ -191,6 +191,20 @@ def test_split_by_syllables_is_one_undo_step(win, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     acts["selected"].trigger()
     assert len(w.doc.score) == 5 and "같은 길이" in w.statusBar().currentMessage()
+
+
+def test_edit_menu_offers_the_split_right_after_lyrics_are_added(win):
+    """가사를 넣거나 반복 구간을 정한 뒤 음표를 다시 고르지 않아도 편집 메뉴에서 바로 나눌 수 있다."""
+    w = win
+    acts = w.split_syllable_actions
+    menu = next(a.menu() for a in w.menuBar().actions() if a.text().startswith("편집"))
+    w.player.set_loop_region(None)
+    menu.aboutToShow.emit()
+    assert not acts["all"].isEnabled()
+    w.doc.push_lyrics(_lyrics(None, [("가", 1.0, ["p1"]), ("나", 1.2, ["p1"])]), "가사")
+    w.player.set_loop_region((0.9, 1.85))
+    menu.aboutToShow.emit()
+    assert acts["all"].isEnabled() and acts["loop"].isEnabled()
 
 
 def test_split_by_syllables_in_a_harmony_voice(win):

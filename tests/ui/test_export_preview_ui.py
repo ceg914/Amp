@@ -389,3 +389,54 @@ def test_analysis_lane_has_its_own_label(qtbot, win):
     assert w.analysis_lane_label.isVisibleTo(w)
     a.setChecked(was)
     w._apply_analysis_lanes()
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_closing_the_window_while_saving(qtbot, win, monkeypatch, tmp_path, fail):
+    """[내보내기]를 누르고 바로 창을 닫아도 파일과 설정이 남고, 실패하면 본 창이 알린다 (단일·화음)."""
+    import threading
+
+    from amp.app import export_controller as EC
+    from amp.app import harmony_export_dialog as HD
+    from amp.core.errors import StorageError
+
+    w, go, errors = win, threading.Event(), []
+    monkeypatch.setattr(w, "_show_error", lambda *a: errors.append(a))
+
+    def slow(real):
+        def run(*a, **k):
+            assert go.wait(10)
+            if fail:
+                raise StorageError("디스크가 꽉 찼습니다.")
+            return real(*a, **k)
+        return run
+
+    monkeypatch.setattr(EC, "write_single", slow(EC.write_single))
+    monkeypatch.setattr(HD.X, "write_package", slow(HD.X.write_package))
+    saved = w.session.folder.paths.export_settings_json
+    d = opened(qtbot, w)
+    choose(d, "vox_factory")
+    ready(qtbot, d)
+    d.path.setText(str(tmp_path / "a.ufdata"))
+    d.save.click()
+    d.close()
+    assert w.exporter.dlg is None
+    h = w.harmony
+    h.add_region(result())
+    h.export_dialog()
+    d = h.export_dlg
+    ready(qtbot, d)
+    choose(d, "natural")
+    ready(qtbot, d)
+    d.export_all(str(tmp_path / "harmony"))
+    d.close()
+    qtbot.wait(50)  # 창이 실제로 지워진 뒤에
+    go.set()
+    if fail:
+        qtbot.waitUntil(lambda: len(errors) == 2, timeout=10_000)
+        assert all("디스크가 꽉 찼습니다." in e[1] for e in errors) and not saved.exists()
+        return
+    qtbot.waitUntil(lambda: saved.exists() and P.load_project(saved).harmony is not None, timeout=10_000)
+    p = P.load_project(saved)
+    assert p.single.preset == "vox_factory" and p.harmony.preset == "natural" and not errors
+    assert (tmp_path / "a.ufdata").exists() and any((tmp_path / "harmony").rglob("manifest.json"))

@@ -49,6 +49,7 @@ class HarmonyExportDialog(QDialog):
         self._putting = False
         self._after = None  # 가사 없이 다시 만든 뒤 할 저장
         self._lyrics_off_once = False
+        self._open = True
         self._base = P.program_default(P.HARMONY)
         self.store = self.w.exporter.store
         self.folder = self.w.session.folder
@@ -469,16 +470,23 @@ class HarmonyExportDialog(QDialog):
                 return
         run()
 
-    def _saved_settings(self) -> str:
-        """저장에 성공한 설정을 이 프로젝트에 남긴다."""
-        s = self.settings()
+    def _settings_to_keep(self):
+        """지금 설정을 읽어 두고, 저장에 성공하면 부를 함수를 돌려준다. 그 사이 창이 닫혀도 이 프로젝트에 남긴다."""
+        s, folder = self.settings(), self.w.session.folder
         once = self._lyrics_off_once
         off = tuple(self.voices.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.voices.count())
                     if self.voices.item(i).checkState() != Qt.CheckState.Checked)
-        problem = self.store.save_project(P.HARMONY, P.replace(s, lyrics=True) if once else s, (self.region.region_id, off))
-        if once:
-            self.lyrics.setChecked(True)
-        return ("\n" + problem) if problem else ""
+        region = self.region.region_id
+
+        def keep() -> str:
+            if self.w.session.folder is not folder:
+                return ""
+            problem = self.store.save_project(P.HARMONY, P.replace(s, lyrics=True) if once else s, (region, off))
+            if once and self._open:
+                self.lyrics.setChecked(True)
+            return ("\n" + problem) if problem else ""
+
+        return keep
 
     def export_all(self, parent: str | None = None) -> None:
         if not self.files:
@@ -487,16 +495,22 @@ class HarmonyExportDialog(QDialog):
         parent = parent or str(self.w.session.folder.paths.exports / "harmony")
         name = self.region.region_id
         self.save_all.setEnabled(False)
+        keep = self._settings_to_keep()
         h = self.w.runner.submit("화음 내보내기", lambda progress, token: X.write_package(files, parent, name, lambda: token.cancelled))
 
         def done(folder) -> None:
             self.saved = folder
-            more = self._saved_settings()
+            more = keep()
+            self.w.statusBar().showMessage(f"화음 성부 내보냄: {folder}", 8000)
+            if not self._open:
+                return
             self._sync_buttons()
             self.state.setText(f"저장했습니다: {folder}{more}")
-            self.w.statusBar().showMessage(f"화음 성부 내보냄: {folder}", 8000)
 
         def failed(msg, _d) -> None:
+            if not self._open:
+                self.w._show_error("화음 내보내기 실패", msg)
+                return
             self._sync_buttons()
             self.state.setText(f"저장하지 못했습니다: {msg}")
 
@@ -533,10 +547,11 @@ class HarmonyExportDialog(QDialog):
         except Exception as e:  # noqa: BLE001 - 저장 실패(권한·공간)를 창에 보여 준다
             self.state.setText(f"저장하지 못했습니다: {e}")
         else:
-            more = self._saved_settings()
+            more = self._settings_to_keep()()
             self.state.setText(f"저장했습니다: {path}{more}")
 
     def done(self, code: int) -> None:
+        self._open = False
         self._seq += 1
         self._timer.stop()
         self._watch.stop()

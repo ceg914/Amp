@@ -514,6 +514,7 @@ class MainWindow(QMainWindow):
                   None, self.act_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("편집(&E)")
+        m.aboutToShow.connect(self._update_actions)  # 가사나 반복 구간만 바뀌면 선택이 그대로라 상태가 갱신되지 않는다
         for a in (self.act_undo, self.act_redo, None, self.act_delete, self.act_split, self.act_merge, None,
                   self.act_select_all, None, self.act_revert):
             m.addSeparator() if a is None else m.addAction(a)

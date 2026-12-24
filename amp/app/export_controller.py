@@ -103,6 +103,7 @@ class DataExportDialog(QDialog):
         self._key = self._handle = None
         self._seq = 0
         self._then_save = self._lyrics_off_once = False
+        self._open = True
         self._timer = None
         self._putting = False
         self._build(has_reference, region, selection, notes_for_range, has_harmony)
@@ -493,16 +494,19 @@ class DataExportDialog(QDialog):
                 self.state.setText("저장하지 않았습니다.")
                 return
         self.save.setEnabled(False)
-        h = self.ctl.w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(files, path))
+        # 저장이 끝나기 전에 창이나 프로젝트를 닫을 수 있으므로 필요한 것은 지금 읽어 둔다
+        w, folder, s = self.ctl.w, self.ctl.w.session.folder, self.settings()
+        once = self._lyrics_off_once  # 이번 파일에만 가사를 뺐다: 설정에는 남기지 않고 되돌린다
+        h = w.runner.submit("채보·가사 내보내기", lambda _p, _t: write_single(files, path))
 
         def done(rep) -> None:
             self.saved = path
             self.ctl.last_report = rep
-            s = self.settings()
-            once = self._lyrics_off_once  # 이번 파일에만 가사를 뺐다: 설정에는 남기지 않고 되돌린다
-            problem = self.ctl.store.save_project(P.SINGLE, P.replace(s, lyrics=True) if once else s)
+            w.statusBar().showMessage(f"{rep.format} 내보냄: {os.path.basename(path)}", 8000)
+            problem = self.ctl.store.save_project(P.SINGLE, P.replace(s, lyrics=True) if once else s) if w.session.folder is folder else ""
+            if not self._open:
+                return
             self.state.setText(f"저장했습니다: {path}" + (" (가사 없이)" if without and kind != "lrc" else "") + (f"\n{problem}" if problem else ""))
-            self.ctl.w.statusBar().showMessage(f"{rep.format} 내보냄: {os.path.basename(path)}", 8000)
             self.save.setEnabled(self.files is not None)
             if once:
                 text = self.state.text()
@@ -510,6 +514,9 @@ class DataExportDialog(QDialog):
                 self.state.setText(text)
 
         def failed(msg, _d) -> None:
+            if not self._open:
+                w._show_error("내보내기 실패", msg)
+                return
             self.state.setText(f"저장하지 못했습니다: {msg}")
             self.save.setEnabled(self.files is not None)
 
@@ -517,6 +524,7 @@ class DataExportDialog(QDialog):
         h.failed.connect(failed)
 
     def done(self, code: int) -> None:
+        self._open = False
         self._seq += 1
         if self._timer is not None:
             self._timer.stop()
