@@ -1,0 +1,318 @@
+# Wine 10. 실제 Windows가 아니다. 설치본 0.7.5 (eb2d2cf), PyTorch 2.16.0+cpu
+# 세 번 돌렸다: 1 분리 점검(기본 설정), 2 기능 점검(기본 설정), 3 분리 점검(시험 설치본에서만 oneDNN을 끔)
+# 3은 sitecustomize.py를 시험 설치본에 잠시 넣은 진단이고 끝난 뒤 지웠다. 앱에는 이런 설정이 없다
+# 0.7.4.5 때 10·30·60초 세 번씩은 5분 넘게 끝나지 않아서, 이번에는 처음부터 10초 한 번만 쟀다. 30·60초는 재지 않았다
+# 기본 설정의 비정상 종료(3221225477)는 0.7.4.5의 M0TET linear와 같은 코드다. 원인과, 실제 Windows에서도 그런지는 확인하지 못했다
+
+## 1. 분리 점검, 기본 설정
+
+SONATLAS 0.7.5 Windows 점검 (2026-12-25T13:26:18)
+운영체제: Windows-10-10.0.19043-SP0
+Python: 3.13.17 · 가벼운 모드: 아니요
+설치 형태: Setup.exe로 설치 · AI 추가 기능: CPU · 시스템: Wine (실제 Windows 아님)
+메모: Wine 10, 기본 설정
+
+기능 점검: 미실행 (--run을 붙이면 실제로 돌려 봅니다)
+
+성부 음원 분리 실기기 점검 (합성 소리로 동작과 시간만 확인, 음질 평가 아님)
+환경: Wine (실제 Windows 아님) · Windows-10-10.0.19043-SP0 · 앱 0.7.5 · Python 3.13.17 · PyTorch 2.16.0+cpu (CUDA 없음) · CPU None개 · 드라이버 -
+GPU: 없음
+
+시간(초). 반복 1회의 중앙값 (최소~최대). 앱은 실행할 때마다 모델을 새로 불러온다
+장치 | 구간 | 최초 | 반복 | 그중 불러오기 | 그중 추론 | 그중 파일 쓰기 | 보관본 다시 쓰기 | 최대 RAM(MB) | VRAM 할당/예약(MB) | 시작 전 GPU 사용(MB) | 출력(MB)
+CUDA | 10초 | 미실행: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다
+CPU | 10초 | 실패: killed · 종료 코드 3221225477 · 분석 프로세스가 비정상 종료했습니다 (종료 코드 3221225477).
+
+실제로 돌린 항목
+- [미실행] CUDA 점검 전체: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다. 명령: python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"
+- [통과] oneDNN을 끈 진단용 프로세스: 기본 설정에서는 접근 위반(3221225477) 1회, oneDNN을 끄면 끝까지 실행됨 (6.6초). 앱의 설정은 바꾸지 않았음
+- [미실행] 경계·취소·재실행 (CPU): 이 장치에서 분리가 한 번도 끝나지 않아 건너뜀
+- [통과] 손상된 M0TET PQ-STFT 채보기 (복사본의 한 바이트를 바꿈): 크기는 같고 한 바이트가 다른 복사본을 실행하지 않고 이유를 알림
+- [통과] 손상된 VESPA 분리 헤드 (복사본의 한 바이트를 바꿈): 크기는 같고 한 바이트가 다른 복사본을 실행하지 않고 이유를 알림
+- [통과] 분리 헤드가 없을 때: 빠진 구성 요소를 알리고 실행하지 않음 (내려받지 않음)
+- [통과] PQ-STFT 대신 linear를 고름: linear로 대신하지 않고 필요한 가중치를 알림
+- [통과] CUDA가 없을 때 CUDA를 고름: CPU로 몰래 바꾸지 않고 알림
+- [통과] 기존 PyTorch와 RoFormer 체크포인트: 점검 앞뒤의 버전·크기·수정 시각이 같음 (RoFormer 체크포인트는 고른 것이 없음)
+- [미실행] 0.7.4.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지: 사람이 직접 확인
+- [미실행] 분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환: 사람이 직접 확인
+- [미실행] 실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기: 사람이 직접 확인
+- [미실행] 내보낸 WAV를 다른 프로그램에서 열기: 사람이 직접 확인
+
+모의로 일으킨 오류 (실제 장비에서 난 오류가 아님)
+- [통과] CUDA 메모리 부족 (예외를 꾸밈): 추론 중 torch.cuda.OutOfMemoryError → 'oom_gpu'로 알림. CPU로 저절로 다시 돌리지 않음
+- [통과] 디스크 부족 (남은 공간을 10KB로 꾸밈): 시작하기 전에 모자라는 용량을 알리고 파일을 남기지 않음
+
+
+GPU: PyTorch가 CUDA를 쓰지 못함 · torch 2.16.0+cpu (CUDA None)
+
+모델
+- pYIN (librosa): 사용 가능 · librosa 1.1.0 · -
+- Demucs htdemucs: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Demucs htdemucs_6s: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Mel-Band RoFormer: 파일 없음 · torch 2.16.0 · - · 체크포인트 파일을 고르지 않았습니다.
+- OpenAI Whisper: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: openai-whisper
+- MMS 강제 정렬 (wav2vec2): 처음 쓸 때 가중치를 받음 · torch 2.16.0 · - · 모델 파일이 아직 없습니다. 처음 정렬할 때 내려받습니다.
+- CREPE full: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- CREPE tiny: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- FCPE: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchfcpe
+- M0TET (가중치 비상업용): 사용 가능 · torch 2.16.0 · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- M0TET PQ-STFT (성부 음원 분리용, 가중치 비상업용): 사용 가능 · torch 2.16.0 · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- VESPA 분리 헤드 (가중치 비상업용): 사용 가능 · torch 2.16.0 · 14MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- CMU 발음 사전 (영어): 설치 안 됨 · - · - · 설치되지 않은 패키지: cmudict
+- MeCab + UniDic (일본어 한자 읽기): 설치 안 됨 · - · - · 설치되지 않은 패키지: fugashi, unidic-lite
+
+화음 분석 방식
+- 배음 합 + 구간 전체 연결 (v0.7.4): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 배음 합 + 교차 경로 비교 (실험): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 기존 다중 보컬 (v0.7.0): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- M0TET (실험 · 가중치 비상업용): 사용 가능 · 장치 CPU/CUDA · 코드 MIT · 가중치 CC BY-NC 4.0 (비상업)
+
+lite 프로필: 켤 수 있음 5/15
+  꺼짐 separation: Standard 프로필 기능입니다.
+  꺼짐 lyrics_recognition: Standard 프로필 기능입니다.
+  꺼짐 lyrics_alignment: Standard 프로필 기능입니다.
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+standard 프로필: 켤 수 있음 6/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+advanced 프로필: 켤 수 있음 10/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 pitch_compare: 모델 2개 이상이 필요합니다. CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 separation_compare: 모델 2개 이상이 필요합니다. Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+
+## 2. 기능 점검, 기본 설정
+
+SONATLAS 0.7.5 Windows 점검 (2026-12-25T13:27:48)
+운영체제: Windows-10-10.0.19043-SP0
+Python: 3.13.17 · 가벼운 모드: 아니요
+설치 형태: Setup.exe로 설치 · AI 추가 기능: CPU · 시스템: Wine (실제 Windows 아님)
+메모: Wine 10, 0.7.4.5 위에 덮어 설치
+
+기능 점검 (짧은 합성 소리로 동작만 확인, 정확도 평가 아님)
+- [통과] 프로젝트 만들기·다시 열기: 한글·띄어쓰기가 든 폴더에 만들고 다시 열었습니다 (0.1초)
+- [통과] 피치 pYIN: 장치 cpu, 유성 100%, 중앙 오차 -0센트 (11.3초)
+- [건너뜀] 피치 FCPE: 설치되지 않은 패키지: torchfcpe
+- [건너뜀] 피치 CREPE full: 설치되지 않은 패키지: torchcrepe
+- [건너뜀] 피치 CREPE tiny: 설치되지 않은 패키지: torchcrepe
+- [통과] 비브라토·호흡 분석: 비브라토 4구간 폭 44, 45, 45, 45센트 (넣은 값 45), 숨 1/1, 다른 곳 0 (5.8초)
+- [통과] 반주가 남은 소리의 호흡: −30dB 반주 잔여 속 숨 1/1, 다른 곳 0 (12.3초)
+- [건너뜀] 피치 교차 검증: 외부 피치 모델이 없어 견줄 결과가 모자랍니다
+- [통과] 분석 저장·다시 열기: 분석 결과와 피치 선택이 다시 열어도 같습니다 (0.0초)
+- [통과] 화음 구간 분석 (2성부): 성부 2개, 음표 4개, 장치 CPU, 3.6초 (5.8초)
+- [통과] 화음 저장·다시 열기: 고친 음표와 자동 결과를 따로 저장하고 다시 읽었습니다 (0.1초)
+- [통과] 화음 성부 내보내기: 형식 7가지, 파일 37개, MIDI를 다시 읽어 음표가 같음 (0.3초)
+- [통과] 합성 프로그램용 내보내기 (음절마다 음표): 단일 보컬과 성부 모두 음절 시각에서 나뉨 (파일을 다시 읽은 결과이며 VOX Factory에서 연 것은 아님) (0.0초)
+- [통과] 호흡·고친 음표 보호 (0.7.4.2): 3형식에서 확정 호흡 침범 0곳, 고친 음표 변경 0개. 같은 설정의 기존 방식은 침범하고, 그 사실을 알려 줌 (0.0초)
+- [통과] 내보내기 프리셋과 프로젝트 설정 (0.7.4.2): 프리셋 12개를 적고 다시 읽음, 프로젝트 설정을 저장해도 다른 파일 10개는 그대로 (0.0초)
+- [통과] 비브라토 내보내기 (0.7.4.2): 폭 비 최대 0.97 → 두 번 들어간 곳 없음 (OpenUtau 식으로 다시 계산한 값이며 OpenUtau에서 연 것은 아님) (0.7초)
+- [통과] 겹친 고친 음표의 저장 차단 (0.7.4.3): 3형식에서 동의 전에는 저장하지 않고 기존 파일을 지켰고, 동의한 뒤에는 보여 준 그대로 저장 (0.0초)
+- [통과] 화음 보호 구간 복구 (0.7.4.3): 빠진 보호 구간 1개를 찾아 되돌렸고 음표는 그대로 (구버전 저장은 파일로 흉내 냄) (0.1초)
+- [통과] 교차 경로 비교와 결과 비교 (0.7.4.3, 실험): 성부 2개, 확인할 차이 0곳, 처리 3.6초 (5.9초)
+- [통과] 성부 연결 경고와 구간 교환 (0.7.4.5): 경고 4개, 음표 34개 교환, 다시 열어 결정과 자동 결과가 그대로, 다시 교환하면 처음과 같음 (7.9초)
+- [실패] 화음 M0TET: WorkerError: 분석 프로세스가 비정상 종료했습니다 (종료 코드 3221225477).
+메모리 부족이나 외부 요인으로 분석 프로세스가 강제 종료되었을 수 있습니다. 다른 프로그램을 닫거나 처리 장치를 CPU로 바꿔 다시 시도하세요. 완성되지 않은 결과는 저장하지 않았습니다. (7.5초)
+- [건너뜀] RoFormer 분리 (로컬 모델 파일): 체크포인트 파일을 고르지 않았습니다.
+- [미실행] 사용자 프로젝트 복사본 열기: --project <폴더>로 고르면 임시 폴더에 복사해서 열어 봅니다
+- [실패] 소리 재생: RuntimeError: 소리 출력 장치가 없습니다 (0.0초)
+
+GPU: PyTorch가 CUDA를 쓰지 못함 · torch 2.16.0+cpu (CUDA None)
+
+모델
+- pYIN (librosa): 사용 가능 · librosa 1.1.0 · -
+- Demucs htdemucs: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Demucs htdemucs_6s: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Mel-Band RoFormer: 파일 없음 · torch 2.16.0 · - · 체크포인트 파일을 고르지 않았습니다.
+- OpenAI Whisper: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: openai-whisper
+- MMS 강제 정렬 (wav2vec2): 처음 쓸 때 가중치를 받음 · torch 2.16.0 · - · 모델 파일이 아직 없습니다. 처음 정렬할 때 내려받습니다.
+- CREPE full: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- CREPE tiny: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- FCPE: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchfcpe
+- M0TET (가중치 비상업용): 사용 가능 · torch 2.16.0 · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- M0TET PQ-STFT (성부 음원 분리용, 가중치 비상업용): 미연결 · torch 2.16.0 · - · 지금 상태로는 실행하지 않습니다. PQ-STFT 폴더를 정하지 않았습니다. solbon1212/m0tet 저장소의 맨 위에 있는 파일 3개(model.safetensors, train_config.yaml, checkpoint_info.json)가 든 폴더를 골라 주세요.
+- VESPA 분리 헤드 (가중치 비상업용): 미연결 · torch 2.16.0 · - · 지금 상태로는 실행하지 않습니다. VESPA 분리 헤드 폴더를 정하지 않았습니다. solbon1212/vespa 저장소의 head 폴더(model.safetensors, config.json)를 골라 주세요.
+- CMU 발음 사전 (영어): 설치 안 됨 · - · - · 설치되지 않은 패키지: cmudict
+- MeCab + UniDic (일본어 한자 읽기): 설치 안 됨 · - · - · 설치되지 않은 패키지: fugashi, unidic-lite
+
+화음 분석 방식
+- 배음 합 + 구간 전체 연결 (v0.7.4): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 배음 합 + 교차 경로 비교 (실험): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 기존 다중 보컬 (v0.7.0): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- M0TET (실험 · 가중치 비상업용): 사용 가능 · 장치 CPU/CUDA · 코드 MIT · 가중치 CC BY-NC 4.0 (비상업)
+
+lite 프로필: 켤 수 있음 5/15
+  꺼짐 separation: Standard 프로필 기능입니다.
+  꺼짐 lyrics_recognition: Standard 프로필 기능입니다.
+  꺼짐 lyrics_alignment: Standard 프로필 기능입니다.
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+standard 프로필: 켤 수 있음 6/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+advanced 프로필: 켤 수 있음 9/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 pitch_compare: 모델 2개 이상이 필요합니다. CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 separation_compare: 모델 2개 이상이 필요합니다. Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 voice_separation: 두 부분이 모두 필요합니다. M0TET PQ-STFT (성부 음원 분리용, 가중치 비상업용): 미연결 (지금 상태로는 실행하지 않습니다. PQ-STFT 폴더를 정하지 않았습니다. solbon1212/m0tet 저장소의 맨 위에 있는 파일 3개(model.safetensors, train_config.yaml, checkpoint_info.json)가 든 폴더를 골라 주세요.); VESPA 분리 헤드 (가중치 비상업용): 미연결 (지금 상태로는 실행하지 않습니다. VESPA 분리 헤드 폴더를 정하지 않았습니다. solbon1212/vespa 저장소의 head 폴더(model.safetensors, config.json)를 골라 주세요.)
+
+## 3. 분리 점검, oneDNN을 끈 진단
+
+SONATLAS 0.7.5 Windows 점검 (2026-12-25T13:33:16)
+운영체제: Windows-10-10.0.19043-SP0
+Python: 3.13.17 · 가벼운 모드: 아니요
+설치 형태: Setup.exe로 설치 · AI 추가 기능: 없음 (기본 설치) · 시스템: Wine (실제 Windows 아님)
+메모: Wine 10, 시험 설치본에서만 oneDNN 끔
+
+기능 점검: 미실행 (--run을 붙이면 실제로 돌려 봅니다)
+
+성부 음원 분리 실기기 점검 (합성 소리로 동작과 시간만 확인, 음질 평가 아님)
+환경: Wine (실제 Windows 아님) · Windows-10-10.0.19043-SP0 · 앱 0.7.5 · Python 3.13.17 · PyTorch 2.16.0+cpu (CUDA 없음) · CPU None개 · 드라이버 -
+GPU: 없음
+
+시간(초). 반복 1회의 중앙값 (최소~최대). 앱은 실행할 때마다 모델을 새로 불러온다
+장치 | 구간 | 최초 | 반복 | 그중 불러오기 | 그중 추론 | 그중 파일 쓰기 | 보관본 다시 쓰기 | 최대 RAM(MB) | VRAM 할당/예약(MB) | 시작 전 GPU 사용(MB) | 출력(MB)
+CUDA | 10초 | 미실행: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다
+CPU | 10초 | 15.32 | 15.88 (15.88~15.88) | 0.45 (0.45~0.45) | 6.30 (6.30~6.30) | 0.09 (0.09~0.09) | 0.01 (0.01~0.01) | 1,824 | -/- | - | 10.6
+
+실제로 돌린 항목
+- [미실행] CUDA 점검 전체: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다. 명령: python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"
+- [통과] 30초 경계를 지나는 구간 (CPU): 1499408샘플을 두 조각으로, 다시 읽은 길이·해시 같음
+- [통과] 마지막 조각 1샘플 (CPU): 1323009샘플, 출력 길이 같음
+- [통과] 마지막 조각 8192샘플 (CPU): 1331200샘플, 출력 길이 같음
+- [통과] 마지막 조각 8193샘플 (CPU): 1331201샘플, 출력 길이 같음
+- [통과] 44.1kHz와 48kHz (CPU): 입력과 같은 샘플레이트와 길이로 저장
+- [통과] 취소한 뒤 다시 실행 (CPU): 추론 중 취소하고 0.00초 만에 멈춤, 남은 파일 없음, 다시 실행해 441000샘플
+- [통과] 작업 프로세스 강제 종료 뒤 다시 실행 (CPU): 목록에 미완성 결과 없음, 다시 실행해 하나만 등록
+- [미실행] RoFormer 바로 뒤에 분리 (CPU): 로컬 RoFormer 체크포인트를 고르지 않음
+- [통과] M0TET linear 바로 뒤에 분리 (CPU): 앞 작업 15.0초, 바로 이어 분리 17.8초, 최대 RAM 1803MB
+- [통과] 손상된 M0TET PQ-STFT 채보기 (복사본의 한 바이트를 바꿈): 크기는 같고 한 바이트가 다른 복사본을 실행하지 않고 이유를 알림
+- [통과] 손상된 VESPA 분리 헤드 (복사본의 한 바이트를 바꿈): 크기는 같고 한 바이트가 다른 복사본을 실행하지 않고 이유를 알림
+- [통과] 분리 헤드가 없을 때: 빠진 구성 요소를 알리고 실행하지 않음 (내려받지 않음)
+- [통과] PQ-STFT 대신 linear를 고름: linear로 대신하지 않고 필요한 가중치를 알림
+- [통과] CUDA가 없을 때 CUDA를 고름: CPU로 몰래 바꾸지 않고 알림
+- [통과] 모델을 치운 뒤 보관한 분리 결과 쓰기: 모델 폴더 없이 보관본을 읽고 WAV 2개를 내보내 다시 읽음 (샘플까지 같음)
+- [통과] 기존 PyTorch와 RoFormer 체크포인트: 점검 앞뒤의 버전·크기·수정 시각이 같음 (RoFormer 체크포인트는 고른 것이 없음)
+- [미실행] 0.7.4.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지: 사람이 직접 확인
+- [미실행] 분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환: 사람이 직접 확인
+- [미실행] 실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기: 사람이 직접 확인
+- [미실행] 내보낸 WAV를 다른 프로그램에서 열기: 사람이 직접 확인
+
+모의로 일으킨 오류 (실제 장비에서 난 오류가 아님)
+- [통과] CUDA 메모리 부족 (예외를 꾸밈): 추론 중 torch.cuda.OutOfMemoryError → 'oom_gpu'로 알림. CPU로 저절로 다시 돌리지 않음
+- [통과] 디스크 부족 (남은 공간을 10KB로 꾸밈): 시작하기 전에 모자라는 용량을 알리고 파일을 남기지 않음
+
+
+
+모델
+- pYIN (librosa): 사용 가능 · librosa 1.1.0 · -
+- Demucs htdemucs: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Demucs htdemucs_6s: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: demucs
+- Mel-Band RoFormer: 파일 없음 · torch 2.16.0 · - · 체크포인트 파일을 고르지 않았습니다.
+- OpenAI Whisper: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: openai-whisper
+- MMS 강제 정렬 (wav2vec2): 처음 쓸 때 가중치를 받음 · torch 2.16.0 · - · 모델 파일이 아직 없습니다. 처음 정렬할 때 내려받습니다.
+- CREPE full: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- CREPE tiny: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchcrepe
+- FCPE: 설치 안 됨 · torch 2.16.0 · - · 설치되지 않은 패키지: torchfcpe
+- M0TET (가중치 비상업용): 사용 가능 · torch 2.16.0 · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- M0TET PQ-STFT (성부 음원 분리용, 가중치 비상업용): 사용 가능 · torch 2.16.0 · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- VESPA 분리 헤드 (가중치 비상업용): 사용 가능 · torch 2.16.0 · 14MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- CMU 발음 사전 (영어): 설치 안 됨 · - · - · 설치되지 않은 패키지: cmudict
+- MeCab + UniDic (일본어 한자 읽기): 설치 안 됨 · - · - · 설치되지 않은 패키지: fugashi, unidic-lite
+
+화음 분석 방식
+- 배음 합 + 구간 전체 연결 (v0.7.4): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 배음 합 + 교차 경로 비교 (실험): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 기존 다중 보컬 (v0.7.0): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- M0TET (실험 · 가중치 비상업용): 사용 가능 · 장치 CPU/CUDA · 코드 MIT · 가중치 CC BY-NC 4.0 (비상업)
+
+lite 프로필: 켤 수 있음 5/15
+  꺼짐 separation: Standard 프로필 기능입니다.
+  꺼짐 lyrics_recognition: Standard 프로필 기능입니다.
+  꺼짐 lyrics_alignment: Standard 프로필 기능입니다.
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+standard 프로필: 켤 수 있음 6/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+  꺼짐 voice_separation: Advanced 프로필 기능입니다.
+
+advanced 프로필: 켤 수 있음 10/15
+  꺼짐 separation: Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+  꺼짐 lyrics_recognition: OpenAI Whisper: 설치 안 됨 (설치되지 않은 패키지: openai-whisper)
+  꺼짐 external_pitch: CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 pitch_compare: 모델 2개 이상이 필요합니다. CREPE full: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); CREPE tiny: 설치 안 됨 (설치되지 않은 패키지: torchcrepe); FCPE: 설치 안 됨 (설치되지 않은 패키지: torchfcpe)
+  꺼짐 separation_compare: 모델 2개 이상이 필요합니다. Demucs htdemucs: 설치 안 됨 (설치되지 않은 패키지: demucs); Demucs htdemucs_6s: 설치 안 됨 (설치되지 않은 패키지: demucs); Mel-Band RoFormer: 파일 없음 (체크포인트 파일을 고르지 않았습니다.)
+
+## 4. 분리 결과가 든 프로젝트를 모델 없이 열기
+
+프로젝트는 리눅스에서 공식 가중치로 분리해 만든 합성음 듀엣이다. 0.7.4.5 위에 덮어 설치한 것과 새로 설치한 것(PyTorch 없음)에서 한 번씩 돌렸고 결과가 같았다.
+
+열기 True True
+모델 없음 → 실행 단추 False | 보관본 1 슬롯 줄 3 | 파일 상태 {'ok'}
+듣기 voices True 위치 그대로 True
+듣기 sum True 위치 그대로 True
+듣기 input True 위치 그대로 True
+듣기 off True 위치 그대로 True
+WAV 구간 3 개, 다시 읽어 같음 3 ['Voice_01_separated.wav', 'Voice_02_separated.wav', 'Voice_03_separated.wav']
+WAV 원곡 3 개, 다시 읽어 같음 3 ['Voice_01_separated.wav', 'Voice_02_separated.wav', 'Voice_03_separated.wav']
+슬롯 1 대응 voice_a856d7515ccd46d6
+다시 채보 True 음표 17개를 찾아 분리 결과와 함께 따로 보관했습니다. 작업본은 바꾸지 않았습니다. | 작업본 그대로 True
+처음 고른 방법 separate | 
+반영: 바뀐 성부 [0]
+실행 취소 한 번에 처음과 같음 True
+재실행 True | 분리 WAV 그대로 True
+저장 True
+다시 열기 True True
+음표 그대로 True 보관본 1 분리 WAV 그대로 True
+끝
