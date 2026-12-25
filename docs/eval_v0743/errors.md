@@ -4,19 +4,15 @@
 
 | 시도 | 결과 |
 |---|---|
-| 모델 카드와 파일 목록 `huggingface.co/solbon1212/m0tet`, `…/tree/main`, `…/tree/main/linear`, API | 실패. `getaddrinfo ENOTFOUND huggingface.co`. 같은 호스트의 다른 요청은 프록시가 `connect_rejected, HTTP 403`으로 거절 |
-| 프로젝트 페이지 `junst.github.io/M0TET/` | 실패. `getaddrinfo ENOTFOUND junst.github.io` |
-| 논문 `arxiv.org/html/2612.08680v1` | 실패. `getaddrinfo ENOTFOUND arxiv.org` |
+| (12-24) 모델 카드와 파일 목록 `huggingface.co/solbon1212/m0tet`, `…/tree/main`, `…/tree/main/linear`, API | 실패. `getaddrinfo ENOTFOUND huggingface.co`. 같은 호스트의 다른 요청은 프록시가 `connect_rejected, HTTP 403`으로 거절 |
+| (12-24) 프로젝트 페이지 `junst.github.io/M0TET/` | 실패. `getaddrinfo ENOTFOUND junst.github.io` |
+| (12-24) 논문 `arxiv.org/html/2612.08680v1` | 실패. `getaddrinfo ENOTFOUND arxiv.org` |
 | 공식 저장소 `Junst/M0TET`을 작업 세션에 읽기 전용으로 연결 | 권한 확인 단계에서 거절. 다른 경로로 받지 않음 |
 | 패키지 설치, 가중치 로드, 추론 | 시도하지 않음. 코드와 가중치가 없음 |
 
-이 환경은 허용한 호스트에만 연결됩니다. 위 세 호스트는 허용 목록에 없습니다. 같은 실패는 이 환경에서 다음 명령으로 다시 볼 수 있습니다.
+위 세 호스트는 처음에 이 환경의 허용 목록에 없었습니다. 2026-12-25에 사용자가 허용한 뒤 모델 카드, 파일 목록, 프로젝트 페이지, 논문을 읽었습니다. 내용은 [m0tet_public.md](m0tet_public.md)에 있습니다.
 
-```bash
-curl -I https://huggingface.co/solbon1212/m0tet
-```
-
-다시 시도하려면 공식 코드의 커밋과 `LICENSE`, 모델 카드, `linear/`의 `model.safetensors`, `train_config.yaml`, `checkpoint_info.json`이 필요합니다.
+지금 막힌 곳은 공식 코드와 가중치입니다. 실행하려면 `Junst/M0TET`의 코드와 `LICENSE`, `linear/`의 세 파일이 필요합니다. 가중치는 78,174,108바이트이고 사용자가 요청하기 전에는 받지 않습니다.
 
 ## 시험과 점검 중에 나온 것
 

@@ -12,6 +12,7 @@
 | `roundtrip.md` | 0.7.4, 0.7.4.1, 0.7.4.2 코드로 저장했다가 돌아온 결과 |
 | `speed_linux.txt`, `speed_linux.json` | 10·30·60초 구간의 시간과 메모리 (리눅스 CPU) |
 | `speed_wine.txt`, `speed_wine.json` | 같은 측정을 Wine 10에 설치한 판에서. 실제 Windows가 아님 |
+| `m0tet_public.md` | 모델 카드·파일 목록·논문에서 확인한 M0TET 정보. 실행해서 잰 값이 아님 |
 | `errors.md` | M0TET에서 막힌 단계와 오류, 시험·점검 중에 나온 오류 |
 
 ## 재현 명령
