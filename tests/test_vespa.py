@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import struct
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -237,6 +238,16 @@ def test_short_tail_is_reported(tmp_path, models):
     assert s.frames == int(round(30.1 * 44100))
     assert {d["kind"] for d in s.meta["doubts"]} >= {SP.JOIN, SP.SHORT_JOIN}
     assert s.meta["slot_perms"] == [[0, 1, 2, 3, 4], [1, 2, 3, 4, 0]] and len(s.meta["joins"][0]["cosine"]) == 5
+
+
+def test_every_join_is_listed_even_when_the_slots_kept_their_place(tmp_path, models, monkeypatch):
+    """슬롯 순서가 그대로여도 30초 이음매는 확인할 자리로 남는다 (최종 평가에서 딱 소리가 난 곳)."""
+    inp, _ = make_input(tmp_path, 31.0)
+    real = Echo
+    monkeypatch.setattr(sys.modules[__name__], "Echo", lambda turn: real())
+    s = SP.run_separation(inp, 0.0, 31.0, tmp_path / "harmony", echo_runner, *models)
+    got = [d for d in s.meta["doubts"] if d["kind"] == SP.JOIN]
+    assert s.meta["slot_perms"] == [[0, 1, 2, 3, 4]] * 2 and [(d["slots"], round(d["start"], 2)) for d in got] == [([], 29.95)] and "딱 소리" in got[0]["text"] and "슬롯 순서" not in got[0]["text"]
 
 
 # --- T28: 무음·독창에서 성부를 만들지 않는다 ---------------------------------------------------

@@ -296,7 +296,7 @@ class SeparationController(QObject):
         for i, row in self.page.rows.items():
             x, vid = s.slots[i], of.get(i, "")
             color = r.color(vid) if vid else "#8A8494"
-            spans = [(d["start"], d["end"]) for d in s.meta["doubts"] if i in d["slots"]]
+            spans = [(d["start"], d["end"]) for d in s.meta["doubts"] if i in d["slots"] or d["kind"] == "join"]  # 이음매는 모든 슬롯에 있다
             bad = waves.get(i) if isinstance(waves.get(i), str) else ""
             state = s.file_state(i)
             info = f"활성 {x['voiced_s']:.1f}초 · 의심 {len(spans)}곳 · 파일 {SS.FILE_LABELS[SS.CHANGED if bad and state == SS.OK else state]}"
@@ -520,7 +520,7 @@ class SeparationController(QObject):
     def _show_doubts(self) -> None:
         t, s = self.page.doubts, self.sep
         rows = s.meta["doubts"] if s is not None else []
-        fill(t, [(fmt_time(d["start"]), KINDS.get(d["kind"], d["kind"]), ", ".join(str(i + 1) for i in d["slots"]) or "—", d["text"]) for d in rows],
+        fill(t, [(fmt_time(d["start"]), KINDS.get(d["kind"], d["kind"]), ", ".join(str(i + 1) for i in d["slots"]) or ("모두" if d["kind"] == "join" else "—"), d["text"]) for d in rows],
              [(d["start"], d["end"]) for d in rows])
 
     def _go_doubt(self) -> None:

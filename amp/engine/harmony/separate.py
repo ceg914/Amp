@@ -76,9 +76,10 @@ def build(out: dict, w: M.Window, y: np.ndarray, sr: int) -> tuple[np.ndarray, H
         if not w.start / sr <= at < w.end / sr:
             continue
         moved = [k for k, p in enumerate(j["perm"]) if p != k]
+        text = f"{clock(at)}은 30초마다 나눠 분리한 조각을 이은 자리라 딱 소리가 날 수 있습니다."  # 최종 평가에서 이음매 20곳 가운데 16곳
         if moved:
-            doubts.append({"kind": JOIN, "start": at - 0.05, "end": at + 0.05, "slots": moved,
-                           "text": f"{clock(at)}의 30초 경계에서 모델이 낸 슬롯 순서가 달라 음색으로 다시 이었습니다. 앞뒤가 같은 성부인지 들어 보세요"})
+            text += " 모델이 낸 슬롯 순서가 달라 음색으로 다시 이었으니 앞뒤가 같은 성부인지도 들어 보세요"
+        doubts.append({"kind": JOIN, "start": at - 0.05, "end": at + 0.05, "slots": moved, "text": text})
         if j["short"]:
             doubts.append({"kind": SHORT_JOIN, "start": at, "end": w.end / sr, "slots": [], "text": f"{clock(at)} 뒤의 조각이 0.2초보다 짧습니다. 앞 1초를 함께 읽어 이었으니 끝부분을 들어 보세요"})
     record = {"slots": slots, "doubts": sorted(doubts, key=lambda d: d["start"]), "joins": out["joins"], "slot_perms": np.asarray(out["slot_perms"]).tolist(),
