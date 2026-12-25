@@ -109,7 +109,7 @@ def _check_safetensors(p: Path) -> str:
 
 
 def inspect_folder(path: str | os.PathLike | None) -> Folder:
-    """사용자가 고른 폴더. linear/ 자체나 그 위 폴더를 받는다. 파일을 읽기만 한다."""
+    """사용자가 고른 폴더. linear/ 자체나 그 위 폴더를 받는다. 이름이 다른 폴더는 가중치 크기가 공식 linear 파일과 같을 때만 받는다. 파일을 읽기만 한다."""
     if not path:
         return Folder(NOT_SET, f"모델 폴더를 정하지 않았습니다. 모델 카드({WEIGHTS})의 {SUBFOLDER} 폴더를 받아 두었다면 그 폴더를 골라 주세요.")
     p = Path(path)
@@ -118,11 +118,14 @@ def inspect_folder(path: str | os.PathLike | None) -> Folder:
     d = p if p.name.lower() == SUBFOLDER else p / SUBFOLDER
     if not d.is_dir():
         found = [n for n in FILES if (p / n).is_file()]
+        if FILES[0] in found and (p / FILES[0]).stat().st_size == WEIGHTS_SIZE:
+            d = p  # 파일만 다른 이름의 폴더에 받아 둔 경우. 내용은 실행할 때 해시로 가린다
+    if not d.is_dir():
         why = (f"이 폴더의 파일이 {SUBFOLDER} 계열인지 알 수 없습니다. " if found else "") + f"{SUBFOLDER} 폴더나 그 위 폴더를 골라 주세요."
         return Folder(WRONG_FOLDER, why)
     missing = [n for n in FILES if not (d / n).is_file()]
     if missing:
-        return Folder(MISSING, f"{SUBFOLDER} 폴더에 없는 파일: {', '.join(missing)}", str(d))
+        return Folder(MISSING, f"{d.name} 폴더에 없는 파일: {', '.join(missing)}", str(d))
     sizes = tuple((n, (d / n).stat().st_size) for n in FILES)
     try:
         why = _check_safetensors(d / FILES[0])

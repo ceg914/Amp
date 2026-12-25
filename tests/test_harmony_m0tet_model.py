@@ -241,6 +241,20 @@ def test_registry_is_usable_only_with_folder_torch_and_the_known_file(tmp_path, 
     assert "내용이 같습니다" in scan(hash_cache=memo(M.WEIGHTS_SHA256)).reason
 
 
+def test_folder_name_does_not_matter_when_the_weights_are_the_known_file(tmp_path, monkeypatch):
+    """파일 세 개만 아무 이름의 폴더에 받아도 된다. 크기가 다른 계열은 전처럼 받지 않는다."""
+    d = fake_folder(tmp_path / "m").rename(tmp_path / "내려받은 파일")
+    assert M.inspect_folder(d).state == M.WRONG_FOLDER
+    monkeypatch.setattr(M, "WEIGHTS_SIZE", (d / "model.safetensors").stat().st_size)
+    f = M.inspect_folder(d)
+    assert f.state == M.FILES_OK and f.path == str(d) and M.require(d).path == str(d)
+    (d / "train_config.yaml").unlink()
+    f = M.inspect_folder(d)
+    assert f.state == M.MISSING and "train_config.yaml" in f.reason
+    (tmp_path / "linear").mkdir()  # 위 폴더에 linear가 있으면 그쪽을 본다
+    assert M.inspect_folder(tmp_path).path == str(tmp_path / "linear")
+
+
 def test_default_and_other_cache_keys_do_not_change(tmp_path):
     from amp.engine.dsp import multipitch as MP
     from amp.engine.harmony import paths as PA

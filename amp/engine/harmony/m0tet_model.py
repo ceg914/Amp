@@ -243,7 +243,7 @@ def transcribe(net: Network, audio: np.ndarray, sr: int, progress: Callable[[flo
 
     report = progress or (lambda f, m: None)
     dev = net.window.device
-    x = resample(torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32)), sr, RATE)
+    x = resample(torch.from_numpy(np.array(audio, dtype=np.float32)), sr, RATE)
     span, n_fft = SEGMENT_HOPS * HOP, CONFIG["features"]["n_fft"]
     starts = range(0, max(1, len(x)), span)
     logits, voicing, timbre, perms, prev = [], [], [], [], None
