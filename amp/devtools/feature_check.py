@@ -283,7 +283,47 @@ def _harmony(c: Checks, d: Path, runner, m0tet=None, m0tet_dir: str = "", device
     if "region" in state:
         c.run("화음 보호 구간 복구 (0.7.4.3)", lambda: _recovery(state["folder"], state["region"]))
         c.run("교차 경로 비교와 결과 비교 (0.7.4.3, 실험)", lambda: _paths_compare(state["folder"], state["result"], src, sha, runner))
+    if "folder" in state:
+        c.run("성부 연결 경고와 구간 교환 (0.7.4.5)", lambda: _links(state["folder"], d, runner))
     _m0tet(c, state, m0tet, m0tet_dir, device, runner)
+
+
+def _links(folder, d: Path, runner):
+    """v0.7.4.5: 두 성부가 여러 번 만나는 합성 소리로 경고를 만들고, 첫 경고에서 교환해 저장했다가 다시 연다. 경고가 맞는지는 보지 않는다."""
+    from amp.devtools import harmony_link_eval as L
+    from amp.engine import pitch_runs as PR
+    from amp.engine.harmony import edits as ED
+    from amp.engine.harmony import links as LK
+    from amp.engine.harmony import review as RV
+    from amp.engine.harmony import run as HR
+    from amp.engine.harmony import state as ST
+    from amp.engine.harmony.analysis import HarmonySettings
+    from amp.engine.model_store import file_sha256
+    from amp.project import workspace as W
+
+    case = L.make("이웃음 만남", "dev", 2)
+    src, dur = d / "두 성부 만남.wav", len(case.y) / L.SR
+    _write(src, case.y, L.SR)
+    sha = file_sha256(src)
+    r = HR.run_region(PR.PitchInput(str(src), "original", "", sha, sha, dur, "점검"), 0.0, dur, HarmonySettings(expected_voices=2), runner, folder.paths.cache)
+    region = ST.region_from_result("region_links", r)
+    rows = RV.link_rows(region)
+    if not LK.checked(r) or not rows:
+        return False, "연결 검사가 끝나지 않았거나 경고가 없습니다", {}
+    x = rows[0]
+    plan = ED.plan_swap(region, x.a, x.b, x.at, dur)
+    after = plan.region.with_marks({x.key: ST.EXCLUDED})
+    project, _rep = folder.load_project()
+    project.harmony = (project.harmony or ST.HarmonyState()).with_region(after)
+    folder.save(project)
+    back = W.open_folder(folder.root)[0].load_project()[0].harmony.region("region_links")
+    again = {y.key: y.decision for y in RV.link_rows(back)}
+    same = [v.notes for v in back.voices] == [v.notes for v in after.voices]
+    raw = [v.notes for v in back.results[0].voices] == [v.notes for v in r.voices]
+    undo = ED.plan_swap(back, x.a, x.b, x.at, dur).region
+    pitches = lambda g: [[(round(n.start, 3), round(n.end, 3), n.pitch) for n in v.notes] for v in g.voices]  # noqa: E731
+    ok = plan.changed and same and raw and len(again) == len(rows) and again.get(x.key) == RV.SWAPPED and pitches(undo) == pitches(region)
+    return ok, f"경고 {len(rows)}개, 음표 {len(plan.moved)}개 교환, 다시 열어 결정과 자동 결과가 그대로, 다시 교환하면 처음과 같음", {}
 
 
 def _m0tet(c: Checks, state: dict, status, folder: str, device: str, runner) -> None:

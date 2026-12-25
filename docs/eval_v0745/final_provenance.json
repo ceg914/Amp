@@ -1,0 +1,138 @@
+{
+ "split": "final",
+ "seed": 7450900,
+ "known_count": false,
+ "goal": {
+  "precision": 0.8,
+  "recall": 0.7,
+  "false_per_min": 1.0
+ },
+ "commit": "0225a5349d6138cab42d71f48a3857ea354d17fe",
+ "columns": [
+  {
+   "version": "1",
+   "column": "A",
+   "source": "harmonic_v2",
+   "steps": []
+  },
+  {
+   "version": "1",
+   "column": "B",
+   "source": "harmonic_v3",
+   "steps": []
+  },
+  {
+   "version": "1",
+   "column": "C",
+   "source": "m0tet",
+   "steps": [],
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "weights_license": "CC BY-NC 4.0"
+  },
+  {
+   "version": "1",
+   "column": "D",
+   "source": "m0tet",
+   "steps": [
+    "octave"
+   ],
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "weights_license": "CC BY-NC 4.0",
+   "octave": {
+    "octave_cents": 50.0,
+    "min_run": 5,
+    "stick_cents": 6.0,
+    "even_db": 2.0,
+    "jump_cents": 60.0
+   }
+  },
+  {
+   "version": "1",
+   "column": "E",
+   "source": "m0tet",
+   "steps": [
+    "paths"
+   ],
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "weights_license": "CC BY-NC 4.0",
+   "paths": "1"
+  },
+  {
+   "version": "1",
+   "column": "F",
+   "source": "m0tet",
+   "steps": [
+    "paths",
+    "octave"
+   ],
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "weights_license": "CC BY-NC 4.0",
+   "paths": "1",
+   "octave": {
+    "octave_cents": 50.0,
+    "min_run": 5,
+    "stick_cents": 6.0,
+    "even_db": 2.0,
+    "jump_cents": 60.0
+   }
+  }
+ ],
+ "versions": {
+  "harmonic_v2": {
+   "backend": "harmonic_v2",
+   "candidates": 1,
+   "tracking": "1",
+   "analysis": "1",
+   "notes": "v4"
+  },
+  "harmonic_v3": {
+   "backend": "harmonic_v3",
+   "candidates": 1,
+   "tracking": "1",
+   "analysis": "1",
+   "notes": "v4",
+   "paths": "1"
+  },
+  "m0tet": {
+   "backend": "m0tet",
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "port": "1",
+   "adapter": "2",
+   "decoder": "viterbi/0.5/5168",
+   "notes": "v4"
+  },
+  "m0tet+octave": {
+   "backend": "m0tet",
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "port": "1",
+   "adapter": "2",
+   "decoder": "viterbi/0.5/5168",
+   "notes": "v4"
+  },
+  "m0tet+paths": {
+   "backend": "m0tet",
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "port": "1",
+   "adapter": "2",
+   "decoder": "viterbi/0.5/5168",
+   "notes": "v4"
+  },
+  "m0tet+paths+octave": {
+   "backend": "m0tet",
+   "weights": "30e6abd612e2bdf9",
+   "code": "f5b415c14178",
+   "port": "1",
+   "adapter": "2",
+   "decoder": "viterbi/0.5/5168",
+   "notes": "v4"
+  }
+ },
+ "links": "1"
+}

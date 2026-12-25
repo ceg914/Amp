@@ -121,6 +121,10 @@ class LinkBox(QGroupBox):
         self.note.setWordWrap(True)
         self.note.setProperty("role", "secondary")
         lay.addWidget(self.note)
+        self.caution = QLabel("경고는 절반 넘게 틀립니다 (합성 자료로 잰 값). 들어 보고 정하세요.")  # 근거: docs/eval_v0745/final_auto.md
+        self.caution.setWordWrap(True)
+        self.caution.setProperty("role", "secondary")
+        lay.addWidget(self.caution)
         self.buttons = {}
         row, nav = QHBoxLayout(), QGridLayout()
         for key, text, tip in (("keep", "유지", "지금 연결이 맞다고 정합니다. 음표는 바뀌지 않습니다"),
