@@ -14,6 +14,7 @@ from typing import Iterable
 
 import numpy as np
 
+from amp.core import editing
 from amp.core.errors import EditError
 from amp.core.ids import new_id
 from amp.core.model import Note
@@ -210,7 +211,13 @@ def swap_voices(region: HarmonyRegion, a: str, b: str, t0: float, t1: float) -> 
     na, nb = notes_in_span(va.notes, t0, t1), notes_in_span(vb.notes, t0, t1)
     if not na and not nb:
         raise EditError("이 구간에 교환할 음표가 없습니다.")
-    ia, ib = {n.id for n in na}, {n.id for n in nb}
+    return _exchange(region, a, b, {n.id for n in na}, {n.id for n in nb}, t0, t1)
+
+
+def _exchange(region: HarmonyRegion, a: str, b: str, ia: set[str], ib: set[str], t0: float, t1: float) -> HarmonyRegion:
+    """a의 음표 ia와 b의 음표 ib를 바꾼다. 피치는 [t0, t1]과 옮긴 음표가 덮는 프레임에서, 남는 음표가 덮는 곳은 빼고 바꾼다."""
+    va, vb = _voice(region, a), _voice(region, b)
+    na, nb = tuple(n for n in va.notes if n.id in ia), tuple(n for n in vb.notes if n.id in ib)
     ra, rb = tuple(n for n in va.notes if n.id not in ia), tuple(n for n in vb.notes if n.id not in ib)
     times = (region.start_frame + np.arange(region.frames)) / region.frame_rate
     span = (times >= t0 - EPS) & (times < t1 - EPS)
@@ -225,6 +232,145 @@ def swap_voices(region: HarmonyRegion, a: str, b: str, t0: float, t1: float) -> 
     order = lambda ns: tuple(sorted(ns, key=lambda n: (n.start, n.pitch, n.id)))  # noqa: E731
     region = region.with_voice(_with_curve(region, replace(va, notes=order(ra + nb), lyrics=LM.put(la, moved_b)), new_a, np.where(put_a, cb, ca)))
     return region.with_voice(_with_curve(region, replace(vb, notes=order(rb + na), lyrics=LM.put(lb, moved_a)), new_b, np.where(put_b, ca, cb)))
+
+
+# --- 연결 경고에서 교환 (v0.7.4.5) ---------------------------------------------------------------
+
+EDGE_S = 0.05  # 경계를 이만큼까지 넘는 음표는 구간 안의 음표로 본다. 실제로 바뀌는 범위는 계획의 changed에 적는다
+STRADDLE, TOUCHED, CLASH = "straddle", "touched", "clash"
+STAY_REASONS = {STRADDLE: "구간 경계에 걸침", TOUCHED: "직접 고쳤거나 표시했거나 가사를 확정함", CLASH: "옮길 자리에 남는 음표와 겹침"}
+
+
+@dataclass(frozen=True)
+class SwapPlan:
+    """두 성부를 구간에서 바꾸는 계획. before를 보고 만들었으므로 작업본이 before가 아니면 반영하지 않는다."""
+
+    before: HarmonyRegion
+    region: HarmonyRegion  # 반영한 뒤의 구간. blocked면 before와 같다
+    a: str
+    b: str
+    t0: float
+    t1: float
+    moved: tuple[tuple[str, str], ...] = ()  # (음표 id, 가는 성부)
+    split: tuple[str, ...] = ()  # 나눠서 뒤쪽(안쪽)만 옮긴 원래 음표 id
+    stays: tuple[tuple[str, str, str], ...] = ()  # (음표 id, 있는 성부, 이유)
+    words: int = 0  # 함께 옮기는 어절
+    partial_words: int = 0  # 음표 일부만 옮겨 남는 어절 (옮긴 음표와의 연결만 끊긴다)
+    blocked: str = ""
+
+    @property
+    def changed(self) -> tuple[float, float] | None:
+        """실제로 바뀌는 시간 범위."""
+        if self.blocked:
+            return None
+        ids = {i for i, _v in self.moved}
+        ns = [n for v in self.region.voices if v.voice_id in (self.a, self.b) for n in v.notes if n.id in ids]
+        return min([self.t0, *(n.start for n in ns)]), max([self.t1, *(n.end for n in ns)])
+
+    def text(self) -> str:
+        if self.blocked:
+            return self.blocked
+        r = self.before
+        name = {x: r.voice(x).name for x in (self.a, self.b)}
+        n = {x: sum(v == x for _i, v in self.moved) for x in name}
+        lo, hi = self.changed
+        t = [f"{name[self.a]} → {name[self.b]} 음표 {n[self.b]}개, {name[self.b]} → {name[self.a]} 음표 {n[self.a]}개를 옮깁니다. 바뀌는 범위 {lo:.2f}~{hi:.2f}초."]
+        if self.split:
+            t.append(f"경계에 걸친 음표 {len(self.split)}개를 나눠 구간 안쪽만 옮깁니다.")
+        for why, label in STAY_REASONS.items():
+            k = [i for i, _v, w in self.stays if w == why]
+            if k:
+                t.append(f"그대로 두는 음표 {len(k)}개: {label}")
+        if self.words:
+            t.append(f"음표와 연결된 가사 {self.words}어절도 함께 옮깁니다.")
+        if self.partial_words:
+            t.append(f"음표 일부만 옮겨지는 가사 {self.partial_words}어절은 원래 성부에 남고, 옮긴 음표와의 연결만 끊깁니다.")
+        return "\n".join(t)
+
+
+def _changed_by_user(auto: dict[str, Note], n: Note) -> bool:
+    """사용자가 넣었거나 시간·음높이를 고친 음표인가. 성부만 옮긴 음표는 아니다 (교환을 되돌리거나 이어서 할 수 있게)."""
+    src = auto.get(n.origin_ids[0]) if len(n.origin_ids) == 1 else None
+    return src is None or abs(src.start - n.start) > 1e-9 or abs(src.end - n.end) > 1e-9 or src.pitch != n.pitch
+
+
+def plan_swap(region: HarmonyRegion, a: str, b: str, t0: float, t1: float, *, split: bool = False, touched: bool = False) -> SwapPlan:
+    """[t0, t1]에서 두 성부를 바꾸는 계획. 작업본은 바꾸지 않는다.
+
+    처음에는 구간 안에 온전히 든 자동 음표만 옮긴다. 경계에 걸친 음표를 나눠서 옮길지(split), 직접 고친 음표도 옮길지(touched)는 사용자가 정한다.
+    남는 음표와 겹치게 되는 음표는 옮기지 않는다. 잠근 성부가 있으면 아무것도 옮기지 않는다."""
+    t0, t1 = max(min(t0, t1), region.start), min(max(t0, t1), region.end)
+    stop = lambda why: SwapPlan(region, region, a, b, t0, t1, blocked=why)  # noqa: E731
+    if a == b or min(region.index(a), region.index(b)) < 0:
+        return stop("서로 다른 성부 둘을 고르세요.")
+    if t1 - t0 < 0.03:
+        return stop("교환할 시간 구간이 너무 짧습니다.")
+    locked = [region.voice(x).name for x in (a, b) if region.voice(x).locked]
+    if locked:
+        return stop(f"{', '.join(locked)} 성부가 잠겨 있어 바꾸지 않습니다. 잠금을 풀고 다시 하세요.")
+    pair = {a: region.voice(a), b: region.voice(b)}
+    go: dict[str, list[Note]] = {a: [], b: []}  # 있던 성부 → 옮길 음표
+    stay: dict[str, list[Note]] = {a: [], b: []}
+    why: list[tuple[str, str, str]] = []
+    cut: list[str] = []
+    marks = dict(region.marks)
+    auto = {n.id: n for r in region.results for v in r.voices for n in v.notes}
+    work = {}
+    for vid, v in pair.items():
+        sung = {lk.note_id for links in v.lyrics.alignment.links.values() for lk in links if lk.confirmed}
+        notes, lyrics = [], v.lyrics
+        for n in v.notes:
+            if n.end <= t0 + EDGE_S and n.start < t0 or n.start >= t1 - EDGE_S and n.end > t1 or n.end <= t0 or n.start >= t1:
+                stay[vid].append(n)  # 구간 밖이다. 이유를 적을 음표가 아니다
+                notes.append(n)
+                continue
+            hard = n.id in sung or marks.get(n.id) is not None or _changed_by_user(auto, n)
+            if hard and not touched:
+                why.append((n.id, vid, TOUCHED))
+                stay[vid].append(n)
+                notes.append(n)
+                continue
+            if n.start < t0 - EDGE_S or n.end > t1 + EDGE_S:
+                cuts = [t for t, on in ((t0, n.start < t0 - EDGE_S), (t1, n.end > t1 + EDGE_S)) if on]
+                if not split:
+                    why.append((n.id, vid, STRADDLE))
+                    stay[vid].append(n)
+                    notes.append(n)
+                    continue
+                parts, mark = [n], marks.pop(n.id, None)
+                for t in cuts:
+                    parts[-1:] = editing.split_note(parts[-1], t)
+                inner = parts[1] if n.start < t0 - EDGE_S else parts[0]
+                cut.append(n.id)
+                for x in parts:
+                    notes.append(x)
+                    (go if x is inner else stay)[vid].append(x)
+                    if mark:
+                        marks[x.id] = mark
+                lyrics = linking.reconcile(lyrics, [n], parts)
+                continue
+            go[vid].append(n)
+            notes.append(n)
+        work[vid] = replace(v, notes=tuple(notes), lyrics=lyrics)
+    other = {a: b, b: a}
+    while True:  # 옮기지 않는 음표가 늘면 그 음표와 겹치는 상대 음표도 못 옮긴다. 더 바뀌지 않을 때까지 본다
+        bad = [(vid, n) for vid in go for n in go[vid] if any(_ov(n, k) > min(0.5 * n.duration, EDGE_S + EPS) for k in stay[other[vid]] if k.end > t0 + EPS and k.start < t1 - EPS)]
+        if not bad:
+            break
+        for vid, n in bad:
+            go[vid].remove(n)
+            stay[vid].append(n)
+            why.append((n.id, vid, CLASH))
+    if not go[a] and not go[b]:
+        reasons = ", ".join(f"{STAY_REASONS[k]} {sum(w == k for _i, _v, w in why)}개" for k in STAY_REASONS if any(w == k for _i, _v, w in why))
+        return replace(stop("이 구간에 옮길 수 있는 음표가 없습니다." + (f" 남는 음표: {reasons}." if reasons else "")), stays=tuple(why))
+    base = replace(region, voices=tuple(work.get(v.voice_id, v) for v in region.voices), marks=marks)
+    ids = {vid: {n.id for n in go[vid]} for vid in go}
+    taken = {vid: LM.take(work[vid].lyrics, ids[vid]) for vid in go}
+    new = _exchange(base, a, b, ids[a], ids[b], t0, t1)
+    count = lambda st: sum(len(ln.words) for ln in st.text.lines)  # noqa: E731
+    return SwapPlan(region, new, a, b, t0, t1, tuple((n.id, other[vid]) for vid in (a, b) for n in go[vid]), tuple(cut), tuple(why),
+                    sum(count(x[1]) for x in taken.values()), sum(x[2] for x in taken.values()))
 
 
 # --- 재분석 반영 --------------------------------------------------------------------------

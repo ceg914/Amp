@@ -155,6 +155,7 @@ class RegionResult:
     meta: dict = field(default_factory=dict)  # 모델·버전·입력 해시·장치·처리 시간·메모리 (실행한 쪽이 채운다)
     frame_rate: float = FR
     raw: dict | None = None  # 모델이 준 원시 배열 (시각 포함). 내장 방식에는 없다 (v0.7.4.3)
+    links: dict | None = None  # 성부 연결 검사 (harmony.links, v0.7.4.5): {version, items, failed?}. None이면 검사하지 않은 결과. 결과 파일이 아니라 작업본에 저장한다
 
     @property
     def frames(self) -> int:

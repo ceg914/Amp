@@ -5,6 +5,8 @@
 자료 (모두 합성. 사람이 부른 녹음의 정확도가 아니다)
 - 한 사례에서 두 성부가 여러 번 만난다. 만날 때마다 엇갈릴지 되돌아갈지를 동전 던지기로 정하므로, 만난다는 사실만으로는 답을 알 수 없다
 - 부르는 사람마다 공명 배율·비브라토·음량이 다르고(비슷한 두 사람이 나올 수도 있다), 사례의 절반 가까이는 성부마다 가사(모음)가 다르며, 셋 중 하나에는 짧은 울림을 넣는다
+- 한 사람이 부른 음도 음마다 다르다: 비브라토는 음이 시작하고 0.1~0.25초 뒤에 자라고 폭이 음마다 크게 다르며, 음정 오차·음량·미끄러지는 시간도 음마다 다르다.
+  (첫 판은 기존 80개처럼 사람마다 비브라토 폭이 늘 같았다. 그 폭만 재면 누가 누구인지 거의 다 맞는 자료라, 경고를 만들기 전 dev에서 알아채고 고쳤다. final은 그 뒤에 처음 만든다)
 - 'dev'는 문턱을 정할 때 본다. 'final'은 씨앗·으뜸음·박자가 다르며 코드와 설정을 커밋한 뒤 한 번 돌린다. 결과를 보고 고치면 final은 dev로 돌리고 씨앗을 새로 만든다
 
 채점 규칙 (dev를 처음 돌리기 전에 고정)
@@ -30,7 +32,7 @@ import numpy as np
 
 from amp.devtools import harmony_eval as H
 from amp.devtools import harmony_track_eval as TE
-from amp.devtools.synth import SR, VOWELS
+from amp.devtools.synth import SR, VOWELS, envelope, formant_voice
 
 FR = 100
 TOL, SPLIT_CENTS, STABLE, MATCH_S = 50.0, 60.0, 10, 0.25
@@ -101,6 +103,69 @@ def _lines(rng, n: int, how, first: int, gap: tuple[int, int], after: int = 0):
     return hi[:n], lo[:n], [m for m in met if m[0] < n - 1]
 
 
+@dataclass
+class Singer:
+    size: float  # 공명 주파수 배율
+    vib: float  # 비브라토 폭의 가운데 값, 센트
+    rate: float
+    glide: float  # 이음의 가운데 길이, 초
+    drift: float  # 음정 오차, 센트
+
+
+def _sing(mel, vowels, dur: float, rng, who: Singer, db: float):
+    """(소리, 프레임 f0, 정답 음표)."""
+    m = []
+    for i, (a, b, p) in enumerate(mel):  # 음을 바꾸는 때가 사람마다 조금씩 다르다
+        m.append((a if i == 0 or m[-1][1] < a - 1e-9 else m[-1][1], round(b + float(np.clip(rng.normal(0, 0.014), -0.035, 0.035)), 3), p))
+    t = np.arange(int(dur * SR)) / SR
+    midi, amp = np.full(len(t), np.nan), np.zeros(len(t))
+    tune = [p + float(rng.normal(0, who.drift)) / 100 for _a, _b, p in m]
+    for (a, b, _p), q in zip(m, tune):
+        k = (t >= a) & (t < b)
+        x = t[k] - a
+        grown = np.clip((x - float(rng.uniform(0.1, 0.25))) / 0.15, 0, 1)
+        depth = who.vib * float(np.exp(rng.normal(0, 0.45)))
+        wave = np.sin(2 * np.pi * who.rate * float(rng.uniform(0.93, 1.07)) * x + float(rng.uniform(0, 2 * np.pi)))
+        midi[k] = q + depth / 100 * grown * wave + float(rng.normal(0, 6)) / 100 * x / max(b - a, 0.1)
+        amp[k] = 10 ** (float(rng.normal(0, 1.5)) / 20)
+    for (_a0, b0, _p0), (a1, b1, _p1) in zip(m, m[1:]):
+        if a1 - b0 < 1e-6:
+            g = min(who.glide * float(np.exp(rng.normal(0, 0.4))), 0.8 * (b1 - a1), 0.35)
+            k = np.flatnonzero((t >= b0 - g / 2) & (t < b0 + g / 2))
+            if len(k) > 2:
+                r = 0.5 - 0.5 * np.cos(np.pi * np.linspace(0, 1, len(k)))
+                midi[k] = midi[k[0]] * (1 - r) + midi[k[-1]] * r
+                amp[k] = (amp[k[0]] * (1 - r) + amp[k[-1]] * r) * (1 - float(rng.uniform(0, 0.4)) * np.sin(np.pi * np.linspace(0, 1, len(k))))
+    f0 = np.where(np.isfinite(midi), 440 * 2 ** ((np.nan_to_num(midi) - 69) / 12), 0.0)
+    seed = int(rng.integers(0, 1 << 30))
+    x = np.zeros(len(t))
+    for v in sorted(set(vowels)):
+        w = np.zeros(len(t))
+        for i, (a, b, _p) in enumerate(m):
+            if vowels[i] == v:
+                lo = -1.0 if i == 0 else (m[i - 1][1] + a) / 2
+                hi = dur + 1 if i == len(m) - 1 else (b + m[i + 1][0]) / 2
+                w += np.clip((t - lo) / 0.03 + 0.5, 0, 1) * np.clip((hi - t) / 0.03 + 0.5, 0, 1)
+        y = formant_voice(f0, SR, seed=seed, vowel=tuple(F * who.size for F in VOWELS[v]))
+        x += np.clip(w, 0, 1) * y / (np.sqrt(np.mean(y[f0 > 0] ** 2)) + 1e-12)
+    groups = [[m[0]]]  # 붙은 음은 한 숨으로 부른다
+    for q in m[1:]:
+        if q[0] - groups[-1][-1][1] > 1e-6:
+            groups.append([q])
+        else:
+            groups[-1].append(q)
+    env = envelope([(g[0][0], g[-1][1], 0) for g in groups], dur, SR, 0.03, 0.05)
+    idx = np.clip((np.arange(1 + int(dur * FR)) * SR / FR).astype(int), 0, len(f0) - 1)
+    f = np.where((f0[idx] > 0) & (env[idx] > 0.05), f0[idx], np.nan)
+    notes = []
+    for a, b, p in m:  # 틈 없이 이어진 같은 높이는 한 음표다
+        if notes and notes[-1][2] == p and a - notes[-1][1] < 1e-6:
+            notes[-1] = (notes[-1][0], b, p)
+        else:
+            notes.append((a, b, p))
+    return 0.1 * x * amp * env * 10 ** (db / 20), f, notes
+
+
 def _echo(y: np.ndarray, rng) -> np.ndarray:
     from scipy.signal import fftconvolve
 
@@ -123,7 +188,7 @@ def make(kind: str, split: str, variant: int) -> Case:
     vowels = lambda k: [int(x) for x in rng.integers(0, len(VOWELS), k)]  # noqa: E731
     words = vowels(n)
     own_words = bool(rng.random() < 0.45)  # 성부마다 다른 가사
-    kw = dict(glide=float(rng.uniform(0.04, 0.12)), gap=0.0)
+    glide = (0.04, 0.12)
     parts: list[tuple[list, list, float]] = []
     noise, plan, max_voices = None, [], 4
     level = lambda: float(rng.uniform(-4, 0))  # noqa: E731
@@ -145,7 +210,7 @@ def make(kind: str, split: str, variant: int) -> Case:
             noise = H._residue(dur, rng, float(rng.uniform(-24, -17)))
     elif kind == "활강":
         a, b = pair(["glide"])
-        kw["glide"] = float(rng.uniform(0.18, 0.28))
+        glide = (0.18, 0.28)
         add(a), add(b)
     elif kind == "30초 경계":
         first = max(2, int(np.argmin([abs(s - 30.0) for s, _e in spans])) - 2)
@@ -181,7 +246,8 @@ def make(kind: str, split: str, variant: int) -> Case:
     y = np.zeros(int(dur * SR))
     refs, notes = [], []
     for m, v, db in parts:
-        x, f, nn = TE._sing(m, dur, rng, float(rng.uniform(0.88, 1.14)), v, db, float(rng.uniform(6, 42)), float(rng.uniform(4.6, 6.6)), **kw)
+        who = Singer(float(rng.uniform(0.88, 1.14)), float(rng.uniform(4, 45)), float(rng.uniform(4.6, 6.6)), float(rng.uniform(*glide)), float(rng.uniform(5, 18)))
+        x, f, nn = _sing(m, v, dur, rng, who, db)
         y += x
         refs.append(f)
         notes.append(nn)

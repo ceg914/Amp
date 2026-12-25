@@ -116,8 +116,11 @@ class HarmonyRegion:
         return replace(self, marks=m)
 
     def with_result(self, result: RegionResult) -> "HarmonyRegion":
-        if any(r.result_id == result.result_id for r in self.results):
-            return self
+        old = next((r for r in self.results if r.result_id == result.result_id), None)
+        if old is not None:  # 같은 분석이다. 연결 검사만 새로 한 것이면 그것만 받는다
+            if result.links is None or result.links == old.links:
+                return self
+            return replace(self, results=tuple(replace(r, links=result.links) if r is old else r for r in self.results))
         return replace(self, results=self.results + (result,))
 
     def next_voice_name(self) -> str:
@@ -330,8 +333,9 @@ def reissue(result: RegionResult) -> RegionResult:
         info = {new.id: v.info[old.id] for old, new in zip(v.notes, notes) if old.id in v.info}
         ids[v.voice_id] = f"v_{new_id()[:10]}"
         voices.append(replace(v, voice_id=ids[v.voice_id], notes=notes, info=info))
-    items = tuple({**it, "voice_ids": [ids.get(x, x) for x in it.get("voice_ids", ())]} for it in result.items)
-    return replace(result, result_id=f"r_{new_id()[:10]}", voices=tuple(voices), items=items)
+    moved = lambda xs: [{**it, "voice_ids": [ids.get(x, x) for x in it.get("voice_ids", ())]} for it in xs]  # noqa: E731
+    links = result.links and {**result.links, "items": moved(result.links.get("items", ()))}
+    return replace(result, result_id=f"r_{new_id()[:10]}", voices=tuple(voices), items=tuple(moved(result.items)), links=links)
 
 
 def new_voice_id() -> str:

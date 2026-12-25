@@ -272,7 +272,34 @@ def cmd_harmony_region(args: dict) -> dict:
     for name, data in (("result.npz", npz), ("result.json", js)):
         with open(os.path.join(args["out_dir"], name), "wb") as f:
             f.write(data)
+    _progress(0.98, "성부 연결을 확인하는 중")
+    try:
+        _write_links(r, y, sr, args["out_dir"])
+    except Exception:  # noqa: BLE001 - 분석은 끝났다. 부른 쪽이 검사만 다시 해 보고, 그래도 안 되면 실패했다고 적는다
+        traceback.print_exc()
     return {"voices": len(r.voices), "notes": sum(len(v.notes) for v in r.voices), "elapsed_s": elapsed}
+
+
+def _write_links(result, y, sr: int, folder: str) -> int:
+    from amp.engine.harmony import links as LK
+
+    found = LK.find_items(result, y, sr)
+    with open(os.path.join(folder, "links.json"), "w", encoding="utf-8") as f:
+        json.dump(found, f, ensure_ascii=False)
+    return len(found)
+
+
+def cmd_harmony_links(args: dict) -> dict:
+    """v0.7.4.5: 저장된 화음 결과의 성부 연결만 검사한다. args: input, dir(result.npz·result.json이 있는 폴더). 결과는 dir/links.json."""
+    from pathlib import Path
+
+    from amp.project import harmony_io
+
+    d = Path(args["dir"])
+    r = harmony_io.result_from_bytes((d / "result.npz").read_bytes(), json.loads((d / "result.json").read_text(encoding="utf-8")))
+    _progress(0.1, "성부 연결을 확인하는 중")
+    audio = _load(args["input"])
+    return {"links": _write_links(r, audio.mono(), audio.sample_rate, args["dir"])}
 
 
 def cmd_acoustic_features(args: dict) -> dict:
@@ -511,7 +538,7 @@ def cmd_probe(args: dict) -> dict:
 
 
 COMMANDS = {"separate": cmd_separate, "pitch": cmd_pitch, "pitch_region": cmd_pitch_region,
-            "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch, "harmony_region": cmd_harmony_region,
+            "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch, "harmony_region": cmd_harmony_region, "harmony_links": cmd_harmony_links,
             "acoustic_features": cmd_acoustic_features, "tempo": cmd_tempo, "probe": cmd_probe,
             "check_model": cmd_check_model, "asr": cmd_asr,
             "emissions": cmd_emissions, "ctc_align": cmd_ctc_align}

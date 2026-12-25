@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -27,6 +28,7 @@ from amp.core import protect as PT
 from amp.core.errors import ProjectFormatError
 from amp.core.fileio import atomic_write_bytes, long_path
 from amp.core.model import PitchCurve
+from amp.engine.harmony import links as LK
 from amp.engine.harmony.analysis import (
     AutoVoice,
     HarmonySettings,
@@ -148,6 +150,9 @@ def region_to_dict(r: HarmonyRegion, mark: int | None = None) -> dict:
             "results": [x.result_id for x in r.results] + list(r.missing), "active_result": r.active_result, "marks": marks}
     if len(r.protect) or mark is not None:  # v0.7.4.2. 형식 번호를 올리지 않아 0.7.4·0.7.4.1도 이 구간을 연다 (보호 구간만 모른다)
         body["protect"] = PT.to_dict(r.protect) if mark is None else {**PT.to_dict(r.protect), "generation": mark}
+    links = {x.result_id: x.links for x in r.results if x.links is not None}
+    if links:  # v0.7.4.5: 성부 연결 검사. 자동 결과 파일은 고치지 않으므로 여기에 둔다. 구버전은 이 칸을 모르고 지우지만, 사용자의 결정(marks)은 지키므로 다시 검사하면 이어진다
+        body["links"] = links
     return schema.stamp(schema.HARMONY_REGION, body)
 
 
@@ -164,13 +169,31 @@ def _load_json(read: Reader, name: str) -> dict:
             raise ProjectFormatError(f"{name}이(가) 손상되었습니다: {e}") from e
 
 
+def _links_from(d, result: RegionResult) -> dict | None:
+    """저장된 연결 검사. 모양이 다르거나 없는 성부를 가리키면 검사하지 않은 것으로 본다 (다시 검사하면 된다)."""
+    if not isinstance(d, dict) or not isinstance(d.get("items"), list):
+        return None
+    ids = {v.voice_id for v in result.voices}
+    try:
+        for it in d["items"]:
+            k = it["link"]
+            ok = it["kind"] in ("crossing", "ambiguous") and len(it["voice_ids"]) == 2 and set(it["voice_ids"]) <= ids and k["state"] in LK.STATE_NAMES and k["cause"] in LK.CAUSES
+            if not ok or not all(math.isfinite(float(x)) for x in (it["start"], it["end"], k["at"], k["margin"])) or not k["print"]:
+                return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return d
+
+
 def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
     d, _ = schema.migrate(schema.HARMONY_REGION, _load_json(read, f"{rid}/region.json"))
     results, missing = [], []
+    links = d.get("links") if isinstance(d.get("links"), dict) else {}
     for x in d.get("results", ()):
         base = f"{rid}/results/{x}"
         try:
-            results.append(result_from_bytes(read(base + ".npz"), json.loads(read(base + ".json").decode("utf-8"))))
+            r = result_from_bytes(read(base + ".npz"), json.loads(read(base + ".json").decode("utf-8")))
+            results.append(replace(r, links=_links_from(links.get(str(x)), r)))
         except Exception as e:  # noqa: BLE001 - 자동 결과 하나가 깨져도 사용자 작업본은 연다
             missing.append(str(x))
             warnings.append(f"화음 분석 결과 {rid}/{x}을(를) 읽지 못했습니다 (음표·가사 작업본은 그대로 엽니다): {type(e).__name__}")

@@ -40,6 +40,8 @@ def of_result(result) -> list[str]:
         out.append(shortfall_text(*s) + ".")
     if len(result.voices) == 1:
         out.append(ONE_VOICE)
+    if (result.links or {}).get("failed"):
+        out.append(f"성부 연결 검사를 끝내지 못했습니다 ({result.links['failed']}). 뒤바뀐 곳이 없다는 뜻이 아닙니다.")
     return out
 
 
