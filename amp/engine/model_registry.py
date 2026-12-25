@@ -31,7 +31,7 @@ NOT_INSTALLED = "not_installed"
 FILE_MISSING = "file_missing"
 INVALID = "invalid"
 UNAVAILABLE = "unavailable"
-NOT_CONNECTED = "not_connected"  # v0.7.4.3: 이 버전이 실행하지 않는 모델 (폴더만 확인한다)
+NOT_CONNECTED = "not_connected"  # 사용자가 폴더를 정하고 PyTorch를 설치해야 쓸 수 있는 모델 (M0TET)
 STATES = (AVAILABLE, DOWNLOAD_ON_FIRST_USE, NOT_INSTALLED, FILE_MISSING, INVALID, UNAVAILABLE, NOT_CONNECTED)
 USABLE = (AVAILABLE, DOWNLOAD_ON_FIRST_USE)
 STATE_LABELS = {AVAILABLE: "사용 가능", DOWNLOAD_ON_FIRST_USE: "처음 쓸 때 가중치를 받음", NOT_INSTALLED: "설치 안 됨",
@@ -83,10 +83,11 @@ CATALOG: dict[str, ModelInfo] = {m.model_id: m for m in (
     ModelInfo("fcpe", "FCPE", "pitch", ("mono_pitch",), ("torchfcpe", "torch"), ("torch",), ("cpu", "cuda"),
               weights="torchfcpe 패키지 안의 fcpe_c_v001.pt", weights_license="torchfcpe 패키지 라이선스와 같음",
               install_hint="pitch", experimental=True),
-    # v0.7.4.3: 받아 둔 폴더를 확인하기만 한다. 실행하지 않는다 (harmony/m0tet.py)
-    ModelInfo("m0tet", "M0TET (가중치 비상업용)", "harmony", ("multi_voice_pitch",), ("torch", "torchaudio", "safetensors"), (),
+    # v0.7.4.4: 사용자가 받아 둔 폴더의 공식 가중치만 실행한다 (harmony/m0tet_model.py). 내려받지 않는다
+    ModelInfo("m0tet", "M0TET (가중치 비상업용)", "harmony", ("multi_voice_pitch",), ("torch",), ("torch",),
               ("cpu", "cuda"), weights="사용자가 받아 둔 solbon1212/m0tet의 linear 폴더 (이 프로그램은 내려받거나 함께 배포하지 않음)",
-              weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True, code_license="MIT (Junst/M0TET)"),
+              weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True,
+              install_hint="separation", code_license="MIT (Junst/M0TET을 옮긴 구현, amp/engine/harmony/LICENSE-m0tet.txt)"),
     # v0.7.0 발음 자료 (가사 글자 → 발음. 학습 모델이 아니라 사전)
     ModelInfo("cmudict", "CMU 발음 사전 (영어)", "pronunciation", ("english_pronunciation",), ("cmudict",), ("cmudict",),
               weights="cmudict 패키지 안의 data/cmudict.dict (자료만 읽고 패키지 코드는 불러오지 않음)",
@@ -238,7 +239,7 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
         st.installed = not missing_mod and not missing_pkg
         return st
     if info.model_id == "m0tet":
-        return _m0tet(st, ctx, deps, hash_files)
+        return _m0tet(st, ctx, "" if missing_mod else deps.get("torch", ""), hash_files)
     if missing_mod or missing_pkg:
         st.reason = f"설치되지 않은 패키지: {', '.join(missing_pkg or missing_mod)}"
         return st
@@ -312,30 +313,29 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
     return st
 
 
-def _m0tet(st: ModelStatus, ctx: RegistryContext, deps: dict, hash_files: bool) -> ModelStatus:
-    """받아 둔 폴더의 상태. 파일이 모두 있어도 '미연결'이다: 이 버전은 이 모델을 실행하지 않는다."""
+def _m0tet(st: ModelStatus, ctx: RegistryContext, torch_version: str, hash_files: bool) -> ModelStatus:
+    """받아 둔 폴더의 상태. 폴더·PyTorch·파일 크기가 맞으면 쓸 수 있다. 내용(SHA-256)은 실행할 때마다 견주고, 계산해 둔 해시가 있으면 여기서도 본다."""
     from amp.engine.harmony import m0tet as M
 
     f = M.inspect_folder(ctx.m0tet_dir)
     st.state = {M.FILES_OK: NOT_CONNECTED, M.NOT_SET: NOT_CONNECTED, M.BROKEN: INVALID}.get(f.state, FILE_MISSING)
-    lacks = [p for p, v in deps.items() if not v]
-    old = [f"{p} {deps[p]}(2.1 이상 필요)" for p in ("torch", "torchaudio") if deps.get(p) and _older(deps[p], (2, 1))]
-    st.reason = " ".join(x for x in (
-        "이 버전에서는 실행하지 않습니다. 공식 코드와 가중치로 시험하지 못했습니다.", f.reason,
-        f"없는 패키지: {', '.join(lacks)}." if lacks else "", f"낮은 버전: {', '.join(old)}." if old else "") if x)
+    lacks = M.torch_issue(torch_version)
     st.path = f.path
+    st.installed = not lacks
     if f.sizes:
         st.size_bytes = sum(n for _name, n in f.sizes)
         st.checkpoint_sha256 = cached_sha256(os.path.join(f.path, f.sizes[0][0]), ctx, hash_files)
+    if f.state == M.FILES_OK and not lacks:
+        why = M.weights_issue(f, st.checkpoint_sha256)
+        if why:
+            st.state, st.reason = INVALID, f"지금 상태로는 실행하지 않습니다. {why}"
+        else:
+            st.state = AVAILABLE
+            st.reason = ("확인해 둔 공식 파일과 내용이 같습니다." if st.checkpoint_sha256 else
+                         "필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.")
+        return st
+    st.reason = " ".join(x for x in ("지금 상태로는 실행하지 않습니다.", f.reason, lacks) if x)
     return st
-
-
-def _older(version: str, least: tuple[int, int]) -> bool:
-    try:
-        a, b = (int(x) for x in version.split("+")[0].split(".")[:2])
-    except ValueError:
-        return False
-    return (a, b) < least
 
 
 def _find(module: str, find_spec):

@@ -34,7 +34,7 @@ from amp.core.tempo import TempoMap, TempoPoint
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import intervals as IV
 from amp.engine.harmony import state as ST
-from amp.engine.harmony.analysis import REASONS
+from amp.engine.harmony.analysis import REASONS, VOICING_SCORE
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
 from amp.export import guard as G
@@ -55,6 +55,7 @@ CSV_TABLES = {"notes": "음표", "pitch": "프레임별 피치", "activity": "�
 MIDI_CHANNELS = tuple(c for c in range(16) if c != 9)  # 10번 채널은 타악기
 SCHEMA, SCHEMA_VERSION = "sonatlas.harmony_export", 1
 IDENTITY_NOTE = "성부 번호와 이름은 표시용입니다. 실제 가수가 몇 명인지, 누구인지, 다른 구간의 같은 번호 성부와 같은 사람인지는 판정하지 않았습니다."
+VOICING_NOTE = "M0TET 모델이 낸 유성 확률입니다. 음높이나 성부가 맞을 확률이 아닙니다."
 COMPAT_NOTE = "이 파일을 받는 프로그램에서 직접 열어 확인하지 않았습니다. 형식 문서와 다시 읽기로만 확인했습니다."
 
 
@@ -418,7 +419,8 @@ def _note_rows(p: Prepared, v: VoiceOut) -> list[dict]:
         rows.append({"id": x.id, "voice_id": v.voice.voice_id, "voice": v.voice.name, "start": round(x.start, 4), "end": round(x.end, 4),
                      "song_start": round(n.start, 4), "song_end": round(n.end, 4), "pitch": x.pitch, "lyric": x.lyric, "extend": x.extend,
                      "syllable_ids": list(x.syllable_ids), "status": reg.note_status(v.voice, n), "state": reg.note_state(v.voice, n),
-                     "state_label": ST.STATE_LABELS[reg.note_state(v.voice, n)], "rule_score": None if i is None else i.score,
+                     "state_label": ST.STATE_LABELS[reg.note_state(v.voice, n)], "rule_score": None if i is None or i.score_kind else i.score,
+                     **({"voicing": i.score} if i is not None and i.score_kind else {}),
                      "reasons": [] if i is None else list(i.reasons), "clipped": "" if i is None else i.clipped,
                      "estimated_start": None if i is None else i.est_start, "estimated_end": None if i is None else i.est_end})
     return rows
@@ -432,6 +434,12 @@ def _curve_window(p: Prepared, v: VoiceOut):
     t = c.start_time + np.arange(len(c)) / c.frame_rate
     ok = (t >= p.span[0] - 1e-6) & (t <= p.span[1] + 1e-6)
     return t[ok] - p.axis.offset, t[ok], np.asarray(c.f0_hz, dtype=float)[ok], np.asarray(c.confidence, dtype=float)[ok]
+
+
+def _curve_scores(p: Prepared, v: VoiceOut, c) -> dict:
+    """곡선의 점수. 모델의 유성 확률을 규칙 점수 칸에 적지 않는다. 두 방식이 섞인 성부는 뜻이 달라 비워 둔다 (v0.7.4.4)."""
+    kind, values = p.region.score_kind(v.voice), [round(float(x), 3) for x in c]
+    return {"rule_score": values} if not kind else {"rule_score": None, **({"voicing": values} if kind == VOICING_SCORE else {})}
 
 
 def _activity(p: Prepared, v: VoiceOut) -> list[tuple[float, float]]:
@@ -484,7 +492,7 @@ def _json(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
                    "sources": [{"result_id": a, "voice_id": b} for a, b in v.voice.sources], "curve_edited": v.voice.curve_edited, "notes": rows,
                    "pitch": {"start": round(float(t[0]), 4) if len(t) else None, "frame_rate": v.voice.curve.frame_rate if v.voice.curve else None,
                              "f0_hz": [round(float(x), 3) if np.isfinite(x) else None for x in f],
-                             "rule_score": [round(float(x), 3) for x in c]},
+                             **_curve_scores(p, v, c)},
                    "activity": [list(x) for x in _activity(p, v)],
                    "lyrics": {"text": v.voice.lyrics.text.text, "syllables": syl} if syl else None})
         if p.options.vibrato != VB.NONE:
@@ -498,7 +506,8 @@ def _json(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
            "tempo": [{"time": round(t.time, 6), "bpm": t.bpm} for t in p.axis.tempo.points], "beats_per_bar": p.axis.tempo.beats_per_bar,
            "transpose": p.options.transpose, "voices": vs, "review_items": items, "results": [_result_meta(r) for r in p.region.results],
            "notes_on_data": {"rule_score": "SONATLAS 규칙으로 계산한 점수입니다. 확률이 아닙니다.", "identity": IDENTITY_NOTE,
-                             "pronunciation": "가사 글자에서 규칙으로 추정한 발음이며 실제 부른 발음을 인식한 값이 아닙니다."}}
+                             "pronunciation": "가사 글자에서 규칙으로 추정한 발음이며 실제 부른 발음을 인식한 값이 아닙니다.",
+                             **({"voicing": VOICING_NOTE} if any(p.region.score_kind(v.voice) for v in voices) else {})}}
     data = json.dumps(doc, ensure_ascii=False, indent=1, allow_nan=False, default=F._json_default).encode("utf-8")
     back = json.loads(data.decode("utf-8"))
     tracks = tuple(Track(v["name"], tuple((n["start"], n["end"], n["pitch"], n["lyric"] or "") for n in v["notes"])) for v in back["voices"])
@@ -539,6 +548,7 @@ def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tup
     out = []
     names = {v.voice.voice_id: v.voice.name for v in voices}
     bom = p.options.csv_bom
+    model = any(p.region.score_kind(v.voice) for v in voices)  # M0TET 결과가 있을 때만 유성 확률 열을 더한다
     fmt = lambda x, nd=4: "" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x:.{nd}f}"  # noqa: E731
     off = p.axis.offset
     for table in CSV_TABLES:
@@ -552,19 +562,21 @@ def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tup
             rows.sort(key=lambda r: (r["start"], r["voice"]))
             rep.notes = len(rows)
             data = _csv_bytes(["voice_id", "voice", "note_id", "start_s", "end_s", "duration_s", "song_start_s", "pitch_midi", "lyric", "extend", "status",
-                               "state", "rule_score", "reasons"],
+                               "state", "rule_score", "reasons", *(["voicing"] if model else [])],
                               [[r["voice_id"], r["voice"], r["id"], fmt(r["start"]), fmt(r["end"]), fmt(r["end"] - r["start"]), fmt(r["song_start"]), r["pitch"],
                                 r["lyric"] or "", int(r["extend"]), r["status"], r["state_label"], fmt(r["rule_score"], 3),
-                                " / ".join(REASONS[k][0] for k in r["reasons"])] for r in rows], bom)
+                                " / ".join(REASONS[k][0] for k in r["reasons"]), *([fmt(r.get("voicing"), 3)] if model else [])] for r in rows], bom)
             tracks = tuple(Track(v.voice.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in v.notes)) for v in voices)
         elif table == "pitch":
             rows = []
             for v in voices:
                 t, s, f, c = _curve_window(p, v)
                 m = cents(f) / 100 + p.options.transpose
-                rows += [[v.voice.voice_id, v.voice.name, fmt(float(a), 3), fmt(float(b), 3), fmt(float(x) * 2 ** (p.options.transpose / 12), 3), fmt(float(y), 3), fmt(float(z), 3)]
+                kind = p.region.score_kind(v.voice)
+                rows += [[v.voice.voice_id, v.voice.name, fmt(float(a), 3), fmt(float(b), 3), fmt(float(x) * 2 ** (p.options.transpose / 12), 3), fmt(float(y), 3), "" if kind else fmt(float(z), 3),
+                          *([fmt(float(z), 3) if kind == VOICING_SCORE else ""] if model else [])]
                          for a, b, x, y, z in zip(t, s, f, m, c) if np.isfinite(x)]
-            data = _csv_bytes(["voice_id", "voice", "time_s", "song_time_s", "f0_hz", "midi", "rule_score"], rows, bom)
+            data = _csv_bytes(["voice_id", "voice", "time_s", "song_time_s", "f0_hz", "midi", "rule_score", *(["voicing"] if model else [])], rows, bom)
         elif table == "activity":
             data = _csv_bytes(["voice_id", "voice", "start_s", "end_s", "duration_s"],
                               [[v.voice.voice_id, v.voice.name, fmt(a), fmt(b), fmt(b - a)] for v in voices for a, b in _activity(p, v)], bom)

@@ -39,6 +39,7 @@ class TaskHandle(QObject):
         self.name = name
         self.token = CancelToken()
         self.done = False
+        self.error_code = ""  # 실패했을 때 작업 프로세스가 알린 코드 (failed를 보내기 전에 채운다)
 
     def cancel(self) -> None:
         self.token.cancel()
@@ -64,6 +65,7 @@ class _Runnable(QRunnable):
         except AnalysisCancelled:
             h.cancelled.emit()
         except AmpError as e:
+            h.error_code = str(getattr(e, "code", "") or "")
             h.failed.emit(str(e), traceback.format_exc())
         except MemoryError:
             h.failed.emit("메모리가 부족해 작업을 마치지 못했습니다.", traceback.format_exc())

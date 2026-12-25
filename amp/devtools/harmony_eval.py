@@ -361,11 +361,12 @@ def evaluate(split: str = "dev", analyze=None, kinds=None, known_count: bool = F
     return rows
 
 
-def app_analyze(y, sr, max_voices, expected=None):
+def app_analyze(y, sr, max_voices, expected=None, backend="harmonic_v2"):
     """앱의 구간 분석과 같은 함수 (작업 프로세스 없이 직접)."""
+    from amp.devtools.m0tet_local import analyze_array
     from amp.engine.harmony import analysis as HA
 
-    res = HA.analyze_array(y, sr, HA.HarmonySettings(max_voices=max_voices, expected_voices=expected))
+    res = analyze_array(y, sr, HA.HarmonySettings(backend=backend, max_voices=max_voices, expected_voices=expected))
     return ([v.f0_hz for v in res.voices], [v.flags for v in res.voices],
             [[(n.start, n.end, n.pitch) for n in v.notes] for v in res.voices])
 
@@ -381,15 +382,31 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _part(split: str, name: str, known: bool, backend: str) -> list[dict]:
+    from functools import partial
+
+    return evaluate(split, partial(app_analyze, backend=backend), [name], known)
+
+
 def main(argv=None) -> int:
     import argparse
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
 
     p = argparse.ArgumentParser(description="화음 구간 분석 합성 평가")
     p.add_argument("split", choices=("dev", "final"))
     p.add_argument("--known-count", action="store_true", help="예상 성부 수를 알려 준다 (기본: 자동)")
     p.add_argument("--kind", action="append")
+    p.add_argument("--backend", default="harmonic_v2", help="m0tet은 환경 변수 SONATLAS_M0TET_DIR의 폴더로 돌린다")
+    p.add_argument("--jobs", type=int, default=1)
     ns = p.parse_args(argv)
-    print(table(evaluate(ns.split, kinds=ns.kind, known_count=ns.known_count)))
+    names = [c.name for c in cases(ns.split) if not ns.kind or any(c.name.startswith(k) for k in ns.kind)]
+    if ns.jobs > 1:
+        os.environ["OMP_NUM_THREADS"] = "1"
+    with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
+        rows = [r for part in ex.map(_part, *zip(*[(ns.split, n, ns.known_count, ns.backend) for n in names])) for r in part]
+    print(table(rows))
     return 0
 
 

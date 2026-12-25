@@ -358,9 +358,10 @@ def table(rows: list[dict]) -> str:
 
 def analyze(backend: str, c: Case, known: bool = False) -> Out:
     """앱의 구간 분석과 같은 함수 (작업 프로세스 없이 직접)."""
+    from amp.devtools.m0tet_local import analyze_array
     from amp.engine.harmony import analysis as HA
 
-    r = HA.analyze_array(c.y, SR, HA.HarmonySettings(backend=backend, max_voices=c.max_voices, expected_voices=max(1, len(c.refs)) if known else None))
+    r = analyze_array(c.y, SR, HA.HarmonySettings(backend=backend, max_voices=c.max_voices, expected_voices=max(1, len(c.refs)) if known else None))
     notes = [(v, n) for v in r.voices for n in v.notes if n.id in v.info]
     links = [{"kind": k, "start": n.start, "end": n.end} for v, n in notes for k in v.info[n.id].reasons if k in ("crossing", "ambiguous")]
     return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*r.items, *links])
@@ -388,7 +389,9 @@ def deltas(a: list[dict], b: list[dict], rounds: int = 2000) -> str:
 
 def main(argv=None) -> int:
     import argparse
+    import os
     from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
 
     p = argparse.ArgumentParser(description="성부 추적 개선안의 새 합성 평가")
     p.add_argument("split", choices=tuple(SEED))
@@ -397,9 +400,11 @@ def main(argv=None) -> int:
     p.add_argument("--known-count", action="store_true", help="정답 성부 수를 알려 준다")
     p.add_argument("--jobs", type=int, default=1)
     ns = p.parse_args(argv)
+    if "m0tet" in ns.backend and ns.jobs > 1:
+        os.environ["OMP_NUM_THREADS"] = "1"  # 프로세스마다 여러 스레드를 쓰면 서로 밀려 느려진다
     todo = [(k, c) for k in KINDS if not ns.kind or k in ns.kind for c in [f"{k} {v + 1}" for v in range(1 if k in ("30초 경계", "무음") else VARIANTS[ns.split])]]
     got = {}
-    with ProcessPoolExecutor(ns.jobs) as ex:
+    with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
         for b in ns.backend or ["harmonic_v2"]:
             fs = [ex.submit(evaluate, b, ns.split, [k], ns.known_count, c) for k, c in todo]
             got[b] = [r for f in fs for r in f.result()]

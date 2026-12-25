@@ -46,14 +46,14 @@ class VoiceNoteItem(NoteItem):
     color = QColor(theme.ACCENT)
     state = ST.AUTO
 
-    def set_look(self, color: QColor, state: str, tip: str) -> None:
-        self.color, self.state, self._extra = QColor(color), state, tip
+    def set_look(self, color: QColor, state: str, tip: str, score: str = "규칙 점수(확률 아님)") -> None:
+        self.color, self.state, self._extra, self._score = QColor(color), state, tip, score
         self.setToolTip(self._tooltip())
         self.update()
 
     def _tooltip(self) -> str:
         extra = getattr(self, "_extra", "")
-        return super()._tooltip().replace("신뢰도", "규칙 점수(확률 아님)") + (f"\n{extra}" if extra else "")
+        return super()._tooltip().replace("신뢰도", getattr(self, "_score", "규칙 점수(확률 아님)")) + (f"\n{extra}" if extra else "")
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget=None) -> None:
         r = self.rect()
@@ -134,7 +134,9 @@ class VoiceScene(PianoRollScene):
         super().__init__(doc, mapper, parent)
 
     def _look(self, item: VoiceNoteItem) -> None:
-        item.set_look(self.voice_color, self.doc.note_state(item.note), note_tip(self.doc, item.note))
+        info = self.doc.note_info(item.note)
+        item.set_look(self.voice_color, self.doc.note_state(item.note), note_tip(self.doc, item.note),
+                      *(("유성 확률(음높이가 맞을 확률 아님)",) if info is not None and info.score_kind else ()))
 
     def _add_item(self, note):
         item = super()._add_item(note)

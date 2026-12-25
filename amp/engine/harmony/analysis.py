@@ -27,6 +27,9 @@ NOTES_ALGORITHM = "v4"  # 음표 규칙은 단일 보컬의 detect_notes를 그�
 FR = 100.0
 PAD_S = 1.0
 MIN_REGION_S = 0.3
+VOICING_SCORE = "voicing"
+SCORE_LABELS = {"": "규칙 점수", VOICING_SCORE: "유성 확률"}
+SCORE_NOTES = {"": "0~1, 배음 크기로 만든 값이며 확률이 아님", VOICING_SCORE: "0~1, 모델이 소리가 있다고 본 정도이며 음높이가 맞을 확률이 아님"}
 MAX_REGION_S = 300.0
 MIN_VOICE_S = 0.15  # 구간 안에서 이보다 짧은 성부는 성부로 만들지 않고 검토 목록에만 남긴다
 VOICE_NAMES = "Voice {:02d}"
@@ -73,10 +76,11 @@ class HarmonySettings:
                        sensitivity=self.sensitivity if "sensitivity" in b.settings else d.sensitivity,
                        strength=self.strength if "strength" in b.settings else d.strength)
 
-    def validate(self) -> None:
+    def validate(self, models=()) -> None:
+        """models: 폴더와 패키지를 확인한 외부 모델의 id. 비우면 내장 방식만 통과한다."""
         b = BK.get(self.backend)
-        if not b.usable:
-            raise ValueError(f"{b.name}은(는) 실행할 수 없습니다: {b.note}")
+        if not b.ready(models):
+            raise ValueError(f"{b.name}은(는) 지금 실행할 수 없습니다: {b.note}")
         if self.sensitivity not in TR.MIN_STEM or self.strength not in TR.GAP_FRAMES:
             raise ValueError("민감도 또는 추적 강도 값이 올바르지 않습니다.")
         if not 40.0 <= self.fmin < self.fmax <= 2000.0:
@@ -93,7 +97,7 @@ class HarmonySettings:
 
 @dataclass(frozen=True)
 class NoteInfo:
-    """음표마다 붙는 분석 정보. 점수는 규칙 점수이며 확률이 아니다."""
+    """음표마다 붙는 분석 정보. 점수는 규칙 점수이며 확률이 아니다. score_kind가 'voicing'이면 모델이 낸 유성 확률의 평균이다 (v0.7.4.4)."""
 
     score: float | None = None
     reasons: tuple[str, ...] = ()
@@ -101,17 +105,24 @@ class NoteInfo:
     est_start: float | None = None  # 문맥에서 본 원래 시작 (잘렸을 때만)
     est_end: float | None = None
     boundary: str = "rest"  # 시작 경계의 근거: rest(쉬었다 시작) / pitch(높이가 바뀜) / level(성부 음량이 떨어짐) / mixture(섞인 소리)
+    score_kind: str = ""  # '' = 규칙 점수, 'voicing' = 모델의 유성 확률
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["reasons"] = list(self.reasons)
+        if not self.score_kind:
+            del d["score_kind"]  # 내장 방식의 저장 내용은 0.7.4.3과 같다
         return d
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "NoteInfo":
         d = d or {}
         return cls(d.get("score"), tuple(r for r in d.get("reasons") or () if r in REASONS), str(d.get("clipped") or ""),
-                   d.get("est_start"), d.get("est_end"), str(d.get("boundary") or "rest"))
+                   d.get("est_start"), d.get("est_end"), str(d.get("boundary") or "rest"), VOICING_SCORE if d.get("score_kind") == VOICING_SCORE else "")
+
+    def score_text(self) -> str:
+        """화면에 적는 점수. 점수가 없으면 ''."""
+        return "" if self.score is None else f"{SCORE_LABELS[self.score_kind]} {self.score:.2f}"
 
 
 @dataclass(frozen=True, eq=False)

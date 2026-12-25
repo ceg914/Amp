@@ -18,6 +18,7 @@ from amp.engine.harmony import backends as BK
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import HarmonySettings
+from amp.engine.harmony.m0tet import DEVICES
 
 SENSITIVITY = {"low": "낮음 (약한 성부를 덜 찾음)", "normal": "보통", "high": "높음 (약한 성부도 찾음, 잘못 찾는 음이 늘 수 있음)"}
 STRENGTH = {"weak": "약함 (자주 끊음)", "normal": "보통", "strong": "강함 (빈틈을 넘어 잇기)"}
@@ -310,10 +311,10 @@ class AnalyzePage(QWidget):
         box = QGroupBox("설정")
         f = QFormLayout(box)
         self.backend = QComboBox()
+        self._shown = ""
+        self.ready: tuple[str, ...] = ()  # 폴더와 패키지까지 확인된 모델 (set_model_state)
         for b in BK.BACKENDS.values():
-            self.backend.addItem(b.name + ("" if b.usable else f" — {BK.STATE_LABELS[b.state]}"), b.backend_id)
-            if not b.usable:
-                self.backend.model().item(self.backend.count() - 1).setEnabled(False)
+            self.backend.addItem(b.name, b.backend_id)
         self.count = QComboBox()
         self.count.addItem("자동", None)
         for n in (2, 3, 4, 5):
@@ -325,7 +326,8 @@ class AnalyzePage(QWidget):
         for c, items in ((self.sensitivity, SENSITIVITY), (self.strength, STRENGTH)):
             for k, label in items.items():
                 c.addItem(label, k)
-        self.device.addItem("CPU", "cpu")
+        for k, label in DEVICES.items():
+            self.device.addItem(label, k)
         for label, w in (("분석 방식", self.backend), ("성부 수", self.count), ("최대 성부", self.max_voices), ("민감도", self.sensitivity),
                          ("추적 강도", self.strength), ("장치", self.device)):
             f.addRow(label, w)
@@ -389,6 +391,12 @@ class AnalyzePage(QWidget):
             w.setProperty("why", why)
             if name != "expected_voices":
                 w.setToolTip(why)
+        if "device" not in b.settings:
+            self.device.setCurrentIndex(self.device.findData("cpu"))
+        elif self._shown != b.backend_id:
+            self.device.setCurrentIndex(self.device.findData("auto"))
+        self._shown = b.backend_id
+        self.limits.setText("한계: " + (CA.LIMITS if b.usable else CA.MODEL_LIMITS))
         for i in range(self.count.count()):
             n = self.count.itemData(i)
             self.count.model().item(i).setEnabled(("auto_count" in b.settings) if n is None else n <= b.max_voices)
@@ -404,13 +412,17 @@ class AnalyzePage(QWidget):
         off = [w.property("why") for w in (self.sensitivity, self.strength, self.device) if w.property("why")]
         self.backend_note.setText("\n".join(x for x in (f"하는 일: {feats}", "없는 것: " + " · ".join(lacks) if lacks else "", b.note, lic, *off) if x))
 
+    def run_options(self) -> dict:
+        """결과에 남는 설정이 아니라 이번 실행에만 쓰는 선택. 장치는 고를 수 있는 방식(M0TET)에만 넘긴다."""
+        return {"device": self.device.currentData()} if "device" in BK.BACKENDS[self.backend.currentData()].settings else {}
+
     def settings(self) -> HarmonySettings:
         n = self.count.currentData()
         return HarmonySettings(self.backend.currentData(), n, max(self.max_voices.value(), n or 1), self.sensitivity.currentData(),
                                self.strength.currentData()).normalized()
 
     def set_settings(self, s: HarmonySettings) -> None:
-        if s.backend in BK.BACKENDS and BK.BACKENDS[s.backend].usable:
+        if s.backend in BK.BACKENDS and BK.BACKENDS[s.backend].ready(self.ready):
             self.backend.setCurrentIndex(self.backend.findData(s.backend))
         self.max_voices.setValue(s.max_voices)
         self.count.setCurrentIndex(max(0, self.count.findData(s.expected_voices)))
@@ -418,14 +430,18 @@ class AnalyzePage(QWidget):
         self.strength.setCurrentIndex(max(0, self.strength.findData(s.strength)))
         self._sync()
 
-    def set_model_state(self, reasons: dict[str, str]) -> None:
-        """reasons: 고를 수 없는 방식의 id → 이유."""
+    def set_model_state(self, reasons: dict[str, str], ready=()) -> None:
+        """reasons: 모델 파일이 필요한 방식의 id → 지금 상태의 설명. ready: 실행할 수 있는 방식의 id. 나머지는 고를 수 없게 한다."""
+        self.ready = tuple(ready)
         lines = ["✓ 내장 방식은 모델 파일 없이 바로 쓸 수 있습니다."]
         for b in BK.BACKENDS.values():
             if not b.usable:
-                lines.append(f"✕ {b.name}: {BK.STATE_LABELS[b.state]}. {reasons.get(b.backend_id) or b.note} 코드 {b.code_license}, 가중치 {b.weights_license}.")
+                ok, why = b.ready(self.ready), reasons.get(b.backend_id) or b.note
+                lines.append(f"{'✓' if ok else '✕'} {b.name}: {'실행할 수 있음' if ok else '미연결'}. {why} 코드 {b.code_license}, 가중치 {b.weights_license}.")
                 i = self.backend.findData(b.backend_id)
-                self.backend.setItemData(i, reasons.get(b.backend_id) or b.note, Qt.ItemDataRole.ToolTipRole)
+                self.backend.setItemText(i, b.name + ("" if ok else f" — {BK.STATE_LABELS[b.state]}"))
+                self.backend.model().item(i).setEnabled(ok)
+                self.backend.setItemData(i, why, Qt.ItemDataRole.ToolTipRole)
         self.model_state.setText("\n".join(lines))
 
     def span(self) -> tuple[float, float]:

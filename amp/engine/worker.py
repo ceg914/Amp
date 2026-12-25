@@ -221,24 +221,53 @@ def cmd_multipitch(args: dict) -> dict:
     return info
 
 
+def _need_torch() -> None:
+    """M0TET에 쓸 PyTorch가 있는지. 없거나 낮으면 이유를 나눠 알린다."""
+    from importlib import metadata
+
+    from amp.core.install_hints import located
+    from amp.engine.harmony.m0tet import ModelError, torch_issue
+
+    try:
+        have = metadata.version("torch")
+    except metadata.PackageNotFoundError:
+        have = ""
+    why = torch_issue(have)
+    if why:
+        raise ModelError("missing_torch" if not have else "torch_version", f"{why} {located('separation')}을 실행하면 설치합니다.")
+
+
 def cmd_harmony_region(args: dict) -> dict:
-    """v0.7.4: 선택 구간 화음 분석. args: input, start, end, settings, out_dir. 결과는 out_dir/result.npz·result.json."""
+    """v0.7.4: 선택 구간 화음 분석. args: input, start, end, settings, out_dir (M0TET이면 model_dir, device도).
+    결과는 out_dir/result.npz·result.json."""
     import time
 
     from amp.engine.harmony import analysis as HA
     from amp.project import harmony_io
 
     settings = HA.HarmonySettings.from_dict(args.get("settings"))
-    settings.validate()  # 실행할 수 없는 백엔드면 소리를 읽기 전에 알린다
+    m0tet = settings.backend == "m0tet"
+    settings.validate(("m0tet",) if args.get("model_dir") else ())  # 실행할 수 없는 백엔드면 소리를 읽기 전에 알린다
+    if m0tet:
+        _need_torch()
     audio = _load(args["input"])
     _progress(0.05, "오디오 디코딩 완료")
     y, sr = audio.mono(), audio.sample_rate
     window = HA.window_info(len(y), sr, audio.samples.shape, float(args["start"]), float(args["end"]))
     del audio
     t0 = time.perf_counter()
-    r = HA.analyze_array(y, sr, settings, float(args["start"]), float(args["end"]), lambda f, m: _progress(0.05 + 0.93 * f, m))
+    report = lambda f, m: _progress(0.05 + 0.93 * f, m)  # noqa: E731
+    device = "cpu"
+    if m0tet:
+        from amp.engine.harmony import m0tet_model as MM
+
+        r = MM.analyze_array(y, sr, settings, float(args["start"]), float(args["end"]), args["model_dir"], device=str(args.get("device") or "auto"), progress=report)
+        device = r.meta["model_run"].pop("device")
+        window.update(read=r.meta["window"]["read"], analysis_rate=MM.RATE)
+    else:
+        r = HA.analyze_array(y, sr, settings, float(args["start"]), float(args["end"]), report)
     elapsed = round(time.perf_counter() - t0, 3)
-    r.meta.update(elapsed_s=elapsed, device="cpu", precision="float32", versions=_versions(), resources=_resources(), window=window)
+    r.meta.update(elapsed_s=elapsed, device=device, precision="float32", versions=_versions(), resources=_resources(), window=window)
     npz, js = harmony_io.result_to_bytes(r)
     for name, data in (("result.npz", npz), ("result.json", js)):
         with open(os.path.join(args["out_dir"], name), "wb") as f:
@@ -569,9 +598,10 @@ def _classify(e: Exception) -> tuple[str, str]:
     from amp.core.errors import AudioLoadError
     from amp.engine.dsp.pitch_models import PitchModelError
     from amp.engine.dsp.separation import SeparationError
+    from amp.engine.harmony.m0tet import ModelError
     from amp.lyrics.asr import AsrError
 
-    if isinstance(e, (SeparationError, AsrError, PitchModelError)):
+    if isinstance(e, (SeparationError, AsrError, PitchModelError, ModelError)):
         return e.code, str(e)
     if isinstance(e, KeyboardInterrupt):
         return "cancelled", "취소되었습니다."

@@ -37,7 +37,7 @@ from amp.engine.harmony import intervals as IV
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import review as HREV
 from amp.engine.harmony import state as ST
-from amp.engine.harmony.analysis import check_region
+from amp.engine.harmony.analysis import SCORE_NOTES, check_region
 from amp.lyrics import linking, ops, pronunciation, vocal
 
 OPEN_SHORTCUT, EDIT_SHORTCUT = "Shift+F8", "Ctrl+Shift+V"
@@ -509,7 +509,7 @@ class HarmonyController(QObject):
                     raise ValueError(f"다시 분석할 범위가 '{region.name}'({region.start:.2f}~{region.end:.2f}초) 밖입니다.")
             a, b = check_region(a, b, float(w.session.audio.duration))
             settings = page.settings()
-            settings.validate()
+            settings.validate(page.ready)
         except ValueError as e:
             page.status.setText(str(e))
             self.error(str(e))
@@ -517,29 +517,33 @@ class HarmonyController(QObject):
         if not self.confirm_source():
             page.status.setText("분석하지 않았습니다. 보컬을 먼저 분리하거나, 다시 눌러 원본으로 분석하도록 고르세요.")
             return
-        handle = w.session.run_harmony(a, b, settings, page.force.isChecked())
+        handle = w.session.run_harmony(a, b, settings, page.force.isChecked(), **page.run_options())
         if handle is None:
             return
         rid, project = (region.region_id if region is not None else None), w.doc.project
         page.status.setText(f"{a:.2f}~{b:.2f}초를 분석하는 중… (상태 표시줄의 '취소'로 멈출 수 있습니다)")
         handle.finished.connect(lambda res: self._on_result(res, rid, project))
-        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, lambda: self.analyze(again)))
+        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, lambda: self.analyze(again), handle.error_code))
         handle.cancelled.connect(lambda: page.status.setText("분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
 
-    def _on_failed(self, msg: str, settings, retry) -> None:
-        """실패하면 아무것도 바꾸지 않는다. 다른 방식으로 몰래 대신하지 않고, 기본 방식으로 다시 할지는 사용자가 고른다."""
+    def _on_failed(self, msg: str, settings, retry, code: str = "") -> None:
+        """실패하면 아무것도 바꾸지 않는다. 다른 방식이나 장치로 몰래 대신하지 않고, 다시 할지는 사용자가 고른다."""
         page = self.analyze_page
         page.status.setText(f"분석하지 못했습니다: {msg}\n이전 결과와 음표는 그대로입니다.")
         if settings.backend == BK.DEFAULT:
             return
         box = self.failed_box = QMessageBox(QMessageBox.Icon.Warning, "화음 분석", "선택한 모델을 실행할 수 없습니다. 기존 분석 결과는 그대로 남아 있습니다.", parent=self.w)
         box.setInformativeText(f"{BK.get(settings.backend).name}: {msg}")
+        cpu = box.addButton("CPU로 다시 분석", QMessageBox.ButtonRole.ActionRole) if code in ("oom_gpu", "no_cuda", "device_unsupported") else None
         again = box.addButton("Harmonic v2로 분석", QMessageBox.ButtonRole.ActionRole)
         models = box.addButton("모델 설정 열기", QMessageBox.ButtonRole.ActionRole)
         box.setEscapeButton(box.addButton("닫기", QMessageBox.ButtonRole.RejectRole))
 
         def done(_r) -> None:
-            if box.clickedButton() is again:
+            if cpu is not None and box.clickedButton() is cpu:
+                page.device.setCurrentIndex(page.device.findData("cpu"))
+                retry()
+            elif box.clickedButton() is again:
                 page.set_settings(replace(settings, backend=BK.DEFAULT))
                 retry()
             elif box.clickedButton() is models:
@@ -553,9 +557,9 @@ class HarmonyController(QObject):
         self._refresh_models()
 
     def _refresh_models(self) -> None:
-        """고를 수 없는 모델의 이유를 패널에 적는다. 폴더의 파일 이름·머리말만 본다."""
+        """모델의 준비 상태와 이유를 패널에 적는다. 폴더의 파일 이름·크기·머리말만 본다."""
         st = self.w.session.model_status("m0tet")
-        self.analyze_page.set_model_state({"m0tet": st.reason} if st is not None else {})
+        self.analyze_page.set_model_state({"m0tet": st.reason} if st is not None else {}, ("m0tet",) if st is not None and st.usable else ())
 
     def compare_same(self) -> None:
         """같은 구간·지금 소스를 고른 방식으로 분석해 따로 보관하고, 작업본의 바탕이 된 결과와 견준다. 작업본은 바꾸지 않는다."""
@@ -569,7 +573,7 @@ class HarmonyController(QObject):
             return
         try:
             settings = page.settings()
-            settings.validate()
+            settings.validate(page.ready)
         except ValueError as e:
             self.error(str(e))
             return
@@ -579,13 +583,13 @@ class HarmonyController(QObject):
         if not self.confirm_source():
             page.status.setText("분석하지 않았습니다. 보컬을 먼저 분리하거나, 다시 눌러 원본으로 분석하도록 고르세요.")
             return
-        handle = w.session.run_harmony(base.start, base.end, settings, page.force.isChecked())
+        handle = w.session.run_harmony(base.start, base.end, settings, page.force.isChecked(), **page.run_options())
         if handle is None:
             return
         rid, bid, project = r.region_id, base.result_id, w.doc.project
         page.status.setText(f"{base.start:.2f}~{base.end:.2f}초를 '{BK.get(settings.backend).name}'(으)로 분석하는 중… 작업본은 바꾸지 않습니다.")
         handle.finished.connect(lambda res: self._on_compare_result(res, rid, bid, project))
-        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, self.compare_same))
+        handle.failed.connect(lambda msg, _d: self._on_failed(msg, settings, self.compare_same, handle.error_code))
         handle.cancelled.connect(lambda: page.status.setText("비교할 분석을 취소했습니다. 이전 결과와 음표는 그대로입니다."))
 
     def _on_compare_result(self, result, rid: str, base_id: str, project) -> None:
@@ -723,11 +727,15 @@ class HarmonyController(QObject):
             t.append(f"분석한 소리: {src}")
         cost = []
         if m.get("elapsed_s") is not None:
-            cost.append(f"{m['elapsed_s']:.1f}초")
+            run = m.get("model_run") or {}
+            cost.append(f"{m['elapsed_s']:.1f}초" + (f" (모델 불러오기 {run['load_s']:.1f}초, 추론 {run['infer_s']:.1f}초)" if run.get("infer_s") is not None else ""))
         if rs.get("peak_rss_mb"):
             cost.append(f"최대 RAM {rs['peak_rss_mb']:.0f}MB")
         cost.append(f"장치 {str(m.get('device', 'cpu')).upper()}" + (f" (VRAM {rs['gpu_peak_mb']:.0f}MB)" if rs.get("gpu_peak_mb") else ""))
         t.append(" · ".join(cost) + (" · 저장해 둔 결과를 다시 씀" if m.get("reused") else ""))
+        off = [f"{x['slot'] + 1}번 {x['voiced_s']:.2f}초 ({x['reason']})" for x in m.get("slots") or () if x["voiced_s"] and not x["used"]]
+        if off:
+            t.append("성부로 쓰지 않은 모델 출력: " + ", ".join(off))
         t += [f"주의: {x}" for x in CA.of_result(res)]
         return "\n".join(t)
 
@@ -1269,7 +1277,7 @@ class HarmonyController(QObject):
             p.note_info.setText("음표를 고르면 상태와 이유를 보여 줍니다.")
         elif len(notes) == 1:
             n, info = notes[0], d.note_info(notes[0])
-            score = f"\n규칙 점수 {info.score:.2f} (0~1, 배음 크기로 만든 값이며 확률이 아님)" if info is not None and info.score is not None else ""
+            score = f"\n{info.score_text()} ({SCORE_NOTES[info.score_kind]})" if info is not None and info.score is not None else ""
             p.note_info.setText(f"{note_name(n.pitch)} · {n.start:.3f}~{n.end:.3f}초\n{note_tip(d, n)}{score}")
         else:
             states = {}

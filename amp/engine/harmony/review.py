@@ -43,7 +43,7 @@ def items_of(region: ST.HarmonyRegion) -> list[tuple[ReviewItem, str]]:
             sev = max((REASONS[k][1] for k in reasons), default=1)
             text = f"{region.name} · {v.name}: " + (", ".join(REASONS[k][0] for k in reasons) or "다시 분석할 음으로 표시함")
             if info is not None and info.score is not None:
-                text += f" (규칙 점수 {info.score:.2f}, 확률 아님)"
+                text += f" ({info.score_text()}, {'음높이가 맞을 확률 아님' if info.score_kind else '확률 아님'})"
             if info is not None and info.clipped:
                 text += f" · 구간 경계에서 {_CLIP[info.clipped]}이 잘림"
             status = {ST.CONFIRMED: "checked", ST.IGNORED: "ignored", ST.EXCLUDED: "fixed", ST.EDITED: "fixed", ST.REDO: "recheck"}.get(state, "open")

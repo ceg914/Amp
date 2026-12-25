@@ -1,22 +1,23 @@
-"""M0TET 출력을 화음 구간 결과로 바꾸는 어댑터와 모델 폴더 검사 (v0.7.4.3). numpy만 쓰고 모델 코드를 불러오지 않는다.
+"""M0TET: 모델 폴더 검사와, 모델 출력 → 화음 구간 결과 변환 (v0.7.4.3 어댑터, v0.7.4.4 실제 실행). numpy만 쓰고 PyTorch를 불러오지 않는다.
 
-상태: 미연결. 공식 코드(Junst/M0TET)와 가중치(solbon1212/m0tet)를 이 프로그램에서 실행해 본 적이 없다. 여기 있는 것은 두 가지다.
 - 폴더 검사(inspect_folder): 사용자가 받아 둔 linear/ 폴더에 필요한 세 파일이 있고 깨지지 않았는지 본다. 내려받지 않는다
-- 변환(to_result): 작업 지시서에 적힌 출력 모양(times (T,), f0 (5,T), voicing (5,T), timbre (5,64))을 받아 시간축·슬롯을 바꾼다.
-  손으로 만든 배열로만 시험했다. 실제 출력으로 확인한 것이 아니다
+- 실행(m0tet_model.py): 작업 프로세스에서만 불러온다. 공식 가중치의 SHA-256이 WEIGHTS_SHA256과 같을 때만 읽는다
+- 변환(to_result): 출력 times (T,), f0 (5,T), voicing (5,T), timbre (5,64), slot_perms를 받아 시간축·슬롯을 바꾼다
 
 시간: 원곡 시각 = 실제 입력 시작 + 모델 시각 − 왼쪽 패딩. 모델 시각은 times를 그대로 쓴다. 프레임 번호에 10ms를 곱하지 않는다.
 격자: 비교·음표 검출에 쓰는 10ms 격자는 유성 구간 안에서 가장 가까운 원시 프레임을 고른다. 섞거나 이어 붙이지 않으므로 없던 음높이가 생기지 않고,
      무성·누락·다른 슬롯을 건너가지 않는다. 원시 시각·피치·유성 확률은 결과에 따로 남는다.
+점수: 음표의 점수는 모델이 낸 유성 확률의 평균이다 (score_kind='voicing'). 음높이가 맞을 확률이 아니고 배음 규칙 점수와도 다르다.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import struct
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -25,19 +26,43 @@ from amp.core.errors import AmpError
 from amp.engine.harmony import analysis as HA
 from amp.engine.harmony import tracking as TR
 
-ADAPTER_VERSION = "1"
+ADAPTER_VERSION = "2"
 CODE, WEIGHTS, SUBFOLDER = "Junst/M0TET", "solbon1212/m0tet", "linear"
 WEIGHTS_LICENSE = "CC BY-NC 4.0 (비상업)"
 FILES = ("model.safetensors", "train_config.yaml", "checkpoint_info.json")
 SLOTS = 5
-VOICING = 0.5  # 공식 기본값이라고 지시서에 적힌 유성 문턱
-CHUNK_S = 30.0
+CODE_COMMIT = "f5b415c14178d34937b959e9fd683982c9ce0fb7"  # 옮겨 온 공식 코드 (2026-12-25 확인)
+WEIGHTS_REVISION = "93bb9b5bb27f3827f28c080819d6bcb3d6a5186b"
+WEIGHTS_SHA256 = "30e6abd612e2bdf9770be54cc07e080adb8979fe929e14117650387f587246ef"  # 공개된 값과 받은 파일에서 계산한 값이 같다
+WEIGHTS_SIZE = 78_174_108
+TORCH_LEAST = (2, 1)
+PORT_VERSION = "1"  # m0tet_model.py의 계산이 바뀌면 올린다 (캐시 키)
+RATE, HOP, SEGMENT_HOPS = 44100, 256, 5168  # 공식 기본값: 30초 = 5168홉
+VOICING = 0.5  # 공식 기본 유성 문턱
+CHUNK_S = SEGMENT_HOPS * HOP / RATE  # 30.0002초
+DEVICES = {"auto": "자동 (GPU가 있으면 GPU)", "cpu": "CPU", "cuda": "GPU (CUDA)"}
+# linear/train_config.yaml에서 추론에 쓰는 값. 옮긴 계산이 이 구조만 다루므로 다르면 실행하지 않는다
+CONFIG = {
+    "data": {"sample_rate": RATE},
+    "features": {"hop_length": HOP, "n_fft": 2048, "linear_bins": True, "harmonics": [1.0], "use_phase": True, "phase_mode": "dphase"},
+    "model": {"conformer_dim": 256, "num_heads": 4, "ffn_dim": 1024, "num_layers": 12, "depthwise_conv_kernel_size": 31, "num_bins": 360, "v_max": SLOTS,
+              "timbre_dim": 64, "max_seq_len": 8192, "pe_type": "rope", "input_mode": "hcqt"},
+}
+PLAIN_FEATURES = {"compression": "log1p", "input_bins": 360, "linear_bins_from": 0, "win_length": 2048}  # 적혀 있다면 이 값이어야 한다
 FR = HA.FR
 MIN_VOICED_S, MIN_RUN_S = HA.MIN_VOICE_S, 0.10  # 슬롯을 성부로 쓰려면 구간 안에서 이만큼 소리 내고, 한 번은 이만큼 이어져야 한다
 JOIN_S, JOIN_CENTS = 0.3, 300.0  # 30초 경계: 앞뒤 이만큼의 높이로 견줘, 다른 슬롯과 바꿔 이은 쪽이 이만큼 넘게 매끄러우면 확인할 곳
 
 # 폴더 상태
 NOT_SET, WRONG_FOLDER, MISSING, BROKEN, FILES_OK = "not_set", "wrong_folder", "missing", "broken", "files_ok"
+
+
+class ModelError(AmpError):
+    """M0TET을 실행하지 못한 이유. code: missing_torch, torch_version, m0tet_missing, m0tet_broken, no_cuda, device_unsupported, oom, oom_gpu."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 # --- 모델 폴더 ----------------------------------------------------------------------------
@@ -113,7 +138,66 @@ def inspect_folder(path: str | os.PathLike | None) -> Folder:
         return Folder(BROKEN, f"{FILES[2]}: JSON 형식이 아닙니다. 다시 받아 주세요.", str(d), sizes)
     except OSError as e:
         return Folder(BROKEN, f"파일을 읽지 못했습니다: {e.strerror or e}", str(d), sizes)
-    return Folder(FILES_OK, "필요한 파일 3개가 있습니다. 내용이 공식 배포본과 같은지는 확인하지 않았습니다.", str(d), sizes)
+    return Folder(FILES_OK, "필요한 파일 3개가 있습니다. 내용이 공식 배포본과 같은지는 아직 확인하지 않았습니다.", str(d), sizes)
+
+
+def torch_issue(version: str) -> str:
+    """설치된 PyTorch 버전('' = 없음)으로 실행할 수 없는 이유. 쓸 수 있으면 ''."""
+    if not version:
+        return "PyTorch(torch)가 설치되지 않았습니다."
+    try:
+        a, b = (int(x) for x in version.split("+")[0].split(".")[:2])
+    except ValueError:
+        return ""
+    return "" if (a, b) >= TORCH_LEAST else f"torch {version}은 낮은 버전입니다. 2.1 이상이 필요합니다."
+
+
+def weights_issue(f: Folder, sha256: str = "") -> str:
+    """파일이 확인해 둔 공식 가중치와 다른 점. 크기와, 계산해 둔 해시가 있으면 해시까지 견준다. 다르지 않으면 ''."""
+    size = dict(f.sizes).get(FILES[0])
+    if size is not None and size != WEIGHTS_SIZE:
+        return f"{FILES[0]}의 크기({size:,}바이트)가 확인해 둔 공식 파일({WEIGHTS_SIZE:,}바이트)과 다릅니다. 다시 받아 주세요."
+    if sha256 and sha256 != WEIGHTS_SHA256:
+        return f"{FILES[0]}의 내용이 확인해 둔 공식 파일과 다릅니다. 받다가 깨졌거나 다른 버전입니다. 다시 받아 주세요."
+    return ""
+
+
+def require(path: str | os.PathLike | None) -> Folder:
+    """실행 직전 확인. 폴더가 없거나 깨졌으면 이유를 담은 ModelError. 해시는 작업 프로세스가 읽으면서 견준다."""
+    f = inspect_folder(path)
+    if f.state != FILES_OK:
+        raise ModelError("m0tet_broken" if f.state == BROKEN else "m0tet_missing", f.reason)
+    why = weights_issue(f)
+    if why:
+        raise ModelError("m0tet_broken", why)
+    return f
+
+
+def check_config(text: str) -> None:
+    """train_config.yaml의 값이 옮긴 계산과 같은지 본다. 다르면 ModelError."""
+    import yaml
+
+    try:
+        got = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise ModelError("m0tet_broken", f"{FILES[1]}을 읽지 못했습니다. 다시 받아 주세요.") from e
+    got = got if isinstance(got, dict) else {}
+    bad = [f"{a}.{k}" for a, d in CONFIG.items() for k, v in d.items() if (got.get(a) or {}).get(k) != v]
+    extra = got.get("features") or {}
+    bad += [f"features.{k}" for k, v in PLAIN_FEATURES.items() if extra.get(k) not in (None, v)]
+    if bad:
+        raise ModelError("m0tet_broken", f"{FILES[1]}의 값이 확인해 둔 {SUBFOLDER} 설정과 다릅니다: {', '.join(bad[:6])}. 다시 받아 주세요.")
+
+
+def read_tensors(data: bytes) -> dict[str, np.ndarray]:
+    """safetensors 내용 → 이름별 배열. 머리말과 값만 읽고 코드를 실행하지 않는다."""
+    n = struct.unpack("<Q", data[:8])[0]
+    types = {"F32": "<f4", "I64": "<i8"}
+    try:
+        return {k: np.frombuffer(data, types[t["dtype"]], math.prod(t["shape"]), 8 + n + t["data_offsets"][0]).reshape(t["shape"]).copy()
+                for k, t in json.loads(data[8:8 + n].decode("utf-8")).items() if k != "__metadata__"}
+    except (KeyError, ValueError, TypeError) as e:
+        raise ModelError("m0tet_broken", f"{FILES[0]}을 읽지 못했습니다. 다시 받아 주세요.") from e
 
 
 # --- 입력 구간 ----------------------------------------------------------------------------
@@ -150,6 +234,16 @@ def window(total: int, sr: int, start_s: float, end_s: float, context_s: float =
         raise ValueError("구간이 소리 길이를 벗어났습니다.")
     c = int(round(context_s * sr))
     return Window(int(sr), a, b, max(0, a - c), min(total, b + c))
+
+
+def model_window(total: int, sr: int, start_s: float, end_s: float) -> Window:
+    """실제로 돌릴 때 읽을 범위. 앞뒤 문맥은 1초까지 읽되, 문맥 때문에 30초 조각이 하나 더 생기면 그만큼 줄인다.
+
+    공식 방식은 30초 조각을 끝에서 끝으로 놓고 음색으로 슬롯을 잇는다. 30초를 골랐는데 문맥까지 32초를 읽으면 2초짜리 조각이 생기고,
+    고른 구간 안에서 슬롯을 다시 이어야 한다. 조각이 적을수록 잇는 자리도 적다."""
+    sel = end_s - start_s
+    spare = math.ceil(sel / CHUNK_S - 1e-9) * CHUNK_S - sel
+    return window(total, sr, start_s, end_s, max(0, min(int(HA.PAD_S * sr), int(spare / 2 * sr) - 1)) / sr)
 
 
 # --- 출력 검사와 변환 ------------------------------------------------------------------------
@@ -291,13 +385,14 @@ def to_result(out: Mapping, w: Window, settings: HA.HarmonySettings, threshold: 
     made = []
     for k, (_m, s, f, c, pairs) in enumerate(sorted(voices, key=lambda x: (-x[0], x[1])), 1):
         of[s] = HA._new("v")
-        made.append(HA.AutoVoice(of[s], HA.VOICE_NAMES.format(k), f[a:b], c[a:b], np.zeros(b - a, np.uint8), tuple(p[0] for p in pairs), {p[0].id: p[1] for p in pairs}))
+        made.append(HA.AutoVoice(of[s], HA.VOICE_NAMES.format(k), f[a:b], c[a:b], np.zeros(b - a, np.uint8), tuple(p[0] for p in pairs),
+                                 {p[0].id: replace(p[1], score_kind=HA.VOICING_SCORE) for p in pairs}))
     for x in slots:
         x["voice_id"] = of.get(x["slot"], "")
     F = np.array([v.f0_hz for v in made]).reshape(len(made), b - a)
     items = sorted([*HA._count_changes(F, g0), *boundary_items(raw, w, of, threshold)], key=lambda i: (i["start"], i["kind"]))
     meta = {"info": {"algorithm": {"adapter": ADAPTER_VERSION, "analysis": HA.VERSION, "notes": HA.NOTES_ALGORITHM}, "context": [round(ctx0, 3), round(ctx1, 3)]},
-            "window": w.to_dict(), "slots": slots, "score": "voicing", "decoder": {"voicing_threshold": threshold, "chunk_s": CHUNK_S},
+            "window": w.to_dict(), "slots": slots, "score": HA.VOICING_SCORE, "decoder": {"voicing_threshold": threshold, "chunk_s": round(CHUNK_S, 6)},
             "timbre": raw.timbre is not None, "slot_perms": [list(p) for p in raw.slot_perms] if raw.slot_perms is not None else None}
     keep = {"times": raw.times, "f0": raw.f0.astype(np.float32), "voicing": raw.voicing.astype(np.float32)}
     if raw.timbre is not None:

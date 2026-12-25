@@ -147,11 +147,17 @@ class HarmonyRegion:
         if len(infos) == 1:
             return infos[0]
         reasons = tuple(k for k in REASONS if any(k in i.reasons for i in infos))
-        scores = [i.score for i in infos if i.score is not None]
+        kind = infos[0].score_kind
+        scores = [i.score for i in infos if i.score is not None] if all(i.score_kind == kind for i in infos) else []  # 뜻이 다른 점수는 섞지 않는다
         first, last = infos[0], infos[-1]
         clip = {(True, True): "both", (True, False): "start", (False, True): "end", (False, False): ""}[
             (first.clipped in ("start", "both"), last.clipped in ("end", "both"))]
-        return NoteInfo(min(scores) if scores else None, reasons, clip, first.est_start, last.est_end, first.boundary)
+        return NoteInfo(min(scores) if scores else None, reasons, clip, first.est_start, last.est_end, first.boundary, kind if scores else "")
+
+    def score_kind(self, voice: Voice) -> str:
+        """곡선에 붙은 점수의 뜻: '' 규칙 점수, 'voicing' 모델의 유성 확률, 'mixed' 두 방식의 결과가 섞임."""
+        kinds = {str(r.meta.get("score") or "") for r in (self.result(rid) for rid, _vid in voice.sources) if r is not None}
+        return kinds.pop() if len(kinds) == 1 else "mixed" if kinds else ""
 
     def auto_notes(self, voice: Voice) -> tuple[Note, ...]:
         """이 성부가 받아들인 자동 음표 원본 (바꾸지 않은 음표를 가리는 기준)."""

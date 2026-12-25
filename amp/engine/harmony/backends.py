@@ -1,7 +1,7 @@
 """화음 구간 분석 백엔드 목록 (v0.7.4). Qt·torch 비의존.
 
 기능을 나눠 적는다. 프레임마다 여러 음높이만 주는 모델을 '성부를 따라가는 모델'로 다루지 않기 위해서다.
-state가 usable인 것만 실행할 수 있다. research는 공식 코드와 가중치로 실행해 보지 못한 모델이다 (미연결).
+usable은 바로 쓸 수 있는 내장 방식이다. needs_model은 사용자가 받아 둔 모델 파일이 있어야 하므로, 폴더와 PyTorch를 확인한 뒤에만 고를 수 있다 (v0.7.4.4).
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ FEATURE_LABELS = {
     "confidence": "모델이 주는 성부별 신뢰도",
     "variable_voices": "성부 수 자동 추정",
 }
-USABLE, RESEARCH = "usable", "research"
-STATE_LABELS = {USABLE: "사용 가능", RESEARCH: "미연결"}
+USABLE, NEEDS_MODEL = "usable", "needs_model"
+STATE_LABELS = {USABLE: "사용 가능", NEEDS_MODEL: "모델 연결 필요"}
 SETTING_NAMES = ("expected_voices", "auto_count", "max_voices", "sensitivity", "strength", "device")
 
 
@@ -38,7 +38,12 @@ class Backend:
 
     @property
     def usable(self) -> bool:
+        """모델 파일 없이 바로 쓸 수 있는가."""
         return self.state == USABLE
+
+    def ready(self, models=()) -> bool:
+        """지금 실행할 수 있는가. models는 폴더와 패키지까지 확인된 모델의 id."""
+        return self.usable or self.backend_id in models
 
     def has(self, feature: str) -> bool:
         return feature in self.features
@@ -72,11 +77,12 @@ BACKENDS: dict[str, Backend] = {b.backend_id: b for b in (
     Backend("harmonic_v1", "기존 다중 보컬 (v0.7.0)", "1", ("multi_f0", "tracking", "activity"),
             ("expected_voices", "max_voices"), max_voices=3, code_license="SONATLAS 내장",
             note="v0.7.0의 성부 추적을 그대로 씁니다. 비교용입니다."),
-    Backend("m0tet", "M0TET (실험 · 가중치 비상업용)", "", ("multi_f0", "voice_slots", "activity", "variable_voices"),
-            ("expected_voices", "auto_count"), max_voices=5, devices=("cpu", "cuda"), state=RESEARCH, code_license="MIT",
+    Backend("m0tet", "M0TET (실험 · 가중치 비상업용)", "linear 93bb9b5", ("multi_f0", "voice_slots", "activity", "variable_voices"),
+            ("expected_voices", "auto_count", "device"), max_voices=5, devices=("cpu", "cuda"), state=NEEDS_MODEL, code_license="MIT",
             weights_license="CC BY-NC 4.0 (비상업)",
-            note="공식 코드와 가중치로 이 프로그램에서 실행해 보지 못해 고를 수 없습니다. 출력의 시간축과 슬롯을 바꾸는 부분과 "
-                 "모델 폴더 검사까지만 만들었습니다."),
+            note="받아 둔 linear 가중치와 PyTorch가 있어야 합니다. 반주 없는 노래로 학습한 모델이라 반주나 긴 울림이 있으면 덜 맞을 수 있습니다. "
+                 "30초마다 끊어 음색으로 성부를 잇습니다. 음표의 점수는 모델이 낸 유성 확률이며 음높이가 맞을 확률이 아닙니다. "
+                 "성부 번호는 실제 가수나 원래 파트를 뜻하지 않습니다."),
 )}
 DEFAULT = "harmonic_v2"
 

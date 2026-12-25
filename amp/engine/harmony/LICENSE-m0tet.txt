@@ -1,0 +1,31 @@
+SONATLAS의 amp/engine/harmony/m0tet_model.py는 M0TET 공식 코드의 추론 계산을 torch만으로 옮기고 고친 것입니다.
+원본: https://github.com/Junst/m0tet 커밋 f5b415c14178d34937b959e9fd683982c9ce0fb7 (m0tet/network.py, m0tet/inference.py, m0tet/decode.py)
+바꾼 내용은 m0tet_model.py 첫머리에 적었습니다. 코드의 저작권 고지와 허가 조건은 아래와 같습니다.
+
+모델 가중치는 이 프로그램에 들어 있지 않으며 아래 MIT 허가의 대상이 아닙니다.
+가중치: solbon1212/m0tet (https://huggingface.co/solbon1212/m0tet) linear 폴더, 리비전 93bb9b5bb27f3827f28c080819d6bcb3d6a5186b
+가중치 라이선스: CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/). 저작자를 표시하고 비상업 목적으로만 쓸 수 있습니다.
+사용자가 직접 받은 가중치에도 이 조건이 그대로 적용됩니다. SONATLAS는 가중치 파일을 고치지 않습니다.
+
+---- M0TET (코드) ----
+MIT License
+
+Copyright (c) 2026 Junyoung Koh and Hao-Wen Dong
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
