@@ -7,11 +7,12 @@
 |---|---|
 | `harmony48.txt`, `harmony48_cases.tsv` | 기존 48개를 원래 채점기로 다시 잰 회귀 검사와 사례별 원시 값 |
 | `track_dev.txt` | 규칙과 문턱을 정할 때 본 41개 |
-| `track_check_auto.txt`, `track_check_known.txt` | 규칙을 고정한 뒤 한 번 돌린 80개. 성부 수 자동과 지정 |
+| `track_check_auto.txt`, `track_check_known.txt` | 규칙을 고정한 뒤 돌린 80개. 성부 수 자동과 지정. 한 번 더 돌려 같은 값을 확인 |
 | `export_compare.txt` | 0.7.4.2와 내보내기 바이트 비교, 저장 단계에서 막히는 파일 수 |
 | `roundtrip.md` | 0.7.4, 0.7.4.1, 0.7.4.2 코드로 저장했다가 돌아온 결과 |
 | `speed_linux.txt`, `speed_linux.json` | 10·30·60초 구간의 시간과 메모리 (리눅스 CPU) |
 | `speed_wine.txt`, `speed_wine.json` | 같은 측정을 Wine 10에 설치한 판에서. 실제 Windows가 아님 |
+| `errors.md` | M0TET에서 막힌 단계와 오류, 시험·점검 중에 나온 오류 |
 
 ## 재현 명령
 
