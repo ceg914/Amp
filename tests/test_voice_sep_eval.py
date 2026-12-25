@@ -67,6 +67,7 @@ def test_columns_without_a_model_are_left_out_not_scored_as_zero(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     ok, skipped = SE.ready(list(SE.COLUMNS.values()))
     assert ok == ["harmonic_v2", "stem_revoice"] and set(skipped) == {"m0tet", "vespa_f0", "vespa_revoice"} and all(skipped.values())
+    assert SE.main(["final"]) == 2  # 열이 빠진 채 한 번뿐인 자료를 쓰지 않는다
     row = SE.run_case("독창", "dev", 0, ["stem_revoice"])
     doc = {**SE.provenance("dev", ["stem_revoice"], "x"), "columns": ["stem_revoice"], "skipped": skipped, "cases": [row, row]}
     text = SE.report(json.loads(json.dumps(doc)))
@@ -95,6 +96,7 @@ def test_real_vocal_tool_scores_separation_only_with_stems(tmp_path, monkeypatch
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert "m0tet: 폴더 없음" in text and "stem이 모자라 채점하지 않은 구간 1개" in text and "stem이 없는 구간이 1개" in text and "곡이 하나라 내지 않음" in text
     assert len(doc["separation"]) == 1 and doc["separation_without_stems"] == 1 and doc["separation"][0]["missed"] == 0 and {r["column"] for r in doc["cases"]} == {"harmonic_v2", "vespa_f0", "vespa_revoice"}
+    assert R.main(["run", str(p), "--separation", "--known-count"]) == 1 and "성부 수를 받지 않습니다" in capsys.readouterr().out
     assert str(tmp_path) not in out.read_text(encoding="utf-8") and str(tmp_path) not in text
 
 

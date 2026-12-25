@@ -510,6 +510,9 @@ def main(argv=None) -> int:
         return 0
     from amp.devtools import harmony_combine as X
 
+    if ns.known_count and (ns.separation or any(c in ("vespa_f0", "vespa_revoice", "stem_revoice") for c in ns.column)):
+        print("성부 음원 분리는 성부 수를 받지 않습니다. --known-count 없이 실행하세요 (열마다 조건이 달라집니다).")
+        return 1
     songs = [s for s in reg["songs"] if s["split"] == ns.split]
     if not songs:
         print(f"{ns.split}에 등록된 곡이 없습니다. 검증 불가")

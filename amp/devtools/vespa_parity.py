@@ -1,8 +1,7 @@
 """VESPA 이식본과 공식 코드의 출력 비교 (v0.7.5, T26). 허용 오차는 docs/eval_v075/rules.md 1절에 먼저 적었다.
 
-공식 코드는 앱과 분리된 환경(torch·torchaudio·safetensors)에서 돌린다. 앱의 환경에는 torchaudio가 없어도 된다.
-    <분리된 환경의 python> -m amp.devtools.vespa_parity official --code vespa소스 m0tet소스 --transcriber 폴더 --head 폴더 --out 결과폴더
-    python -m amp.devtools.vespa_parity compare --transcriber 폴더 --head 폴더 --ref 결과폴더
+공식 코드는 앱과 분리된 환경에서 docs/eval_v075/official_run.py로 먼저 돌린다. 앱은 공식 패키지를 쓰지 않으므로 그 코드는 앱 패키지 밖에 둔다.
+    python -m amp.devtools.vespa_parity --transcriber 폴더 --head 폴더 --ref 결과폴더
 입력은 여기서 만드는 합성음이고, 가중치는 이미 받아 둔 폴더의 것만 읽는다.
 """
 
@@ -36,32 +35,6 @@ def inputs() -> dict[str, tuple[np.ndarray, int]]:
     c, d = (C.make(k, "dev", v).y for k, v in (("두 성부", 0), ("교차", 1)))
     out["자리바꿈 68초"] = (np.concatenate([np.resize(c, SPAN), np.resize(d, SPAN), C.make("세 성부", "dev", 1).y]), 44100)
     return out
-
-
-def official(args) -> int:
-    sys.path[:0] = args.code
-    import torch
-    import torchaudio
-    from vespa import VESPA
-
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    head = Path(args.head)
-    m = VESPA.from_pretrained(str(head.parent if head.name == "head" else head), transcriber=args.transcriber, device="cpu")
-    print(f"공식 코드, torch {torch.__version__}, torchaudio {torchaudio.__version__}")
-    for i, (name, (y, sr)) in enumerate(inputs().items()):
-        if args.only and args.only not in name:
-            continue
-        t = time.perf_counter()
-        try:
-            o = m.separate(y, sr)
-            np.savez(out / f"{i}.npz", **o)
-            state = "실행"
-        except RuntimeError as e:
-            (out / f"{i}.txt").write_text(str(e).splitlines()[0][:200], encoding="utf-8")
-            state = "오류: " + str(e).splitlines()[0][:70]
-        print(f"{name}: {state} ({time.perf_counter() - t:.1f}초)", flush=True)
-    return 0
 
 
 def judge(o: dict, r: dict, n: int) -> dict:
@@ -114,15 +87,12 @@ def compare(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="VESPA 이식본과 공식 코드 비교")
-    ap.add_argument("what", choices=("official", "compare"))
-    ap.add_argument("--code", nargs="*", default=[])
     ap.add_argument("--transcriber", required=True)
     ap.add_argument("--head", required=True)
-    ap.add_argument("--ref")
+    ap.add_argument("--ref", required=True)
     ap.add_argument("--out")
     ap.add_argument("--only", default="", help="이름에 이 말이 든 입력만")
-    args = ap.parse_args(argv)
-    return official(args) if args.what == "official" else compare(args)
+    return compare(ap.parse_args(argv))
 
 
 if __name__ == "__main__":

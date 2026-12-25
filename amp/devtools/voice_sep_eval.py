@@ -189,6 +189,7 @@ METRICS = (
     ("프레임 뒤바뀜", lambda s: s["switches"], 0),
     ("성부 수 맞음", lambda s: _r(s["count_ok"], s["cases"]), 3),
 )
+DIGEST = {"dev": "30be8a4bad8ad037", "final": "7544d4504c452eb4"}  # rules.md 4절
 MIN_CASES = 5  # 값을 낼 수 있는 표본이 이보다 적으면 판정에 적는다
 BETTER = {"성부 쌍 뒤바뀜": -1, "프레임 뒤바뀜": -1}
 
@@ -255,7 +256,8 @@ def report(doc: dict) -> str:
         sizes = sorted({r["voices"] for r in rows if r["voices"]})
         out += [SC.table([(f"정답 {n}성부", [r["sound"] for r in rows if r["voices"] == n]) for n in sizes]), ""]
         quiet = [r for r in rows if r["voices"] <= 1]
-        out += ["가짜 성부 (독창·무음에서 앱이 '소리가 있다'고 본 슬롯 수): " + ", ".join(f"{r['case']} {r['sound']['flagged']}" for r in quiet), ""]
+        out += ["가짜 성부 (독창·무음에서 앱이 '소리가 있다'고 본 슬롯 수): " + ", ".join(f"{r['case']} {r['sound']['flagged']}" for r in quiet), "",
+                "표의 '초과'는 파형의 크기로 센 것이고, 앱의 '소리가 있는 슬롯'은 모델이 유성으로 본 시간으로 정한다. 무음처럼 모두 작은 소리에서는 두 값이 다르다.", ""]
     out += ["#### 채보", "", column_table(rows, columns, groups_of(rows)), ""]
     letter = {v: k for k, v in COLUMNS.items()}
     for a, b in (("harmonic_v2", "vespa_revoice"), ("m0tet", "vespa_revoice"), ("vespa_f0", "vespa_revoice"), ("vespa_revoice", "stem_revoice"), ("m0tet", "vespa_f0"), ("harmonic_v2", "vespa_f0")):
@@ -283,7 +285,7 @@ def provenance(split: str, columns, digest: str) -> dict:
 
 def main(argv=None) -> int:
     import argparse
-    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures import ProcessPoolExecutor, as_completed
     from multiprocessing import get_context
 
     p = argparse.ArgumentParser(description="성부 음원 분리와 다시 채보의 합성 평가")
@@ -292,7 +294,7 @@ def main(argv=None) -> int:
     p.add_argument("--column", action="append", help="A~E 또는 열 이름. 기본은 모두")
     p.add_argument("--kind", action="append")
     p.add_argument("--jobs", type=int, default=1)
-    p.add_argument("--out")
+    p.add_argument("--out", help="결과(JSON). 도는 동안에는 끝난 사례를 같은 이름의 .part에 한 줄씩 쌓는다")
     ns = p.parse_args(argv)
     if ns.split == "show":
         print(report(json.loads(Path(ns.file).read_text(encoding="utf-8"))))
@@ -300,12 +302,30 @@ def main(argv=None) -> int:
     if ns.jobs > 1:
         os.environ["OMP_NUM_THREADS"] = "1"  # 프로세스마다 여러 스레드를 쓰면 서로 밀려 느려진다
     columns, skipped = ready([COLUMNS.get(c, c) for c in ns.column or COLUMNS])
+    why = [f"{c}: {w}" for c, w in skipped.items()]
+    if ns.split == "final":  # 한 번만 돌리는 자료다. 빠진 열, 일부 사례, 달라진 자료로 시작하지 않고 앞의 결과를 덮지 않는다
+        why += ["--out이 필요합니다."] if not ns.out else ["결과 파일이 이미 있습니다."] if Path(ns.out).exists() else []
+        why += ["final은 모든 사례를 함께 돌립니다."] if ns.kind else []
+    digest = CS.digest(ns.split) if not why or ns.split != "final" else ""
+    if ns.split == "final" and digest and digest != DIGEST["final"]:
+        why.append(f"자료 식별값이 {digest}입니다.")
+    if ns.split == "final" and why:
+        print("final을 시작하지 않았습니다.", *why)
+        return 2
     todo = sorted(CS.names(ns.split, ns.kind), key=lambda x: x[0] != "30초 경계")  # 긴 것부터
     with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
         got = {t: ex.submit(run_case, t[0], ns.split, t[1], columns) for t in todo}
+        part = Path(ns.out + ".part") if ns.out else None
+        if part:
+            part.write_text("", encoding="utf-8")
+        for f in as_completed(got.values()):
+            if part:
+                with open(part, "a", encoding="utf-8") as h:
+                    h.write(json.dumps(f.result(), ensure_ascii=False) + "\n")
         rows = [got[t].result() for t in CS.names(ns.split, ns.kind)]
-    doc = {**provenance(ns.split, columns, CS.digest(ns.split) if not ns.kind else ""), "columns": columns, "skipped": skipped, "cases": rows}
-    if ns.out:
+    doc = {**provenance(ns.split, columns, digest), "columns": columns, "skipped": skipped, "cases": rows}
+    if part:
+        part.unlink()
         Path(ns.out).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     print(report(doc))
     return 0

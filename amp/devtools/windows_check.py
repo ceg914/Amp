@@ -5,6 +5,7 @@
     python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·호흡 보호·프리셋·비브라토 내보내기·저장·재생을 합성 소리로 실제로 돌림
     python scripts/windows_check.py --run --m0tet "D:\\모델\\linear"   # 받아 둔 M0TET으로 실제 추론도 한 번
     python scripts/windows_check.py --m0tet-check   # M0TET 실기기 점검: CPU·CUDA 10·30·60초, 메모리, 경계·취소·손상·메모리 부족 (m0tet_check.py)
+    python scripts/windows_check.py --separation-check   # 성부 음원 분리 실기기 점검: 위와 같고, 연속 실행과 WAV 다시 읽기까지 (voice_sep_check.py, v0.7.5)
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:
@@ -64,7 +65,19 @@ def _stored_m0tet_dir() -> str:
         return ""
 
 
-def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None = None) -> dict:
+def _stored_vespa_dirs() -> dict[str, str]:
+    """모델 관리에서 고른 성부 분리의 두 폴더. 읽기만 한다."""
+    try:
+        from PySide6.QtCore import QSettings
+
+        from amp.app.session import VESPA_DIRS
+
+        return {part: str(QSettings().value(key, "") or "") for part, key in VESPA_DIRS.items()}
+    except Exception:  # noqa: BLE001
+        return {"transcriber": "", "head": ""}
+
+
+def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None = None, vespa_dirs: dict | None = None) -> dict:
     from amp import __version__
     from amp.app.lite import lite_mode
     from amp.engine import model_registry as R
@@ -78,7 +91,7 @@ def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None 
         models_dir, reg_path = "", ""
     ctx = R.RegistryContext(models_dir=models_dir, roformer_files=_stored_model_files(), lite=lite_mode(),
                             m0tet_dir=_stored_m0tet_dir() if m0tet_dir is None else m0tet_dir,
-                            hash_cache=R.load_hash_cache(reg_path) if reg_path else {})
+                            vespa_dirs=vespa_dirs or _stored_vespa_dirs(), hash_cache=R.load_hash_cache(reg_path) if reg_path else {})
     statuses = R.scan(ctx, hash_files=hash_files)
     if reg_path:
         try:
@@ -142,6 +155,10 @@ def text_report(rep: dict) -> str:
         from amp.devtools.m0tet_check import text as m0tet_text
 
         lines += [m0tet_text(rep["m0tet_check"]), ""]
+    if rep.get("separation_check"):
+        from amp.devtools.voice_sep_check import text as separation_text
+
+        lines += [separation_text(rep["separation_check"]), ""]
     pr = rep.get("torch_probe") or {}
     if pr:
         if pr.get("cuda_available"):
@@ -185,12 +202,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
     ap.add_argument("--m0tet", default=None, help="받아 둔 M0TET linear 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
     ap.add_argument("--m0tet-check", action="store_true", help="M0TET 실기기 점검 (시간·메모리·경계·취소·오류). 몇 분 걸림")
-    ap.add_argument("--seconds", type=int, nargs="+", default=[10, 30, 60], help="--m0tet-check에서 잴 구간 길이")
-    ap.add_argument("--repeat", type=int, default=3, help="--m0tet-check의 반복 횟수 (3 이상 권함)")
+    ap.add_argument("--separation-check", action="store_true", help="성부 음원 분리 실기기 점검 (시간·메모리·경계·연속 실행·취소·오류). 몇 분 걸림")
+    ap.add_argument("--vespa-transcriber", default=None, help="받아 둔 PQ-STFT 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
+    ap.add_argument("--vespa-head", default=None, help="받아 둔 분리 헤드 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
+    ap.add_argument("--seconds", type=int, nargs="+", default=[10, 30, 60], help="--m0tet-check·--separation-check에서 잴 구간 길이")
+    ap.add_argument("--repeat", type=int, default=3, help="--m0tet-check·--separation-check의 반복 횟수 (3 이상 권함)")
     ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
     _app = _cli_app()  # noqa: F841 - 앱과 같은 설정·모델 폴더를 읽기 위해
-    rep = collect(hash_files=ns.hash, probe=not ns.no_probe, m0tet_dir=ns.m0tet)
+    stored = _stored_vespa_dirs()
+    vespa = {"transcriber": stored["transcriber"] if ns.vespa_transcriber is None else ns.vespa_transcriber, "head": stored["head"] if ns.vespa_head is None else ns.vespa_head}
+    rep = collect(hash_files=ns.hash, probe=not ns.no_probe, m0tet_dir=ns.m0tet, vespa_dirs=vespa)
     rep["note"] = ns.note
     if ns.run:
         run_features(rep, separate=ns.separate, play=not ns.no_play, project=ns.project, device=ns.device, m0tet_dir=ns.m0tet)
@@ -198,6 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         from amp.devtools import m0tet_check as MC
 
         rep["m0tet_check"] = MC.run_all(_stored_m0tet_dir() if ns.m0tet is None else ns.m0tet, ns.device, ns.seconds, ns.repeat, _stored_model_files().get("checkpoint", ""))
+    if ns.separation_check:
+        from amp.devtools import voice_sep_check as VC
+
+        rep["separation_check"] = VC.run_all(vespa["transcriber"], vespa["head"], ns.device, ns.seconds, ns.repeat, _stored_m0tet_dir() if ns.m0tet is None else ns.m0tet, _stored_model_files())
     from amp.devtools.m0tet_check import scrub
 
     rep = scrub(rep)
@@ -210,8 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     (out / f"sonatlas_windows_check_{stamp}.txt").write_text(text, encoding="utf-8-sig")
     print(text)
     print(f"결과 파일: {out / f'sonatlas_windows_check_{stamp}.txt'}")
-    bad = [r for r in [*(rep.get("features") or []), *((rep.get("m0tet_check") or {}).get("checks") or [])] if r["status"] == "실패"]
-    return 1 if bad or any(r.get("error") for r in (rep.get("m0tet_check") or {}).get("rows") or []) else 0
+    deep = [rep[k] for k in ("m0tet_check", "separation_check") if rep.get(k)]
+    bad = [r for r in [*(rep.get("features") or []), *(c for d in deep for c in d["checks"])] if r["status"] == "실패"]
+    return 1 if bad or any(r.get("error") for d in deep for r in d["rows"]) else 0
 
 
 if __name__ == "__main__":
