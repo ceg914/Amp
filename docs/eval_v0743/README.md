@@ -11,7 +11,7 @@
 | `export_compare.txt` | 0.7.4.2와 내보내기 바이트 비교, 저장 단계에서 막히는 파일 수 |
 | `roundtrip.md` | 0.7.4, 0.7.4.1, 0.7.4.2 코드로 저장했다가 돌아온 결과 |
 | `speed_linux.txt`, `speed_linux.json` | 10·30·60초 구간의 시간과 메모리 (리눅스 CPU) |
-| `speed_wine.txt` | 같은 측정을 Wine 10에 설치한 판에서. 실제 Windows가 아님 |
+| `speed_wine.txt`, `speed_wine.json` | 같은 측정을 Wine 10에 설치한 판에서. 실제 Windows가 아님 |
 
 ## 재현 명령
 

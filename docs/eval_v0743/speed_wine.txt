@@ -1,0 +1,10 @@
+# Wine 10에 Setup.exe(커밋 8941cbe)로 설치한 판에서 잰 값. 실제 Windows가 아니다. 같은 컴퓨터의 리눅스 값은 speed_linux.txt
+# <설치 폴더>\runtime\python.exe -m amp.devtools.harmony_speed --json speed.json
+방식 | 길이 | 최초 | 재추론 중앙값 (범위) | 분석만 | 캐시 적중 | 워커 최대 RAM
+harmonic_v2 | 10초 | 6.29 | 6.29 (6.26~6.31) | 4.01 | 0.004 | 406MB
+harmonic_v2 | 30초 | 7.17 | 7.16 (7.16~7.17) | 4.87 | 0.004 | 485MB
+harmonic_v2 | 60초 | 8.11 | 8.27 (8.12~8.28) | 6.08 | 0.004 | 609MB
+harmonic_v3 | 10초 | 6.14 | 6.26 (6.20~6.28) | 4.03 | 0.004 | 406MB
+harmonic_v3 | 30초 | 7.32 | 7.29 (7.28~7.32) | 5.05 | 0.004 | 485MB
+harmonic_v3 | 60초 | 9.06 | 9.06 (8.94~9.28) | 6.76 | 0.005 | 609MB
+라이브러리 {'numpy': '2.5.5', 'librosa': '1.1.0', 'soundfile': '0.14.0'}
