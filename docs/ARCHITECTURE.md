@@ -346,6 +346,24 @@ stems/
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
 
+## v0.7.4.3 손실 차단·보호 구간 복구·결과 비교
+
+작성기의 출력과 기본 분석은 0.7.4.2와 같다. 더한 것은 저장 직전 검사, 복구 자료, 실험용 백엔드 하나, 비교 화면이다.
+
+- **저장 전 검사** `export/guard.py`: `files.OutFile`을 만들 때 정리 전 → 정리 뒤 → 파일을 다시 읽은 음표와 틱까지 견줘 `blocks`에 적는다.
+  미리보기와 저장이 같은 값을 쓴다. `files.write_single`·`write_file`·`harmony_export.write_package`는 풀리지 않은 `blocks`가 있으면 `ExportBlockedError`를 내고 아무것도 쓰지 않는다.
+  동의(`Consent`)는 만든 바이트의 해시와 보여 준 목록에 묶인다. 설정이나 음표가 바뀌면 다시 묻는다. `write_unchecked`는 옛 판과 견주는 도구만 쓴다.
+- **여러 파일 쓰기** `files._commit`: 임시 파일에 모두 쓰고 다시 읽어 확인한 뒤 이름을 바꾼다. 도중에 실패하면 먼저 바꾼 파일도 되돌린다.
+- **복구 자료** `project/protect_recovery.py`: `analysis/harmony/protect_recovery.json`에 보호 구간 사본, 원본 해시, 성부 ID, 저장 세대, 내용 검증값을 둔다. 구버전은 이 파일을 모른다.
+  `protect.json`의 `harmony_generation`으로 사이에 저장한 버전을 가린다(0.7.4.2는 지우고, 0.7.4·0.7.4.1은 그대로 둔다). 열 때는 읽기만 하고, 되돌리는 것은 보호 구간뿐이다.
+  사용자가 지운 자동 음표의 표시(`gone:<음표 id>`)는 구버전이 모르는 채로 옮겨 적는 자리에 두어, 구버전에서 저장해도 되살아나지 않는다.
+- **harmonic_v3** `engine/harmony/paths.py`: v2의 추적 결과를 받아 두 선이 만난 뒤의 주인만 다시 정한다. 음높이와 프레임은 그대로다. 비용·문턱·동점 처리는 파일 첫머리와 상수에 있다. 동점이면 v2의 연결을 지킨다.
+- **결과 비교** `engine/harmony/compare.py`: 성부 짝을 구간 전체에서 한 번 정하고 차이를 여섯 묶음(한쪽만 감지·피치·시작과 끝·교차와 분기·옥타브·경계 연결)으로 시간순으로 낸다. 화면은 `harmony_panel.IntervalPage`와 `pianoroll/voices.SideView`.
+- **반영 계산** `edits.ApplyPlan`: 유지·추가·교체·제외·충돌·지움을 따로 센다. 편집을 버리는 전체 교체는 확인란을 켜야 [반영]이 눌린다.
+- **M0TET** `engine/harmony/m0tet.py`: 폴더 검사와 출력 변환만 있다. 백엔드 목록에 이유와 함께 꺼진 채로 나온다. 모델 코드를 불러오지 않고 내려받지 않는다. 변환은 손으로 만든 배열로만 시험했다.
+- **결과의 출처**: 결과 `meta`에 `window`(샘플 단위 선택·읽은 범위, 채널, 다운믹스, 패딩)와 `precision`을 더했다. 캐시 열쇠는 바뀌지 않았다. 원시 배열은 `results/<id>.npz`에 `raw_` 이름으로 함께 둔다.
+- 평가와 재현 명령: `docs/eval_v0743/README.md`.
+
 ## v0.7.4.2 내보내기 다듬기
 
 프로젝트와 분석 결과는 읽기만 하고, 내보낼 복사본에서만 고친다. 처음 값(`SynthPrep.method = "legacy"`)의 출력은 0.7.4.1과 바이트까지 같다(`tests/test_export_legacy.py`의 고정 해시).

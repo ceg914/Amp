@@ -1,0 +1,30 @@
+# 내보내기 바이트 비교. 0.7.4.2(b24c8fc) → 0.7.4.3. 2026-12-25, 리눅스
+# python scripts/export_compare.py --old <0.7.4.2 소스 폴더> --jobs 4
+기존 비교: 6272건 · 같음 6272 · 다름 0
+  파일 3184개 가운데 저장 단계에서 막히는 것 522개 (동의로도 저장할 수 없는 것 36개)
+새 방식·겹친 입력: 2100건 · 같음 2100 · 다름 0
+
+# 합성 곡과 화음 구간에서 막히는 파일 (고친 음표를 0.013초씩 늘려 다음 음표와 겹치게 한 자료)
+== 겹침 없음 파일 192 막힘 0
+== 고친 음표가 13ms 겹침 파일 192 막힘 58
+   ('Legacy', 'midi', 'shortened', True) 7
+   ('Legacy', 'musicxml', 'shortened', True) 1
+   ('Legacy', 'ufdata', 'shortened', True) 7
+   ('Legacy', 'ustx', 'shortened', True) 7
+   ('Legacy격자', 'midi', 'shortened', True) 4
+   ('Legacy격자', 'musicxml', 'shortened', True) 1
+   ('Legacy격자', 'ufdata', 'shortened', True) 4
+   ('Legacy격자', 'ustx', 'shortened', True) 7
+   ('없음', 'midi', 'restart', True) 5
+   ('없음', 'musicxml', 'shortened', True) 1
+   ('없음', 'ufdata', 'shortened', True) 7
+   ('없음', 'ustx', 'shortened', True) 7
+화음 파일 192 막힘 16
+   ('Legacy', 'midi', 'shortened', True) 2
+   ('Legacy', 'ufdata', 'shortened', True) 2
+   ('Legacy', 'ustx', 'shortened', True) 2
+   ('Legacy격자', 'midi', 'shortened', True) 2
+   ('Legacy격자', 'ufdata', 'shortened', True) 2
+   ('Legacy격자', 'ustx', 'shortened', True) 2
+   ('없음', 'ufdata', 'shortened', True) 2
+   ('없음', 'ustx', 'shortened', True) 2
