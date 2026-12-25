@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 from amp.app.harmony_dialogs import VoiceApplyDialog
 from amp.app.separation_listen import SeparationListen
 from amp.app.widgets.harmony_panel import fill, fmt_time, row_data, set_warning
-from amp.app.widgets.separation_page import KINDS, LISTEN, OFF, SeparationPage
+from amp.app.widgets.separation_page import KINDS, LISTEN, SeparationPage
 from amp.core.errors import AmpError
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP

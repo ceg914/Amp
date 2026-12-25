@@ -24,6 +24,7 @@ from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
 from amp.app.harmony_guide import HarmonyGuide
 from amp.app.separation_controller import SeparationController
 from amp.app.pianoroll.voices import Ghost, ReadOnlyView, SideView, VoiceView, curve_layer
+from amp.app.widgets import shrinkable_combos
 from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
 from amp.app.widgets.link_box import LOOP_LINK, NEXT_LINK, PREV_LINK, LinkLane, sign
 from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
@@ -142,6 +143,7 @@ class HarmonyController(QObject):
             self.tabs.addTab(page, name)
         self.sep = SeparationController(self)  # v0.7.5: 성부 음원 분리
         self.tabs.addTab(self.sep.page, "음원 분리")
+        shrinkable_combos(self.tabs)  # A/B 비교 항목이 길면 창 전체가 1700px 넘게 벌어졌다 (v0.7.4.5까지)
         self.voice_list = VoiceList()
         self.w.tracks.add_section(self.voice_list)
         self.voice_list.hide()

@@ -95,6 +95,8 @@ class SlotRow(QFrame):
         self.title = QLabel(f"슬롯 {slot + 1}")
         self.title.setObjectName("panelTitle")
         self.voice = QComboBox()
+        self.voice.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.voice.setMinimumContentsLength(8)
         self.voice.setToolTip("이 슬롯과 이어 둘 작업본 성부. 듣는 이름과 색, 내보낼 파일 번호, '다시 채보'를 반영할 곳이 여기서 정해집니다. 저장된 파형은 바뀌지 않습니다")
         self.info = QLabel()
         self.info.setProperty("role", "secondary")

@@ -15,7 +15,6 @@ from amp.app.harmony_dialogs import VoiceApplyDialog
 from amp.app.widgets import separation_page as SPG
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import revoice as RV
-from amp.engine.harmony import state as ST
 from amp.engine.harmony import vespa as V
 from amp.export import separated_export as SX
 from amp.project import separation_store as SS
@@ -183,7 +182,7 @@ def test_result_rows_show_mapping_activity_doubts_and_file_state(qtbot, sep):
 def test_changing_the_mapping_changes_names_colors_and_export_together(qtbot, sep):
     h, c = sep.harmony, sep.harmony.sep
     r, p = h.current(), c.page
-    a, b = r.voices[0].voice_id, r.voices[1].voice_id
+    a = r.voices[0].voice_id
     c.export()
     dlg = c.export_dlg
     label = lambda slot: next(i.label for i in dlg.items if i.slot == slot)  # noqa: E731
@@ -530,3 +529,40 @@ def test_switching_projects_clears_the_page_and_does_not_touch_the_old_store(qtb
     settle(qtbot, sep)
     assert c.sep is None and c.items == [] and c.listen.track_names() == [] and c.export_dlg is None and c.page.listen.currentData() == SPG.OFF
     assert store == {p: p.read_bytes() for p in store}
+
+
+def test_long_choices_do_not_widen_the_window(qtbot, sep):
+    """A/B 비교 항목('음원 분리 …')과 성부 이름이 길어도 오른쪽 패널이 창을 밀어내지 않는다. 0.7.4.5는 화음 분석만 해도 1700px을 넘겼다."""
+    h = sep.harmony
+    h.rename(h.current().voices[0].voice_id, "아주 긴 성부 이름 " * 6)
+    qtbot.waitUntil(lambda: any(str(h.interval_page.side_a.itemData(i)).startswith("sep:") for i in range(h.interval_page.side_a.count())), timeout=5_000)
+    sep.resize(1200, 800)
+    for i in range(h.tabs.count()):
+        h.tabs.setCurrentIndex(i)
+        assert h.tabs.minimumSizeHint().width() < 520, h.tabs.tabText(i)
+
+
+def test_model_manager_buttons_set_the_folder_of_the_chosen_model(qtbot, sep, monkeypatch, tmp_path):
+    """두 구성 요소의 폴더를 linear와 섞지 않고 따로 정하고 푼다. 폴더 안 파일은 건드리지 않는다."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from amp.app.model_manager_dialog import ModelManagerDialog
+
+    s, d = sep.session, tmp_path / "빈 폴더"
+    d.mkdir()
+    (d / "x.txt").write_text("그대로")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(d))
+    dlg = ModelManagerDialog(sep, s.model_registry(save=False))
+    qtbot.addWidget(dlg)
+    linear = s.m0tet_dir()
+    for mid, part, text in (("vespa_transcriber", "transcriber", "PQ-STFT"), ("vespa_head", "head", "헤드")):
+        dlg.select(mid)
+        assert text in dlg.btn_folder.text()
+        dlg.btn_folder.click()
+        qtbot.waitUntil(lambda: s.vespa_dirs()[part] == str(d) and dlg.message.text().startswith("모델 "), timeout=30_000)
+        st = next(x for x in dlg.statuses if x.model_id == mid)
+        assert not st.usable and st.reason  # 폴더를 정한 것과 쓸 수 있는 것은 다르다
+        dlg.btn_forget.click()
+        qtbot.waitUntil(lambda: not s.vespa_dirs()[part] and dlg.message.text().startswith("모델 "), timeout=30_000)
+    assert s.m0tet_dir() == linear and (d / "x.txt").read_text() == "그대로"
+    settle(qtbot, sep)

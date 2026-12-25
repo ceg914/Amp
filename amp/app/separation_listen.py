@@ -188,5 +188,5 @@ class SeparationListen(QObject):
 
     def _say(self) -> None:
         a, b = self.sep.start, self.sep.end
-        what = {VOICES: "분리한 성부", SUM: "분리한 성부의 합", INPUT: "분리에 쓴 보컬"}[self.mode]
-        self.changed.emit(f"{what}을(를) 재생합니다. {a:.2f}~{b:.2f}초에서만 소리가 납니다.")
+        what = {VOICES: "분리한 성부를", SUM: "분리한 성부의 합을", INPUT: "분리에 쓴 보컬을"}[self.mode]
+        self.changed.emit(f"{what} 재생합니다. {a:.2f}~{b:.2f}초에서만 소리가 납니다.")
