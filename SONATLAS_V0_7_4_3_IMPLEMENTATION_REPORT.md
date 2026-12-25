@@ -16,8 +16,8 @@
 | 항목 | 값 |
 |---|---|
 | 시작 커밋 | `b24c8fc` (v0.7.4.2 최종 문서). 명세의 `48d8b92`, `89a60c4`보다 뒤이며 사이에는 문서만 바뀌었음 |
-| 빌드 커밋 | `8941cbe` (Setup.exe) |
-| 최종 커밋 | 이 보고서와 평가 기록을 더한 커밋. 빌드 커밋 뒤로 바뀐 것은 문서뿐 |
+| 빌드 커밋 | `8941cbe` (Setup.exe), `d74a9c4` (Windows zip, 크롬북 tar.gz). 두 커밋의 프로그램 코드는 같음 |
+| 최종 커밋 | `d74a9c4` 바로 뒤에 파일 해시를 적은 문서 커밋. 그 번호는 자기 자신 안에 적을 수 없어 저장소 기록에서 확인 |
 | 시작할 때 전체 시험 | 1,225 통과, 2 건너뜀, 실패 0 (명세의 숫자와 같음) |
 | 환경 | Linux 컨테이너, CPU 4개, GPU 없음, Python 3.13.18 |
 
@@ -256,3 +256,20 @@ Wine에 없는 Windows 함수 몇 개는 시험용 대역으로 채웠습니다.
 | VOX Factory에 여러 성부 UFData 넣기 | 명세 11절의 후속 항목 | VOX Factory 화면에서 확인 |
 | 비브라토 폭이 작게 재지는 문제 | 명세 11절의 후속 항목 | 폭을 아는 실제 녹음 |
 | MIDI 채널 분리 | 받는 프로그램의 동작을 확인하지 못함 | 음색·벤드가 유지되는지 시험 |
+
+## 13. 배포 파일
+
+| 파일 | 커밋 |
+|---|---|
+| `SONATLAS-0.7.4.3-Setup.exe` | `8941cbe` |
+| `SONATLAS-0.7.4.3-windows.zip` | `d74a9c4` |
+| `SONATLAS-0.7.4.3-chromebook-linux.tar.gz` | `d74a9c4` |
+
+```
+5ee0e41ec9ee151dea1c73a829540a147ccdeb147e89a5c3607b395ef308d261  SONATLAS-0.7.4.3-Setup.exe
+d47b0aeb63faa3249b85cccb946ae14026663fd833ba4bc6e36dd68372307ef1  SONATLAS-0.7.4.3-windows.zip
+64761baf893b31cb4cac2fd68694a899ce9ea01f00bac1c6ce4939b72c0a3617  SONATLAS-0.7.4.3-chromebook-linux.tar.gz
+```
+
+두 소스 묶음은 새 폴더에 풀어 `amp/`가 `8941cbe`와 같은지, 실행 권한과 줄바꿈이 맞는지 확인했습니다. tar.gz에서 푼 앱은 리눅스에서 창이 떴습니다. 가중치와 음원 파일은 들어 있지 않습니다.
+태그와 GitHub Release는 만들지 않았습니다.

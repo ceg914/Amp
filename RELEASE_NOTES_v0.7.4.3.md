@@ -14,7 +14,7 @@
 | Windows (소스 폴더) | `SONATLAS-0.7.4.3-windows.zip` | 압축을 풀고 `run.bat` 실행. Python 3.10 이상이 필요합니다 |
 | 크롬북·리눅스 (x86_64) | `SONATLAS-0.7.4.3-chromebook-linux.tar.gz` | `tar xzf SONATLAS-0.7.4.3-chromebook-linux.tar.gz && cd SONATLAS-0.7.4.3 && ./install_chromebook.sh` 후 `./run.sh` |
 
-Setup.exe는 커밋 `8941cbe`로 만들었습니다. 나머지 두 파일은 그 뒤에 문서만 더한 커밋으로 만들었고 프로그램 코드는 같습니다.
+Setup.exe는 커밋 `8941cbe`, 나머지 두 파일은 `d74a9c4`로 만들었습니다. 프로그램 코드는 같고 문서만 다릅니다.
 
 ## 사용자에게 달라지는 동작
 
@@ -90,3 +90,11 @@ Setup.exe는 커밋 `8941cbe`로 만들었습니다. 나머지 두 파일은 그
 
 Setup.exe에는 Python, Qt·PySide6(LGPL-3.0) 등이 들어 있습니다. 목록과 라이선스 전문은 설치 폴더의 `licenses`에 있습니다.
 PyTorch와 모델 파일은 들어 있지 않습니다. 가사 정렬 모델 MMS_FA는 비상업 라이선스(CC-BY-NC 4.0)입니다.
+
+### SHA-256
+
+```
+5ee0e41ec9ee151dea1c73a829540a147ccdeb147e89a5c3607b395ef308d261  SONATLAS-0.7.4.3-Setup.exe
+d47b0aeb63faa3249b85cccb946ae14026663fd833ba4bc6e36dd68372307ef1  SONATLAS-0.7.4.3-windows.zip
+64761baf893b31cb4cac2fd68694a899ce9ea01f00bac1c6ce4939b72c0a3617  SONATLAS-0.7.4.3-chromebook-linux.tar.gz
+```
