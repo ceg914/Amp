@@ -305,7 +305,7 @@ def cmd_harmony_links(args: dict) -> dict:
 
 def cmd_harmony_separate(args: dict) -> dict:
     """v0.7.5: 선택 구간의 성부 음원 분리. args: input, start, end, transcriber_dir, head_dir, device, out_dir.
-    결과는 out_dir의 slot_1~5.wav, result.npz·json, worker.json. 부른 쪽이 확인하고 목록에 올린다."""
+    결과는 out_dir의 slot_1~5.wav, mix.wav, result.npz·json, worker.json. 부른 쪽이 확인하고 목록에 올린다."""
     import time
     from pathlib import Path
 
@@ -327,9 +327,10 @@ def cmd_harmony_separate(args: dict) -> dict:
     cut, r, record = SP.build(out, w, y, sr)
     _progress(0.93, "성부 음원을 쓰는 중")
     t1 = time.perf_counter()
-    for x, f in zip(record["slots"], SP.write(Path(args["out_dir"]), cut, r, sr)):
+    files, mix = SP.write(Path(args["out_dir"]), cut, r, sr, y[w.start:w.end])
+    for x, f in zip(record["slots"], files):
         x.update(f)
-    got = {"sample_rate": sr, "frames": int(cut.shape[1]), "window": {**w.to_dict(), "channels": channels}, "device": info["device"], "precision": "float32",
+    got = {"mix": mix, "sample_rate": sr, "frames": int(cut.shape[1]), "window": {**w.to_dict(), "channels": channels}, "device": info["device"], "precision": "float32",
            "versions": _versions(), "resources": _resources(),
            "timing": {"load_s": info["load_s"], "infer_s": info["infer_s"], "write_s": round(time.perf_counter() - t1, 3), "total_s": round(time.perf_counter() - t0, 3)}, **record}
     with open(os.path.join(args["out_dir"], SP.WORKER), "w", encoding="utf-8") as f:

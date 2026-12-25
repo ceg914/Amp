@@ -3,6 +3,7 @@
     analysis/harmony/separations/
     └── sep_0123456789/
         ├── slot_1.wav … slot_5.wav   모델 슬롯별 추정 파형. 고른 구간만큼, 모노 32비트 부동소수점. 한 번 쓰면 고치지 않는다
+        ├── mix.wav                   모델에 넣은 보컬의 같은 구간(모노). 합산과 번갈아 듣고 잔차를 재는 기준
         ├── result.npz, result.json   모델이 분리에 쓴 F0와 그것으로 만든 음표 (화음 분석 결과와 같은 형식)
         ├── pitch_1.npz, pitch_1.json 슬롯 1의 파형을 다시 채보한 결과 (실행한 슬롯만). 다시 채보하면 바뀐다
         ├── voices.json               슬롯과 편집 성부의 대응. 사용자가 바꾸는 유일한 파일 (.bak 한 세대)
@@ -77,20 +78,27 @@ class Separation:
         except OSError:
             return GONE
 
-    def read(self, slot: int) -> np.ndarray:
-        """슬롯 파형 (frames,) float32. 저장할 때와 내용이 다르면 ProjectFormatError."""
+    def _wav(self, rec: dict, name: str) -> np.ndarray:
         import io
 
         import soundfile as sf
 
         try:
-            with open(long_path(self.path(slot)), "rb") as f:
+            with open(long_path(self.folder / rec["file"]), "rb") as f:
                 data = f.read()
         except OSError as e:
-            raise ProjectFormatError(f"슬롯 {slot + 1}의 분리 파일을 읽지 못했습니다. 지웠거나 옮겼다면 다시 분리해 주세요.") from e
-        if hashlib.sha256(data).hexdigest() != self.slots[slot]["sha256"]:
-            raise ProjectFormatError(f"슬롯 {slot + 1}의 분리 파일이 저장할 때와 다릅니다. 다시 분리해 주세요.")
+            raise ProjectFormatError(f"{name}을 읽지 못했습니다. 지웠거나 옮겼다면 다시 분리해 주세요.") from e
+        if hashlib.sha256(data).hexdigest() != rec["sha256"]:
+            raise ProjectFormatError(f"{name}이 저장할 때와 다릅니다. 다시 분리해 주세요.")
         return sf.read(io.BytesIO(data), dtype="float32")[0]
+
+    def read(self, slot: int) -> np.ndarray:
+        """슬롯 파형 (frames,) float32. 저장할 때와 내용이 다르면 ProjectFormatError."""
+        return self._wav(self.slots[slot], f"슬롯 {slot + 1}의 분리 파일")
+
+    def read_mix(self) -> np.ndarray:
+        """모델에 넣은 보컬의 같은 구간 (모노)."""
+        return self._wav(self.meta["mix"], "분리에 쓴 보컬의 사본 파일")
 
     def result(self):
         """분리에 쓴 F0의 화음 결과(RegionResult)."""
@@ -113,7 +121,7 @@ def load(folder: Path) -> Separation:
             raise ProjectFormatError(f"더 새로운 버전에서 만든 분리 결과입니다: {folder.name}")
         s = Separation(folder.name, Path(folder), m)
         _ = s.start, s.end, s.sample_rate, s.frames, s.offset, [(x["file"], x["sha256"], x["bytes"], x["voiced_s"]) for x in s.slots], m["key"], m["input"]["hash"]
-        if any(Path(x["file"]).name != x["file"] for x in s.slots):
+        if any(Path(x["file"]).name != x["file"] for x in (*s.slots, m["mix"])):
             raise ValueError("파일 이름")
         return s
     except ProjectFormatError:
@@ -154,14 +162,13 @@ def begin(harmony: Path) -> Path:
 
 def verify(folder: Path, meta: dict) -> None:
     """쓴 파일을 다시 읽어 형식·길이·값·해시를 본다. 다르면 ProjectFormatError."""
-    s = Separation(folder.name, folder, meta)
-    for i in range(len(s.slots)):
-        import soundfile as sf
+    import soundfile as sf
 
-        x = s.read(i)
-        info = sf.info(long_path(s.path(i)))
+    s = Separation(folder.name, folder, meta)
+    for rec, x in [(s.meta["mix"], s.read_mix()), *((s.slots[i], s.read(i)) for i in range(len(s.slots)))]:
+        info = sf.info(long_path(s.folder / rec["file"]))
         if x.shape != (s.frames,) or info.samplerate != s.sample_rate or info.subtype != "FLOAT" or not np.isfinite(x).all():
-            raise ProjectFormatError(f"슬롯 {i + 1}의 분리 파일을 다시 읽은 내용이 다릅니다.")
+            raise ProjectFormatError(f"{rec['file']}을 다시 읽은 내용이 다릅니다.")
     s.result()
 
 

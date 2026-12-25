@@ -108,6 +108,7 @@ def test_worker_process_end_to_end(tmp_path):
     assert sum(x["sounding"] for x in s.slots) >= 1 and all(s.read(i).shape == (s.frames,) for i in range(5))
     assert [p.name for p in ST.root_of(tmp_path / "harmony").iterdir()] == [s.sid]
     assert s.result().meta["model"]["id"] == "vespa_f0"
+    assert np.allclose(s.read_mix(), y.mean(1)[s.offset: s.offset + s.frames], atol=1e-7)
 
 
 @real

@@ -88,6 +88,15 @@ CATALOG: dict[str, ModelInfo] = {m.model_id: m for m in (
               ("cpu", "cuda"), weights="사용자가 받아 둔 solbon1212/m0tet의 linear 폴더 (이 프로그램은 내려받거나 함께 배포하지 않음)",
               weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True,
               install_hint="separation", code_license="MIT (Junst/M0TET을 옮긴 구현, amp/engine/harmony/LICENSE-m0tet.txt)"),
+    # v0.7.5: 성부 음원 분리. 두 부분이 모두 있어야 한다. 위의 linear와는 다른 파일이고 폴더 설정도 따로다 (harmony/vespa.py)
+    ModelInfo("vespa_transcriber", "M0TET PQ-STFT (성부 음원 분리용, 가중치 비상업용)", "voice_separation", ("voice_separation",), ("torch",), ("torch",),
+              ("cpu", "cuda"), weights="사용자가 받아 둔 solbon1212/m0tet의 맨 위 파일 3개 (이 프로그램은 내려받거나 함께 배포하지 않음)",
+              weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True,
+              install_hint="separation", code_license="MIT (Junst/M0TET을 옮긴 구현, amp/engine/harmony/LICENSE-m0tet.txt)"),
+    ModelInfo("vespa_head", "VESPA 분리 헤드 (가중치 비상업용)", "voice_separation", ("voice_separation",), ("torch",), ("torch",),
+              ("cpu", "cuda"), weights="사용자가 받아 둔 solbon1212/vespa의 head 폴더 (이 프로그램은 내려받거나 함께 배포하지 않음)",
+              weights_license="CC BY-NC 4.0 (비상업). 따로 받은 가중치에도 적용됩니다", experimental=True,
+              install_hint="separation", code_license="MIT (Junst/vespa를 옮긴 구현, amp/engine/harmony/LICENSE-vespa.txt)"),
     # v0.7.0 발음 자료 (가사 글자 → 발음. 학습 모델이 아니라 사전)
     ModelInfo("cmudict", "CMU 발음 사전 (영어)", "pronunciation", ("english_pronunciation",), ("cmudict",), ("cmudict",),
               weights="cmudict 패키지 안의 data/cmudict.dict (자료만 읽고 패키지 코드는 불러오지 않음)",
@@ -142,6 +151,7 @@ class RegistryContext:
     roformer_files: dict = field(default_factory=dict)  # {"checkpoint", "config", "checkpoint_sha256"?}
     torch_hub_dir: str = ""  # 비우면 TORCH_HOME 또는 ~/.cache/torch 아래 hub
     m0tet_dir: str = ""  # 사용자가 고른 M0TET 폴더 (v0.7.4.3)
+    vespa_dirs: dict = field(default_factory=dict)  # 성부 음원 분리용 두 폴더 {"transcriber", "head"} (v0.7.5)
     lite: bool = False
     hash_cache: dict = field(default_factory=dict)  # 경로 → {"size", "mtime_ns", "sha256"} (저장해 둔 해시)
 
@@ -240,6 +250,8 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
         return st
     if info.model_id == "m0tet":
         return _m0tet(st, ctx, "" if missing_mod else deps.get("torch", ""), hash_files)
+    if info.model_type == "voice_separation":
+        return _vespa(st, ctx, "" if missing_mod else deps.get("torch", ""), hash_files)
     if missing_mod or missing_pkg:
         st.reason = f"설치되지 않은 패키지: {', '.join(missing_pkg or missing_mod)}"
         return st
@@ -335,6 +347,29 @@ def _m0tet(st: ModelStatus, ctx: RegistryContext, torch_version: str, hash_files
                          "필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.")
         return st
     st.reason = " ".join(x for x in ("지금 상태로는 실행하지 않습니다.", f.reason, lacks) if x)
+    return st
+
+
+def _vespa(st: ModelStatus, ctx: RegistryContext, torch_version: str, hash_files: bool) -> ModelStatus:
+    """성부 음원 분리 모델의 한 부분. M0TET linear와 같은 규칙으로 보되 폴더·파일·해시는 따로다."""
+    from amp.engine.harmony import m0tet as M
+    from amp.engine.harmony import vespa as V
+
+    part = V.TRANSCRIBER if st.model_id == "vespa_transcriber" else V.HEAD
+    f = V.inspect(ctx.vespa_dirs.get("transcriber"), ctx.vespa_dirs.get("head"))[part.key]
+    st.state = {M.FILES_OK: NOT_CONNECTED, M.NOT_SET: NOT_CONNECTED, M.BROKEN: INVALID}.get(f.state, FILE_MISSING)
+    lacks = M.torch_issue(torch_version)
+    st.path, st.installed = f.path, not lacks
+    if f.sizes:
+        st.size_bytes = sum(n for _name, n in f.sizes)
+        st.checkpoint_sha256 = cached_sha256(os.path.join(f.path, f.sizes[0][0]), ctx, hash_files)
+    if f.state != M.FILES_OK or lacks:
+        st.reason = " ".join(x for x in ("지금 상태로는 실행하지 않습니다.", f.reason, lacks) if x)
+    elif st.checkpoint_sha256 and st.checkpoint_sha256 != part.sha256:
+        st.state, st.reason = INVALID, f"지금 상태로는 실행하지 않습니다. 크기는 같지만 내용이 공식 파일과 다릅니다. {part.repo}에서 다시 받아 주세요."
+    else:
+        st.state = AVAILABLE
+        st.reason = "확인해 둔 공식 파일과 내용이 같습니다." if st.checkpoint_sha256 else "필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다."
     return st
 
 

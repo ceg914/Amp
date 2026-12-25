@@ -46,6 +46,7 @@ from amp.project.workspace import (
 log = logging.getLogger(__name__)
 RECENT_KEY = "projects/recent"
 ROOT_KEY = "projects/root"
+VESPA_DIRS = {"transcriber": "harmony/vespa_transcriber_dir", "head": "harmony/vespa_head_dir"}  # 성부 음원 분리 모델의 두 폴더 (v0.7.5). linear와 따로 둔다
 M0TET_DIR = "harmony/m0tet_dir"  # 받아 둔 M0TET 폴더. 이 PC의 설정에만 두고 프로젝트에는 적지 않는다
 MAX_RECENT = 10
 
@@ -636,6 +637,36 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
+    def run_separation(self, start: float, end: float, device: str = "auto", force: bool = False, region_id: str = "", wanted=lambda: True) -> TaskHandle | None:
+        """v0.7.5: 고른 구간의 보컬을 성부별 파형으로 나눠 analysis/harmony/separations/에 보관한다. 보컬 분리·가사 인식·정렬을 다시 하지 않고 음표도 바꾸지 않는다.
+        wanted: 목록에 올리기 직전에 작업 스레드에서 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 결과를 버린다."""
+        if self.busy:
+            return None
+        make = self._pitch_input_job()
+        if make is None:
+            return None
+        from amp.engine.harmony import separate as SP
+
+        folder, dirs = self.folder, self.vespa_dirs()
+
+        def job(progress, token):
+            return SP.run_separation(make(), start, end, folder.paths.harmony, run_worker, dirs["transcriber"], dirs["head"], device, region_id, progress, token,
+                                     app_data_dir("numba"), force, lambda: self.folder is folder and wanted())
+
+        handle = self._submit("성부 음원 분리", job)
+        self._track_analysis(handle)
+        return handle
+
+    def run_revoice(self, separation, slot: int, params, force: bool = False) -> TaskHandle | None:
+        """v0.7.5: 분리한 파형 하나를 단일 보컬 피치 분석·음표 검출로 채보한다. 분리 결과 폴더에 따로 보관하고 작업본은 바꾸지 않는다."""
+        if self.busy or self.folder is None:
+            return None
+        from amp.engine.harmony import revoice as RV
+
+        handle = self._submit("성부 다시 채보", lambda progress, token: RV.run(separation, slot, params, run_worker, progress, token, app_data_dir("numba"), force))
+        self._track_analysis(handle)
+        return handle
+
     def run_links(self, result) -> TaskHandle | None:
         """v0.7.4.5: 이미 있는 화음 결과의 성부 연결만 검사한다. 다시 분석하지 않고, 음표도 바꾸지 않는다. 연결 검사를 붙인 결과를 돌려준다."""
         if self.busy:
@@ -1030,6 +1061,16 @@ class ProjectSession(QObject):
         else:
             self.settings.remove(M0TET_DIR)
 
+    def vespa_dirs(self) -> dict[str, str]:
+        """성부 음원 분리 모델의 폴더 (v0.7.5). M0TET linear의 폴더 설정과는 따로다."""
+        return {k: str(self.settings.value(key, "") or "") for k, key in VESPA_DIRS.items()}
+
+    def set_vespa_dir(self, part: str, path: str) -> None:
+        if path:
+            self.settings.setValue(VESPA_DIRS[part], path)
+        else:
+            self.settings.remove(VESPA_DIRS[part])
+
     def registry_context(self):
         """모델 등록 정보를 찾을 곳 (v0.7.0). 앱 모델 폴더·사용자가 고른 RoFormer 파일·저장해 둔 해시."""
         from amp.app.lite import lite_mode
@@ -1037,7 +1078,7 @@ class ProjectSession(QObject):
 
         path = app_data_dir(R.FILE_NAME)
         return R.RegistryContext(models_dir=app_data_dir("models"), roformer_files=dict(self.model_files or {}),
-                                 m0tet_dir=self.m0tet_dir(), lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
+                                 m0tet_dir=self.m0tet_dir(), vespa_dirs=self.vespa_dirs(), lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
 
     def model_registry(self, hash_files: bool = False, save: bool = True) -> list:
         """모델 등록 정보를 살펴(필요하면 해시 계산) 앱 데이터 폴더의 model_registry.json에 적는다.

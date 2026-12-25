@@ -205,9 +205,10 @@ def echo_runner(command, args, progress=None, token=None, numba=None):
     w = M.model_window(len(y), sr, args["start"], args["end"])
     cut, r, rec = SP.build(VM.separate(Echo(turn=True), y[w.read_start:w.read_end], sr), w, y, sr)
     d = Path(args["out_dir"])
-    for x, f in zip(rec["slots"], SP.write(d, cut, r, sr)):
+    files, mix = SP.write(d, cut, r, sr, y[w.start:w.end])
+    for x, f in zip(rec["slots"], files):
         x.update(f)
-    (d / SP.WORKER).write_text(json.dumps({"sample_rate": sr, "frames": cut.shape[1], "window": w.to_dict(), "device": "cpu", "timing": {}, **rec}), encoding="utf-8")
+    (d / SP.WORKER).write_text(json.dumps({"mix": mix, "sample_rate": sr, "frames": cut.shape[1], "window": w.to_dict(), "device": "cpu", "timing": {}, **rec}), encoding="utf-8")
 
 
 @pytest.fixture

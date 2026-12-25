@@ -36,8 +36,8 @@ def key_of(input_hash: str, start: float, end: float) -> dict:
 
 
 def size_bytes(seconds: float, sample_rate: int) -> int:
-    """보관에 필요한 크기. 슬롯 다섯 개의 32비트 모노."""
-    return V.SLOTS * 4 * int(round(seconds * sample_rate)) + (1 << 20)
+    """보관에 필요한 크기. 슬롯 다섯 개와 분리에 쓴 보컬의 32비트 모노."""
+    return (V.SLOTS + 1) * 4 * int(round(seconds * sample_rate)) + (1 << 20)
 
 
 # --- 작업 프로세스 쪽 --------------------------------------------------------------------------
@@ -87,8 +87,8 @@ def build(out: dict, w: M.Window, y: np.ndarray, sr: int) -> tuple[np.ndarray, H
     return cut, r, record
 
 
-def write(folder: Path, cut: np.ndarray, r: HA.RegionResult, sr: int) -> list[dict]:
-    """슬롯 파형과 F0 결과를 쓴다. 파형은 다시 읽어 같은 값인지 본다. 개별 정규화나 자르기를 하지 않는다."""
+def write(folder: Path, cut: np.ndarray, r: HA.RegionResult, sr: int, mix: np.ndarray) -> tuple[list[dict], dict]:
+    """슬롯 파형과 분리에 쓴 보컬(같은 구간), F0 결과를 쓴다 → (슬롯별 파일 기록, 보컬 사본의 기록). 파형은 다시 읽어 같은 값인지 본다. 개별 정규화나 자르기를 하지 않는다."""
     import io
 
     import soundfile as sf
@@ -103,17 +103,17 @@ def write(folder: Path, cut: np.ndarray, r: HA.RegionResult, sr: int) -> list[di
         return folder / name
 
     files = []
-    for i, x in enumerate(cut):
+    for name, x in [*((f"slot_{i + 1}.wav", c) for i, c in enumerate(cut)), ("mix.wav", mix.astype(np.float32))]:
         buf = io.BytesIO()
         sf.write(buf, x, sr, format="WAV", subtype="FLOAT")
         data = buf.getvalue()
-        p = put(f"slot_{i + 1}.wav", data)
+        p = put(name, data)
         if not np.array_equal(sf.read(p, dtype="float32")[0], x):
             raise OSError(5, "쓴 파형을 다시 읽은 값이 다릅니다", str(p))
         files.append({"file": p.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
     for name, data in zip(("result.npz", "result.json"), harmony_io.result_to_bytes(r)):
         put(name, data)
-    return files
+    return files[:-1], files[-1]
 
 
 # --- 부르는 쪽 -------------------------------------------------------------------------------

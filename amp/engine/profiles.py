@@ -52,6 +52,7 @@ FEATURES: dict[str, Feature] = {f.feature_id: f for f in (
     Feature("multi_pitch", "다중 피치", ADVANCED, experimental=True, depends=("separation",)),
     Feature("voice_tracking", "성부 추적", ADVANCED, experimental=True, depends=("multi_pitch",)),
     Feature("harmony", "주선율·화음", ADVANCED, experimental=True, depends=("voice_tracking",)),
+    Feature("voice_separation", "성부 음원 분리", ADVANCED, ("vespa_transcriber", "vespa_head"), min_models=2, experimental=True, depends=("separation",)),
 )}
 
 
@@ -87,7 +88,7 @@ def resolve(profile: str, statuses: list[R.ModelStatus], lite_mode: bool = False
             st = R.status_of(statuses, m)
             if st is not None and not st.usable:
                 why.append(f"{st.name}: {st.state_label}" + (f" ({st.reason})" if st.reason else ""))
-        need = "모델 2개 이상이 필요합니다. " if f.min_models > 1 else ""
+        need = "두 부분이 모두 필요합니다. " if fid == "voice_separation" else "모델 2개 이상이 필요합니다. " if f.min_models > 1 else ""
         out[fid] = FeatureState(f, False, need + ("; ".join(why) or "쓸 수 있는 모델이 없습니다."), have)
     return out
 
