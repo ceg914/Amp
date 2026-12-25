@@ -4,6 +4,7 @@
     python -m amp.devtools.harmony_real_eval check 폴더/songs.json     경로·샘플레이트·길이·시간 정렬·분할을 검사한다
     python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split dev      A(v2)·B(v3) 평가. 성부 수 자동
     python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split final --known-count --out 결과.json
+    python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split dev --separation     v0.7.5: 성부 음원 분리의 음질과 다시 채보까지 (voice_sep_eval의 A~E)
 
 등록 형식 (songs.json)
     {"version": 1, "songs": [{
@@ -25,6 +26,7 @@
 - 피치·음표·성부 배정은 harmony_track_eval, 성부 쌍 뒤바뀜은 harmony_link_eval과 같은 함수. 구간 전체에서 정답 성부와 추정 성부를 한 번만 짝지으므로 중간에 뒤바뀌면 뒷부분이 모두 감점된다
 - 곡 하나가 표본 하나다. 곡 안의 구간은 개수를 더한 뒤, 곡을 다시 뽑아(2,000회) 차이의 95% 구간을 낸다. 같은 곡의 프레임을 독립 표본으로 세지 않는다
 - 합성 자료의 점수와 한 표에 섞지 않는다. 기본 방식을 바꿀지는 이 도구가 정하지 않는다
+- 분리 음질(--separation)은 모든 성부에 stem이 있는 구간에서만 낸다. SI-SDR은 몇 샘플만 어긋나도 크게 떨어지므로 check가 샘플 단위로 견준다. 방법은 voice_sep_score, 규칙은 docs/eval_v075/rules.md
 """
 
 from __future__ import annotations
@@ -140,6 +142,35 @@ def lag(mix: np.ndarray, other: np.ndarray) -> tuple[float, float]:
 
 # --- 검사 --------------------------------------------------------------------------------------
 
+def fine_lag(mix: np.ndarray, stem: np.ndarray, sr: int, reach: float = 0.02) -> tuple[int, float]:
+    """(stem이 mix보다 늦은 샘플 수, 그만큼 옮겼을 때 상관이 커지는 배율). 앞뒤 20ms 안에서 파형을 그대로 견준다."""
+    n, k = min(len(mix), len(stem)), int(reach * sr)
+    a, b = np.asarray(mix[:n], np.float64), np.asarray(stem[:n], np.float64)
+    size = 1 << int(np.ceil(np.log2(2 * n + 1)))
+    c = np.fft.irfft(np.conj(np.fft.rfft(a, size)) * np.fft.rfft(b, size), size)
+    c = np.abs(np.concatenate([c[-k:], c[:k + 1]]))
+    i = int(c.argmax())
+    return i - k, float(c[i] / (c[k] + 1e-12))
+
+
+def aligned(v: dict, root: Path, sr: int, start: float, end: float) -> np.ndarray:
+    """stem을 mix의 [start, end)초에 맞춰 잘라 온다 (모노, mix의 샘플레이트)."""
+    from math import gcd
+
+    y, r = _mono(root / v["stem"])
+    if r != sr:
+        from scipy.signal import resample_poly
+
+        y = resample_poly(y, sr // gcd(sr, r), r // gcd(sr, r))
+    a, b = int(round(start * sr)), int(round(end * sr))
+    at = a - int(round(float(v.get("offset") or 0.0) * sr))
+    out = np.zeros(b - a, np.float32)
+    lo, hi = max(0, -at), min(b - a, len(y) - at)
+    if hi > lo:
+        out[lo:hi] = y[at + lo:at + hi]
+    return out
+
+
 def _sha(p: Path) -> str:
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -237,6 +268,11 @@ def _check_excerpt(x: dict, root: Path, w: str, say, sf, seen) -> None:
                 say("warn", w, f"{vw}: mix와 시간이 맞는지 소리 크기로는 알 수 없습니다 (상관 {r:.2f}). 들어서 확인하세요.")
             elif abs(by) > LAG_WARN_S:
                 say("error" if abs(by) > LAG_BAD_S else "warn", w, f"{vw}: mix보다 {abs(by) * 1000:.0f}ms {'늦습니다' if by > 0 else '빠릅니다'} (상관 {r:.2f}). offset을 고치세요.")
+            else:
+                mm = _mono(mix[0])[0][int(round(a * mix[1].samplerate)):int(round(b * mix[1].samplerate))]
+                n, r2 = fine_lag(mm, aligned(v, root, mix[1].samplerate, a, b), mix[1].samplerate)
+                if n and r2 > 1.05:
+                    say("warn", w, f"{vw}: 파형이 mix보다 {abs(n)}샘플 {'늦어' if n > 0 else '빨라'} 보입니다. 분리 음질(SI-SDR)은 몇 샘플만 어긋나도 낮게 나옵니다. offset을 확인하세요.")
         for k, read in (("f0", read_f0), ("notes", read_notes)):
             if not v.get(k):
                 continue
@@ -287,7 +323,8 @@ def case_of(song: dict, x: dict, root: Path):
         notes.append(read_notes(root / v["notes"], off, a, b) if v.get("notes") else None)
     full = all(n is not None for n in notes)
     c = TE.Case(f"{song['song']} · {x.get('id') or 1}", song["split"], y, refs, [n if full else [] for n in notes], meets=TE.meetings(refs))
-    c.info = {"sr": sr, "f0": sorted(set(how)), "notes": sorted({v.get("notes_source") for v in x["voices"]}) if full else []}
+    stems = [aligned(v, root, sr, a, b)[:len(y)] for v in x["voices"]] if all(v.get("stem") for v in x["voices"]) else None
+    c.info = {"stems": stems, "sr": sr, "f0": sorted(set(how)), "notes": sorted({v.get("notes_source") for v in x["voices"]}) if full else []}
     return c
 
 
@@ -295,11 +332,16 @@ def score_case(column: str, song: dict, c, known: bool) -> dict:
     from amp.devtools import harmony_combine as X
     from amp.devtools import harmony_link_eval as LE
     from amp.devtools import harmony_track_eval as TE
+    from amp.devtools import voice_sep_eval as SE
     from amp.engine.harmony import links as LK
 
-    r = X.analyze(column, c.y, c.info["sr"], max(5, len(c.refs)), len(c.refs) if known else None)
+    if column in SE.NEW:  # 성부 수를 알려 줄 수 없는 경로다
+        r = SE.analyze(column, c.y, c.info["sr"], c.info["stems"])
+        found = r
+    else:
+        r = X.analyze(column, c.y, c.info["sr"], max(5, len(c.refs)), len(c.refs) if known else None)
+        found = LK.attach(r, LK.find_items(r, c.y, c.info["sr"]))
     s = TE.score(TE.as_out(r), c)
-    found = LK.attach(r, LK.find_items(r, c.y, c.info["sr"]))
     ev = LE.score(c.refs, [v.f0_hz for v in r.voices], LE.warnings_of(found), max(len(x) for x in c.refs))
     keep = ("tp", "fp", "fn", "acc_n", "acc_d", "switches", "voices_ref", "voices_est", "oct_fp", "oct_est", "oct_miss", "oct_ref", "dur")
     s["dur"] = round(len(c.y) / c.info["sr"], 3)
@@ -400,6 +442,31 @@ def report(rows: list[dict], columns: list[str], known: bool, split: str) -> str
     return "\n".join(lines)
 
 
+def sound_case(song: dict, c) -> dict | None:
+    """분리한 파형을 구간의 정답 파형과 견준다. stem이 하나라도 없으면 None (채점하지 않는다)."""
+    from amp.devtools import voice_sep_eval as SE
+
+    if c.info["stems"] is None:
+        return None
+    y = np.asarray(c.y, np.float32)
+    s = SE.separate(y, c.info["sr"])
+    return {"song": song["song"], "case": c.name, "in_training": song.get("in_training", "unknown"), "slots_with_sound": sum(x["sounding"] for x in s.slots),
+            **SE.SC.score(s.waves, [np.pad(x, (0, len(y) - len(x))) for x in c.info["stems"]], y, c.info["sr"], s.joints)}
+
+
+def sound_report(rows: list[dict], left_out: int) -> str:
+    from amp.devtools import voice_sep_score as SC
+
+    songs = sorted({r["song"] for r in rows})
+    groups = [[r for r in rows if r["song"] == s] for s in songs]
+    lines = ["### 분리한 파형 (실제 보컬)", "", f"구간 {len(rows)}개. stem이 모자라 채점하지 않은 구간 {left_out}개. 정답은 등록한 stem이다.", ""]
+    if rows:
+        lines += [SC.table([("**모두**", rows), *zip(songs, groups)]), ""]
+        lo, hi = SC.interval(groups)
+        lines.append("개선량의 95% 구간: 곡이 하나라 내지 않음" if lo != lo else f"개선량의 95% 구간 (곡을 다시 뽑음): {lo:+.1f} ~ {hi:+.1f}dB" + (f" (곡 {len(songs)}개로 적음)" if len(songs) < MIN_SONGS else ""))
+    return "\n".join(lines)
+
+
 def _commit() -> str:
     try:
         r = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=Path(__file__).parent, timeout=10)
@@ -421,6 +488,7 @@ def main(argv=None) -> int:
     q.add_argument("--split", choices=SPLITS, default="dev")
     q.add_argument("--column", action="append", default=[], help="harmony_combine의 열 (기본: harmonic_v2, harmonic_v3)")
     q.add_argument("--known-count", action="store_true", help="정답 성부 수를 알려 준다. 자동과 따로 실행한다")
+    q.add_argument("--separation", action="store_true", help="v0.7.5: 성부 음원 분리의 음질과 다시 채보(vespa_f0, vespa_revoice, stem_revoice)를 함께 잰다. 가중치 폴더는 환경 변수로 알려 준다")
     q.add_argument("--out", help="사례별 결과(JSON)")
     ns = p.parse_args(argv)
     if ns.cmd == "init":
@@ -446,18 +514,38 @@ def main(argv=None) -> int:
     if not songs:
         print(f"{ns.split}에 등록된 곡이 없습니다. 검증 불가")
         return 2
-    columns = [X.COLUMNS.get(c, c) for c in ns.column or COLUMNS]
-    rows = []
+    from amp.devtools import voice_sep_eval as SE
+
+    columns = [X.COLUMNS.get(c, c) for c in ns.column or (tuple(SE.COLUMNS.values()) if ns.separation else COLUMNS)]
+    columns, skipped = SE.ready(columns)
+    for c, why in skipped.items():
+        print(f"[미실행] {c}: {why}")
+    if not columns:
+        return 1
+    rows, sound, no_stem, no_e = [], [], 0, 0
     for s in songs:
         for x in s["excerpts"]:
             c = case_of(s, x, path.parent)
-            rows += [score_case(col, s, c, ns.known_count) for col in columns]
+            if "stem_revoice" in columns and c.info["stems"] is None:
+                no_e += 1  # 이 구간만 빼면 열마다 자료가 달라진다. 아래에서 열을 통째로 뺀다
+            rows += [score_case(col, s, c, ns.known_count) for col in columns if col != "stem_revoice" or c.info["stems"] is not None]
+            if ns.separation and "vespa_f0" in columns:
+                got = sound_case(s, c)
+                sound += [got] if got else []
+                no_stem += got is None
+    if no_e:
+        print(f"[미실행] stem_revoice: stem이 없는 구간이 {no_e}개 있어 이 열은 내지 않습니다.")
+        columns = [c for c in columns if c != "stem_revoice"]
+        rows = [r for r in rows if r["column"] != "stem_revoice"]
     print("\n" + report(rows, columns, ns.known_count, ns.split))
+    if ns.separation:
+        print("\n" + (sound_report(sound, no_stem) if "vespa_f0" in columns else "분리 음질: 미실행 (모델 미연결)"))
     if ns.out:
         from amp.engine.harmony.run import versions
 
-        meta = {"registry_sha256": _sha(path), "commit": _commit(), "split": ns.split, "known_count": ns.known_count, "columns": [X.origin(c) for c in columns],
-                "versions": {c: versions(X.origin(c)["source"]) for c in columns}, "scorers": ["harmony_track_eval.score", "harmony_link_eval.score"]}
+        meta = {"registry_sha256": _sha(path), "commit": _commit(), "split": ns.split, "known_count": ns.known_count, "columns": [{"source": c} if c in SE.NEW else X.origin(c) for c in columns], "skipped": skipped,
+                "versions": {c: SE.version_of(c) if c in SE.NEW else versions(X.origin(c)["source"]) for c in columns}, "scorers": ["harmony_track_eval.score", "harmony_link_eval.score", "voice_sep_score.score"],
+                "separation": sound, "separation_without_stems": no_stem}
         Path(ns.out).write_text(json.dumps({**meta, "cases": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 
