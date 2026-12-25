@@ -10,6 +10,7 @@
 | `track_dev.txt` | 0.7.4.3에서 규칙을 정할 때 쓴 41개. M0TET을 고치는 데는 쓰지 않음 |
 | `harmony48_auto.txt`, `harmony48_known.txt` | 기존 48개를 원래 채점기로 잰 값 |
 | `speed_linux.txt`, `speed_linux.json` | 10·30·60초 구간의 시간과 메모리 (리눅스 CPU) |
+| `speed_wine.txt` | 같은 측정을 Wine 10에서 (PyTorch의 oneDNN을 끈 상태) |
 | `roundtrip.md` | M0TET 결과가 든 프로젝트를 0.7.4~0.7.4.3에서 저장했다가 돌아온 결과 |
 | `errors.md` | 막혔던 곳, 모델이 틀린 예, 실행하지 못한 것 |
 
