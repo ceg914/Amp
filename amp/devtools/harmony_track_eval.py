@@ -389,6 +389,11 @@ def evaluate(backend: str, split: str = "dev", kinds=None, known: bool = False, 
     return [score(analyze(backend, c, known, links), c) for c in cases(split, kinds) if not only or c.name == only]
 
 
+def evaluate_columns(columns: list[str], split: str, kinds, known: bool, only: str, links: bool) -> list[list[dict]]:
+    """한 작업 프로세스에서 여러 열을 이어 분석한다. M0TET 계열은 같은 소리를 한 번만 추론한다."""
+    return [evaluate(b, split, kinds, known, only, links) for b in columns]
+
+
 def deltas(a: list[dict], b: list[dict], rounds: int = 2000) -> str:
     """같은 사례의 B − A와 사례를 다시 뽑아 잰 95% 범위."""
     rng = np.random.default_rng(0)
@@ -424,9 +429,10 @@ def main(argv=None) -> int:
     todo = [(k, c) for k in KINDS if not ns.kind or k in ns.kind for c in [f"{k} {v + 1}" for v in range(1 if k in ("30초 경계", "무음") else VARIANTS[ns.split])]]
     got = {}
     with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
-        for b in ns.backend or ["harmonic_v2"]:
-            fs = [ex.submit(evaluate, b, ns.split, [k], ns.known_count, c, ns.links) for k, c in todo]
-            got[b] = [r for f in fs for r in f.result()]
+        columns = ns.backend or ["harmonic_v2"]
+        done = [f.result() for f in [ex.submit(evaluate_columns, columns, ns.split, [k], ns.known_count, c, ns.links) for k, c in todo]]
+        for i, b in enumerate(columns):
+            got[b] = [r for case in done for r in case[i]]
             print(f"\n### {b} · {ns.split} · 성부 수 {'알려 줌' if ns.known_count else '자동'}\n\n{table(got[b])}", flush=True)
     if len(got) == 2:
         a, b = got.values()

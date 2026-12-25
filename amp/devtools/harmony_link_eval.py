@@ -271,6 +271,23 @@ def digest(c: Case) -> dict:
     return {"name": f"{c.split}/{c.name}", "audio": hashlib.sha256(c.y.tobytes()).hexdigest(), "notes": hashlib.sha256(repr(tune).encode()).hexdigest() if tune else ""}
 
 
+def lines(c: Case) -> set:
+    """성부마다의 선율 (음높이 차이와 0.1초 단위 길이). 조옮김한 같은 선율도 같게 본다. 5음보다 짧으면 우연히 같을 수 있어 뺀다."""
+    return {tuple((q[2] - p[2], round(p[1] - p[0], 1)) for p, q in zip(nn, nn[1:])) for nn in c.notes if len(nn) >= 5}
+
+
+def overlaps(groups: dict[str, list[Case]]) -> list[dict]:
+    """자료 묶음끼리 겹치는 것: 같은 소리, 같은 음표, 같은 선율."""
+    d = {k: [(digest(c), lines(c)) for c in v] for k, v in groups.items()}
+    out = []
+    names_ = list(d)
+    for i, a in enumerate(names_):
+        for b in names_[i + 1:]:
+            hit = {k: len({x[k] for x, _l in d[a]} & {x[k] for x, _l in d[b]} - {""}) for k in ("audio", "notes")}
+            out.append({"a": a, "b": b, "cases": [len(d[a]), len(d[b])], **hit, "lines": len({z for _x, l in d[a] for z in l} & {z for _x, l in d[b] for z in l})})
+    return out
+
+
 # --- 정답 사건 ---------------------------------------------------------------------------
 
 
@@ -510,6 +527,8 @@ def main(argv=None) -> int:
         kept = [r for f in [ex.submit(run_case, columns, k, ns.split, v, ns.known_count, ns.stages) for k, v in names(ns.split, ns.kind)] for r in f.result()]
     for col in columns:
         print(f"\n### {X.LETTER[col]} {col} · {ns.split} · 성부 수 {'알려 줌' if ns.known_count else '자동'}\n\n{table([r for r in kept if r['column'] == col])}", flush=True)
+    if len(columns) > 1:
+        print("\n### 열끼리 비교\n\n" + X.compare([{**r["pitch"], "case": r["case"], "column": r["column"], "truth": r["truth"]} for r in kept]), flush=True)
     if ns.out:
         Path(ns.out).write_text(json.dumps({"split": ns.split, "seed": SEED[ns.split], "known_count": ns.known_count, "links": LK.VERSION, "goal": GOAL, "cases": kept}, ensure_ascii=False, indent=1),
                                 encoding="utf-8")

@@ -4,6 +4,7 @@
     python scripts/windows_check.py --hash     # RoFormer 체크포인트 해시도 계산 (큰 파일이면 수십 초)
     python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·호흡 보호·프리셋·비브라토 내보내기·저장·재생을 합성 소리로 실제로 돌림
     python scripts/windows_check.py --run --m0tet "D:\\모델\\linear"   # 받아 둔 M0TET으로 실제 추론도 한 번
+    python scripts/windows_check.py --m0tet-check   # M0TET 실기기 점검: CPU·CUDA 10·30·60초, 메모리, 경계·취소·손상·메모리 부족 (m0tet_check.py)
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:
@@ -13,8 +14,8 @@
 - Lite·Standard·Advanced에서 켤 수 있는 기능과 꺼진 이유
 - 결과를 sonatlas_windows_check_<시각>.json / .txt로 이 폴더에 쓴다
 
-모델 파일을 내려받거나 바꾸지 않는다. 프로젝트 파일을 읽지 않는다 (--project로 고른 폴더만 임시 폴더에 복사해 연다). 결과 파일에는 모델 파일 경로가 들어 있으니
-보내기 전에 확인하세요.
+모델 파일을 내려받거나 바꾸지 않는다. 프로젝트 파일을 읽지 않는다 (--project로 고른 폴더만 임시 폴더에 복사해 연다).
+결과 파일에는 절대 경로와 사용자 이름을 적지 않는다 (v0.7.4.5부터, m0tet_check.scrub). 모델은 파일 이름만 남는다.
 """
 
 from __future__ import annotations
@@ -137,6 +138,10 @@ def text_report(rep: dict) -> str:
         lines.append("")
     else:
         lines += ["기능 점검: 미실행 (--run을 붙이면 실제로 돌려 봅니다)", ""]
+    if rep.get("m0tet_check"):
+        from amp.devtools.m0tet_check import text as m0tet_text
+
+        lines += [m0tet_text(rep["m0tet_check"]), ""]
     pr = rep.get("torch_probe") or {}
     if pr:
         if pr.get("cuda_available"):
@@ -179,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--project", default=None, help="이 프로젝트 폴더의 복사본을 열어 봄 (원래 폴더는 읽기만 함)")
     ap.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
     ap.add_argument("--m0tet", default=None, help="받아 둔 M0TET linear 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
+    ap.add_argument("--m0tet-check", action="store_true", help="M0TET 실기기 점검 (시간·메모리·경계·취소·오류). 몇 분 걸림")
+    ap.add_argument("--seconds", type=int, nargs="+", default=[10, 30, 60], help="--m0tet-check에서 잴 구간 길이")
+    ap.add_argument("--repeat", type=int, default=3, help="--m0tet-check의 반복 횟수 (3 이상 권함)")
     ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
     _app = _cli_app()  # noqa: F841 - 앱과 같은 설정·모델 폴더를 읽기 위해
@@ -186,6 +194,13 @@ def main(argv: list[str] | None = None) -> int:
     rep["note"] = ns.note
     if ns.run:
         run_features(rep, separate=ns.separate, play=not ns.no_play, project=ns.project, device=ns.device, m0tet_dir=ns.m0tet)
+    if ns.m0tet_check:
+        from amp.devtools import m0tet_check as MC
+
+        rep["m0tet_check"] = MC.run_all(_stored_m0tet_dir() if ns.m0tet is None else ns.m0tet, ns.device, ns.seconds, ns.repeat, _stored_model_files().get("checkpoint", ""))
+    from amp.devtools.m0tet_check import scrub
+
+    rep = scrub(rep)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out = Path(ns.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -195,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     (out / f"sonatlas_windows_check_{stamp}.txt").write_text(text, encoding="utf-8-sig")
     print(text)
     print(f"결과 파일: {out / f'sonatlas_windows_check_{stamp}.txt'}")
-    return 1 if any(r["status"] == "실패" for r in rep.get("features") or []) else 0
+    bad = [r for r in [*(rep.get("features") or []), *((rep.get("m0tet_check") or {}).get("checks") or [])] if r["status"] == "실패"]
+    return 1 if bad or any(r.get("error") for r in (rep.get("m0tet_check") or {}).get("rows") or []) else 0
 
 
 if __name__ == "__main__":

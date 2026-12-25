@@ -402,3 +402,59 @@ def test_curve_of_working_copy_is_what_the_comparison_shows():
     r = r.with_voice(replace(v, curve=PitchCurve(v.curve.start_time, v.curve.frame_rate, f, v.curve.confidence), curve_edited=True))
     times, m = HREV.pair_midi(r, row.a, row.b, 2.0, 4.0)
     assert len(times) == m.shape[1] == 200 and np.allclose(m[0], 57.0)
+
+
+# --- 실행 경로 (작업 프로세스, 캐시) ------------------------------------------------------------------
+
+
+def _run_setup(tmp_path):
+    import soundfile as sf
+
+    from amp.devtools import harmony_link_eval as L
+    from amp.engine.harmony.analysis import HarmonySettings
+    from amp.engine.pitch_runs import PitchInput
+
+    c = L.make("이웃음 만남", "dev", 2)
+    p = tmp_path / "만남.wav"
+    sf.write(p, c.y, L.SR)
+    dur = len(c.y) / L.SR
+    return PitchInput(str(p), "original", "", "a" * 64, "", dur), dur, HarmonySettings()
+
+
+def test_link_check_has_its_own_cache_and_never_reruns_the_analysis(tmp_path):
+    from amp.engine.harmony import run as HR
+    from amp.engine.worker_client import run_worker
+
+    inp, dur, st = _run_setup(tmp_path)
+    asked = []
+
+    def runner(cmd, *a, **k):
+        asked.append(cmd)
+        return run_worker(cmd, *a, **k)
+    first = HR.run_region(inp, 0.0, dur, st, runner, tmp_path / "c")
+    assert asked == ["harmony_region"] and LK.of(first)  # 분석과 검사를 한 작업 프로세스에서 끝낸다
+    again = HR.run_region(inp, 0.0, dur, st, runner, tmp_path / "c")
+    assert asked == ["harmony_region"] and again.meta["reused"] and LK.of(again) == LK.of(first) and again.result_id == first.result_id
+
+    for d in (tmp_path / "c").rglob("links.json"):  # 0.7.4.4까지의 캐시에는 검사 결과가 없다. 분석은 다시 하지 않고 검사만 한다
+        d.unlink()
+    old = HR.run_region(inp, 0.0, dur, st, runner, tmp_path / "c")
+    assert asked == ["harmony_region", "harmony_links"] and LK.of(old) == LK.of(first) and old.result_id == first.result_id
+
+
+def test_failed_link_check_keeps_the_analysis_and_is_tried_again(tmp_path):
+    from amp.engine.harmony import run as HR
+    from amp.engine.worker_client import WorkerError, run_worker
+
+    inp, dur, st = _run_setup(tmp_path)
+
+    def broken(cmd, args, *a, **k):
+        if cmd == "harmony_links":
+            raise WorkerError("internal", "일부러 낸 오류")
+        r = run_worker(cmd, args, *a, **k)
+        (__import__("pathlib").Path(args["out_dir"]) / "links.json").unlink()
+        return r
+    r = HR.run_region(inp, 0.0, dur, st, broken, tmp_path / "c")
+    assert r.voices and not LK.checked(r) and "일부러 낸 오류" in r.links["failed"]
+    ok = HR.run_region(inp, 0.0, dur, st, run_worker, tmp_path / "c")
+    assert ok.meta["reused"] and LK.checked(ok) and LK.of(ok) and ok.result_id == r.result_id  # 실패는 캐시에 남지 않는다

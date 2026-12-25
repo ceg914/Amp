@@ -1,6 +1,6 @@
 """Windows 점검. 자세한 설명은 amp/devtools/windows_check.py 참고.
 
-    python scripts/windows_check.py [--hash] [--no-probe] [--run [--separate] [--no-play] [--project 폴더]] [--note 메모] [--out 폴더]
+    python scripts/windows_check.py [--hash] [--no-probe] [--run [--separate] [--no-play] [--project 폴더]] [--m0tet-check [--m0tet 폴더] [--device cpu|cuda]] [--note 메모] [--out 폴더]
 """
 
 import os

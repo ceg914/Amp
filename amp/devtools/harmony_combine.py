@@ -19,6 +19,7 @@ harmony_track_eval의 '옥타브 오탐'은 '두 추정 성부가 한 옥타브(
 1. 위 성부가 아래 성부의 떨림까지 그대로 따라간다 (간격의 흔들림 STICK_CENTS 이하. 두 사람이 부르면 저마다 떨린다)
 2. 짝수 배음이 이웃한 홀수 배음보다 뚜렷이 크지 않다 (EVEN_DB 이하. 위에 사람이 있으면 짝수 배음에 그 소리가 얹힌다)
 3. 그 구간에 뛰어서 들어왔다 (JUMP_CENTS 이상, 또는 쉬다가 들어옴)
+한계: 모음의 포먼트가 2·4·6배음을 키우는 높이에서는 혼자 부르는 소리도 2번을 통과하지 못해 오탐이 그대로 남는다 (합성 '아' 소리로 F3·G3·G4). 진짜 옥타브를 지우는 쪽보다 낫다고 보고 넓히지 않았다.
 문턱은 개발용 합성 자료(harmony_track_eval dev 41개, harmony_link_eval dev 45개)에서 정했다.
 """
 
@@ -158,3 +159,62 @@ def analyze(column: str, y: np.ndarray, sr: int, max_voices: int = 5, expected: 
             _KEPT.popitem(last=False)
     r = _KEPT[key]
     return apply(r, column, to_pitch_sr(np.asarray(y[int(round(r.start_frame * sr / FR)):], dtype=np.float32), sr))
+
+
+# --- A~F 비교표 -------------------------------------------------------------------------------
+
+def _r(a: float, b: float) -> float:
+    return a / b if b else float("nan")
+
+
+# 이름, 값(합계 dict → 수), 소수 자리. 비율은 사례 평균이 아니라 개수를 모두 더해 나눈다
+METRICS = (
+    ("피치 F1", lambda s: _r(2 * s["tp"], 2 * s["tp"] + s["fp"] + s["fn"]), 3),
+    ("음표 시작·끝 F1", lambda s: _r(2 * s["off_tp"], s["n_est"] + s["n_ref"]), 3),
+    ("성부 배정", lambda s: _r(s["acc_n"], s["acc_d"]), 3),
+    ("성부 쌍 뒤바뀜", lambda s: s["truth"], 0),
+    ("프레임 뒤바뀜", lambda s: s["switches"], 0),
+    ("옥타브 오탐", lambda s: _r(s["oct_fp"], s["oct_est"]), 3),
+    ("오탐 프레임", lambda s: s["oct_fp"], 0),
+    ("옥타브 누락", lambda s: _r(s["oct_miss"], s["oct_ref"]), 3),
+)
+STEPS = (("A", "B"), ("A", "C"), ("C", "D"), ("C", "E"), ("E", "F"))  # 요소 하나씩
+
+
+def _sum(rows: list[dict]) -> dict:
+    out: dict = {}
+    for r in rows:
+        for k, v in r.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                out[k] = out.get(k, 0) + v
+    return out
+
+
+def compare(rows: list[dict], rounds: int = 2000) -> str:
+    """열마다 한 줄, 그 아래 요소 하나씩의 차이와 사례를 다시 뽑은 95% 구간. rows: {"case", "column", METRICS가 쓰는 개수}."""
+    by: dict[str, dict] = {}
+    for r in rows:
+        by.setdefault(LETTER[r["column"]], {})[r["case"]] = r
+    show = lambda v, d: "산출 불가" if v != v else f"{v:.{d}f}"  # noqa: E731
+    lines = ["| 열 | 방식 | 사례 | " + " | ".join(m[0] for m in METRICS) + " |", "|" + "---|" * (len(METRICS) + 3)]
+    for k in sorted(by):
+        s = _sum(list(by[k].values()))
+        lines.append(f"| {k} | {COLUMNS[k]} | {len(by[k])} | " + " | ".join(show(f(s), d) for _n, f, d in METRICS) + " |")
+    lines += ["", "| 차이 | " + " | ".join(m[0] for m in METRICS) + " |", "|" + "---|" * (len(METRICS) + 1)]
+    rng = np.random.default_rng(0)
+    for a, b in STEPS:
+        if a not in by or b not in by:
+            continue
+        names = [n for n in by[a] if n in by[b]]
+        draws = [rng.integers(0, len(names), len(names)) for _ in range(rounds)]
+        cells = []
+        A, B = [by[a][n] for n in names], [by[b][n] for n in names]
+        for _n, f, d in METRICS:
+            keys = sorted({k for r in A for k in r if isinstance(r[k], (int, float)) and not isinstance(r[k], bool)})
+            Ma, Mb = (np.array([[r[k] for k in keys] for r in X], dtype=float) for X in (A, B))
+            value = lambda M: f(dict(zip(keys, M.sum(axis=0), strict=True)))  # noqa: B023, E731
+            boot = np.array([value(Mb[i]) - value(Ma[i]) for i in draws])
+            lo, hi = np.nanpercentile(boot, [2.5, 97.5]) if np.isfinite(boot).any() else (np.nan, np.nan)
+            cells.append(f"{value(Mb) - value(Ma):+.{d}f} ({lo:+.{d}f} ~ {hi:+.{d}f})")
+        lines.append(f"| {b}−{a} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)

@@ -104,3 +104,16 @@ def test_the_two_splits_share_no_audio_or_melody():
     d = [L.digest(L.make(k, s, v)) for s in L.SEED for k in kinds for v in range(2)]
     assert len({x["audio"] for x in d}) == len({x["notes"] for x in d}) == len(d)
     assert L.digest(L.make("합류", "dev", 0)) == d[0]  # 다시 만들어도 같다
+
+
+def test_new_sets_do_not_reuse_the_old_ones():
+    """T22: 새 자료는 v0.7.4~v0.7.4.4에서 쓴 자료와 소리·음표·선율이 겹치지 않는다 (종류마다 하나씩. 전체 대조는 docs/eval_v0745/overlap.txt)."""
+    from amp.devtools import harmony_eval as H
+    from amp.devtools import harmony_track_eval as TE
+
+    new = [L.make(k, "dev", 0) for k in ("이웃음 만남", "네 성부")]
+    old = [H.make_case(k, "final", 0) for k in H.KINDS[:4]] + [TE._case(k, "check", 0) for k in ("계단 교차", "네 성부")]
+    got, = L.overlaps({"새": new, "옛": old})
+    assert (got["audio"], got["notes"], got["lines"]) == (0, 0, 0)
+    same, = L.overlaps({"새": new, "다시": [L.make("네 성부", "dev", 0)]})
+    assert same["audio"] == same["notes"] == 1 and same["lines"] >= 1  # 겹치면 실제로 잡아낸다

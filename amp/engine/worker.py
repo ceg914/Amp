@@ -615,6 +615,7 @@ def _resources() -> dict:
         try:
             if torch.cuda.is_available() and torch.cuda.is_initialized():
                 out["gpu_peak_mb"] = round(torch.cuda.max_memory_allocated() / 2**20, 1)
+                out["gpu_reserved_mb"] = round(torch.cuda.max_memory_reserved() / 2**20, 1)
                 out["gpu_name"] = torch.cuda.get_device_name(0)
         except Exception:  # noqa: BLE001
             pass
