@@ -1,8 +1,10 @@
-"""v0.7.5 '음원 분리' 쪽: 모델 상태, 실행·취소·실패, 결과·대응, 듣기(T29), WAV 내보내기(T30), 다시 채보와 반영(T33), 모델 없이 다시 열기(T32).
+"""v0.7.5 '음원 분리' 쪽: 모델 상태, 실행·취소·실패, 도는 중에 프로젝트 바꾸기·창 닫기·디스크 부족(T31), 결과·대응, 듣기(T29), WAV 내보내기(T30), 다시 채보와 반영(T33), 모델 없이 다시 열기(T32).
 
 분리 결과는 손으로 만든 파형이다. 실제 모델은 돌리지 않는다. 실제 가중치로 도는 시험은 test_separation_real_ui.py에 따로 있다."""
 
 import os
+import threading
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -16,6 +18,7 @@ from amp.app.widgets import separation_page as SPG
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import vespa as V
+from amp.engine.worker_client import WorkerError
 from amp.export import separated_export as SX
 from amp.project import separation_store as SS
 from tests import separation_fixture as FX
@@ -529,6 +532,92 @@ def test_switching_projects_clears_the_page_and_does_not_touch_the_old_store(qtb
     settle(qtbot, sep)
     assert c.sep is None and c.items == [] and c.listen.track_names() == [] and c.export_dlg is None and c.page.listen.currentData() == SPG.OFF
     assert store == {p: p.read_bytes() for p in store}
+
+
+class Stuck:
+    """작업 프로세스 대신. 파일을 반쯤 쓴 데서 멈춰 있다가, 취소되면 그만두거나(deaf=False) 취소를 듣지 못하고 끝까지 쓴다(deaf=True)."""
+
+    def __init__(self, tv, error=None, deaf=False):
+        self.tv, self.error, self.deaf, self.half, self.go, self.out = tv, error, deaf, threading.Event(), threading.Event(), None
+
+    def __call__(self, command, args, progress=None, token=None, numba=None):
+        self.out = Path(args["out_dir"])
+        (self.out / "slot_1.wav").write_bytes(b"RIFF")
+        self.half.set()
+        assert self.go.wait(20)
+        if self.error is not None:
+            raise self.error
+        if not self.deaf:
+            token.raise_if_cancelled()
+        return self.tv.echo_runner(command, args)
+
+
+@pytest.fixture
+def stuck(qtbot, sep, monkeypatch, tmp_path):
+    """분리가 도는 중인 창. 세션의 작업 스레드·폴더·취소는 실제 코드이고 모델 계산만 가짜다."""
+    tv = pytest.importorskip("tests.test_vespa")
+    ready(monkeypatch, sep)
+    dirs = {"transcriber": str(tv.pq(tmp_path / "models" / "t")), "head": str(tv.head(tmp_path / "models" / "head"))}
+    monkeypatch.setattr(sep.session, "vespa_dirs", lambda: dirs)
+
+    def start(**kw):
+        run = Stuck(tv, **kw)
+        monkeypatch.setattr("amp.app.session.run_worker", run)
+        sep.harmony.sep.page.set_span(1.0, 3.0)
+        sep.harmony.sep.run()
+        qtbot.waitUntil(run.half.is_set, timeout=20_000)
+        root = SS.root_of(sep.session.folder.paths.harmony)
+        return run, root, {f: f.read_bytes() for f in sep.harmony.sep.sep.folder.iterdir()}
+
+    return start
+
+
+def kept_only(root, store):
+    """전에 보관한 결과 하나만 남았고 내용도 그대로다."""
+    bad: list[str] = []
+    good = SS.listing(root.parent, bad)
+    return len(good) == 1 and not bad and [x.name for x in root.iterdir() if x.is_dir()] == [good[0].sid] and store == {f: f.read_bytes() for f in store}
+
+
+@pytest.mark.parametrize("deaf", [False, True])
+def test_switching_projects_while_it_runs_drops_the_unfinished_result(qtbot, sep, stuck, song, deaf):
+    c = sep.harmony.sep
+    run, root, store = stuck(deaf=deaf)
+    assert sep.session.busy and c.page.cancel.isEnabled()
+    sep.doc.mark_saved(sep.doc.file_path or "")
+    old = sep.session.folder
+    sep.create_project_from_audio(song, None, "copy")
+    qtbot.waitUntil(lambda: sep.session.folder not in (old, None), timeout=20_000)
+    run.go.set()
+    settle(qtbot, sep)
+    qtbot.waitUntil(lambda: sep.session.audio is not None, timeout=20_000)
+    assert kept_only(root, store) and not run.out.exists()
+    assert c.sep is None and c.items == [] and SS.listing(sep.session.folder.paths.harmony) == [] and sep.errors == []
+
+
+def test_closing_the_window_while_it_runs_leaves_the_stored_result(qtbot, sep, stuck, make_window):
+    run, root, store = stuck()
+    folder = str(sep.session.folder.root)
+    sep.doc.mark_saved(sep.doc.file_path or "")
+    threading.Timer(0.2, run.go.set).start()
+    sep.close()
+    w = make_window("again")
+    assert w.open_project(folder)
+    qtbot.waitUntil(lambda: w.session.audio is not None, timeout=20_000)
+    settle(qtbot, w)
+    assert len(w.harmony.sep.items) == 1 and kept_only(root, store)
+
+
+@pytest.mark.parametrize("code,word", [("disk_full", "디스크 공간이 모자라"), ("killed", "비정상 종료")])  # 작업 프로세스가 실제로 알리는 코드
+def test_full_disk_and_a_killed_worker_keep_the_stored_result(qtbot, sep, stuck, code, word):
+    c, notes = sep.harmony.sep, sep.doc.project.harmony
+    run, root, store = stuck(error=WorkerError(code, "분석 프로세스가 비정상 종료했습니다 (종료 코드 -9)."))
+    run.go.set()
+    settle(qtbot, sep)
+    qtbot.waitUntil(lambda: "분리하지 못했습니다" in c.page.status.text(), timeout=10_000)
+    assert word in c.failed_box.informativeText() and "합성 가이드로 대신하지 않습니다" in c.page.status.text()
+    assert kept_only(root, store) and len(c.items) == 1 and sep.doc.project.harmony is notes and c.page.run.isEnabled()
+    c.failed_box.close()
 
 
 def test_long_choices_do_not_widen_the_window(qtbot, sep):
