@@ -346,6 +346,25 @@ stems/
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
 
+## v0.7.5 성부 음원 분리
+
+화음 분석(`Project.harmony`)과 따로 둔다. 분리 파형은 `analysis/harmony/separations/sep_*/`에만 있고, 음표·가사·메인 보컬 파일은 이 결과를 읽지 않는다. 작업본이 바뀌는 길은 [작업본에 반영…] 하나다.
+
+| 모듈 | 책임 |
+|---|---|
+| `engine/harmony/vespa.py` | 모델 두 개(PQ-STFT 채보기, 분리 헤드)의 식별값과 폴더 검사. 크기·설정으로 먼저 가르고 실행할 때 SHA-256으로 확정. linear 폴더와 섞이면 이유를 말한다 |
+| `engine/harmony/vespa_model.py` | 공식 코드의 이식(torch만 씀). 30.0002초 조각을 겹치지 않고 잇는 공식 동작을 그대로 둔다. 오차는 `docs/eval_v075/parity.json` |
+| `engine/harmony/separate.py` | 작업 프로세스 안의 분리(`harmony_separate`), 원본 샘플 기준 `[start, end)` 자르기, 의심 자리, 용량 확인, 캐시 재사용, 보관. 슬롯과 성부의 짝 제안 |
+| `project/separation_store.py` | 임시 폴더에 쓰고 다시 읽어 확인한 뒤 이름을 바꿔 공개. 미완성 폴더는 목록에 없고 다음에 열 때 지운다. 해시가 다르면 재생하지 않는다 |
+| `engine/harmony/revoice.py` | 슬롯 하나를 기존 단일 보컬 피치 분석·음표 검출로 채보. 기존 결과·모델 F0·재분석 비교 |
+| `export/separated_export.py` | WAV 내보내기. 구간·원곡 길이, 공통 감쇠, 충돌·용량 확인, 다시 읽어 확인 |
+| `app/separation_controller.py` · `separation_listen.py` · `separation_export_dialog.py` · `widgets/separation_page.py` | '음원 분리' 탭. 듣기는 재생기에 트랙을 넣고 크기만 바꾼다. 재생 위치는 건드리지 않는다 |
+| `devtools/voice_sep_*.py` · `vespa_parity.py` | 채점기, 합성 자료, A~E 비교, 실기기 점검, 공식 코드와의 차이 |
+
+- 앱은 가중치를 내려받지 않는다. 시작, 프로젝트 열기, 목록 조회에서 네트워크를 쓰지 않는다.
+- 다시 채보한 결과를 반영하면 성부가 하나뿐인 자동 결과가 `results`에 남는다. 0.7.5는 이것을 구간 전체에 반영하지 못하게 막지만 0.7.4.5까지는 막지 않는다(`docs/eval_v075/roundtrip.md`).
+- 평가는 `2ad2b30`에서 고정하고 최종 64개를 한 번 쟀다([docs/eval_v075](eval_v075/README.md)). 분리·채보·채점을 바꾸면 최종 자료를 새로 만들어야 한다.
+
 ## v0.7.4.5 성부 연결 경고와 구간 교환
 
 - **검사** `engine/harmony/links.py`: 세 분석 방식의 결과를 같은 규칙으로 본다. 성부별 피치 곡선과 섞인 소리만 받아 `지금 연결의 비용 − 교환의 비용`을 잰다. 규칙 점수이고 확률이 아니다.

@@ -13,7 +13,7 @@
 
 1. SONATLAS를 설치하고 **도움말 > 추가 기능 설치…**에서 PyTorch(보컬 분리)를 설치합니다. 이미 있으면 그대로 씁니다.
 2. 모델 두 개를 직접 받아 **모델 관리**에서 폴더를 고릅니다. 둘 다 CC BY-NC 4.0(비상업)입니다. 점검 도구는 내려받지 않습니다.
-   - PQ-STFT 성부 채보기: [solbon1212/m0tet](https://huggingface.co/solbon1212/m0tet) 저장소의 **맨 위** `config.yaml`, `model.safetensors` (`linear` 폴더의 파일이 아님)
+   - PQ-STFT 성부 채보기: [solbon1212/m0tet](https://huggingface.co/solbon1212/m0tet) 저장소의 **맨 위** `model.safetensors`, `train_config.yaml`, `checkpoint_info.json` (`linear` 폴더의 파일이 아님)
    - 분리 헤드: [solbon1212/vespa](https://huggingface.co/solbon1212/vespa) 저장소의 `head` 폴더
 3. **추가 기능 설치** 창에서 `v`(성부 음원 분리 점검)를 고릅니다.
 

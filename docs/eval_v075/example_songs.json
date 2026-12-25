@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "songs": [
+    {
+      "song": "곡01",
+      "split": "dev",
+      "original": "녹음01",
+      "permission": "",
+      "in_training": "unknown",
+      "excerpts": [
+        {
+          "id": "1절",
+          "mix": "곡01/합창.wav",
+          "start": 0.0,
+          "end": 30.0,
+          "voices": [
+            {
+              "name": "소프라노",
+              "stem": "곡01/소프라노.wav",
+              "offset": 0.0,
+              "f0": "",
+              "f0_source": "derived",
+              "notes": "",
+              "notes_source": "manual"
+            },
+            {
+              "name": "알토",
+              "stem": "곡01/알토.wav",
+              "offset": 0.0,
+              "f0": "",
+              "f0_source": "derived",
+              "notes": "",
+              "notes_source": "manual"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
