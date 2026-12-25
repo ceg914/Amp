@@ -452,6 +452,8 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         raise ValueError(f"알 수 없는 반영 방식: {mode}")
     if result.start < region.start - 0.011 or result.end > region.end + 0.011:
         raise EditError("분석 결과가 이 구간을 벗어납니다.")
+    if mode != SEPARATE and "separation" in result.meta:
+        raise EditError("성부 하나만 다시 채보한 결과라 구간 전체에 반영할 수 없습니다. '음원 분리'에서 그 성부에만 반영하세요.")
     region = region.with_result(result)
     if mode == SEPARATE:
         return ApplyPlan(region, mode)

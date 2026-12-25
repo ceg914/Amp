@@ -112,7 +112,8 @@ def cmd_pitch(args: dict) -> dict:
         except Exception as e:  # noqa: BLE001 - 이전 결과를 못 읽으면 그 청크를 새로 계산하면 된다
             print(f"이전 피치 결과를 쓰지 못함: {e}", file=sys.stderr)
     stats: dict = {}
-    frames = track_pitch(audio.mono(), audio.sample_rate, _progress,
+    skip = int(args.get("skip", 0))  # v0.7.5: 구간만 담긴 분리 파형을 곡의 프레임 격자에 맞추려고 빼는 앞의 10ms 미만
+    frames = track_pitch(audio.mono()[skip:], audio.sample_rate, _progress,
                          fmin=float(args.get("fmin", FMIN_HZ)), fmax=float(args.get("fmax", FMAX_HZ)),
                          reuse=reuse, stats=stats)
     frames.save(os.path.join(args["out_dir"], "pitch.npz"))

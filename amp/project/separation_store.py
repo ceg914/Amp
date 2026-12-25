@@ -4,6 +4,7 @@
     └── sep_0123456789/
         ├── slot_1.wav … slot_5.wav   모델 슬롯별 추정 파형. 고른 구간만큼, 모노 32비트 부동소수점. 한 번 쓰면 고치지 않는다
         ├── result.npz, result.json   모델이 분리에 쓴 F0와 그것으로 만든 음표 (화음 분석 결과와 같은 형식)
+        ├── pitch_1.npz, pitch_1.json 슬롯 1의 파형을 다시 채보한 결과 (실행한 슬롯만). 다시 채보하면 바뀐다
         ├── voices.json               슬롯과 편집 성부의 대응. 사용자가 바꾸는 유일한 파일 (.bak 한 세대)
         └── meta.json                 입력·범위·모델·장치·슬롯별 길이와 해시. 마지막에 쓴다
 
@@ -189,6 +190,38 @@ def remove(s: Separation) -> None:
     except OSError as e:
         raise storage_error(e, s.folder) from e
     discard(away)
+
+
+# --- 분리 파형을 다시 채보한 결과 --------------------------------------------------------------
+
+
+def _take(s: Separation, slot: int) -> tuple[Path, Path]:
+    return s.folder / f"pitch_{slot + 1}.npz", s.folder / f"pitch_{slot + 1}.json"
+
+
+def save_take(s: Separation, slot: int, key: dict, result) -> None:
+    from amp.project import harmony_io
+
+    npz, js = harmony_io.result_to_bytes(result)
+    a, b = _take(s, slot)
+    atomic_write_bytes(a, npz)
+    atomic_write_bytes(b, json.dumps({"schema": SCHEMA, "key": key, "npz_sha256": hashlib.sha256(npz).hexdigest(), "result": json.loads(js)},
+                                     ensure_ascii=False).encode("utf-8"))  # 나중에 쓴다. 해시가 맞아야 읽는다
+
+
+def load_take(s: Separation, slot: int, key: dict | None = None):
+    """다시 채보한 결과(RegionResult). 없거나, 깨졌거나, key(설정·버전)가 다르면 None."""
+    from amp.project import harmony_io
+
+    a, b = _take(s, slot)
+    try:
+        with open(long_path(a), "rb") as f, open(long_path(b), encoding="utf-8") as g:
+            npz, d = f.read(), json.load(g)
+        if d["npz_sha256"] != hashlib.sha256(npz).hexdigest() or (key is not None and d["key"] != key):
+            return None
+        return harmony_io.result_from_bytes(npz, d["result"])
+    except (OSError, ValueError, KeyError, TypeError, ProjectFormatError):
+        return None
 
 
 # --- 슬롯과 편집 성부의 대응 -----------------------------------------------------------------
