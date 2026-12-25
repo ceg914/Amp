@@ -1,0 +1,95 @@
+﻿SONATLAS 0.7.4.5 Windows 점검 (2026-12-25T08:43:24)
+운영체제: Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39
+Python: 3.13.18 · 가벼운 모드: 아니요
+설치 형태: Python 소스 · AI 추가 기능: CPU · 시스템: linux
+메모: 리눅스 컨테이너, CPU 4개
+
+기능 점검: 미실행 (--run을 붙이면 실제로 돌려 봅니다)
+
+M0TET 실기기 점검 (합성 소리로 동작과 시간만 확인, 정확도 평가 아님)
+환경: Windows 아님 · Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39 · 앱 0.7.4.5 · Python 3.13.18 · PyTorch 2.16.0+cpu (CUDA 없음) · 드라이버 -
+GPU: 없음
+
+시간(초). 반복 3회의 중앙값 (최소~최대)
+장치 | 구간 | 최초 | 매번 불러오는 반복 | 그중 불러오기 | 메모리에 둔 반복 | 캐시 적중 | 최대 RAM(MB) | VRAM 할당/예약(MB) | 시작 전 GPU 사용(MB)
+CUDA | 10초 | 미실행: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다
+CUDA | 30초 | 미실행: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다
+CUDA | 60초 | 미실행: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다
+CPU | 10초 | 2.66 | 2.66 (2.65~2.66) | 0.19 (0.19~0.20) | 0.69 (0.69~0.69) | 0.00 (0.00~0.00) | 807 | -/- | -
+CPU | 30초 | 4.71 | 4.70 (4.67~4.75) | 0.20 (0.19~0.20) | 2.64 (2.59~2.79) | 0.00 (0.00~0.00) | 1,567 | -/- | -
+CPU | 60초 | 7.62 | 7.60 (7.58~7.65) | 0.19 (0.19~0.19) | 5.25 (5.25~5.30) | 0.00 (0.00~0.00) | 1,660 | -/- | -
+
+실제로 돌린 항목
+- [미실행] CUDA 점검 전체: 이 컴퓨터의 PyTorch가 CUDA를 쓰지 못합니다. 명령: python scripts/windows_check.py --m0tet-check --m0tet "<M0TET linear 폴더>"
+- [통과] 30초 경계를 지나는 구간 (CPU): 성부 2개, 음표 70개
+- [통과] 마지막 조각 1샘플 (CPU): 성부 2개, 음표 60개, 마지막 조각 1샘플
+- [통과] 마지막 조각 512샘플 (CPU): 성부 2개, 음표 60개, 마지막 조각 512샘플
+- [통과] 마지막 조각 1024샘플 (CPU): 성부 2개, 음표 60개, 마지막 조각 1024샘플
+- [통과] 44.1kHz와 48kHz (CPU): 성부 2개, 중앙 피치 차이 최대 0.1센트
+- [통과] 분석 취소 (CPU): 추론 중 취소하고 0.02초 만에 멈춤, 남은 결과 없음
+- [통과] 작업 프로세스 강제 종료 뒤 재실행 (CPU): 강제 종료 뒤 다시 실행: 성부 2개, 음표 24개
+- [통과] 동시에 두 분석 (CPU): 혼자 4.56초, 둘이 함께 12.04초·12.04초 (30초 구간)
+- [통과] 손상된 가중치 (복사본의 한 바이트를 바꿈): 크기는 같고 한 바이트가 다른 복사본을 실행하지 않고 이유를 알림
+- [통과] CUDA가 없을 때 CUDA를 고름: CPU로 몰래 바꾸지 않고 알림
+- [통과] 모델을 치운 뒤 기존 결과 열기·편집: 모델 폴더 없이 열고 편집함. 새 분석은 'm0tet_missing'로 알림 (내려받지 않음)
+- [통과] 기존 PyTorch와 RoFormer 체크포인트: 점검 앞뒤의 버전·크기·수정 시각이 같음 (RoFormer 체크포인트는 고른 것이 없음)
+- [미실행] Windows 10/11 x64에서 새로 설치하고 이전 판 위에 덮어 설치: 사람이 직접 확인
+- [미실행] 추가 기능 설치 뒤에도 기존 PyTorch·RoFormer 파일이 그대로인지: 사람이 직접 확인
+- [미실행] 모델 관리에서 M0TET 폴더를 고르고 장치(자동·CPU·CUDA)를 바꿔 분석: 사람이 직접 확인
+- [미실행] 실제 스피커로 재생, 구간 반복, 성부별 음소거: 사람이 직접 확인
+- [미실행] 저장하고 앱을 닫았다가 다시 열기: 사람이 직접 확인
+
+모의로 일으킨 오류 (실제 장비에서 난 오류가 아님)
+- [통과] CUDA 메모리 부족 (예외를 꾸밈): 추론 중 torch.cuda.OutOfMemoryError → 'oom_gpu'로 알림. CPU로 저절로 다시 돌리지 않음
+
+
+GPU: PyTorch가 CUDA를 쓰지 못함 · torch 2.16.0+cpu (CUDA None)
+
+모델
+- pYIN (librosa): 사용 가능 · librosa 1.1.0 · -
+- Demucs htdemucs: 사용 가능 · demucs 4.1.0 · torch 2.16.0+cpu · 80MB
+    위치: <경로>
+- Demucs htdemucs_6s: 처음 쓸 때 가중치를 받음 · demucs 4.1.0 · torch 2.16.0+cpu · - · 가중치가 아직 없습니다 (<경로>). 처음 분리할 때 Demucs가 내려받습니다.
+    위치: <경로>
+- Mel-Band RoFormer: 파일 없음 · torch 2.16.0+cpu · - · 체크포인트 파일을 고르지 않았습니다.
+- OpenAI Whisper: 처음 쓸 때 가중치를 받음 · openai-whisper 20250625 · torch 2.16.0+cpu · - · 모델 파일이 아직 없습니다. 처음 인식할 때 내려받습니다.
+- MMS 강제 정렬 (wav2vec2): 처음 쓸 때 가중치를 받음 · torch 2.16.0+cpu · - · 모델 파일이 아직 없습니다. 처음 정렬할 때 내려받습니다.
+- CREPE full: 사용 가능 · torchcrepe 0.0.24 · torch 2.16.0+cpu · 85MB
+    위치: <경로>
+- CREPE tiny: 사용 가능 · torchcrepe 0.0.24 · torch 2.16.0+cpu · 2MB
+    위치: <경로>
+- FCPE: 사용 가능 · torchfcpe 0.0.4 · torch 2.16.0+cpu · 41MB
+    위치: <경로>
+- M0TET (가중치 비상업용): 사용 가능 · torch 2.16.0+cpu · 75MB · 필요한 파일이 있고 크기가 공식 파일과 같습니다. 내용은 실행할 때 견줍니다.
+    위치: <경로>
+- CMU 발음 사전 (영어): 사용 가능 · cmudict 1.1.3 · 3MB
+    위치: <경로>
+- MeCab + UniDic (일본어 한자 읽기): 사용 가능 · fugashi 1.5.2 · unidic-lite 1.0.8 · 179MB
+    위치: <경로>
+
+화음 분석 방식
+- 배음 합 + 구간 전체 연결 (v0.7.4): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 배음 합 + 교차 경로 비교 (실험): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- 기존 다중 보컬 (v0.7.0): 사용 가능 · 장치 CPU · 코드 SONATLAS 내장 · 가중치 없음
+- M0TET (실험 · 가중치 비상업용): 사용 가능 · 장치 CPU/CUDA · 코드 MIT · 가중치 CC BY-NC 4.0 (비상업)
+
+lite 프로필: 켤 수 있음 5/14
+  꺼짐 separation: Standard 프로필 기능입니다.
+  꺼짐 lyrics_recognition: Standard 프로필 기능입니다.
+  꺼짐 lyrics_alignment: Standard 프로필 기능입니다.
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+
+standard 프로필: 켤 수 있음 8/14
+  꺼짐 external_pitch: Advanced 프로필 기능입니다.
+  꺼짐 pitch_compare: Advanced 프로필 기능입니다.
+  꺼짐 separation_compare: Advanced 프로필 기능입니다.
+  꺼짐 multi_pitch: Advanced 프로필 기능입니다.
+  꺼짐 voice_tracking: Advanced 프로필 기능입니다.
+  꺼짐 harmony: Advanced 프로필 기능입니다.
+
+advanced 프로필: 켤 수 있음 14/14

@@ -14,6 +14,7 @@
 | `old80_before.txt`, `old80_after_*.txt` | 기존 80개를 예전 채점기로 (T05 표) |
 | `old80_events.md`, `old80_events_cases.tsv` | 기존 80개를 사건 채점기로 |
 | `old48.txt` | 기존 48개를 원래 채점기로 |
+| `v3.md`, `old80_after_AB_known.txt` | harmonic_v3 − harmonic_v2, 95% 구간 |
 | `octave.md` | 옥타브 오탐의 분모와 원인, 후처리와 판정 |
 | `real_vocal.md`, `example_*`, `empty_songs.json` | 실제 보컬 자료 등록 형식과 실행 명령, 빈 입력 |
 | `windows.md`, `device_linux.txt`, `device_wine.txt` | Windows·CUDA 점검 절차, 이 환경에서 돌린 결과 |
