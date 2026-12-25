@@ -14,7 +14,7 @@ M0TET을 쓰지 않으면 분석 결과와 내보내기 파일이 0.7.4.3과 같
 | Windows (소스 폴더) | `SONATLAS-0.7.4.4-windows.zip` | 압축을 풀고 `run.bat` 실행. Python 3.10 이상이 필요합니다 |
 | 크롬북·리눅스 (x86_64) | `SONATLAS-0.7.4.4-chromebook-linux.tar.gz` | `tar xzf SONATLAS-0.7.4.4-chromebook-linux.tar.gz && cd SONATLAS-0.7.4.4 && ./install_chromebook.sh` 후 `./run.sh` |
 
-Setup.exe는 커밋 `78221fd`로 만들었습니다. 나머지 두 파일은 그 뒤에 문서만 더한 커밋으로 만들었고 프로그램 코드는 같습니다.
+Setup.exe는 커밋 `78221fd`, 나머지 두 파일은 `475ea7a`로 만들었습니다. 프로그램 코드는 같고 문서만 다릅니다.
 
 ## M0TET 켜기
 
@@ -79,3 +79,11 @@ M0TET은 사람이 부른 아카펠라로 배운 모델이라 이 합성음은 �
 M0TET의 추론 코드는 [Junst/m0tet](https://github.com/Junst/m0tet)(MIT, Copyright (c) 2026 Junyoung Koh and Hao-Wen Dong)에서 필요한 부분을 옮기고 고쳤습니다. 고지와 바꾼 내용은 `amp/engine/harmony/LICENSE-m0tet.txt`와 `m0tet_model.py`에 있습니다.
 가중치(`solbon1212/m0tet`)는 CC BY-NC 4.0이며 고치지 않고 읽기만 합니다.
 Setup.exe에는 Python, Qt·PySide6(LGPL-3.0) 등이 들어 있습니다. 목록과 라이선스 전문은 설치 폴더의 `licenses`에 있습니다. PyTorch와 모델 파일은 들어 있지 않습니다.
+
+### SHA-256
+
+```
+7187ed461ef39c65f7fabe79733932267e0d114439e0781222aca2868b03b92b  SONATLAS-0.7.4.4-Setup.exe
+c76b75f372fbd59e57ae4b972261484de1812063f52a79b74fa1c28481a5c09e  SONATLAS-0.7.4.4-windows.zip
+bf8e459eb7fb28fbd3086c29dd068f2779de903d01426c7a267988a2bcb2fb0d  SONATLAS-0.7.4.4-chromebook-linux.tar.gz
+```

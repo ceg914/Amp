@@ -161,6 +161,18 @@ Wine의 M0TET 값은 oneDNN을 꺼서 느리고 메모리도 많이 씁니다. W
 
 ## 9. 배포 파일
 
-Setup.exe는 `78221fd`로, 두 소스 묶음은 그 뒤 문서 커밋으로 만듭니다. 만든 커밋과 SHA-256은 저장소의 이 자리에 이어 적습니다.
+| 파일 | 커밋 |
+|---|---|
+| `SONATLAS-0.7.4.4-Setup.exe` | `78221fd` |
+| `SONATLAS-0.7.4.4-windows.zip` | `475ea7a` |
+| `SONATLAS-0.7.4.4-chromebook-linux.tar.gz` | `475ea7a` |
+
+```
+7187ed461ef39c65f7fabe79733932267e0d114439e0781222aca2868b03b92b  SONATLAS-0.7.4.4-Setup.exe
+c76b75f372fbd59e57ae4b972261484de1812063f52a79b74fa1c28481a5c09e  SONATLAS-0.7.4.4-windows.zip
+bf8e459eb7fb28fbd3086c29dd068f2779de903d01426c7a267988a2bcb2fb0d  SONATLAS-0.7.4.4-chromebook-linux.tar.gz
+```
+
+두 소스 묶음은 새 폴더에 풀어 `amp/`가 `78221fd`와 같은지, 실행 권한과 줄바꿈이 맞는지 확인했습니다. tar.gz에서 푼 앱은 리눅스에서 창이 떴고, 그 폴더의 기능 점검에서 M0TET 추론까지 통과했습니다(통과 20, 실패 0). 가중치와 음원 파일은 들어 있지 않습니다.
 
 태그와 GitHub Release는 만들지 않았습니다.
