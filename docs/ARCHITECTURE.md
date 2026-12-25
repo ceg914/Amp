@@ -346,6 +346,16 @@ stems/
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
 
+## v0.7.4.5 성부 연결 경고와 구간 교환
+
+- **검사** `engine/harmony/links.py`: 세 분석 방식의 결과를 같은 규칙으로 본다. 성부별 피치 곡선과 섞인 소리만 받아 `지금 연결의 비용 − 교환의 비용`을 잰다. 규칙 점수이고 확률이 아니다.
+  만났다는 사실만으로 '의심'을 달지 않는다. 연결 검사는 분석과 버전·캐시가 따로라서 예전 결과의 캐시 키가 바뀌지 않는다.
+- **저장**: 경고는 자동 결과의 `links`(`{"version", "items"}`), 사용자의 결정은 `marks`에 근거 지문과 함께 둔다. 근거가 달라진 경고에는 예전 결정을 쓰지 않는다. 0.7.4~0.7.4.4가 저장하면 `links`만 빠진다.
+- **교환** `edits.plan_swap` → `LinkSwapDialog` → `apply_swap`: 옮길 음표·남는 음표·이유를 먼저 계산해 보여 주고, 적용할 때 구간이 그사이 바뀌었으면 멈춘다. 교환과 결정이 실행 취소 한 단계다.
+- **화면** `app/widgets/link_box.py`(검토 탭의 확인 상자, '지금 연결'과 '교환하면'), 피아노 롤 위의 '연결' 줄(`app/pianoroll/voices.py`).
+- **평가** `devtools/harmony_link_eval.py`(사건 채점, 단계별 누락), `harmony_combine.py`(A~F, 앱에는 없음), `harmony_real_eval.py`(실제 보컬 등록·검사·평가), `m0tet_check.py`(실기기 점검).
+- 규칙과 채점기는 `0225a53`에서 고정하고 최종 89개를 한 번 쟀다. 목표에 못 미쳤다([docs/eval_v0745](eval_v0745/README.md)). 규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
+
 ## v0.7.4.4 M0TET linear 연결
 
 - **실행부** `engine/harmony/m0tet_model.py`: 공식 코드 `Junst/M0TET` `f5b415c`(MIT)에서 `linear/` 추론에 필요한 부분만 torch로 옮겼다. torchaudio·safetensors·huggingface_hub를 쓰지 않는다.
@@ -422,6 +432,7 @@ stems/
 | `engine/harmony/backends.py` | 분석 방식 목록과 기능 구분(다중 피치·성부 슬롯·추적·신뢰도), 바꿀 수 없는 설정의 이유, 라이선스. `research` 상태는 실행할 수 없다 |
 | `engine/harmony/tracking.py` | 프레임별 배음 후보를 구간 전체에서 이어 성부를 만듦. 성부 수 추정, 교차·유니즌·불확실 표시 |
 | `engine/harmony/analysis.py` | 작업 프로세스 안의 구간 분석(`harmony_region`), 성부별 피치 → 음표(기존 음표 검출 재사용), 규칙 점수와 사유 |
+| `engine/harmony/links.py` | 연결 검사(v0.7.4.5). 끝난 결과의 음높이에서 두 성부가 만난 자리를 찾고, 그대로 이었을 때와 바꿔 이었을 때를 견줘 `suspect`·`unsure` 항목을 만듦. 음표는 바꾸지 않음. 버전과 캐시가 분석과 따로이고 결과에는 `RegionResult.links`로 붙음. 사용자의 결정은 `marks`에 근거 지문과 함께 둠 |
 | `engine/harmony/run.py` | 캐시(입력 해시·구간·설정·코드 버전), 결과 머리말(모델·입력·장치·시간·메모리) |
 | `engine/harmony/state.py` | `HarmonyState → HarmonyRegion → Voice`. 불변 객체. 자동 결과(`results`)와 작업본(`voices`)을 따로 둠 |
 | `engine/harmony/edits.py` | 병합·분할·교환·옮기기, 재분석 반영 4방식(`apply_result`이 바뀔 내용까지 계산, 넣는 것은 확인 뒤). 고친·확정한 음표와 잠근 성부를 지킴 |

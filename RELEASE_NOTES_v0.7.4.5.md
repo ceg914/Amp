@@ -14,7 +14,7 @@
 | Windows (소스 폴더) | `SONATLAS-0.7.4.5-windows.zip` | 압축을 풀고 `run.bat` 실행. Python 3.10 이상이 필요합니다 |
 | 크롬북·리눅스 (x86_64) | `SONATLAS-0.7.4.5-chromebook-linux.tar.gz` | `tar xzf SONATLAS-0.7.4.5-chromebook-linux.tar.gz && cd SONATLAS-0.7.4.5 && ./install_chromebook.sh` 후 `./run.sh` |
 
-@@BUILD@@
+Setup.exe는 커밋 `546ea9f`로 만들었습니다. 소스 묶음에는 그 뒤에 쓴 검증 기록이 더 들어 있고 프로그램 코드는 같습니다. 해시는 `SHA256SUMS.txt`에 있습니다.
 
 ## 뒤바뀐 성부 찾아 고치기
 
