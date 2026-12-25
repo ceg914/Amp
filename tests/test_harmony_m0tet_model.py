@@ -338,7 +338,10 @@ def test_t02_real_model_through_the_worker_is_cached_and_reproducible(tmp_path):
     go = lambda force: HR.run_region(inp, 0.3, 3.5, settings(2), run_worker, tmp_path / "cache", m0tet_dir=REAL, force=force, device="cpu")  # noqa: E731
     a, hit, b = go(True), go(False), go(True)
     assert hit.meta["reused"] and not b.meta["reused"] and all(np.array_equal(a.raw[k], x.raw[k]) for x in (hit, b) for k in ("times", "f0", "voicing", "timbre"))
-    assert sorted([n.pitch for n in v.notes if n.end - n.start > 0.3] for v in a.voices) == [[64, 67], [72, 74]]  # 0.2초짜리 옥타브 튐은 모델 출력이다 (docs/eval_v0744/errors.md)
+    up, low = (next(v for v in a.voices if [n.pitch for n in v.notes][:1] == [p]) for p in (72, 64))
+    assert [n.pitch for n in low.notes] == [64, 67]
+    # 윗음은 아랫음의 둘째 배음(76)으로 잠깐 튄다. 공식 코드도 같은 자리에서 같은 값을 낸다 (docs/eval_v0744/errors.md). 정확도가 아니라 실행 경로를 보는 시험이다
+    assert up.notes[-1].pitch == 74 and {n.pitch for n in up.notes} <= {72, 74, 76}
     m = a.meta
     assert m["device"] == "cpu" and m["model_run"]["weights_sha256"] == M.WEIGHTS_SHA256 and m["model_run"]["infer_s"] > 0 and m["window"]["analysis_rate"] == 44100
     assert REAL not in json.dumps(m, ensure_ascii=False)  # 폴더 자리는 결과에 남기지 않는다

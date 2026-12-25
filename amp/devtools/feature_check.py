@@ -310,11 +310,11 @@ def _m0tet(c: Checks, state: dict, status, folder: str, device: str, runner) -> 
         npz, js = harmony_io.result_to_bytes(r)
         back = harmony_io.result_from_bytes(npz, json.loads(js))
         kept = [v.notes for v in back.voices] == [v.notes for v in r.voices] and all(np.array_equal(back.raw[k], r.raw[k]) for k in ("times", "f0", "voicing"))
-        got = sorted(n.pitch for v in r.voices for n in v.notes if n.end - n.start > 0.3)
+        got = [n.pitch for v in r.voices for n in v.notes]
         m, rs = r.meta.get("model_run") or {}, r.meta.get("resources") or {}
         text = (f"장치 {str(r.meta.get('device')).upper()}, 불러오기 {m.get('load_s') or 0:.1f}초, 추론 {m.get('infer_s') or 0:.1f}초, 성부 {len(r.voices)}개, "
-                f"0.3초 넘는 음표 {len(got)}개. 저장 형식으로 다시 읽어 같음")
-        return got == [64, 67, 72, 74] and kept and bool(again.meta.get("reused")), text, {"resources": rs, "model_run": m}
+                f"음표 {len(got)}개. 저장 형식으로 다시 읽어 같음")
+        return len(r.voices) == 2 and {64, 67, 72, 74} <= set(got) and kept and bool(again.meta.get("reused")), text, {"resources": rs, "model_run": m}
 
     c.run(name, go)
 
