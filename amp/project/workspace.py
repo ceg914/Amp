@@ -229,6 +229,7 @@ class ProjectFolder:
         """비정상 종료로 남은 임시 파일·폴더를 지운다. 잠금을 잡은 뒤(다른 쓰기 주체가 없을 때)만 호출한다."""
         removed: list[str] = []
         tmp_dirs = [*self.paths.stems.glob(".tmp-*"), *self.paths.stems.glob("models/.tmp-*")] if self.paths.stems.exists() else []
+        tmp_dirs += self.paths.harmony.glob("separations/.tmp-*")  # v0.7.5: 만들다 만 성부 음원
         for d in tmp_dirs:
             shutil.rmtree(d, ignore_errors=True)
             removed.append(str(d.relative_to(self.root)))
@@ -237,7 +238,7 @@ class ProjectFolder:
             removed += [f"cache 임시 폴더 {n}개"] if n else []
         harmony = self.paths.harmony
         for d in (self.root, self.paths.analysis, self.paths.exports, self.paths.stems, harmony, *harmony.glob("region_*"),
-                  *harmony.glob("region_*/results")):
+                  *harmony.glob("region_*/results"), *harmony.glob("separations/sep_*")):
             if not d.exists():
                 continue
             for pattern in (".sonatlas-*.tmp", "*.part", ".*.part.*"):
@@ -545,7 +546,7 @@ def copy_project(folder: ProjectFolder, parent: str | os.PathLike, name: str,
                  progress: ProgressFn | None = None) -> ProjectFolder:
     """'다른 이름으로 저장': 프로젝트 폴더를 새 위치로 복사한다 (cache/ 제외). 원래 폴더는 그대로 둔다."""
     dst = unique_folder(parent, name)
-    ignore = shutil.ignore_patterns(CACHE_DIR, LOCK_FILE, OWNER_FILE, "*.part", ".sonatlas-*.tmp")
+    ignore = shutil.ignore_patterns(CACHE_DIR, LOCK_FILE, OWNER_FILE, "*.part", ".sonatlas-*.tmp", ".tmp-*")
     try:
         shutil.copytree(folder.root, dst, ignore=ignore)
     except OSError as e:

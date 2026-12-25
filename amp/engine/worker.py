@@ -302,6 +302,41 @@ def cmd_harmony_links(args: dict) -> dict:
     return {"links": _write_links(r, audio.mono(), audio.sample_rate, args["dir"])}
 
 
+def cmd_harmony_separate(args: dict) -> dict:
+    """v0.7.5: 선택 구간의 성부 음원 분리. args: input, start, end, transcriber_dir, head_dir, device, out_dir.
+    결과는 out_dir의 slot_1~5.wav, result.npz·json, worker.json. 부른 쪽이 확인하고 목록에 올린다."""
+    import time
+    from pathlib import Path
+
+    from amp.engine.harmony import m0tet as M
+    from amp.engine.harmony import separate as SP
+
+    _need_torch()
+    from amp.engine.harmony import vespa_model as VM
+
+    audio = _load(args["input"])
+    _progress(0.05, "오디오 디코딩 완료")
+    y, sr, channels = audio.mono(), audio.sample_rate, int(audio.samples.shape[1])
+    del audio
+    w = M.model_window(len(y), sr, float(args["start"]), float(args["end"]))
+    t0 = time.perf_counter()
+    out, info = VM.run(args["transcriber_dir"], args["head_dir"], y[w.read_start:w.read_end], sr, str(args.get("device") or "auto"),
+                       lambda f, m: _progress(0.05 + 0.8 * f, m))
+    _progress(0.86, "성부 연결을 확인하는 중")
+    cut, r, record = SP.build(out, w, y, sr)
+    _progress(0.93, "성부 음원을 쓰는 중")
+    t1 = time.perf_counter()
+    for x, f in zip(record["slots"], SP.write(Path(args["out_dir"]), cut, r, sr)):
+        x.update(f)
+    got = {"sample_rate": sr, "frames": int(cut.shape[1]), "window": {**w.to_dict(), "channels": channels}, "device": info["device"], "precision": "float32",
+           "versions": _versions(), "resources": _resources(),
+           "timing": {"load_s": info["load_s"], "infer_s": info["infer_s"], "write_s": round(time.perf_counter() - t1, 3), "total_s": round(time.perf_counter() - t0, 3)}, **record}
+    with open(os.path.join(args["out_dir"], SP.WORKER), "w", encoding="utf-8") as f:
+        json.dump(got, f, ensure_ascii=False, allow_nan=False)
+    _progress(1.0, "성부 음원 분리 완료")
+    return {"frames": got["frames"], "sounding": sum(x["sounding"] for x in record["slots"])}
+
+
 def cmd_acoustic_features(args: dict) -> dict:
     """v0.7.0: 프레임 음향 지표 (RMS·스펙트럼 중심·평탄도·고역 비율·HNR·H1-H2). f0는 args["f0_npz"]의 f0_hz.
 
@@ -539,6 +574,7 @@ def cmd_probe(args: dict) -> dict:
 
 COMMANDS = {"separate": cmd_separate, "pitch": cmd_pitch, "pitch_region": cmd_pitch_region,
             "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch, "harmony_region": cmd_harmony_region, "harmony_links": cmd_harmony_links,
+            "harmony_separate": cmd_harmony_separate,
             "acoustic_features": cmd_acoustic_features, "tempo": cmd_tempo, "probe": cmd_probe,
             "check_model": cmd_check_model, "asr": cmd_asr,
             "emissions": cmd_emissions, "ctc_align": cmd_ctc_align}
