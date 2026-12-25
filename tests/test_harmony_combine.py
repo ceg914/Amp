@@ -101,10 +101,18 @@ def test_a_and_b_work_without_m0tet(monkeypatch):
 
 
 def test_comparison_uses_paired_cases_and_counts():
-    row = {"tp": 80, "fp": 10, "fn": 10, "off_tp": 5, "n_est": 10, "n_ref": 10, "acc_n": 8, "acc_d": 10, "truth": 3, "switches": 4, "oct_fp": 20, "oct_est": 100, "oct_miss": 0, "oct_ref": 0}
+    row = {"tp": 80, "fp": 10, "fn": 10, "off_tp": 5, "n_est": 10, "n_ref": 10, "acc_n": 8, "acc_d": 10, "truth": 3, "switches": 4, "oct_fp": 20, "oct_est": 100, "oct_miss": 0, "oct_ref": 0, "win_n": 5, "win_d": 10}
     rows = [{"case": n, "column": "m0tet", **row} for n in "ab"] + [{"case": n, "column": "m0tet+octave", **row, "oct_fp": 10} for n in "ab"]
     text = X.compare(rows, rounds=50)
     assert "| C | m0tet | 2 |" in text and "| D−C |" in text and "-0.100 (-0.100 ~ -0.100)" in text and "산출 불가" in text and "B−A" not in text
+    assert "- D−C: 옥타브 오탐 감소, 정답 옥타브 희생 없음, 피치 F1 유지, 음표 시작·끝 F1 유지, **채택 가능**" in text
+    lost = X.compare([{**r, "oct_miss": 1} if "octave" in r["column"] else r for r in rows], rounds=50)
+    assert "프레임을 더 놓침" in lost and "**채택하지 않음**" in lost  # 정답 옥타브를 하나라도 더 놓치면 채택하지 않는다
+
+
+def test_result_file_says_which_code_and_settings_made_it():
+    p = X.provenance(["harmonic_v2", "m0tet+paths+octave"])
+    assert len(p["commit"].split()[0]) == 40 and p["columns"][1]["octave"] == X.SETTINGS and p["versions"]["m0tet+paths+octave"]["weights"] == M.WEIGHTS_SHA256[:16] and p["links"]
 
 
 @real

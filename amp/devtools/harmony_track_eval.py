@@ -370,18 +370,17 @@ def as_out(r) -> Out:
     """분석 결과 → 채점기가 읽는 형식. 연결 검사를 한 결과는 화면에 보이는 연결 경고를, 안 한 결과는 이전 표시를 읽는다."""
     from amp.engine.harmony import links as LK
 
-    if r.links is not None:
-        f = [v.f0_hz for v in r.voices]
-        return Out(f, [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*LK.base_items(r), *LK.of(r)])
     notes = [(v, n) for v in r.voices for n in v.notes if n.id in v.info]
-    links = [{"kind": k, "start": n.start, "end": n.end} for v, n in notes for k in v.info[n.id].reasons if k in ("crossing", "ambiguous")]
-    return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*r.items, *links])
+    links = [{"kind": k, "start": n.start, "end": n.end} for v, n in notes for k in v.info[n.id].reasons if k in ("crossing", "ambiguous")]  # 음표에 붙은 표시. 검사 뒤에도 목록에 남는다
+    items = [*LK.base_items(r), *LK.of(r)] if r.links is not None else r.items
+    return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*items, *links])
 
 
 def octave_and_pitch(r, c: H.Case) -> dict:
-    """만남 정답이 없는 사례(harmony_link_eval)에도 쓰는 피치·음표·옥타브 값. 세는 법은 score와 같다. 합계를 낼 수 있게 개수로 준다."""
-    row = score(as_out(r), Case(c.name, c.split, c.y, c.refs, c.notes))
-    return {k: row[k] for k in ("tp", "fp", "fn", "acc_n", "acc_d", "n_ref", "n_est", "on_tp", "off_tp", "switches", "voices_ref", "voices_est", "octave", "voiced_est",
+    """만남 정답이 없는 사례(harmony_link_eval)에도 쓰는 피치·음표·옥타브·교차 구간 값. 세는 법은 score와 같다. 합계를 낼 수 있게 개수로 준다."""
+    T = max((len(x) for x in c.refs), default=0)
+    row = score(as_out(r), Case(c.name, c.split, c.y, c.refs, c.notes, meets=meetings([H._pad(x, T) for x in c.refs])))
+    return {"win_n": row["win"]["cross"][0], "win_d": row["win"]["cross"][1]} | {k: row[k] for k in ("tp", "fp", "fn", "acc_n", "acc_d", "n_ref", "n_est", "on_tp", "off_tp", "switches", "voices_ref", "voices_est", "octave", "voiced_est",
                                 "oct_fp", "oct_est", "oct_miss", "oct_ref", "dur")}
 
 

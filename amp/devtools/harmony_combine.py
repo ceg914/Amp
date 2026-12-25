@@ -177,7 +177,11 @@ METRICS = (
     ("옥타브 오탐", lambda s: _r(s["oct_fp"], s["oct_est"]), 3),
     ("오탐 프레임", lambda s: s["oct_fp"], 0),
     ("옥타브 누락", lambda s: _r(s["oct_miss"], s["oct_ref"]), 3),
+    ("누락 프레임", lambda s: s["oct_miss"], 0),
+    ("교차 구간 배정", lambda s: _r(s["win_n"], s["win_d"]), 3),
 )
+F1_KEPT = 0.005  # F1의 95% 구간 아래끝이 −0.005 이상이면 '유지'
+
 STEPS = (("A", "B"), ("A", "C"), ("C", "D"), ("C", "E"), ("E", "F"))  # 요소 하나씩
 
 
@@ -188,6 +192,22 @@ def _sum(rows: list[dict]) -> dict:
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 out[k] = out.get(k, 0) + v
     return out
+
+
+def _judge(b: str, x: dict) -> list[str]:
+    """미리 적은 기준(docs/eval_v0745/rules.md)으로 단계 하나를 판정한다. x: 지표 → (차이, 아래끝, 위끝)."""
+    kept = lambda k: "유지" if x[k][1] >= -F1_KEPT else "떨어짐" if x[k][2] < -F1_KEPT else "유지한다고 말할 수 없음"  # noqa: E731
+    f1 = {k: kept(k) for k in ("피치 F1", "음표 시작·끝 F1")}
+    if b in "DF":
+        less = x["옥타브 오탐"][2] < 0
+        lost = x["누락 프레임"][0]
+        ok = less and lost <= 0 and set(f1.values()) == {"유지"}
+        return [f"옥타브 오탐 {'감소' if less else '감소를 확인하지 못함'}", f"정답 옥타브 {'희생 없음' if lost <= 0 else f'{lost:.0f}프레임을 더 놓침'}", *(f"{k} {v}" for k, v in f1.items()),
+                f"**{'채택 가능' if ok else '채택하지 않음'}**"]
+    if b in "BE":
+        up, less = x["교차 구간 배정"][1] > 0, x["성부 쌍 뒤바뀜"][2] < 0
+        return [f"교차 구간 배정 {'상승' if up else '상승을 확인하지 못함'}", f"성부 쌍 뒤바뀜 {'감소' if less else '감소를 확인하지 못함'}", *(f"{k} {v}" for k, v in f1.items())]
+    return []
 
 
 def compare(rows: list[dict], rounds: int = 2000) -> str:
@@ -201,20 +221,32 @@ def compare(rows: list[dict], rounds: int = 2000) -> str:
         s = _sum(list(by[k].values()))
         lines.append(f"| {k} | {COLUMNS[k]} | {len(by[k])} | " + " | ".join(show(f(s), d) for _n, f, d in METRICS) + " |")
     lines += ["", "| 차이 | " + " | ".join(m[0] for m in METRICS) + " |", "|" + "---|" * (len(METRICS) + 1)]
-    rng = np.random.default_rng(0)
+    rng, said = np.random.default_rng(0), []
     for a, b in STEPS:
         if a not in by or b not in by:
             continue
         names = [n for n in by[a] if n in by[b]]
         draws = [rng.integers(0, len(names), len(names)) for _ in range(rounds)]
-        cells = []
+        cells, got = [], {}
         A, B = [by[a][n] for n in names], [by[b][n] for n in names]
-        for _n, f, d in METRICS:
+        for name, f, d in METRICS:
             keys = sorted({k for r in A for k in r if isinstance(r[k], (int, float)) and not isinstance(r[k], bool)})
             Ma, Mb = (np.array([[r[k] for k in keys] for r in X], dtype=float) for X in (A, B))
             value = lambda M: f(dict(zip(keys, M.sum(axis=0), strict=True)))  # noqa: B023, E731
             boot = np.array([value(Mb[i]) - value(Ma[i]) for i in draws])
             lo, hi = np.nanpercentile(boot, [2.5, 97.5]) if np.isfinite(boot).any() else (np.nan, np.nan)
-            cells.append(f"{value(Mb) - value(Ma):+.{d}f} ({lo:+.{d}f} ~ {hi:+.{d}f})")
+            got[name] = (value(Mb) - value(Ma), lo, hi)
+            cells.append(f"{got[name][0]:+.{d}f} ({lo:+.{d}f} ~ {hi:+.{d}f})")
         lines.append(f"| {b}−{a} | " + " | ".join(cells) + " |")
-    return "\n".join(lines)
+        if _judge(b, got):
+            said.append(f"- {b}−{a}: " + ", ".join(_judge(b, got)))
+    return "\n".join([*lines, "", *said])
+
+
+def provenance(columns: list[str]) -> dict:
+    """결과 파일에 함께 적을 것: 코드 커밋, 열마다 출처·후처리 버전·설정·가중치, 분석 코드 버전."""
+    from amp.devtools.harmony_real_eval import _commit
+    from amp.engine.harmony import links as LK
+    from amp.engine.harmony.run import versions
+
+    return {"commit": _commit(), "columns": [origin(c) for c in columns], "versions": {c: versions(origin(c)["source"]) for c in columns}, "links": LK.VERSION}

@@ -530,7 +530,7 @@ def main(argv=None) -> int:
     if len(columns) > 1:
         print("\n### 열끼리 비교\n\n" + X.compare([{**r["pitch"], "case": r["case"], "column": r["column"], "truth": r["truth"]} for r in kept]), flush=True)
     if ns.out:
-        Path(ns.out).write_text(json.dumps({"split": ns.split, "seed": SEED[ns.split], "known_count": ns.known_count, "links": LK.VERSION, "goal": GOAL, "cases": kept}, ensure_ascii=False, indent=1),
+        Path(ns.out).write_text(json.dumps({"split": ns.split, "seed": SEED[ns.split], "known_count": ns.known_count, "goal": GOAL, **X.provenance(columns), "cases": kept}, ensure_ascii=False, indent=1),
                                 encoding="utf-8")
     return 0
 
