@@ -1284,6 +1284,14 @@ class MainWindow(QMainWindow):
             bar = view.horizontalScrollBar()
             bar.setValue(int(view.mapper.time_to_x(t) - view.viewport().width() / 3))
 
+    def reveal_span(self, a: float, b: float, t: float) -> None:
+        """[a, b]초가 다 보이게 가로로 스크롤한다. 확대해 두어 다 들어가지 않으면 t를 가운데 둔다. 확대 비율은 그대로 둔다."""
+        view = self.timeline_view() if self.harmony.active else self.view
+        lo, hi = view.visible_time_range()
+        if not (lo <= a and b <= hi):
+            mid = (a + b) / 2 if b - a <= hi - lo else t
+            view.horizontalScrollBar().setValue(int(view.mapper.time_to_x(mid) - view.viewport().width() / 2))
+
     def zoom_to_span(self, a: float, b: float) -> None:
         """[a, b]초가 화면 너비를 채우게 확대하고 그곳으로 옮긴다."""
         view = self.timeline_view() if self.harmony.active else self.view

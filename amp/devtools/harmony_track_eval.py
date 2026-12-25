@@ -356,19 +356,37 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def analyze(backend: str, c: Case, known: bool = False) -> Out:
-    """앱의 구간 분석과 같은 함수 (작업 프로세스 없이 직접)."""
-    from amp.devtools.m0tet_local import analyze_array
-    from amp.engine.harmony import analysis as HA
+def analyze(backend: str, c: Case, known: bool = False, links: bool = False) -> Out:
+    """앱의 구간 분석과 같은 함수 (작업 프로세스 없이 직접). backend: 분석 방식 id 또는 harmony_combine의 열.
+    links: v0.7.4.5의 성부 연결 검사까지 더한다 (끄면 v0.7.4.4까지의 표와 같다)."""
+    from amp.devtools import harmony_combine as X
+    from amp.engine.harmony import links as LK
 
-    r = analyze_array(c.y, SR, HA.HarmonySettings(backend=backend, max_voices=c.max_voices, expected_voices=max(1, len(c.refs)) if known else None))
+    r = X.analyze(backend, c.y, SR, c.max_voices, max(1, len(c.refs)) if known else None)
+    return as_out(LK.attach(r, LK.find_items(r, c.y, SR)) if links else r)
+
+
+def as_out(r) -> Out:
+    """분석 결과 → 채점기가 읽는 형식. 연결 검사를 한 결과는 화면에 보이는 연결 경고를, 안 한 결과는 이전 표시를 읽는다."""
+    from amp.engine.harmony import links as LK
+
+    if r.links is not None:
+        f = [v.f0_hz for v in r.voices]
+        return Out(f, [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*LK.base_items(r), *LK.of(r)])
     notes = [(v, n) for v in r.voices for n in v.notes if n.id in v.info]
     links = [{"kind": k, "start": n.start, "end": n.end} for v, n in notes for k in v.info[n.id].reasons if k in ("crossing", "ambiguous")]
     return Out([v.f0_hz for v in r.voices], [v.flags for v in r.voices], [[(n.start, n.end, n.pitch) for n in v.notes] for v in r.voices], [*r.items, *links])
 
 
-def evaluate(backend: str, split: str = "dev", kinds=None, known: bool = False, only: str = "") -> list[dict]:
-    return [score(analyze(backend, c, known), c) for c in cases(split, kinds) if not only or c.name == only]
+def octave_and_pitch(r, c: H.Case) -> dict:
+    """만남 정답이 없는 사례(harmony_link_eval)에도 쓰는 피치·음표·옥타브 값. 세는 법은 score와 같다. 합계를 낼 수 있게 개수로 준다."""
+    row = score(as_out(r), Case(c.name, c.split, c.y, c.refs, c.notes))
+    return {k: row[k] for k in ("tp", "fp", "fn", "acc_n", "acc_d", "n_ref", "n_est", "on_tp", "off_tp", "switches", "voices_ref", "voices_est", "octave", "voiced_est",
+                                "oct_fp", "oct_est", "oct_miss", "oct_ref", "dur")}
+
+
+def evaluate(backend: str, split: str = "dev", kinds=None, known: bool = False, only: str = "", links: bool = False) -> list[dict]:
+    return [score(analyze(backend, c, known, links), c) for c in cases(split, kinds) if not only or c.name == only]
 
 
 def deltas(a: list[dict], b: list[dict], rounds: int = 2000) -> str:
@@ -395,18 +413,19 @@ def main(argv=None) -> int:
 
     p = argparse.ArgumentParser(description="성부 추적 개선안의 새 합성 평가")
     p.add_argument("split", choices=tuple(SEED))
-    p.add_argument("--backend", action="append", default=[], help="첫째가 기준(A), 둘째가 개선안(B)")
+    p.add_argument("--backend", action="append", default=[], help="첫째가 기준(A), 둘째가 개선안(B). harmony_combine의 열 이름(m0tet+paths 등)도 된다")
+    p.add_argument("--links", action="store_true", help="v0.7.4.5의 성부 연결 검사까지 더해 채점한다")
     p.add_argument("--kind", action="append")
     p.add_argument("--known-count", action="store_true", help="정답 성부 수를 알려 준다")
     p.add_argument("--jobs", type=int, default=1)
     ns = p.parse_args(argv)
-    if "m0tet" in ns.backend and ns.jobs > 1:
+    if any(b.startswith("m0tet") for b in ns.backend) and ns.jobs > 1:
         os.environ["OMP_NUM_THREADS"] = "1"  # 프로세스마다 여러 스레드를 쓰면 서로 밀려 느려진다
     todo = [(k, c) for k in KINDS if not ns.kind or k in ns.kind for c in [f"{k} {v + 1}" for v in range(1 if k in ("30초 경계", "무음") else VARIANTS[ns.split])]]
     got = {}
     with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
         for b in ns.backend or ["harmonic_v2"]:
-            fs = [ex.submit(evaluate, b, ns.split, [k], ns.known_count, c) for k, c in todo]
+            fs = [ex.submit(evaluate, b, ns.split, [k], ns.known_count, c, ns.links) for k, c in todo]
             got[b] = [r for f in fs for r in f.result()]
             print(f"\n### {b} · {ns.split} · 성부 수 {'알려 줌' if ns.known_count else '자동'}\n\n{table(got[b])}", flush=True)
     if len(got) == 2:

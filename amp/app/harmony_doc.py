@@ -16,6 +16,7 @@ from PySide6.QtGui import QUndoCommand, QUndoStack
 from amp.app.document import ProjectDocument
 from amp.core.errors import EditError
 from amp.core.model import Note
+from amp.engine.harmony import links as LK
 from amp.engine.harmony import state as ST
 
 if TYPE_CHECKING:
@@ -99,5 +100,7 @@ def carry_over(current: ST.HarmonyRegion | None, snapshot: ST.HarmonyRegion) -> 
     now = {v.voice_id: v for v in current.voices}
     voices = tuple(replace(v, **{k: getattr(now[v.voice_id], k) for k in KEEP_FIELDS}) if v.voice_id in now else v for v in snapshot.voices)
     known = {r.result_id for r in current.results}
-    results = current.results + tuple(r for r in snapshot.results if r.result_id not in known)
+    links = {r.result_id: r.links for r in snapshot.results if LK.checked(r)}  # 같은 결과의 연결 검사는 검사한 쪽을 지킨다
+    kept = tuple(replace(r, links=links[r.result_id]) if not LK.checked(r) and r.result_id in links else r for r in current.results)
+    results = kept + tuple(r for r in snapshot.results if r.result_id not in known)
     return replace(snapshot, voices=voices, results=results, missing=current.missing, name=current.name)

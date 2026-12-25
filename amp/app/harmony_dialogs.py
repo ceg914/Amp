@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel, QRadioButton, QVBoxLayout
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QRadioButton,
+                               QTableWidgetItem, QVBoxLayout)
 
 from amp.app import theme
-from amp.app.widgets.harmony_panel import hint
+from amp.app.widgets.harmony_panel import hint, set_warning, table, warn_label
+from amp.app.widgets.link_box import LinkCompare
 from amp.core.errors import EditError
+from amp.core.pitch import note_name
 from amp.engine.harmony import edits as E
+from amp.engine.harmony import review as HREV
 from amp.engine.harmony import state as ST
 
 
@@ -162,3 +166,79 @@ class SwapDialog(QDialog):
 
     def values(self) -> tuple[str, str, float, float]:
         return self.a.currentData(), self.b.currentData(), self.start.value(), self.end.value()
+
+
+class LinkSwapDialog(QDialog):
+    """연결 경고에서 두 성부 바꾸기 (v0.7.4.5). 옮길 음표와 남는 음표, 그 이유를 먼저 보여 준다. 결과는 plan이고, 작업본은 바꾸지 않는다."""
+
+    PAD = 1.5
+
+    def __init__(self, region: ST.HarmonyRegion, row: HREV.LinkRow, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("이 자리부터 두 성부 바꾸기")
+        self.setMinimumWidth(620)
+        self.region, self.row = region, row
+        self.names = (region.voice(row.a).name, region.voice(row.b).name)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(f"{row.item['text']}\n{self.names[0]} ↔ {self.names[1]}"))
+        r = QHBoxLayout()
+        self.start, self.end = QDoubleSpinBox(), QDoubleSpinBox()
+        for s, v, label in ((self.start, row.at, "시작"), (self.end, HREV.next_event(region, row), "끝")):
+            s.setRange(region.start, region.end)
+            s.setDecimals(2)
+            s.setSingleStep(0.05)
+            s.setSuffix(" s")
+            s.setFont(theme.mono_font())
+            s.setValue(v)
+            r.addWidget(QLabel(label))
+            r.addWidget(s)
+        r.addStretch(1)
+        lay.addLayout(r)
+        lay.addWidget(hint("처음 값은 이 자리부터 같은 두 성부의 다음 경고(없으면 구간 끝)까지입니다."))
+        self.compare = LinkCompare()
+        lay.addWidget(self.compare)
+        self.split = QCheckBox("경계에 걸친 음표를 나눠 구간 안쪽만 옮기기")
+        self.touched = QCheckBox("직접 고쳤거나 표시했거나 가사를 확정한 음표도 옮기기")
+        for c in (self.split, self.touched):
+            lay.addWidget(c)
+        self.preview = QLabel("")
+        self.preview.setWordWrap(True)
+        lay.addWidget(self.preview)
+        self.warning = warn_label()
+        lay.addWidget(self.warning)
+        self.notes = table(("시작", "끝", "음", "지금 성부", "처리"))
+        self.notes.setMinimumHeight(150)
+        lay.addWidget(self.notes, 1)
+        lay.addWidget(hint("구간 밖의 음표와 다른 성부, 보관한 자동 결과는 바뀌지 않습니다. 실행 취소 한 번으로 되돌립니다."))
+        self.box = _buttons(self, "교환")
+        lay.addWidget(self.box)
+        for w in (self.start, self.end):
+            w.valueChanged.connect(self._preview)
+        for w in (self.split, self.touched):
+            w.toggled.connect(self._preview)
+        self._preview()
+
+    def _preview(self, *_a) -> None:
+        r, a, b = self.region, self.row.a, self.row.b
+        plan = self.plan = E.plan_swap(r, a, b, self.start.value(), self.end.value(), split=self.split.isChecked(), touched=self.touched.isChecked())
+        self.preview.setText(plan.text())
+        left = {why for _i, _v, why in plan.stays}
+        set_warning(self.warning, "" if plan.blocked or not left & {E.STRADDLE, E.CLASH} else
+                    "남는 음표가 있는 자리에서는 두 성부가 새로 엇갈릴 수 있습니다. 아래 표를 보고 범위나 위의 선택을 바꾸세요.")
+        t0, t1 = max(r.start, plan.t0 - self.PAD), min(r.end, plan.t1 + self.PAD)
+        times, now = HREV.pair_midi(r, a, b, t0, t1)
+        self.compare.set_data(times, now, HREV.pair_midi(plan.region, a, b, t0, t1)[1], (plan.t0, plan.t1), self.names, (r.color(a), r.color(b)), ("지금", "교환한 뒤"))
+        goes, stays = dict(plan.moved), {i: why for i, _v, why in plan.stays}
+        rows = []
+        for v in (r.voice(a), r.voice(b)):
+            for n in v.notes:
+                what = ("나눠서 안쪽만 옮김" if n.id in plan.split else f"→ {r.voice(goes[n.id]).name}" if n.id in goes
+                        else f"그대로 둠: {E.STAY_REASONS[stays[n.id]]}" if n.id in stays else "")
+                if what:
+                    rows.append((n, v.name, what))
+        rows.sort(key=lambda x: (x[0].start, x[0].pitch))
+        self.notes.setRowCount(len(rows))
+        for i, (n, name, what) in enumerate(rows):
+            for c, text in enumerate((f"{n.start:.2f}", f"{n.end:.2f}", note_name(n.pitch), name, what)):
+                self.notes.setItem(i, c, QTableWidgetItem(text))
+        self.box.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not plan.blocked)

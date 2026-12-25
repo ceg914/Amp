@@ -12,6 +12,8 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
+import numpy as np
+
 from amp.compare.review import ReviewItem
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import links as LK
@@ -30,11 +32,11 @@ def region_item_key(region: ST.HarmonyRegion, item: dict) -> str:
 
 
 LINK = "link"
-LINK_KINDS = {LK.SUSPECT: PREFIX + "link_suspect", LK.UNSURE: PREFIX + "link_unsure"}
+LINK_TITLES = {LK.SUSPECT: "⇄ 성부 뒤바뀜 의심", LK.UNSURE: "?⇄ 성부 연결 불확실"}  # 항목의 종류는 전과 같이 교차·애매함이다
 # 결정 → 표시. 표시의 종류를 늘리지 않아 구버전이 다시 저장해도 결정이 남는다
 KEEP, SWAPPED, HOLD = "keep", "swapped", "hold"
 DECISIONS = {KEEP: ST.CONFIRMED, SWAPPED: ST.EXCLUDED, HOLD: ST.REDO}
-DECISION_NAMES = {KEEP: "유지", SWAPPED: "교환함", HOLD: "보류"}
+DECISION_NAMES = {KEEP: "유지", SWAPPED: "교환·수정함", HOLD: "보류"}
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,44 @@ def link_rows(region: ST.HarmonyRegion) -> list[LinkRow]:
     return sorted(out, key=lambda x: (x.at, x.key))
 
 
+def pair_midi(region: ST.HarmonyRegion, a: str, b: str, t0: float, t1: float) -> tuple[np.ndarray, np.ndarray]:
+    """[t0, t1]의 (시각, (2, T) MIDI 높이). 작업본의 두 성부다. 무성은 NaN."""
+    i0 = max(0, int(round(t0 * region.frame_rate)) - region.start_frame)
+    i1 = min(region.frames, int(round(t1 * region.frame_rate)) - region.start_frame)
+    f = region.matrix([region.voice(a), region.voice(b)])[:, i0:max(i0, i1)]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        m = np.where(np.isfinite(f) & (f > 0), 69 + 12 * np.log2(f / 440.0), np.nan)
+    return (region.start_frame + np.arange(i0, max(i0, i1))) / region.frame_rate, m
+
+
+def exchanged(region: ST.HarmonyRegion, row: LinkRow) -> bool:
+    """이 자리의 연결이 자동 결과와 반대로 되어 있는가 (이 자리에서 또는 앞자리에서 교환해 여기 연결까지 바뀐 경우)."""
+    r = region.result()
+    src = {v.voice_id: dict(v.sources).get(r.result_id) for v in (region.voice(row.a), region.voice(row.b))}
+    auto = {v.voice_id: v.f0_hz for v in r.voices}
+    if any(x not in auto for x in src.values()):
+        return False
+    at = int(round(row.at * region.frame_rate))
+    side = []
+    now = region.matrix([region.voice(row.a), region.voice(row.b)])
+    for lo, hi in ((at - 40, at - 3), (at + 3, at + 40)):
+        w = [_mid(x, lo - region.start_frame, hi - region.start_frame) for x in now]
+        a = [_mid(auto[src[x]], lo - r.start_frame, hi - r.start_frame) for x in (row.a, row.b)]
+        same, cross = _far(w[0], a[0]) + _far(w[1], a[1]), _far(w[0], a[1]) + _far(w[1], a[0])
+        side.append(None if same == cross else cross < same)
+    return None not in side and side[0] != side[1]
+
+
+def _mid(f, lo: int, hi: int) -> float:
+    x = np.asarray(f[max(0, lo):max(0, hi)], dtype=float)
+    x = x[np.isfinite(x) & (x > 0)]
+    return float(np.median(1200 * np.log2(x))) if len(x) else float("nan")
+
+
+def _far(a: float, b: float) -> float:
+    return abs(a - b) if np.isfinite(a) and np.isfinite(b) else 0.0 if not np.isfinite(a) and not np.isfinite(b) else 1200.0
+
+
 def is_link(key: str) -> bool:
     return key.startswith(f"{PREFIX}{LINK}:")
 
@@ -121,8 +161,8 @@ def items_of(region: ST.HarmonyRegion) -> list[tuple[ReviewItem, str]]:
         k = x.item["link"]
         status = {ST.CONFIRMED: "checked", ST.IGNORED: "ignored", ST.EXCLUDED: "fixed", ST.REDO: "recheck"}.get(x.mark, "open")
         text = f"{region.name}: {region.voice(x.a).name} ↔ {region.voice(x.b).name} — {x.item['text']}" + (f" · {DECISION_NAMES[x.decision]}" if x.decision in DECISION_NAMES else "")
-        out.append((ReviewItem(x.key, LINK_KINDS[k["state"]], CATEGORY, float(x.item["start"]), float(x.item["end"]), text, "high" if x.suspect else "medium",
-                               (), (), k["print"]), status))
+        out.append((ReviewItem(x.key, PREFIX + x.item["kind"], CATEGORY, float(x.item["start"]), float(x.item["end"]), text, "high" if x.suspect else "medium",
+                               (), (), k["print"], LINK_TITLES[k["state"]]), status))
     for it in [*(LK.base_items(r) if r is not None else ()), *CA.region_items(region)]:
         key = region_item_key(region, it)
         names = [region.voice(x).name for x in _working_ids(region, r, it)]

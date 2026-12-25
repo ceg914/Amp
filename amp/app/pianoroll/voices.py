@@ -190,7 +190,13 @@ class VoiceScene(PianoRollScene):
             if it["end"] < t0 or it["start"] > t1:
                 continue
             c = QColor(warn)
-            c.setAlpha(60)
+            link = it.get("link")
+            if link is not None:  # 성부 연결 경고: 옅은 띠와 그 자리의 세로선 (의심은 실선, 불확실은 점선). 이름은 위의 '연결' 줄에 있다
+                pen = QPen(warn, 1.4, Qt.PenStyle.SolidLine if link["state"] == "suspect" else Qt.PenStyle.DotLine)
+                pen.setCosmetic(True)
+                painter.setPen(pen)
+                painter.drawLine(QLineF(m.time_to_x(link["at"]), rect.top(), m.time_to_x(link["at"]), rect.bottom()))
+            c.setAlpha(60 if link is None else 34)
             painter.fillRect(QRectF(m.time_to_x(it["start"]), rect.top(), max(2.0, m.time_to_x(it["end"] - it["start"])), rect.height()), QBrush(c, Qt.BrushStyle.FDiagPattern))
         painter.setFont(theme.mono_font(8))
         for g in self.ghosts:

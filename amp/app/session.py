@@ -636,6 +636,20 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
+    def run_links(self, result) -> TaskHandle | None:
+        """v0.7.4.5: 이미 있는 화음 결과의 성부 연결만 검사한다. 다시 분석하지 않고, 음표도 바꾸지 않는다. 연결 검사를 붙인 결과를 돌려준다."""
+        if self.busy:
+            return None
+        make = self._pitch_input_job()
+        if make is None:
+            return None
+        from amp.engine.harmony import run as HR
+
+        cache = str(self.folder.paths.cache)
+        handle = self._submit("성부 연결 검사", lambda progress, token: HR.with_links(make(), result, run_worker, cache, progress, token, app_data_dir("numba")))
+        self._track_analysis(handle)
+        return handle
+
     def run_voice_band(self, vs, vid: str, t0: float, t1: float, fmin: float, fmax: float) -> TaskHandle | None:
         if self.busy:
             return None

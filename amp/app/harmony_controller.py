@@ -19,11 +19,12 @@ from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QHBoxLayout, QI
 from shiboken6 import isValid
 
 from amp.app import syllable_actions as SA
-from amp.app.harmony_dialogs import ApplyDialog, MergeDialog, SwapDialog
+from amp.app.harmony_dialogs import ApplyDialog, LinkSwapDialog, MergeDialog, SwapDialog
 from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
 from amp.app.harmony_guide import HarmonyGuide
 from amp.app.pianoroll.voices import Ghost, ReadOnlyView, SideView, VoiceView, curve_layer
 from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
+from amp.app.widgets.link_box import LOOP_LINK, NEXT_LINK, PREV_LINK, LinkLane, sign
 from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
 from amp.app.widgets.lyric_lane import LyricLane
 from amp.compare.review import ReviewItem
@@ -34,6 +35,7 @@ from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import intervals as IV
+from amp.engine.harmony import links as LK
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import review as HREV
 from amp.engine.harmony import state as ST
@@ -115,6 +117,7 @@ class HarmonyController(QObject):
         self._compare_of = None  # 비교를 만든 (구간 id, 작업본, A 열쇠, B 열쇠)
         self._side_rows: list[RollRow] = []  # 두 결과를 나란히 볼 때의 줄 (A, B)
         self._curves: dict[int, tuple] = {}
+        self.link_key = ""  # 검토 상자에 보이는 성부 연결 경고
         self._build_panel()
         self._build_host()
         self._build_actions()
@@ -157,6 +160,19 @@ class HarmonyController(QObject):
         for x in (QLabel("보기"), self.view_mode, QLabel("편집할 성부"), self.voice_combo, self.close_button):
             bar.addWidget(x)
         lay.addLayout(bar)
+        self.link_row = QWidget()  # v0.7.4.5: 성부 연결 경고 줄. 경고가 있을 때만 보인다
+        r = QHBoxLayout(self.link_row)
+        r.setContentsMargins(0, 0, 0, 0)
+        r.setSpacing(0)
+        lab = QLabel("연결")
+        lab.setFixedWidth(KEYBOARD_WIDTH)
+        lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lab.setProperty("role", "secondary")
+        self.link_lane = LinkLane(w.timeline)
+        r.addWidget(lab)
+        r.addWidget(self.link_lane, 1)
+        self.link_row.hide()
+        lay.addWidget(self.link_row)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
         lay.addWidget(self.splitter, 1)
@@ -181,6 +197,13 @@ class HarmonyController(QObject):
         self.act_next_diff = w._action("다음 차이 (화음 결과 비교)", lambda: self.step_diff(1), NEXT_DIFF)
         self.act_end_diff = w._action("비교 끝내기 (화음 결과 비교)", self.end_compare, END_DIFF)
         for a in (self.act_prev_diff, self.act_next_diff, self.act_end_diff):
+            a.setEnabled(False)
+            m.addAction(a)
+        self.act_prev_link = w._action("이전 성부 연결 경고", lambda: self.step_link(-1), PREV_LINK)
+        self.act_next_link = w._action("다음 성부 연결 경고", lambda: self.step_link(1), NEXT_LINK)
+        self.act_loop_link = w._action("성부 연결 경고 자리 반복", self.loop_link, LOOP_LINK)
+        m.addSeparator()
+        for a in (self.act_prev_link, self.act_next_link, self.act_loop_link):
             a.setEnabled(False)
             m.addAction(a)
         w.menu_export.addSeparator()
@@ -220,6 +243,11 @@ class HarmonyController(QObject):
         a.model_settings.clicked.connect(self.open_model_settings)
         a.results.currentIndexChanged.connect(self._show_result_info)
         a.apply_result.clicked.connect(lambda: self.apply_stored(a.results.currentData()))
+        a.check_links.clicked.connect(self.check_links)
+        w.review.panel.link_box.actionRequested.connect(self.on_link_action)
+        self.link_lane.chosen.connect(self.show_link)
+        self.link_lane.loopRequested.connect(self.loop_link)
+        self.link_lane.menuRequested.connect(self._link_menu)
         v.actionRequested.connect(self.on_action)
         v.markRequested.connect(self.mark_selected)
         v.guide.toggled.connect(self.guide.set_on)
@@ -736,8 +764,16 @@ class HarmonyController(QObject):
         off = [f"{x['slot'] + 1}번 {x['voiced_s']:.2f}초 ({x['reason']})" for x in m.get("slots") or () if x["voiced_s"] and not x["used"]]
         if off:
             t.append("성부로 쓰지 않은 모델 출력: " + ", ".join(off))
+        t.append(HarmonyController._link_text(res))
         t += [f"주의: {x}" for x in CA.of_result(res)]
         return "\n".join(t)
+
+    @staticmethod
+    def _link_text(res) -> str:
+        if not LK.checked(res):
+            return "성부 연결: 검사하지 않음" if res.links is None else "성부 연결: 다시 검사해야 함"
+        n = [sum(x["link"]["state"] == k for x in LK.of(res)) for k in (LK.SUSPECT, LK.UNSURE)]
+        return f"성부 연결: 뒤바뀜 의심 {n[0]}곳, 연결 불확실 {n[1]}곳 (규칙으로 찾은 후보이며, 놓친 자리가 있을 수 있습니다)"
 
     def _result_label(self, region: ST.HarmonyRegion, res) -> str:
         i = [r.result_id for r in region.results].index(res.result_id) + 1
@@ -1088,7 +1124,11 @@ class HarmonyController(QObject):
         if not self.active or r is None or s is None:
             return
         base = r.result()
-        region_items = [it for it in (base.items if base is not None else ()) if r.marks.get(HREV.region_item_key(r, it)) not in (ST.CONFIRMED, ST.IGNORED)]
+        region_items = [it for it in (LK.base_items(base) if base is not None else ()) if r.marks.get(HREV.region_item_key(r, it)) not in (ST.CONFIRMED, ST.IGNORED)]
+        links = HREV.link_rows(r)
+        region_items += [x.item for x in links if x.open]
+        self.link_lane.set_rows(links, self.link_key)
+        self.link_row.setVisible(bool(links) and self.mode != SIDES)
         for vid in self._shown_ids(r):
             ghosts = []
             if vid == self.voice_id:
@@ -1220,6 +1260,7 @@ class HarmonyController(QObject):
         self._refresh_intervals()
         self._refresh_lyrics()
         self.w.review.set_harmony_items(HREV.items(self.state))
+        self._refresh_links()
         self.guide.schedule()
 
     def update_actions(self, has_audio: bool, is_open: bool, busy: bool) -> None:
@@ -1229,6 +1270,8 @@ class HarmonyController(QObject):
         p.run_again.setEnabled(has_audio and is_open and not busy and r is not None)
         for b in (p.delete_region, p.edit, p.use_region, self.act_edit, self.act_export):
             b.setEnabled(r is not None)
+        base = r.result() if r is not None else None
+        p.check_links.setEnabled(has_audio and is_open and not busy and base is not None and len(base.voices) > 1 and not LK.checked(base))
         if self.active:
             self.w.act_revert.setEnabled(False)  # 메인 보컬에 하는 일이다. 성부는 '보관한 자동 결과'에서 되돌린다
         self.voices_page.setEnabled(r is not None)
@@ -1523,6 +1566,9 @@ class HarmonyController(QObject):
             add(menu, "여기에 붙여넣기", lambda: self.paste(view._snap(t, False)), self.clip)
             menu.addSeparator()
             add(menu, "구간에서 성부 서로 바꾸기…", lambda: self.on_action("swap"), len(r.voices) > 1)
+            near = min((x for x in HREV.link_rows(r) if abs(x.at - t) <= 0.6), key=lambda x: abs(x.at - t), default=None)
+            if near is not None:
+                self._fill_link_menu(menu.addMenu(f"성부 연결 경고 {near.at:.2f}초 ({sign(near)[1]})"), near)
             if view.roll.loop_region is not None:
                 add(menu, "반복 구간 다시 분석…", lambda: self.request_span(*view.roll.loop_region))
         menu.addSeparator()
@@ -1731,11 +1777,20 @@ class HarmonyController(QObject):
                 self.select_region(rid)
             self.mark(HREV.mark_updates(its, status))
 
+    def review_span(self, it: ReviewItem) -> tuple[float, float]:
+        """'구간 반복'·'구간 확대'로 들려주고 보여 줄 범위. 연결 경고는 만나기 전과 헤어진 뒤가 모두 들어가야 비교할 수 있다."""
+        row = self.link(it.key)
+        return self.link_span(row) if row is not None else (it.start - 0.3, it.end + 0.3)
+
     def review_reveal(self, it: ReviewItem) -> None:
         hit = HREV.find(self.state, it)
         if hit is None:
             return
         region, voice = hit
+        row = self.link(it.key)
+        if row is not None:
+            self._focus_link(row)
+            return
         if self.state.active != region.region_id:
             self.select_region(region.region_id)
         self.set_active(True)
@@ -1750,6 +1805,187 @@ class HarmonyController(QObject):
         self.show_page(self.lyrics_page if lyrics else self.voices_page)
         if self.view is not None:
             self.view.setFocus()
+
+    # --- 성부 연결 경고 (v0.7.4.5) ---------------------------------------------------------------------
+    # 경고는 자동 결과에, 결정은 구간의 표시에 있다. 경고만으로 음표를 바꾸지 않는다. 교환은 사용자가 확인 창에서 누를 때만 한다
+
+    def links(self) -> list[HREV.LinkRow]:
+        """모든 구간의 연결 경고 (시간 순)."""
+        return [x for r in (self.state.regions if self.state is not None else ()) for x in HREV.link_rows(r)]
+
+    def link(self, key: str) -> HREV.LinkRow | None:
+        return next((x for x in self.links() if x.key == key), None) if HREV.is_link(key) else None
+
+    @staticmethod
+    def link_span(row: HREV.LinkRow) -> tuple[float, float]:
+        return max(0.0, min(row.at - 1.2, float(row.item["start"]) - 0.4)), max(row.at + 1.8, float(row.item["end"]) + 1.0)
+
+    def _focus_link(self, row: HREV.LinkRow) -> None:
+        """그 자리로 옮겨 두 성부가 보이게 하고 확인 상자를 채운다."""
+        if self.state.active != row.region_id:
+            self.select_region(row.region_id)
+        self.set_active(True)
+        self.link_key = row.key
+        if self.voice_id not in (row.a, row.b):
+            self.select_voice(row.a)
+        a, b = self.link_span(row)
+        self.w.review.panel.show_link_box(True)  # 상자가 열리며 화면 폭이 바뀔 수 있어 옮기기 전에 연다
+        self.w.seek(a)  # 재생 위치를 따라 화면이 움직이므로 화면은 그 뒤에 맞춘다
+        self.w.reveal_span(a, b, row.at)
+        _t, m = HREV.pair_midi(self.current(), row.a, row.b, a, b)
+        if self.view is not None and np.isfinite(m).any():
+            self.view.center_on_pitch(float(np.nanmedian(m)))
+        self._refresh_ghosts()
+        self._refresh_links()
+
+    def show_link(self, key: str) -> None:
+        row = self.link(key)
+        if row is None:
+            return
+        panel = self.w.review.panel
+        self._focus_link(row)
+        if panel.current_key() != key and not panel.select_key(key):
+            panel.table.clearSelection()  # 필터에 가려 목록에 없다. 다른 항목이 골라진 채로 두면 단추가 그 항목에 걸린다
+            panel.show_link_box(True)
+        self.w.show_side_panel(panel)
+        if self.view is not None:
+            self.view.setFocus()
+
+    def step_link(self, by: int) -> None:
+        """남은(정하지 않았거나 보류한) 경고 가운데 앞뒤 것으로."""
+        rows = self.links()
+        here = self.link(self.link_key)
+        at = (here.at, here.key) if here is not None else (self.w.current_time(), "")
+        rest = [x for x in rows if x.open and x.key != self.link_key and ((x.at, x.key) > at if by > 0 else (x.at, x.key) < at)]
+        if not rest:
+            left = sum(x.open for x in rows)
+            self.message(("뒤에" if by > 0 else "앞에") + " 남은 연결 경고가 없습니다." + (f" 모두 {left}곳이 남아 있습니다." if left else ""))
+            return
+        self.show_link((min if by > 0 else max)(rest, key=lambda x: (x.at, x.key)).key)
+
+    def loop_link(self, key: str = "") -> None:
+        row = self.link(key or self.link_key)
+        if row is None:
+            self.message("성부 연결 경고를 먼저 고르세요.")
+            return
+        self.w.listening.set_region(*self.link_span(row), enable=True, play=True)
+
+    def on_link_action(self, kind: str) -> None:
+        if kind in ("prev", "next"):
+            self.step_link(-1 if kind == "prev" else 1)
+        elif kind == "loop":
+            self.loop_link()
+        elif self.link(self.link_key) is not None:
+            self.decide_link(self.link_key, kind)
+
+    def decide_link(self, key: str, kind: str) -> bool:
+        """keep·hold·open은 표시만 바꾸고, swap은 확인 창을 거쳐 두 성부를 바꾼다."""
+        row = self.link(key)
+        if row is None:
+            return False
+        if self.state.active != row.region_id:
+            self.select_region(row.region_id)
+        if kind == "swap":
+            region = self.current()
+            dlg = LinkSwapDialog(region, row, self.w)
+            return dlg.exec() == QDialog.DialogCode.Accepted and self.apply_swap(dlg.plan, key)
+        mark = HREV.DECISIONS.get(kind)
+        new = self.current().with_marks({key: mark})
+        if new.marks != self.current().marks:
+            self.push(new, f"성부 연결 경고: {HREV.DECISION_NAMES.get(kind, '검토 필요로')}")
+        return True
+
+    def apply_swap(self, plan: E.SwapPlan, key: str = "") -> bool:
+        """교환과 '교환함' 표시를 실행 취소 한 단계로 넣는다. 미리보기를 만든 뒤 작업본이 바뀌었으면 넣지 않는다."""
+        if self.region(plan.before.region_id) is not plan.before:
+            self.error("미리보기를 만든 뒤 작업본이 바뀌어 교환하지 않았습니다. 바뀐 작업본으로 다시 확인하세요.")
+            return False
+        if plan.blocked:
+            self.error(plan.blocked)
+            return False
+        if self.state.active != plan.before.region_id:
+            self.select_region(plan.before.region_id)
+        self.push(plan.region.with_marks({key: HREV.DECISIONS[HREV.SWAPPED]}) if key else plan.region, "이 자리부터 두 성부 바꾸기")
+        self.message(plan.text().replace("\n", " "), 12000)
+        return True
+
+    def _fill_link_menu(self, menu: QMenu, row: HREV.LinkRow) -> None:
+        for text, slot in (("확인 상자 열기", lambda: self.show_link(row.key)), ("이 자리 반복", lambda: self.loop_link(row.key)), ("", None),
+                           ("유지", lambda: self.decide_link(row.key, HREV.KEEP)), ("교환…", lambda: self.decide_link(row.key, "swap")),
+                           ("보류", lambda: self.decide_link(row.key, HREV.HOLD)), ("결정 지우기", lambda: self.decide_link(row.key, ""))):
+            if slot is None:
+                menu.addSeparator()
+            else:
+                menu.addAction(text).triggered.connect(lambda _c=False, f=slot: f())
+
+    def _link_menu(self, key: str, pos) -> None:
+        row = self.link(key)
+        if row is not None:
+            menu = QMenu(self.w)
+            self._fill_link_menu(menu, row)
+            menu.exec(pos)
+
+    def _refresh_links(self) -> None:
+        """확인 상자와 동작의 켜짐. 경고가 사라졌으면(실행 취소·성부 삭제·다시 분석) 상자를 닫는다."""
+        rows = self.links()
+        for a in (self.act_prev_link, self.act_next_link, self.act_loop_link):
+            a.setEnabled(bool(rows))
+        r = self.current()
+        res = r.result() if r is not None else None
+        self.analyze_page.link_info.setText("" if res is None or len(res.voices) < 2 or LK.checked(res) else "작업본의 바탕이 된 결과는 아직 연결을 검사하지 않았습니다.")
+        box = self.w.review.panel.link_box
+        row = next((x for x in rows if x.key == self.link_key), None)
+        if row is None:
+            self.link_key = ""
+            if not box.isHidden():
+                self.w.review.panel.show_link_box(False)
+            return
+        if box.isHidden():
+            return
+        region = self.region(row.region_id)
+        names = region.voice(row.a).name, region.voice(row.b).name
+        mark, name = sign(row)
+        box.head.setText(f"<b>{mark} {name}</b> · {row.at:.2f}초 · {names[0]} ↔ {names[1]}<br>{row.item['text']}")
+        times, now = HREV.pair_midi(region, row.a, row.b, max(region.start, row.at - 1.5), min(region.end, row.at + 1.5))
+        after = times >= row.at - 1e-6
+        box.compare.set_data(times, now, np.where(after, now[::-1], now), (row.at,), names, (region.color(row.a), region.color(row.b)))
+        k = row.item["link"]
+        left = sum(x.open for x in rows)
+        done = ""
+        if row.decision != HREV.SWAPPED and HREV.exchanged(region, row):  # 앞자리에서 교환한 범위가 여기서 끝나면 이 자리의 연결도 함께 바뀐다
+            done = "앞의 교환으로 이 자리도 자동 결과와 반대로 이어져 있습니다. 왼쪽 그림이 맞으면 유지를 고르세요. "
+        box.note.setText(f"{done}근거: {LK.CAUSES[k['cause']]}. 규칙이 찾은 후보이며 확률이 아닙니다. 들어 보고 정하세요. 남은 경고 {left}곳.")
+        locked = [region.voice(x).name for x in (row.a, row.b) if region.voice(x).locked]
+        box.buttons["swap"].setEnabled(not locked)
+        box.buttons["swap"].setToolTip(f"{', '.join(locked)} 성부가 잠겨 있습니다" if locked else "이 자리부터 두 성부를 바꿉니다. 옮길 음표와 남는 음표를 먼저 보여 줍니다")
+
+    def check_links(self) -> None:
+        """이미 있는 결과의 성부 연결만 검사한다 (0.7.4.4까지 분석해 둔 구간, 또는 검사에 실패한 구간)."""
+        w, r, page = self.w, self.current(), self.analyze_page
+        res = r.result() if r is not None else None
+        if res is None or w.session.busy:
+            return
+        src, inp = w.session.pitch_source(), res.meta.get("input") or {}
+        if src is None or (inp and (inp.get("kind"), inp.get("id")) != (src["kind"], src["input_id"])):
+            self.error("이 구간은 지금과 다른 소리로 분석한 결과라 연결만 따로 검사할 수 없습니다. 분석할 소리를 되돌리거나 구간을 다시 분석하세요.")
+            return
+        handle = w.session.run_links(res)
+        if handle is None:
+            return
+        rid, project = r.region_id, w.doc.project
+        page.status.setText("성부 연결을 검사하는 중…")
+
+        def done(new) -> None:
+            now = self.region(rid) if w.doc.project is project else None
+            if now is None or now.result(new.result_id) is None:
+                return
+            self._set_region(now.with_result(new))
+            self.refresh()
+            page.status.setText(self._link_text(new) + "\n음표는 바꾸지 않았습니다. '검토' 탭이나 피아노 롤 위의 '연결' 줄에서 확인하세요.")
+
+        handle.finished.connect(done)
+        handle.failed.connect(lambda msg, _d: page.status.setText(f"성부 연결 검사를 끝내지 못했습니다: {msg}\n음표와 분석 결과는 그대로입니다. 뒤바뀐 곳이 없다는 뜻이 아닙니다."))
+        handle.cancelled.connect(lambda: page.status.setText("성부 연결 검사를 취소했습니다. 바뀐 것은 없습니다."))
 
     # --- 가이드·내보내기 --------------------------------------------------------------------------------------
 

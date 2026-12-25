@@ -15,7 +15,7 @@
 - 정답 사건(쌍 뒤바뀜): 같은 두 추정 성부가 (p, q) → (q, p)로 뒤집힌 자리. 사이에 다른 성부가 잠깐 끼어도 마지막으로 두 성부가 함께 따라가던 때와 견준다.
   사건 시각 = 뒤집힌 상태가 시작한 프레임. 처음부터 끝까지 번호만 다르게 붙은 것은 사건이 아니다
 - 다른 이동: 한쪽만 바뀌거나 셋째 성부로 넘어간 자리. 두 성부를 맞바꿔서는 고칠 수 없으므로 정답 사건에 넣지 않고 따로 센다
-- 경고: 결과의 연결 경고(항목에 'link'가 있는 것) 하나. 대표 시각 = link['at'] (합쳤다 갈라진 자리는 갈라진 때)
+- 경고: 결과의 연결 경고(result.links의 항목) 하나. 대표 시각 = link['at'] (합쳤다 갈라진 자리는 갈라진 때)
 - 대응: 같은 추정 성부 쌍이고 두 시각이 0.25초 이내일 때 일대일. 가까운 것부터 짝짓는다. 한 경고로 두 사건을 맞히지 못하고, 한 사건에 붙은 두 번째 경고는 오경고다
 - 정상 구간: 정답 사건과 다른 이동의 [바뀌기 전 마지막 프레임 − 0.25초, 바뀐 프레임 + 0.25초]를 모두 뺀 시간. 분당 오경고 = 정상 구간에 대표 시각이 있는 오경고 / 정상 구간의 분
 - 덮는 비율: 경고의 [시작, 끝]을 합친 시간 / 전체 시간
@@ -33,6 +33,7 @@ import numpy as np
 from amp.devtools import harmony_eval as H
 from amp.devtools import harmony_track_eval as TE
 from amp.devtools.synth import SR, VOWELS, envelope, formant_voice
+from amp.engine.harmony import links as LK
 
 FR = 100
 TOL, SPLIT_CENTS, STABLE, MATCH_S = 50.0, 60.0, 10, 0.25
@@ -182,16 +183,16 @@ def make(kind: str, split: str, variant: int) -> Case:
     dur = 34.0 if kind == "30초 경계" else 12.0
     root = int(rng.integers(53, 58) if split == "dev" else rng.integers(54, 61))
     lo_s, hi_s = (0.34, 0.72) if split == "dev" else (0.32, 0.8)
-    rhythm = lambda: H._rhythm(rng, 0.3, dur - 0.3, lo_s, hi_s)  # noqa: E731
+    rhythm = lambda: H._rhythm(rng, 0.3, dur - 0.3, lo_s, hi_s)
     spans = rhythm()
     n = len(spans)
-    vowels = lambda k: [int(x) for x in rng.integers(0, len(VOWELS), k)]  # noqa: E731
+    vowels = lambda k: [int(x) for x in rng.integers(0, len(VOWELS), k)]
     words = vowels(n)
     own_words = bool(rng.random() < 0.45)  # 성부마다 다른 가사
     glide = (0.04, 0.12)
     parts: list[tuple[list, list, float]] = []
     noise, plan, max_voices = None, [], 4
-    level = lambda: float(rng.uniform(-4, 0))  # noqa: E731
+    level = lambda: float(rng.uniform(-4, 0))
 
     def add(degs, sp=None, db=None, vow=None):
         sp = spans if sp is None else sp
@@ -330,12 +331,14 @@ class Warn:
 
 
 def warnings_of(result) -> list[Warn]:
-    """결과의 연결 경고. 성부 id를 번호로 바꾼다. 'link'가 없는 옛 항목은 성부 쌍과 대표 시각이 없어 넣지 않는다."""
+    """결과의 연결 경고(result.links). 성부 id를 번호로 바꾼다. 연결을 검사하지 않은 결과면 원래 항목 가운데 성부 쌍이 있는 것을 쓴다 (0.7.4.4까지의 경고)."""
     index = {v.voice_id: i for i, v in enumerate(result.voices)}
     out = []
-    for it in result.items:
-        k = it.get("link")
-        if k and all(x in index for x in it["voice_ids"]) and len(it["voice_ids"]) == 2:
+    for it in LK.of(result) if result.links is not None else result.items:
+        if it["kind"] not in ("crossing", "ambiguous"):
+            continue
+        k = it.get("link") or {"at": (it["start"] + it["end"]) / 2, "state": "suspect" if it["kind"] == "crossing" else "unsure"}
+        if all(x in index for x in it["voice_ids"]) and len(it["voice_ids"]) == 2:
             out.append(Warn(float(k["at"]), float(it["start"]), float(it["end"]), tuple(sorted(index[x] for x in it["voice_ids"])), k["state"] == "suspect"))
     return out
 
@@ -378,8 +381,8 @@ def score(refs, est, warns: list[Warn], T: int) -> dict:
 
 
 def aggregate(rows: list[dict]) -> dict:
-    s = lambda k: sum(r[k] for r in rows)  # noqa: E731
-    ratio = lambda a, b: round(a / b, 3) if b else None  # noqa: E731
+    s = lambda k: sum(r[k] for r in rows)
+    ratio = lambda a, b: round(a / b, 3) if b else None
     out = {"cases": len(rows), "truth": s("truth"), "moves": s("moves"), "normal_min": round(s("normal_s") / 60, 2), "covered": ratio(s("covered_s"), s("dur_s"))}
     for t in ("", "sure_"):
         tp, fp, fn = s(t + "tp"), s(t + "fp"), s(t + "fn")
@@ -395,3 +398,123 @@ def verdict(a: dict) -> str:
     ok = {"정밀도": (a["precision"] or 0) >= GOAL["precision"], "재현율": (a["recall"] or 0) >= GOAL["recall"],
           "분당 오경고": a["false_per_min"] is not None and a["false_per_min"] <= GOAL["false_per_min"]}
     return "달성" if all(ok.values()) else "미달성 (" + ", ".join(k for k, v in ok.items() if not v) + ")"
+
+
+# --- 단계별 누락 (명세 2.1장) -----------------------------------------------------------------
+
+STAGES = ("정답 사건", "후보 생성", "문턱값", "중복 병합", "성부 ID·시각 변환", "저장·재열기", "검토 목록·피아노 롤", "평가기 일대일 대응")
+
+
+def stages(result, refs, y: np.ndarray, T: int) -> dict:
+    """정답 사건마다 같은 성부 쌍의 경고가 어느 단계까지 0.25초 안에 남아 있었는가. 앞 단계에서 빠진 사건은 뒤 단계에서도 빠진 것이다."""
+    from amp.engine.dsp.pitch import to_pitch_sr
+    from amp.engine.harmony import review as HREV
+    from amp.engine.harmony import state as ST
+    from amp.engine.harmony import tracking as TR
+    from amp.project import harmony_io as HIO
+
+    est = [v.f0_hz for v in result.voices]
+    truth, _moves = events(refs, est, T)
+    out = dict.fromkeys(STAGES, 0) | {"정답 사건": len(truth)}
+    if not truth:
+        return out
+    near = lambda marks: {i for i, e in enumerate(truth) if any(p == e["est"] and abs(e["at"] / FR - t) <= MATCH_S + 1e-9 for t, p in marks)}
+    C = TR._cents(np.array(est, dtype=np.float64))
+    found = LK.candidates(C, to_pitch_sr(np.asarray(y, dtype=np.float32), SR))
+    ruled = LK.decide(C, found)
+    checked = LK.attach(result, LK.find_items(result, y, SR))
+    state = ST.HarmonyState().with_region(ST.region_from_result("region_001", checked))
+    files = dict(HIO.to_members(state))
+    again = HIO.from_reader(files.__getitem__, [], ["region_001"])
+    region = again.regions[0]
+    order = {v.voice_id: i for i, v in enumerate(region.voices)}
+    rows = HREV.link_rows(region)
+    listed = {it.key for it, _s in HREV.items(again)}
+    pair = lambda x: tuple(sorted((order[x.a], order[x.b])))
+    got = [near([(x[0] / FR, tuple(sorted((x[3], x[4])))) for x in found]), near([(x.at / FR, tuple(sorted((x.a, x.b)))) for x in ruled]),
+           near([(x.at / FR, tuple(sorted((x.a, x.b)))) for x in LK.merge(ruled)]), near([(w.at, w.pair) for w in warnings_of(checked)]),
+           near([(x.at, pair(x)) for x in rows]), near([(x.at, pair(x)) for x in rows if x.key in listed]), {i for i, _j in pair_up(truth, warnings_of(checked))}]
+    left = set(range(len(truth)))
+    for name, hit in zip(STAGES[1:], got, strict=True):
+        left &= hit
+        out[name] = len(left)
+    return out
+
+
+# --- 실행 ------------------------------------------------------------------------------
+
+
+def run_case(columns: list[str], kind: str, split: str, variant: int, known: bool = False, staged: bool = False) -> list[dict]:
+    """한 사례를 앱과 같은 함수로 분석하고 채점한다. columns는 harmony_combine의 열 (A~F 또는 그 이름). 열마다 한 줄."""
+    c = make(kind, split, variant)
+    return [_run(x, c, known, staged) for x in columns]
+
+
+def _run(column: str, c: Case, known: bool, staged: bool) -> dict:
+    from amp.devtools import harmony_combine as X
+    from amp.devtools import harmony_track_eval as TE
+
+    T = max((len(r) for r in c.refs), default=int(round(len(c.y) / SR * FR)))
+    before = X.analyze(column, c.y, SR, c.max_voices, max(1, len(c.refs)) if known else None)
+    result = LK.attach(before, LK.find_items(before, c.y, SR))
+    row = {"case": c.name, "kind": c.kind, "column": X.COLUMNS.get(column, column), "voices": len(before.voices), "refs": len(c.refs)}
+    row |= score(c.refs, [v.f0_hz for v in before.voices], warnings_of(result), T)
+    row["old"] = {k: v for k, v in score(c.refs, [v.f0_hz for v in before.voices], warnings_of(before), T).items() if k in ("tp", "fp", "fn")}
+    row["pitch"] = TE.octave_and_pitch(before, c)
+    if staged:
+        row["stages"] = stages(before, c.refs, c.y, T)
+    return row
+
+
+def table(rows: list[dict]) -> str:
+    """종류마다 한 줄, 끝에 모두 합친 줄."""
+    f = lambda x: "산출 불가" if x is None else f"{x:.3f}" if isinstance(x, float) else str(x)
+    lines = ["| 종류 | 사례 | 정답 사건 | 다른 이동 | TP | FP | FN | 정밀도 | 재현율 | F1 | 정상 구간(분) | 분당 오경고 | 덮는 비율 |", "|" + "---|" * 13]
+    for k in [*[k for k in KINDS if any(r["kind"] == k for r in rows)], None]:
+        a = aggregate([r for r in rows if k is None or r["kind"] == k])
+        lines.append("| " + " | ".join([k or "**모두**", *(f(a[x]) for x in ("cases", "truth", "moves", "tp", "fp", "fn", "precision", "recall", "f1", "normal_min", "false_per_min", "covered"))]) + " |")
+    a = aggregate(rows)
+    lines += ["", f"'뒤바뀜 의심'만: TP {a['sure_tp']} FP {a['sure_fp']} FN {a['sure_fn']}, 정밀도 {f(a['sure_precision'])}, 재현율 {f(a['sure_recall'])}, F1 {f(a['sure_f1'])}, "
+              f"분당 오경고 {f(a['sure_false_per_min'])}", f"0.7.4.4의 경고로 잰 값: TP {sum(r['old']['tp'] for r in rows)} FP {sum(r['old']['fp'] for r in rows)} FN {sum(r['old']['fn'] for r in rows)}",
+              f"목표 판정: {verdict(a)}"]
+    if rows and "stages" in rows[0]:
+        lines += ["", "| 단계 | 남은 사건 | 이 단계에서 빠짐 |", "|---|---|---|"]
+        n = [sum(r["stages"][s] for r in rows) for s in STAGES]
+        lines += [f"| {s} | {v} | {'' if i == 0 else n[i - 1] - v} |" for i, (s, v) in enumerate(zip(STAGES, n, strict=True))]
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    import argparse
+    import json
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    from pathlib import Path
+
+    from amp.devtools import harmony_combine as X
+
+    p = argparse.ArgumentParser(description="성부 연결 경고의 사건 단위 합성 평가")
+    p.add_argument("split", choices=tuple(SEED))
+    p.add_argument("--column", action="append", default=[], help="harmony_combine의 열: A~F 또는 harmonic_v2·harmonic_v3·m0tet·m0tet+octave·m0tet+paths·m0tet+paths+octave")
+    p.add_argument("--kind", action="append", choices=KINDS)
+    p.add_argument("--known-count", action="store_true", help="정답 성부 수를 알려 준다")
+    p.add_argument("--stages", action="store_true", help="정답 사건이 어느 단계에서 빠졌는지도 센다")
+    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--out", help="사례별 결과(JSON)를 쓸 파일")
+    ns = p.parse_args(argv)
+    if ns.jobs > 1:
+        os.environ["OMP_NUM_THREADS"] = "1"
+    columns = [X.COLUMNS.get(c, c) for c in ns.column or ["harmonic_v2"]]
+    with ProcessPoolExecutor(ns.jobs, mp_context=get_context("spawn")) as ex:
+        kept = [r for f in [ex.submit(run_case, columns, k, ns.split, v, ns.known_count, ns.stages) for k, v in names(ns.split, ns.kind)] for r in f.result()]
+    for col in columns:
+        print(f"\n### {X.LETTER[col]} {col} · {ns.split} · 성부 수 {'알려 줌' if ns.known_count else '자동'}\n\n{table([r for r in kept if r['column'] == col])}", flush=True)
+    if ns.out:
+        Path(ns.out).write_text(json.dumps({"split": ns.split, "seed": SEED[ns.split], "known_count": ns.known_count, "links": LK.VERSION, "goal": GOAL, "cases": kept}, ensure_ascii=False, indent=1),
+                                encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -111,7 +111,7 @@ def hold_events(C: np.ndarray) -> list[tuple[int, int, int, float]]:
     pre = np.array([_side(c, -HOLD_NEAR, -HOLD_FAR) for c in C])
     post = np.array([_side(c, HOLD_FAR, HOLD_NEAR) for c in C])
     wide = np.array([_side(c, *HOLD_BEFORE) for c in C])
-    cap = lambda x: np.minimum(np.abs(x), 300.0)  # noqa: E731
+    cap = lambda x: np.minimum(np.abs(x), 300.0)
     out = []
     for i in range(len(C)):
         for j in range(i + 1, len(C)):
@@ -245,33 +245,40 @@ def habit(C: np.ndarray, a: int, b: int, before: tuple[int, int], after: tuple[i
     pa, pb, qa, qb = _vibrato(C[a], *before), _vibrato(C[b], *before), _vibrato(C[a], *after), _vibrato(C[b], *after)
     if not (pa and pb and qa and qb):
         return None
-    far = lambda x, y: (np.mean(x) - np.mean(y)) ** 2 / (2 * VIB_SD**2 * (1 / len(x) + 1 / len(y)))  # noqa: E731
+    far = lambda x, y: (np.mean(x) - np.mean(y)) ** 2 / (2 * VIB_SD**2 * (1 / len(x) + 1 / len(y)))
     return float(np.clip(far(pa, qa) + far(pb, qb) - far(pa, qb) - far(pb, qa), -HABIT_CAP, HABIT_CAP))
 
 
 # --- 모으기 -------------------------------------------------------------------------------
 
 
-def check(f0_hz: np.ndarray, y16: np.ndarray | None = None, is_cancelled=None) -> list[Link]:
-    """성부별 피치 (V, T) Hz(무성 NaN)와 같은 프레임에서 시작하는 16kHz 소리 → 확인할 자리. 소리가 없으면 피치만으로 본다."""
-    f0_hz = np.asarray(f0_hz, dtype=np.float64)
-    if len(f0_hz) < 2 or f0_hz.shape[1] < 2 * APART_RUN:
-        return []
-    C = TR._cents(f0_hz)
-    T = C.shape[1]
-    found: list[tuple[int, int, int, int, int, str, float]] = []  # (at, 시작, 끝, a, b, 원인, 그 자리의 차이)
-    found += [(t, t - 5, t + 5, i, j, HOLD, m) for t, i, j, m in hold_events(C)]
+def candidates(C: np.ndarray, y16: np.ndarray | None = None, is_cancelled=None) -> list[tuple[int, int, int, int, int, str, float]]:
+    """살펴볼 자리: [(at, 시작, 끝, a, b, 원인, 그 자리의 차이)]. 아직 어느 쪽인지 정하지 않았다."""
+    found = [(t, t - 5, t + 5, i, j, HOLD, m) for t, i, j, m in hold_events(C)]
     found += [(e.frame, e.frame - 5, e.frame + 5, e.a, e.b, GLIDE, e.margin) for e in PA.glide_events(C)]
     found += [(t, t - 5, t + 5, i, j, SNAP, m) for t, i, j, m in snap_events(C)]
     if y16 is not None and not (is_cancelled and is_cancelled()):
-        found += [(e.frame, e.frame - 5, e.frame + 5, e.a, e.b, PASS, e.margin) for e in PA.flat_events(C, PA._Spectra(y16, T)) if e.margin >= PA.REVIEW]
+        found += [(e.frame, e.frame - 5, e.frame + 5, e.a, e.b, PASS, e.margin) for e in PA.flat_events(C, PA._Spectra(y16, C.shape[1])) if e.margin >= PA.REVIEW]
     if is_cancelled and is_cancelled():
         return []
     for e0, s1, i, j, kind in meetings(C):
         inside = [x for x in found if {x[3], x[4]} == {i, j} and e0 - 5 <= x[0] <= s1 + 5]
         if not inside:
             found.append((s1 if kind != TOUCH else _turn(C, i, j, e0, s1), e0, s1, i, j, kind, 0.0))
-    return decide(C, found)
+    return found
+
+
+def usable(f0_hz: np.ndarray) -> bool:
+    return len(f0_hz) >= 2 and f0_hz.shape[1] >= 2 * APART_RUN
+
+
+def check(f0_hz: np.ndarray, y16: np.ndarray | None = None, is_cancelled=None) -> list[Link]:
+    """성부별 피치 (V, T) Hz(무성 NaN)와 같은 프레임에서 시작하는 16kHz 소리 → 확인할 자리. 소리가 없으면 피치만으로 본다."""
+    f0_hz = np.asarray(f0_hz, dtype=np.float64)
+    if not usable(f0_hz):
+        return []
+    C = TR._cents(f0_hz)
+    return merge(decide(C, candidates(C, y16, is_cancelled)))
 
 
 def _turn(C: np.ndarray, i: int, j: int, e0: int, s1: int) -> int:
@@ -300,7 +307,7 @@ def decide(C: np.ndarray, found: list) -> list[Link]:
         if state:
             ev = {k: round(float(v), 2) for k, v in ((cause, here if cause in (HOLD, GLIDE, SNAP, PASS) else None), ("habit", h)) if v is not None}
             out.append(Link(i, j, int(at), max(0, int(s)), min(T, int(e)), cause, state, round(float(margin), 2), ev))
-    return _merge(out)
+    return out
 
 
 def judge(cause: str, here: float, h: float | None) -> tuple[str, float]:
@@ -317,7 +324,7 @@ def judge(cause: str, here: float, h: float | None) -> tuple[str, float]:
     return UNSURE, m
 
 
-def _merge(links: list[Link]) -> list[Link]:
+def merge(links: list[Link]) -> list[Link]:
     """같은 성부 쌍에서 붙은 자리는 근거가 뚜렷한 것 하나만 남긴다. 다른 쌍의 자리는 합치지 않는다."""
     kept: list[Link] = []
     for x in sorted(links, key=lambda x: (x.state != SUSPECT, -abs(x.margin), x.at, x.a, x.b)):

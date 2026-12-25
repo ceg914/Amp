@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app import theme
+from amp.app.widgets.link_box import LinkBox
 from amp.compare import review as R
 
 COLUMNS = ("상태", "심각도", "유형", "시작", "끝", "대상", "사유")
@@ -104,6 +105,8 @@ class ReviewPanel(QWidget):
         self.detail.setWordWrap(True)
         self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay.addWidget(self.detail)
+        self.link_box = LinkBox()  # v0.7.4.5: 성부 연결 경고를 골랐을 때만 보인다 (HarmonyController가 채운다)
+        lay.addWidget(self.link_box)
         self._rows: list[tuple[R.ReviewItem, str]] = []
 
     def set_rows(self, rows: list[tuple[R.ReviewItem, str]], summary: str) -> None:
@@ -162,6 +165,17 @@ class ReviewPanel(QWidget):
         if 0 <= r < self.table.rowCount():
             self.table.selectRow(r)
             self.table.scrollToItem(self.table.item(r, 0))
+
+    def show_link_box(self, on: bool) -> None:
+        """상자에 같은 설명이 있으므로 아래 설명은 숨긴다 (작은 화면에서 자리가 모자라다)."""
+        self.link_box.setVisible(on)
+        self.detail.setVisible(not on)
+
+    def select_key(self, key: str) -> bool:
+        """이 항목의 줄을 고른다. 필터에 가려 목록에 없으면 False."""
+        r = next((i for i, (it, _s) in enumerate(self._rows) if it.key == key), -1)
+        self.select_row(r)
+        return r >= 0
 
     def _on_select(self) -> None:
         r = self.current_row()
@@ -314,6 +328,7 @@ class ReviewController(QObject):
             return
         it = rows[r][0]
         w = self.w
+        self.panel.show_link_box(False)
         if self._owner(it) is not None:
             self._owner(it).review_reveal(it)
             return
@@ -351,13 +366,15 @@ class ReviewController(QObject):
         if key in ("loop", "slow_loop") and it.end > it.start:
             if key == "slow_loop":  # 음높이를 유지한 채 0.5배 (v0.6: 음절 정렬 검토)
                 w.listening.set_speed(0.5)
-            w.listening.set_region(it.start - 0.3, it.end + 0.3, enable=True, play=True)
+            a, b = self._owner(it).review_span(it) if self._owner(it) is not None else (it.start - 0.3, it.end + 0.3)
+            w.listening.set_region(a, b, enable=True, play=True)
         elif key == "zoom" and it.end > it.start:
-            span = max(it.end - it.start + 2.0, 1.0)
+            a, b = self._owner(it).review_span(it) if self._owner(it) is not None else (it.start, it.end)
+            span = max(b - a + 2.0, 1.0)
             view = w.timeline_view()
             target = view.viewport().width() / span
             view.zoom_time(target / view.mapper.px_per_sec)
-            w.reveal_time(max(0.0, it.start - 1.0))
+            w.reveal_time(max(0.0, a - 1.0))
         elif key in ("notes", "lyrics") and self._owner(it) is not None:
             self._owner(it).review_edit(it, key == "lyrics")
         elif key == "notes":
