@@ -56,13 +56,13 @@ class Item:
 
 
 def items(slots: list[dict], voices: list[tuple[str, str]], mapping: dict[int, str]) -> list[Item]:
-    """슬롯마다 파일 하나. voices: 작업본 성부의 (id, 이름), 순서대로. 이은 슬롯은 그 성부의 번호를, 나머지는 성부 수 다음 번호를 쓴다."""
+    """슬롯마다 파일 하나. voices: 작업본 성부의 (id, 이름), 순서대로. 이은 슬롯은 그 성부의 번호를, 나머지는 성부 수 다음 번호를 쓴다 (소리가 있는 슬롯부터)."""
     ids = [v for v, _n in voices]
     names = dict(voices)
     linked = {s: v for s, v in mapping.items() if v in names}
     free = iter(range(len(ids) + 1, len(ids) + len(slots) + 1))
     out = [Item(x["slot"], ids.index(linked[x["slot"]]) + 1 if x["slot"] in linked else next(free), linked.get(x["slot"], ""), names.get(linked.get(x["slot"], ""), ""),
-                bool(x["sounding"])) for x in slots]
+                bool(x["sounding"])) for x in sorted(slots, key=lambda x: not x["sounding"])]
     return sorted(out, key=lambda i: i.number)
 
 

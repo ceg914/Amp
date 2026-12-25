@@ -12,6 +12,7 @@ from amp.core.errors import EditError
 from amp.core.pitch import note_name
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import review as HREV
+from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import state as ST
 
 
@@ -81,6 +82,54 @@ class ApplyDialog(QDialog):
         return next(m for m, r in self.radios.items() if r.isChecked())
 
     def plan(self) -> E.ApplyPlan:
+        return self.plans[self.mode]
+
+
+class VoiceApplyDialog(QDialog):
+    """분리한 파형을 다시 채보한 결과를 성부 하나에 반영할지 (v0.7.5). 처음에는 '따로 보관'이 골라져 있다. 작업본은 바꾸지 않고 plan()만 돌려준다."""
+
+    def __init__(self, region: ST.HarmonyRegion, vid: str, result, parent=None, default: str = E.SEPARATE) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("다시 채보한 결과 반영")
+        self.setMinimumWidth(480)
+        self.region, self.vid, self.result = region, vid, result
+        lay = QVBoxLayout(self)
+        name = region.voices[region.index(vid)].name
+        lay.addWidget(QLabel(f"{result.meta['input']['label']}\n→ 작업본 '{name}' 성부, {result.start:.2f}~{result.end:.2f}초, 음표 {len(result.voices[0].notes)}개"))
+        self.radios, self.plans = {}, {}
+        self.group = QButtonGroup(self)
+        for mode, label in RV.MODE_LABELS.items():
+            r = self.radios[mode] = QRadioButton(label)
+            self.group.addButton(r)
+            lay.addWidget(r)
+            r.toggled.connect(lambda on, m=mode: on and self._preview(m))
+        self.counts = QLabel("")
+        self.counts.setFont(theme.mono_font())
+        self.counts.setToolTip("유지: 그대로 두는 음표 · 추가: 빈 자리에 넣는 새 음표 · 교체: 자동 음표 대신 넣는 새 음표 · 제외: 직접 지운 자리나 확정한 호흡·쉼표 자리라 넣지 않는 새 음표 · "
+                               "충돌: 지킨 음표와 겹쳐 넣지 않는 새 음표 · 지움: 대신할 새 음표 없이 없어지는 자동 음표")
+        lay.addWidget(self.counts)
+        self.preview = hint("")
+        lay.addWidget(self.preview)
+        lay.addWidget(hint("다른 성부와 이 구간 밖의 음표, 잠근 성부, 직접 고치거나 확정한 음표, 직접 지운 자리, 확정한 가사·발음·음절 연결과 호흡·쉼표, 구간 경계에 걸친 음표는 바꾸지 않습니다. "
+                           "분리한 WAV와 원본도 그대로입니다. 반영은 실행 취소 한 번으로 되돌릴 수 있습니다."))
+        self.box = _buttons(self, "확인")
+        lay.addWidget(self.box)
+        self.radios[default].setChecked(True)
+
+    def _preview(self, mode: str) -> None:
+        if mode not in self.plans:
+            self.plans[mode] = RV.plan(self.region, self.vid, self.result, mode)
+        plan = self.plans[mode]
+        self.preview.setText(plan.text())
+        self.counts.setText("" if mode == E.SEPARATE or plan.blocked else " · ".join(f"{k} {n}" for k, n in plan.counts().items()))
+        self.counts.setVisible(bool(self.counts.text()))
+        self.box.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not plan.blocked)
+
+    @property
+    def mode(self) -> str:
+        return next(m for m, r in self.radios.items() if r.isChecked())
+
+    def plan(self) -> RV.VoicePlan:
         return self.plans[self.mode]
 
 

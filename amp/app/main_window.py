@@ -1125,6 +1125,7 @@ class MainWindow(QMainWindow):
 
     def _on_position(self, t: float) -> None:
         self._time = t
+        self.harmony.sep.set_playhead(t)
         if self.harmony.active:
             self.harmony.set_playhead(t)
         else:

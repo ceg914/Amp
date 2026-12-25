@@ -25,7 +25,7 @@ def f0_result(rows, start, end):
     return HA.RegionResult(f"f0r{start}", start, end, g0, tuple(voices), meta={"model": {"id": "vespa_f0", "name": "성부 분리 모델의 내부 F0"}, "slots": slots})
 
 
-def make(harmony, waves=None, sr=44100, offset=0, frames=44100, rows=None, sounding=None, doubts=(), input_id="stems:x", region_id="region_001"):
+def make(harmony, waves=None, sr=44100, offset=0, frames=44100, rows=None, sounding=None, doubts=(), input_id="stems:x", input_kind="vocals", region_id="region_001"):
     rng = np.random.default_rng(3)
     y = np.asarray(waves, np.float32) if waves is not None else (0.1 * rng.standard_normal((V.SLOTS, frames))).astype(np.float32)
     n = y.shape[1]
@@ -35,7 +35,7 @@ def make(harmony, waves=None, sr=44100, offset=0, frames=44100, rows=None, sound
     slots = [{"slot": i, "voiced_s": round(float(n / sr), 2), "active": True, "sounding": bool(np.any(y[i])) if sounding is None else i in sounding, "reason": "",
               "mean_voicing": 0.9, "peak": float(np.abs(y[i]).max()), "rms_db": -20.0, **f} for i, f in enumerate(files)]
     meta = {"schema": ST.SCHEMA, "created": f"2026-01-01T00:00:{len(ST.listing(harmony)):02d}+00:00", "region_id": region_id, "start": start, "end": end,
-            "key": SP.key_of("h" * 64, start, end), "input": {"kind": "vocals", "id": input_id, "hash": "h" * 64, "label": "보컬 (시험)"}, "source_sha256": "s" * 64,
+            "key": SP.key_of("h" * 64, start, end), "input": {"kind": input_kind, "id": input_id, "hash": "h" * 64, "label": "보컬 (시험)"}, "source_sha256": "s" * 64,
             "model": V.record(), "mix": mix, "sample_rate": sr, "frames": n, "window": {"selection": [offset, offset + n]}, "device": "cpu", "timing": {}, "resources": {},
             "slots": slots, "doubts": list(doubts), "joins": [], "slot_perms": [], "residual_db": -30.0, "input_rms_db": -20.0}
     return ST.publish(tmp, meta, harmony)

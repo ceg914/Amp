@@ -283,3 +283,24 @@ def agree(a: dict, b: dict) -> dict:
     near = np.abs(1200 * np.log2(x[both] / y[both])) <= 50 if both.any() else np.zeros(0, bool)
     pairs, _oa, _ob = CMP._match_notes(a["notes"], b["notes"])
     return {"both_s": float(both.sum()) / HA.FR, "same_pitch": float(near.mean()) if len(near) else None, "same_notes": len(pairs)}
+
+
+def moved_only(region: ST.HarmonyRegion, vid: str, start: float, end: float, f0: HA.AutoVoice | None, first: int) -> int:
+    """[start, end]초에서 다른 성부로부터 옮겨 온 음표 가운데 이 슬롯의 파형(모델 내부 F0)과 높이가 맞지 않는 것의 수.
+    음표 교환은 저장한 분리 WAV를 바꾸지 않으므로, 이 음표들은 '음표만 교환됨'이다."""
+    v = region.voices[region.index(vid)]
+    mine = {n.id for n in region.auto_notes(v)}
+    others = {n.id for w in region.voices if w.voice_id != vid for n in region.auto_notes(w)} - mine
+    out = 0
+    for n in v.notes:
+        ids = {n.id, *n.origin_ids}
+        if n.end <= start or n.start >= end or not ids & others or ids & mine:
+            continue
+        if f0 is not None:
+            a, b = max(0, int(round(n.start * HA.FR)) - first), int(round(n.end * HA.FR)) - first
+            x = np.asarray(f0.f0_hz[a:b], float)
+            x = x[np.isfinite(x)]
+            if len(x) and 2 * np.count_nonzero(np.abs(69 + 12 * np.log2(x / 440) - n.pitch) <= 1) >= max(1, b - a):
+                continue  # 이 슬롯의 소리도 그 높이다. 음표를 옮겨 소리와 맞춘 것이다
+        out += 1
+    return out

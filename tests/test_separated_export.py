@@ -28,6 +28,8 @@ def test_file_numbers_follow_the_linked_voice(tmp_path):
     assert [(i.slot, i.file, i.voice_name) for i in got] == [
         (2, "Voice_01_separated.wav", "소프라노"), (0, "Voice_03_separated.wav", "Voice 03"), (1, "Voice_04_separated.wav", ""),
         (3, "Voice_05_separated.wav", ""), (4, "Voice_06_separated.wav", "")]
+    quiet = make(tmp_path, sounding=(1, 3))
+    assert [(i.slot, i.number) for i in X.items(quiet.slots, VOICES, {3: "b"})] == [(3, 2), (1, 4), (0, 5), (2, 6), (4, 7)]  # 소리가 있는 슬롯이 앞 번호다
     assert [i.number for i in X.items(s.slots, [], {})] == [1, 2, 3, 4, 5]
     assert "슬롯 3 → 소프라노 → Voice_01_separated.wav" == got[0].label
 
