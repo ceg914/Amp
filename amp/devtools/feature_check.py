@@ -91,7 +91,7 @@ def _write(path: Path, y: np.ndarray, sr: int) -> None:
 
 
 def run_all(statuses, *, model_files: dict | None = None, separate: bool = False, play: bool = True, project: str | None = None,
-            device: str = "auto", log=print, runner=None) -> list[dict]:
+            device: str = "auto", log=print, runner=None, m0tet_dir: str = "") -> list[dict]:
     """statuses: model_registry.scan 결과. 임시 폴더는 끝나면 지운다 (이 함수가 만든 것만)."""
     from amp.core.model import Note
     from amp.engine import pitch_runs as PR
@@ -199,7 +199,7 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
 
         if state.get("res") is not None:
             c.run("분석 저장·다시 열기", reopen)
-        _harmony(c, d, runner)
+        _harmony(c, d, runner, by.get("m0tet"), m0tet_dir, device)
         _separation(c, by, model_files or {}, separate, device, d, src, runner)
         if project:
             c.run("사용자 프로젝트 복사본 열기", lambda: _copy_open(Path(project), d))
@@ -212,7 +212,7 @@ def run_all(statuses, *, model_files: dict | None = None, separate: bool = False
     return c.rows
 
 
-def _harmony(c: Checks, d: Path, runner) -> None:
+def _harmony(c: Checks, d: Path, runner, m0tet=None, m0tet_dir: str = "", device: str = "auto") -> None:
     """v0.7.4 화음 구간: 두 음높이를 겹친 합성 소리로 분석·저장·편집·내보내기가 끝까지 도는지. 정확도 평가가 아니다."""
     from dataclasses import replace
 
@@ -235,7 +235,7 @@ def _harmony(c: Checks, d: Path, runner) -> None:
         folder = W.create_project(src, d / "프로젝트", "화음 점검", audio_info={"duration": 5.0, "sample_rate": SR, "channels": 2})
         inp = PR.PitchInput(str(src), "original", "", sha, folder.meta.original.sha256, 5.0, "점검")
         r = HR.run_region(inp, 0.8, 3.6, HarmonySettings(expected_voices=2), runner, folder.paths.cache)
-        state.update(folder=folder, result=r)
+        state.update(folder=folder, result=r, inp=inp)
         got = sorted(n.pitch for v in r.voices for n in v.notes)
         inside = all(r.start <= n.start and n.end <= r.end for v in r.voices for n in v.notes)
         rs = r.meta.get("resources") or {}
@@ -283,7 +283,40 @@ def _harmony(c: Checks, d: Path, runner) -> None:
     if "region" in state:
         c.run("화음 보호 구간 복구 (0.7.4.3)", lambda: _recovery(state["folder"], state["region"]))
         c.run("교차 경로 비교와 결과 비교 (0.7.4.3, 실험)", lambda: _paths_compare(state["folder"], state["result"], src, sha, runner))
-    c.add("화음 M0TET", NOT_RUN, "공식 코드와 가중치로 실행해 보지 못했습니다 (미연결). 출력 변환과 폴더 검사만 손으로 만든 자료로 시험했습니다")
+    _m0tet(c, state, m0tet, m0tet_dir, device, runner)
+
+
+def _m0tet(c: Checks, state: dict, status, folder: str, device: str, runner) -> None:
+    """v0.7.4.4: 받아 둔 M0TET linear 폴더가 있을 때만 앱과 같은 길로 실제 추론을 한 번 한다. 내려받지 않고 다른 방식으로 대신하지 않는다."""
+    from amp.engine.harmony import run as HR
+    from amp.engine.harmony.analysis import HarmonySettings
+    from amp.project import harmony_io
+
+    name = "화음 M0TET"
+    if not folder:
+        c.add(name, NOT_RUN, "받아 둔 폴더를 지정하지 않았습니다 (모델 관리 또는 --m0tet <폴더>). 가중치는 비상업(CC BY-NC 4.0)이며 앱이 내려받지 않습니다")
+        return
+    if status is None or not status.usable:
+        c.add(name, SKIP, (status.reason if status is not None else "") or "모델 상태를 알 수 없습니다")
+        return
+    if "folder" not in state:
+        c.add(name, SKIP, "화음 구간 분석 점검이 끝나지 않아 시험 소리가 없습니다")
+        return
+
+    def go():
+        inp, cache = state["inp"], state["folder"].paths.cache
+        run = lambda: HR.run_region(inp, 0.8, 3.6, HarmonySettings(backend="m0tet", expected_voices=2), runner, cache, m0tet_dir=folder, device=device)  # noqa: E731
+        r, again = run(), run()
+        npz, js = harmony_io.result_to_bytes(r)
+        back = harmony_io.result_from_bytes(npz, json.loads(js))
+        kept = [v.notes for v in back.voices] == [v.notes for v in r.voices] and all(np.array_equal(back.raw[k], r.raw[k]) for k in ("times", "f0", "voicing"))
+        got = sorted(n.pitch for v in r.voices for n in v.notes if n.end - n.start > 0.3)
+        m, rs = r.meta.get("model_run") or {}, r.meta.get("resources") or {}
+        text = (f"장치 {str(r.meta.get('device')).upper()}, 불러오기 {m.get('load_s') or 0:.1f}초, 추론 {m.get('infer_s') or 0:.1f}초, 성부 {len(r.voices)}개, "
+                f"0.3초 넘는 음표 {len(got)}개. 저장 형식으로 다시 읽어 같음")
+        return got == [64, 67, 72, 74] and kept and bool(again.meta.get("reused")), text, {"resources": rs, "model_run": m}
+
+    c.run(name, go)
 
 
 def _synth_export(region, d: Path):

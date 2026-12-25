@@ -346,6 +346,21 @@ stems/
   규칙을 바꾸면 최종 자료를 새로 만들어야 한다.
 - 전체 시험(0.7.2, 리눅스·GPU 없음, 재생은 빈 출력 장치): 827 통과, 2 건너뜀. 실제 노래·Windows·CUDA는 미실행.
 
+## v0.7.4.4 M0TET linear 연결
+
+- **실행부** `engine/harmony/m0tet_model.py`: 공식 코드 `Junst/M0TET` `f5b415c`(MIT)에서 `linear/` 추론에 필요한 부분만 torch로 옮겼다. torchaudio·safetensors·huggingface_hub를 쓰지 않는다.
+  바꾼 곳과 이유는 파일 첫머리에, 고지는 `LICENSE-m0tet.txt`에 있다. 원본과 견준 값은 `docs/eval_v0744/m0tet_run.md`.
+- **허용하는 가중치** `m0tet.py`: 크기와 SHA-256이 고정값과 같은 `model.safetensors` 하나. 크기는 고를 때, 해시는 작업 프로세스가 읽을 때마다 본다. 다른 파일은 `m0tet_broken`으로 끝난다.
+  내려받는 코드는 없다. 폴더 위치는 이 PC의 설정에만 두고 결과·프로젝트에 적지 않는다.
+- **흐름**: `run.run_region`(캐시) → `worker_client` → `worker.cmd_harmony_region` → `m0tet_model.run`(적재·추론) → `m0tet.to_result`(슬롯 → 성부·음표, 원시 `times`·`f0`·`voicing`·`timbre` 보존).
+  추론은 작업 프로세스에서만 하고 끝나면 메모리를 비운다. 매번 가중치를 다시 읽는다.
+- **구간과 여유**: 30초(5,168 × 256샘플)씩 나눠 추론하고 음색으로 슬롯을 잇는다(공식 방식). 고른 구간 앞뒤 1초를 같이 읽되, 그 때문에 조각이 하나 늘면 여유를 줄인다(`model_window`).
+- **상태** `backends.NEEDS_MODEL`: 폴더·PyTorch 2.1 이상·파일 크기가 맞을 때만 `ready`가 되어 고를 수 있다. 준비돼도 자동으로 고르지 않는다. 기본은 harmonic_v2.
+- **실패 코드**: `m0tet_missing`, `m0tet_broken`, `missing_torch`, `torch_version`, `no_cuda`, `device_unsupported`, `oom_gpu`, `oom_model`. GPU 문제에만 [CPU로 다시 분석]을 보여 주고, 다른 방식으로 몰래 바꾸지 않는다.
+- **점수의 뜻** `score_kind`: harmonic은 규칙 점수(''), M0TET은 유성 확률('voicing'). 내보낸 JSON·CSV에서도 열이 다르다. M0TET 결과가 없으면 파일은 0.7.4.3과 같다.
+- **캐시 열쇠**: M0TET에는 가중치 해시·코드 커밋·이식 버전·변환 버전이 들어간다. 다른 방식의 열쇠는 바뀌지 않았다.
+- 평가와 재현 명령: `docs/eval_v0744/README.md`.
+
 ## v0.7.4.3 손실 차단·보호 구간 복구·결과 비교
 
 작성기의 출력과 기본 분석은 0.7.4.2와 같다. 더한 것은 저장 직전 검사, 복구 자료, 실험용 백엔드 하나, 비교 화면이다.
@@ -360,7 +375,7 @@ stems/
 - **harmonic_v3** `engine/harmony/paths.py`: v2의 추적 결과를 받아 두 선이 만난 뒤의 주인만 다시 정한다. 음높이와 프레임은 그대로다. 비용·문턱·동점 처리는 파일 첫머리와 상수에 있다. 동점이면 v2의 연결을 지킨다.
 - **결과 비교** `engine/harmony/compare.py`: 성부 짝을 구간 전체에서 한 번 정하고 차이를 여섯 묶음(한쪽만 감지·피치·시작과 끝·교차와 분기·옥타브·경계 연결)으로 시간순으로 낸다. 화면은 `harmony_panel.IntervalPage`와 `pianoroll/voices.SideView`.
 - **반영 계산** `edits.ApplyPlan`: 유지·추가·교체·제외·충돌·지움을 따로 센다. 편집을 버리는 전체 교체는 확인란을 켜야 [반영]이 눌린다.
-- **M0TET** `engine/harmony/m0tet.py`: 폴더 검사와 출력 변환만 있다. 백엔드 목록에 이유와 함께 꺼진 채로 나온다. 모델 코드를 불러오지 않고 내려받지 않는다. 변환은 손으로 만든 배열로만 시험했다.
+- **M0TET** (0.7.4.3 당시) `engine/harmony/m0tet.py`: 폴더 검사와 출력 변환만 있었다. 실제 추론은 0.7.4.4에서 연결했다 (위 절).
 - **결과의 출처**: 결과 `meta`에 `window`(샘플 단위 선택·읽은 범위, 채널, 다운믹스, 패딩)와 `precision`을 더했다. 캐시 열쇠는 바뀌지 않았다. 원시 배열은 `results/<id>.npz`에 `raw_` 이름으로 함께 둔다.
 - 평가와 재현 명령: `docs/eval_v0743/README.md`.
 

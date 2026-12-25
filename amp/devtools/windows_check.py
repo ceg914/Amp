@@ -3,6 +3,7 @@
     python scripts/windows_check.py            # 모델 등록 정보·GPU·프로필 확인, 결과 파일 쓰기
     python scripts/windows_check.py --hash     # RoFormer 체크포인트 해시도 계산 (큰 파일이면 수십 초)
     python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·호흡 보호·프리셋·비브라토 내보내기·저장·재생을 합성 소리로 실제로 돌림
+    python scripts/windows_check.py --run --m0tet "D:\\모델\\linear"   # 받아 둔 M0TET으로 실제 추론도 한 번
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
 하는 일:
@@ -50,7 +51,19 @@ def _stored_model_files() -> dict:
         return {}
 
 
-def collect(hash_files: bool = False, probe: bool = True) -> dict:
+def _stored_m0tet_dir() -> str:
+    """모델 관리에서 고른 M0TET 폴더. 읽기만 한다."""
+    try:
+        from PySide6.QtCore import QSettings
+
+        from amp.app.session import M0TET_DIR
+
+        return str(QSettings().value(M0TET_DIR, "") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None = None) -> dict:
     from amp import __version__
     from amp.app.lite import lite_mode
     from amp.engine import model_registry as R
@@ -63,6 +76,7 @@ def collect(hash_files: bool = False, probe: bool = True) -> dict:
     except Exception:  # noqa: BLE001
         models_dir, reg_path = "", ""
     ctx = R.RegistryContext(models_dir=models_dir, roformer_files=_stored_model_files(), lite=lite_mode(),
+                            m0tet_dir=_stored_m0tet_dir() if m0tet_dir is None else m0tet_dir,
                             hash_cache=R.load_hash_cache(reg_path) if reg_path else {})
     statuses = R.scan(ctx, hash_files=hash_files)
     if reg_path:
@@ -77,7 +91,9 @@ def collect(hash_files: bool = False, probe: bool = True) -> dict:
                             for fid, fs in P.resolve(p, statuses, ctx.lite).items()} for p in P.PROFILES}}
     from amp.engine.harmony import backends as BK
 
-    rep["harmony_backends"] = [{"id": b.backend_id, "name": b.name, "state": b.state, "state_label": BK.STATE_LABELS[b.state], "devices": list(b.devices),
+    ready = tuple(s.model_id for s in statuses if s.usable)
+    rep["harmony_backends"] = [{"id": b.backend_id, "name": b.name, "state": b.state, "ready": b.ready(ready),
+                                "state_label": BK.STATE_LABELS[BK.USABLE if b.ready(ready) else b.state], "devices": list(b.devices),
                                 "code_license": b.code_license, "weights_license": b.weights_license, "note": b.note} for b in BK.BACKENDS.values()]
     if probe:
         rep["torch_probe"] = _probe()
@@ -88,7 +104,8 @@ def collect(hash_files: bool = False, probe: bool = True) -> dict:
     return rep
 
 
-def run_features(rep: dict, *, separate: bool = False, play: bool = True, project: str | None = None, device: str = "auto") -> list[dict]:
+def run_features(rep: dict, *, separate: bool = False, play: bool = True, project: str | None = None, device: str = "auto",
+                 m0tet_dir: str | None = None) -> list[dict]:
     """기능 점검 (feature_check). 결과를 rep["features"]에 넣는다."""
     from amp.devtools import feature_check as F
     from amp.engine import model_registry as R
@@ -97,7 +114,8 @@ def run_features(rep: dict, *, separate: bool = False, play: bool = True, projec
 
     names = {f.name for f in fields(R.ModelStatus)}
     statuses = [R.ModelStatus(**{k: v for k, v in m.items() if k in names}) for m in rep["models"]]
-    rep["features"] = F.run_all(statuses, model_files=_stored_model_files(), separate=separate, play=play, project=project, device=device)
+    rep["features"] = F.run_all(statuses, model_files=_stored_model_files(), separate=separate, play=play, project=project, device=device,
+                                m0tet_dir=_stored_m0tet_dir() if m0tet_dir is None else m0tet_dir)
     return rep["features"]
 
 
@@ -160,13 +178,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-play", action="store_true", help="--run에서 소리를 내지 않음")
     ap.add_argument("--project", default=None, help="이 프로젝트 폴더의 복사본을 열어 봄 (원래 폴더는 읽기만 함)")
     ap.add_argument("--device", default="auto", choices=("auto", "cpu", "cuda"))
+    ap.add_argument("--m0tet", default=None, help="받아 둔 M0TET linear 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
     ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
     _app = _cli_app()  # noqa: F841 - 앱과 같은 설정·모델 폴더를 읽기 위해
-    rep = collect(hash_files=ns.hash, probe=not ns.no_probe)
+    rep = collect(hash_files=ns.hash, probe=not ns.no_probe, m0tet_dir=ns.m0tet)
     rep["note"] = ns.note
     if ns.run:
-        run_features(rep, separate=ns.separate, play=not ns.no_play, project=ns.project, device=ns.device)
+        run_features(rep, separate=ns.separate, play=not ns.no_play, project=ns.project, device=ns.device, m0tet_dir=ns.m0tet)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out = Path(ns.out)
     out.mkdir(parents=True, exist_ok=True)
