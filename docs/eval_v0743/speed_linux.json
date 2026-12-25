@@ -1,0 +1,196 @@
+{
+ "env": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.13.18",
+  "cpus": 4
+ },
+ "rows": [
+  {
+   "backend": "harmonic_v2",
+   "seconds": 10,
+   "voices": 2,
+   "first_s": 1.302,
+   "again_s": {
+    "median": 1.263,
+    "min": 1.243,
+    "max": 1.27,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 0.791,
+    "min": 0.788,
+    "max": 0.8,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.001,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 230.0,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  },
+  {
+   "backend": "harmonic_v2",
+   "seconds": 30,
+   "voices": 2,
+   "first_s": 1.776,
+   "again_s": {
+    "median": 1.814,
+    "min": 1.774,
+    "max": 1.847,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 1.33,
+    "min": 1.291,
+    "max": 1.341,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.001,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 299.9,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  },
+  {
+   "backend": "harmonic_v2",
+   "seconds": 60,
+   "voices": 2,
+   "first_s": 2.881,
+   "again_s": {
+    "median": 2.613,
+    "min": 2.471,
+    "max": 2.995,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 2.113,
+    "min": 2.012,
+    "max": 2.454,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.001,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 457.6,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  },
+  {
+   "backend": "harmonic_v3",
+   "seconds": 10,
+   "voices": 2,
+   "first_s": 1.402,
+   "again_s": {
+    "median": 1.284,
+    "min": 1.276,
+    "max": 1.292,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 0.834,
+    "min": 0.82,
+    "max": 0.834,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.001,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 230.2,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  },
+  {
+   "backend": "harmonic_v3",
+   "seconds": 30,
+   "voices": 2,
+   "first_s": 1.874,
+   "again_s": {
+    "median": 1.873,
+    "min": 1.866,
+    "max": 1.902,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 1.411,
+    "min": 1.408,
+    "max": 1.424,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.001,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 299.9,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  },
+  {
+   "backend": "harmonic_v3",
+   "seconds": 60,
+   "voices": 2,
+   "first_s": 2.822,
+   "again_s": {
+    "median": 2.893,
+    "min": 2.827,
+    "max": 2.975,
+    "n": 3
+   },
+   "analysis_only_s": {
+    "median": 2.397,
+    "min": 2.349,
+    "max": 2.472,
+    "n": 3
+   },
+   "cache_hit_s": {
+    "median": 0.001,
+    "min": 0.001,
+    "max": 0.004,
+    "n": 3
+   },
+   "worker_peak_rss_mb": 457.6,
+   "device": "cpu",
+   "versions": {
+    "numpy": "2.5.3",
+    "librosa": "1.1.0",
+    "soundfile": "0.14.0"
+   }
+  }
+ ]
+}

@@ -279,6 +279,10 @@ def _harmony(c: Checks, d: Path, runner) -> None:
         c.run("호흡·고친 음표 보호 (0.7.4.2)", lambda: _protected_export(state["region"], d))
     c.run("내보내기 프리셋과 프로젝트 설정 (0.7.4.2)", lambda: _export_settings(state["folder"]))
     c.run("비브라토 내보내기 (0.7.4.2)", _vibrato_export)
+    c.run("겹친 고친 음표의 저장 차단 (0.7.4.3)", lambda: _blocked_export(d))
+    if "region" in state:
+        c.run("화음 보호 구간 복구 (0.7.4.3)", lambda: _recovery(state["folder"], state["region"]))
+        c.run("교차 경로 비교와 결과 비교 (0.7.4.3, 실험)", lambda: _paths_compare(state["folder"], state["result"], src, sha, runner))
     c.add("화음 M0TET", NOT_RUN, "공식 코드와 가중치로 실행해 보지 못했습니다 (미연결). 출력 변환과 폴더 검사만 손으로 만든 자료로 시험했습니다")
 
 
@@ -359,6 +363,78 @@ def _protected_export(region, d: Path):
         if not same or x.invaded or x.edited_changed or (k != "ustx" and not legacy[0].diffs[0].invaded):
             bad.append(k)
     return not bad and n == 3, "3형식에서 확정 호흡 침범 0곳, 고친 음표 변경 0개. 같은 설정의 기존 방식은 침범하고, 그 사실을 알려 줌" + (f" · 다른 형식 {bad}" if bad else ""), {}
+
+
+def _blocked_export(d: Path):
+    """v0.7.4.3: 고친 두 음표가 겹치면 어느 쪽도 몰래 줄이지 않고 저장을 막는다. 원래 있던 파일은 그대로다."""
+    from amp.core.errors import ExportBlockedError
+    from amp.core.model import AnalysisResult, Note, Project, Score
+    from amp.core.tempo import TempoMap
+    from amp.export import guard as G
+    from amp.export import single as S
+    from amp.export.common import ExportOptions
+    from amp.export.files import write_single
+
+    tempo = TempoMap.constant(120.0)
+    p = Project(analysis=AnalysisResult(4.0, tempo, ()), score=Score(tempo, [Note("a", 1.0, 2.0, 67), Note("b", 1.8, 2.6, 67)]))
+    bad = []
+    for k, ext in (("midi", ".mid"), ("ufdata", ".ufdata"), ("ustx", ".ustx")):
+        path = d / f"막힘{ext}"
+        path.write_bytes(b"old")
+        files = S.build(k, p, ExportOptions())
+        try:
+            write_single(files, str(path))
+            bad.append(f"{k}: 막지 않음")
+        except ExportBlockedError:
+            pass
+        if path.read_bytes() != b"old":
+            bad.append(f"{k}: 기존 파일이 바뀜")
+        write_single(files, str(path), G.consent(files))  # 보여 준 곳을 줄이는 데 동의하면 그 파일이 저장된다
+        if path.read_bytes() != files[0].data:
+            bad.append(f"{k}: 동의한 내용과 다름")
+    return not bad, "3형식에서 동의 전에는 저장하지 않고 기존 파일을 지켰고, 동의한 뒤에는 보여 준 그대로 저장" + (f" · {bad}" if bad else ""), {}
+
+
+def _recovery(folder, region):
+    """v0.7.4.3: 0.7.4.1이 저장하며 보호 구간을 뺀 파일을 흉내 내고(실제 구버전을 돌린 것이 아니다) 복구 자료에서 되돌린다."""
+    from dataclasses import replace
+
+    from amp.core import protect as PT
+    from amp.engine.harmony import state as ST
+    from amp.project import protect_recovery as PR
+    from amp.project import workspace as W
+
+    spans = PT.ProtectState((PT.new_span(region.start + 0.02, region.start + 0.1, PT.BREATH, (region.voices[0].voice_id,)),))
+    project, _r = folder.load_project()
+    project.harmony = ST.HarmonyState().with_region(replace(region, protect=spans))
+    folder.save(project)
+    path = folder.paths.harmony / region.region_id / "region.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("protect")
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    again, _r = W.open_folder(folder.root)
+    p, _r = again.load_project()
+    r = p.harmony.region(region.region_id)
+    if r.lost is None or len(r.protect):
+        return False, "사라진 보호 구간을 알아차리지 못했습니다", {}
+    items = PR.check(r, again.meta.original.sha256)
+    back = PR.restore(r, again.meta.original.sha256, [i.span.span_id for i in items if i.ok])
+    return back.protect == spans and back.voices == r.voices, f"빠진 보호 구간 {len(items)}개를 찾아 되돌렸고 음표는 그대로 (구버전 저장은 파일로 흉내 냄)", {}
+
+
+def _paths_compare(folder, base, src: Path, sha: str, runner):
+    """v0.7.4.3: 같은 구간을 harmonic_v3(실험)로 분석해 harmonic_v2 결과와 견준다. 정확도를 재지 않는다."""
+    from dataclasses import replace
+
+    from amp.engine import pitch_runs as PR
+    from amp.engine.harmony import compare as CMP
+    from amp.engine.harmony import run as HR
+
+    inp = PR.PitchInput(str(src), "original", "", sha, folder.meta.original.sha256, 5.0, "점검")
+    r = HR.run_region(inp, base.start, base.end, replace(base.settings, backend="harmonic_v3"), runner, folder.paths.cache)
+    c = CMP.compare(CMP.side_of_result(base), CMP.side_of_result(r))
+    order = [x["start"] for x in c["review"]]
+    return c["same_input"] and len(r.voices) == len(base.voices) and order == sorted(order), f"성부 {len(r.voices)}개, 확인할 차이 {len(c['review'])}곳, 처리 {r.meta['elapsed_s']:.1f}초", {}
 
 
 def _export_settings(folder):
