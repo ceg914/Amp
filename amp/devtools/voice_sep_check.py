@@ -130,32 +130,40 @@ class SepCheck(Check):
 
     @staticmethod
     def _jumped(s, root: Path):
-        """분리 결과의 사본. 두 슬롯을 경계마다 맞바꿔 튀게 한다. 가장 많은 경계에서 튀는 두 슬롯을 고른다. 합은 그대로다."""
-        from itertools import combinations
-
+        """분리 결과의 사본. 경계마다 큰 두 슬롯에 0.05초 만에 줄어드는 단차를 더하고 빼서 튀게 한다. 두 슬롯의 합은 그대로다."""
         import soundfile as sf
 
-        from amp.devtools.voice_sep_score import CLICK_RATIO, click
         from amp.engine.harmony import repair as RP
         from amp.project import separation_store as SS
 
-        at, ys = RP.bounds_of(s), [s.read(i) for i in range(len(s.slots))]
-
-        def swapped(a: int, b: int) -> tuple[np.ndarray, np.ndarray]:
-            x, y = ys[a].copy(), ys[b].copy()
-            for u, v in zip(at[::2], [*at, s.frames][1::2]):
-                x[u:v], y[u:v] = ys[b][u:v], ys[a][u:v]
-            return x, y
-        pair = max(combinations(range(len(ys)), 2), key=lambda q: sum(any(click(z, t, s.sample_rate) > CLICK_RATIO for z in swapped(*q)) for t in at))
+        at = RP.bounds_of(s)
+        pair = sorted(range(len(s.slots)), key=lambda i: -s.slots[i]["rms_db"])[:2]
+        step = np.zeros(s.frames, np.float32)
+        for u, v in zip(at, [*at[1:], s.frames]):
+            step[u:v] = 0.3 * np.abs(s.read(pair[0])).max() * np.exp(-np.arange(v - u) / (0.05 * s.sample_rate))
         to = root / s.folder.parent.name / s.folder.name
         shutil.copytree(s.folder, to)
         meta = json.loads((to / "meta.json").read_text(encoding="utf-8"))
-        for i, z in zip(pair, swapped(*pair)):
+        for i, sign in zip(pair, (1, -1)):
             f = to / meta["slots"][i]["file"]
-            sf.write(f, z, s.sample_rate, format="WAV", subtype="FLOAT")
+            sf.write(f, s.read(i) + sign * step, s.sample_rate, format="WAV", subtype="FLOAT")
             meta["slots"][i] |= {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "bytes": f.stat().st_size}
         (to / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         return SS.load(to)
+
+    def known_click(self, work: Path, device: str) -> None:
+        """시간표의 합성음은 30초 경계가 쉼이라 튈 수 없다. 리눅스 CPU에서 튀는 것을 아는 개발 자료의 첫 곡 34초를 실제로 분리하고 고친다."""
+        import soundfile as sf
+
+        wav = work / "클릭이 나는 합성 보컬.wav"
+
+        def source():
+            if not wav.exists():
+                from amp.devtools.voice_patch_cases import make
+
+                sf.write(wav, make("dev", 0).y[:34 * 44100].astype(np.float32), 44100, subtype="FLOAT")
+            return self.separate(wav, 34, device, work / f"분리 클릭 {device}")
+        self._fix(f"클릭이 나는 합성 보컬 34초의 분리와 경계 보정본 ({device.upper()})", REAL, source, work / f"클릭 내보내기 {device}", device, 34)
 
     def _fix(self, name: str, how: str, source, out_dir: Path, device: str, seconds: int) -> None:
         import tracemalloc
@@ -593,6 +601,7 @@ def run_all(transcriber: str, head: str, device: str = "both", seconds=SECONDS, 
                     c.add(f"경계·취소·재실행 ({d.upper()})", REAL, NOT_RUN, "이 장치에서 분리가 한 번도 끝나지 않아 건너뜀")
                     continue
                 c.edges(work, d)
+                c.known_click(work, d)
                 c.after_others(work, d)
             live = [d for d in todo if any(not r.get("error") for r in c.rows if r["device"] == d)]
             c.broken(work, todo[0])

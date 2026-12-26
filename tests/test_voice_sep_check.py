@@ -190,7 +190,7 @@ def test_whole_run_reaches_the_end_with_and_without_a_gpu(tmp_path, monkeypatch,
     monkeypatch.setattr(V, "missing_text", lambda _f: "")
     monkeypatch.setattr(C.SepCheck, "timing", lambda self, _w, d, s, m: self.rows.append({"device": d, "seconds": s, "join": m, **({"error": "실패"} if (d, s) == ("cpu", 90) else {})}))
     monkeypatch.setattr(C.SepCheck, "fixing", lambda self, _w, d, s: done.append((d, s)))
-    for name in ("edges", "after_others", "broken", "errors", "without_model", "recovery"):
+    for name in ("edges", "known_click", "after_others", "broken", "errors", "without_model", "recovery"):
         monkeypatch.setattr(C.SepCheck, name, lambda self, *_a, n=name: done.append(n))
     rep = C.run_all("", "", seconds=(10, 60, 90, 120), repeat=1, log=lambda *_: None)
     fixed = [x for x in done if isinstance(x, tuple)]
