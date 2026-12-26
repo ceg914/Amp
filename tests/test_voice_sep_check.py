@@ -176,3 +176,40 @@ def test_recovery_check_runs_without_a_model_and_fails_when_nothing_comes_back(t
     monkeypatch.setattr(ER, "apply", lambda now, copy, keys: now)
     c.recovery(tmp_path / "b")
     assert c.checks[-1]["status"] == C.FAIL
+
+
+@pytest.mark.parametrize("cuda", (False, True))
+def test_whole_run_reaches_the_end_with_and_without_a_gpu(tmp_path, monkeypatch, cuda):
+    """CUDA가 없으면 '미실행' 줄이 먼저 들어간다. 그 줄에는 이은 방식이 없다. 30초를 넘는 점검이 거기서 멈추면 결과 파일이 남지 않는다."""
+    from amp.devtools import windows_check as W
+    from amp.engine.harmony import vespa as V
+
+    done = []
+    monkeypatch.setattr(W, "_probe", lambda: {})
+    monkeypatch.setattr(C, "_env", lambda _p: {"torch": "2.16.0", "cuda": cuda, "real_windows": False, "wine": False})
+    monkeypatch.setattr(V, "missing_text", lambda _f: "")
+    monkeypatch.setattr(C.SepCheck, "timing", lambda self, _w, d, s, m: self.rows.append({"device": d, "seconds": s, "join": m, **({"error": "실패"} if (d, s) == ("cpu", 90) else {})}))
+    monkeypatch.setattr(C.SepCheck, "fixing", lambda self, _w, d, s: done.append((d, s)))
+    for name in ("edges", "after_others", "broken", "errors", "without_model", "recovery"):
+        monkeypatch.setattr(C.SepCheck, name, lambda self, *_a, n=name: done.append(n))
+    rep = C.run_all("", "", seconds=(10, 60, 90, 120), repeat=1, log=lambda *_: None)
+    fixed = [x for x in done if isinstance(x, tuple)]
+    assert fixed == [("cpu", 60), ("cpu", 120)] + ([("cuda", 60), ("cuda", 90), ("cuda", 120)] if cuda else [])  # 분리가 실패한 길이는 고칠 것이 없다
+    assert done[-1] == "recovery" and sum("not_run" in r for r in rep["rows"]) == (0 if cuda else 4)
+
+
+def test_a_result_without_clicks_is_measured_on_a_copy_that_is_made_to_click(tmp_path):
+    from tests.test_separation_fix import make as stored
+
+    sr, n = 44100, 44100 * 4
+    t = np.arange(n) / sr
+    waves = np.stack([a * np.sin(2 * np.pi * f * t + 0.7) for a, f in ((0.3, 220.0), (0.2, 331.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0))]).astype(np.float32)
+    s, _at = stored(tmp_path / f"분리 cpu 60 {C.J.OFFICIAL}", sr, waves, 2 * sr)
+    was = {f.name: f.read_bytes() for f in s.folder.iterdir()}
+    c = check()
+    c.fixing(tmp_path, "cpu", 60)
+    real, mock = c.fixes
+    assert [(x["how"], x["status"]) for x in c.checks] == [(C.REAL, C.OK), (C.MOCK, C.OK)], c.checks
+    assert (real["mock"], real["clicked"], real["applied"]) == (False, 0, 0) and "만든 것이 없습니다" in c.checks[0]["detail"]
+    assert (mock["mock"], mock["clicked"], mock["clicked_after"], mock["outside"]) == (True, 1, 0, 0) and mock["applied"] >= 1 and mock["kb"] > 0 and "사본" in c.checks[1]["name"]
+    assert {f.name: f.read_bytes() for f in s.folder.iterdir()} == was

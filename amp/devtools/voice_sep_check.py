@@ -9,7 +9,7 @@ m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 �
   30초가 넘는 길이는 공식 방식과 겹쳐 잇기를 따로 재고, 이은 자리의 클릭 수도 적는다 (30초 이하는 두 방식의 결과가 같다)
   겹쳐 잇기는 최종 평가에서 채택하지 않아 앱에서 고를 수 없다. 실제 장치에서도 같은 값이 나오는지 보려고 점검에만 남겼다
 - 30초가 넘는 길이마다 보관한 결과로 경계 보정본을 만든다: 최초·반복 3회·다시 쓰기 시간, 앞뒤 클릭 수, 모델을 부른 횟수(0이어야 한다), 고친 구간 밖에서 바뀐 표본(0이어야 한다),
-  늘어난 RAM과 파일 크기. 보정본을 저장·다시 읽기·내보내기 하고, 원본 파일이 그대로인지 본다
+  늘어난 RAM과 파일 크기. 보정본을 저장·다시 읽기·내보내기 하고, 원본 파일이 그대로인지 본다. 튀는 자리가 없으면 일부러 튀게 만든 사본으로 한 번 더 잰다 (모의)
 - 화음 작업본을 구버전이 덮어쓴 모양으로 꾸며 놓고 바로 앞의 저장본에서 고친 음표를 되찾는다 (모델 없이도 돈다)
 - 저장한 WAV를 다시 읽어 길이와 해시, 30초 경계와 짧은 마지막 조각, 44.1·48kHz
 - 로컬 RoFormer 바로 뒤와 M0TET linear 바로 뒤의 연속 실행, 취소한 뒤 다시 실행, 강제 종료 뒤 다시 실행, 메모리 부족 뒤 다시 실행
@@ -19,6 +19,7 @@ m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 �
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -118,7 +119,45 @@ class SepCheck(Check):
         self.log(f"[{OK}] {device.upper()} {seconds}초 {NAMES[method]}: 최초 {row['first_s']:.2f}초, 반복 {g['median']:.2f}초({g['min']:.2f}~{g['max']:.2f}), 다시 쓰기 {row['cache_hit_s']['median']:.2f}초, 이은 자리 {row['joins']}곳 중 클릭 {row['clicked']}곳")
 
     def fixing(self, work: Path, device: str, seconds: int) -> None:
-        """timing이 보관한 공식 결과의 30초 경계를 고친다. 모델을 부르면 실패로 적는다."""
+        """timing이 보관한 공식 결과의 30초 경계를 고친다. 모델을 부르면 실패로 적는다. 튀는 자리가 없으면 고칠 것이 없으므로, 일부러 튀게 만든 사본으로 시간·메모리·크기를 잰다 (모의)."""
+        from amp.project import separation_store as SS
+
+        store = work / f"분리 {device} {seconds} {J.OFFICIAL}"
+        found = lambda root: next(x for x in SS.listing(root) if x.meta["joins"])  # noqa: E731
+        self._fix(f"경계 보정본 {seconds}초 ({device.upper()})", REAL, lambda: found(store), work / f"보정 내보내기 {device} {seconds}", device, seconds)
+        if self.fixes and self.fixes[-1]["clicked"] == 0 and self.checks[-1]["status"] == OK:
+            self._fix(f"경계 보정본 {seconds}초, 튀게 만든 사본 ({device.upper()})", MOCK, lambda: self._jumped(found(store), work / f"튀는 사본 {device} {seconds}"), work / f"사본 내보내기 {device} {seconds}", device, seconds)
+
+    @staticmethod
+    def _jumped(s, root: Path):
+        """분리 결과의 사본. 두 슬롯을 경계마다 맞바꿔 튀게 한다. 가장 많은 경계에서 튀는 두 슬롯을 고른다. 합은 그대로다."""
+        from itertools import combinations
+
+        import soundfile as sf
+
+        from amp.devtools.voice_sep_score import CLICK_RATIO, click
+        from amp.engine.harmony import repair as RP
+        from amp.project import separation_store as SS
+
+        at, ys = RP.bounds_of(s), [s.read(i) for i in range(len(s.slots))]
+
+        def swapped(a: int, b: int) -> tuple[np.ndarray, np.ndarray]:
+            x, y = ys[a].copy(), ys[b].copy()
+            for u, v in zip(at[::2], [*at, s.frames][1::2]):
+                x[u:v], y[u:v] = ys[b][u:v], ys[a][u:v]
+            return x, y
+        pair = max(combinations(range(len(ys)), 2), key=lambda q: sum(any(click(z, t, s.sample_rate) > CLICK_RATIO for z in swapped(*q)) for t in at))
+        to = root / s.folder.parent.name / s.folder.name
+        shutil.copytree(s.folder, to)
+        meta = json.loads((to / "meta.json").read_text(encoding="utf-8"))
+        for i, z in zip(pair, swapped(*pair)):
+            f = to / meta["slots"][i]["file"]
+            sf.write(f, z, s.sample_rate, format="WAV", subtype="FLOAT")
+            meta["slots"][i] |= {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "bytes": f.stat().st_size}
+        (to / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        return SS.load(to)
+
+    def _fix(self, name: str, how: str, source, out_dir: Path, device: str, seconds: int) -> None:
         import tracemalloc
 
         from amp.devtools.voice_sep_score import CLICK_RATIO, click
@@ -129,7 +168,7 @@ class SepCheck(Check):
         from amp.project import separation_store as SS
 
         def go():
-            s = next(x for x in SS.listing(work / f"분리 {device} {seconds} {J.OFFICIAL}") if x.meta["joins"])
+            s = source()
             was = {f.name: f.read_bytes() for f in s.folder.iterdir()}
             calls, real = [], worker_client._run_once  # 어느 모듈이 어떤 이름으로 불러도 여기를 지난다
 
@@ -157,10 +196,12 @@ class SepCheck(Check):
             at, slots = RP.bounds_of(s), range(len(s.slots))
             a = [s.read(i) for i in slots]
             count = lambda ys: sum(any(click(y, x, s.sample_rate) > CLICK_RATIO for y in ys) for x in at)  # noqa: E731
-            row = {"device": device, "seconds": seconds, "joins": len(at), "clicked": count(a), "calls": 0, "ram_mb": round(ram, 1), "first_s": round(first, 3), "again_s": _stat(again),
+            row = {"device": device, "seconds": seconds, "mock": how == MOCK, "joins": len(at), "clicked": count(a), "calls": 0, "ram_mb": round(ram, 1), "first_s": round(first, 3), "again_s": _stat(again),
                    "applied": out.count(P.APPLIED), "held": out.count(P.HELD), "failed": out.count(P.FAILED)}
             self.fixes.append(row)
             if out.fixed is None:
+                if how == MOCK:
+                    raise RuntimeError(f"튀는 사본을 고치지 못함: {out.text()}")
                 return f"경계 {len(at)}곳. {out.text()}"
             f = SF.load(SS.load(s.folder))
             if not all(o.reused for _t, o in hits):
@@ -175,10 +216,10 @@ class SepCheck(Check):
             row.update(clicked_after=count(b), outside=outside, cache_hit_s=_stat([t for t, _o in hits]), kb=round(sum((s.folder / n).stat().st_size for n in (SF.JSON, SF.NPZ)) / 1e3, 1))
             if outside:
                 raise RuntimeError(f"고친 구간 밖에서 {outside}표본이 바뀜")
-            self._fixed_export(work / f"보정 내보내기 {device} {seconds}", f, b)
+            self._fixed_export(out_dir, f, b)
             return (f"경계 {len(at)}곳 가운데 클릭 {row['clicked']}곳 → {row['clicked_after']}곳. 고침 {row['applied']}, 보류 {row['held']}, 실패 {row['failed']}. 최초 {first:.2f}초, 반복 {row['again_s']['median']:.2f}초, "
                     f"다시 쓰기 {row['cache_hit_s']['median']:.2f}초, 모델 호출 0번, 구간 밖에서 바뀐 표본 0, 원본 파일 그대로, 늘어난 RAM {ram:.0f}MB, 파일 {row['kb']:.0f}KB. 저장·다시 읽기·내보내기 확인")
-        self.run(f"경계 보정본 {seconds}초 ({device.upper()})", REAL, go)
+        self.run(name, how, go)
 
     @staticmethod
     def _fixed_export(folder: Path, f, waves) -> None:
@@ -544,7 +585,7 @@ def run_all(transcriber: str, head: str, device: str = "both", seconds=SECONDS, 
                 for s in c.seconds:
                     for m in (J.OFFICIAL, J.OVERLAP) if s > 30 else (J.OFFICIAL,):
                         c.timing(work, d, s, m)
-                    if s > 30 and not next(x for x in c.rows if (x["device"], x["seconds"], x["join"]) == (d, s, J.OFFICIAL)).get("error"):
+                    if s > 30 and not next(x for x in c.rows if (x["device"], x["seconds"], x.get("join")) == (d, s, J.OFFICIAL)).get("error"):
                         c.fixing(work, d, s)
                 if all(r.get("error") for r in c.rows if r["device"] == d):
                     if d == "cpu" and c.crashed.get("cpu"):
