@@ -6,7 +6,7 @@
     python -m amp.devtools.voice_join_eval final  --jobs 3 --out 최종.json     코드·채점기를 커밋한 뒤 한 번
     python -m amp.devtools.voice_join_eval show   결과.json
 
-    S0 공식 방식 · S1 겹쳐 읽고 음색으로만 잇기 · S2 S1에 겹친 구간으로 확인하기 · S3 SX에서 두 조각이 가장 비슷한 자리를 찾아 잇기 (앱의 '겹쳐 잇기')
+    S0 공식 방식 · S1 겹쳐 읽고 음색으로만 잇기 · S2 S1에 겹친 구간으로 확인하기 · S3 S2에서 두 조각이 가장 비슷한 자리를 찾아 잇기 (앱의 '겹쳐 잇기')
     채보: A harmonic_v2 · B M0TET linear · C 모델 내부 F0(S0) · D0 분리(S0) 뒤 다시 채보 · D3 분리(S3) 뒤 다시 채보 · E 정답 파형 다시 채보
 
 - 기존 클릭 판정기(voice_sep_score.click)는 고치지 않고 그대로 부른다. 파일 전체를 훑는 판정은 따로 센다
@@ -33,7 +33,7 @@ from amp.engine.harmony import joins as J
 SR = CS.SR
 METHODS = {"S0": None, "S1": J.Setting(evidence=False, seek=False), "S2": J.Setting(seek=False), "S3": J.Setting()}
 NOTES = {"A": "harmonic_v2", "B": "m0tet", "C": "vespa_f0", "D0": "vespa_revoice", "D3": "vespa_revoice", "E": "stem_revoice"}
-DIGEST = {"dev": "", "final": ""}  # rules.md
+DIGEST = {"dev": "ab37002d30f91bbb", "final": "4700068ae89f46c8"}  # rules.md
 LIMIT = {"click_rate": 0.10, "si_sdr_drop": 0.2, "note_drop": 0.01}
 
 
@@ -238,7 +238,7 @@ def causes(v: int) -> dict:
                          "moved": joins[i]["perm"][k] != k, "wrong_link": any(b["at"] == at and k in (b["before"], b["after"]) for b in bad), "best_other_link": round(min(other), 2),
                          "rms_jump_db": round(lv(x[at: at + h]) - lv(x[at - h: at]), 1), "stem_rms_jump_db": None if ref is None else round(lv(c.stems[ref][at: at + h]) - lv(c.stems[ref][at - h: at]), 1),
                          "hf_db": round(SC.db(float(hf.max()), float(np.median(hf))), 1), "step": round(float(abs(x[at] - x[at - 1])), 5),
-                         "s2_same_place": round(SC.click(n.waves[k], at, SR), 2),
+                         "s3_same_place": round(SC.click(n.waves[k], at, SR), 2),
                          "s2_joins": [round(max(SC.click(n.waves[k], p, SR) for p in (j["from"], j["sample"], j["to"])), 2) for j in njoins][i: i + 1]})
     # 판정기 대조: 정답 성부의 발음 시작과 타악기 소리
     on = [(SC.click(c.stems[q], int(round(t * SR)) + d, SR), SC.click(c.y, int(round(t * SR)) + d, SR)) for q, ns in enumerate(c.notes) for t in (float(x[0]) for x in ns) for d in range(-4, 5)]
@@ -370,7 +370,7 @@ def cause_table(docs: list[dict]) -> str:
         for r in d["rows"]:
             why = ("발음 시작" if r["stem"] is not None and r["stem"] >= SC.CLICK_RATIO else "조각이 바뀌며 슬롯까지 바뀜" if r["wrong_link"] else "조각이 바뀌며 마스크가 끊김") if r["clicked"] else "클릭 아님"
             out.append(f"| {r['case']} | {r['t']:.3f} | {r['slot'] + 1} | {cell(r['raw'])} | {cell(r['wav_float'])} | {cell(r['wav_pcm_24'])} | {cell(r['wav_pcm_16'])} | {cell(r['sr48'])} | {cell(r['play'])} / {cell(r['play48'])} "
-                       f"| {cell(r['stem'])} | {cell(r['mix'])} | {'예' if r['wrong_link'] else '아니요'} | {cell(r['s2_same_place'])} | {cell(r['s2_joins'][0]) if r['s2_joins'] else '-'} | {why} |")
+                       f"| {cell(r['stem'])} | {cell(r['mix'])} | {'예' if r['wrong_link'] else '아니요'} | {cell(r['s3_same_place'])} | {cell(r['s2_joins'][0]) if r['s2_joins'] else '-'} | {why} |")
     return "\n".join(out)
 
 

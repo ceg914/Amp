@@ -1,0 +1,2107 @@
+{
+ "what": "old",
+ "commit": "2e97b5ac6fe34728583775f9d5938cdb268560fe (고친 파일 있음)",
+ "cases_digest": "",
+ "libraries": {
+  "numpy": "2.5.3"
+ },
+ "vespa": {
+  "transcriber": "11146077de012b89",
+  "head": "c1b072d17a844e51",
+  "code": "fcde7bfbd0cc",
+  "port": "1",
+  "decoder": "viterbi/0.5/5168"
+ },
+ "setting": {
+  "id": "overlap",
+  "version": "1",
+  "overlap": 22016,
+  "mix": 1024,
+  "evidence": true,
+  "seek": true
+ },
+ "files_sha256": {
+  "voice_join_eval.py": "c56c433c94f2c46fe7caa6550e412fb9d000304545fe0cedd2cbc591b54a2dbe",
+  "voice_join_cases.py": "baf9a68802011c29d747449bcb4b44b827dc2ffa2dd9526d116ae80cc226b364",
+  "voice_sep_score.py": "dde36b78137ceceb9d18fa43ce090750b4638fa4dfe3ba0ef064e9eed52e125d",
+  "voice_sep_eval.py": "ce7a942675edea39ab7d4409f313d5d0b897e948a06a11d0106ce86c4fffa6be",
+  "voice_sep_cases.py": "d6dfa2a522321c4fb2ef8264a25fa5170910e8c96ddc9ddcb928f2fec083e581",
+  "joins.py": "3ead24c6bcc97e2dfc0bfdab647ff6f40cc2a02e163ccf6cef2c73e363db09ad",
+  "vespa_model.py": "45fdb1ff7c7c45c9040951260cfdc40e859653458eba355b4756abba6f056fcf",
+  "separate.py": "cc7ddbe0deb323ef3d9b14d249a758080e88bbe6df63d7e744864d9639b05ee6"
+ },
+ "cases": [
+  {
+   "name": "30초 경계 1",
+   "voices": 3,
+   "events": [],
+   "dur": 64.0,
+   "methods": {
+    "S0": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 5.890828826415967,
+        "mix": -1.0050253690320803,
+        "gain": 6.895854195448047,
+        "leak_db": null,
+        "drop_n": 148,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 6.651512579723628,
+        "mix": -3.5688744739576803,
+        "gain": 10.220387053681307,
+        "leak_db": null,
+        "drop_n": 57,
+        "drop_d": 3166
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 4.961944812646301,
+        "mix": -4.795030418824898,
+        "gain": 9.756975231471198,
+        "leak_db": null,
+        "drop_n": 5,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 4,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": -31.546541496887315,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 60.25,
+        "end": 61.0
+       }
+      ],
+      "clicks": [
+       {
+        "slot": 0,
+        "at": 1323008,
+        "ratio": 14.47,
+        "mix": 0.23
+       },
+       {
+        "slot": 2,
+        "at": 1323008,
+        "ratio": 10.52,
+        "mix": 0.23
+       },
+       {
+        "slot": 2,
+        "at": 2646016,
+        "ratio": 7.3,
+        "mix": 0.29
+       },
+       {
+        "slot": 4,
+        "at": 1323008,
+        "ratio": 6.59,
+        "mix": 0.23
+       },
+       {
+        "slot": 4,
+        "at": 2646016,
+        "ratio": 5.23,
+        "mix": 0.29
+       }
+      ],
+      "joints": 8,
+      "residual_db": -13.33847455150673,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1323008,
+       "t": 30.0,
+       "event": "",
+       "clicked": [
+        0,
+        2,
+        4
+       ],
+       "ratio": 14.47,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2646016,
+       "t": 60.0,
+       "event": "",
+       "clicked": [
+        2,
+        4
+       ],
+       "ratio": 7.3,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 5,
+     "slot_bounds": 8,
+     "old_hit": 2,
+     "wrong": 0,
+     "wrong_n": 3,
+     "flagged": 4,
+     "scan": 5,
+     "scan_near": 5,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 26.537
+    },
+    "S1": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 5.86652994627222,
+        "mix": -1.0050253690320803,
+        "gain": 6.8715553153043,
+        "leak_db": null,
+        "drop_n": 143,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 6.539738227374379,
+        "mix": -3.5688744739576803,
+        "gain": 10.10861270133206,
+        "leak_db": null,
+        "drop_n": 56,
+        "drop_d": 3166
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 4.952067054430365,
+        "mix": -4.795030418824898,
+        "gain": 9.747097473255263,
+        "leak_db": null,
+        "drop_n": 5,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 4,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": -31.546541496887315,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 60.25,
+        "end": 61.0
+       }
+      ],
+      "clicks": [],
+      "joints": 32,
+      "residual_db": -13.249702052429594,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 8,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 4,
+     "flagged": 4,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 13.883
+    },
+    "S2": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 5.86652994627222,
+        "mix": -1.0050253690320803,
+        "gain": 6.8715553153043,
+        "leak_db": null,
+        "drop_n": 143,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 6.539738227374379,
+        "mix": -3.5688744739576803,
+        "gain": 10.10861270133206,
+        "leak_db": null,
+        "drop_n": 56,
+        "drop_d": 3166
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 4.952067054430365,
+        "mix": -4.795030418824898,
+        "gain": 9.747097473255263,
+        "leak_db": null,
+        "drop_n": 5,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 4,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": -31.546541496887315,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 60.25,
+        "end": 61.0
+       }
+      ],
+      "clicks": [],
+      "joints": 32,
+      "residual_db": -13.249702052429594,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 8,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 4,
+     "flagged": 4,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.208
+    },
+    "S3": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 5.866531636392818,
+        "mix": -1.0050253690320803,
+        "gain": 6.871557005424898,
+        "leak_db": null,
+        "drop_n": 143,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 6.539904649479479,
+        "mix": -3.5688744739576803,
+        "gain": 10.10877912343716,
+        "leak_db": null,
+        "drop_n": 56,
+        "drop_d": 3166
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 4.954017100909512,
+        "mix": -4.795030418824898,
+        "gain": 9.749047519734411,
+        "leak_db": null,
+        "drop_n": 5,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 4,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": -31.546541496887315,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 60.25,
+        "end": 61.0
+       }
+      ],
+      "clicks": [],
+      "joints": 32,
+      "residual_db": -13.24974476769289,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312512,
+       "t": 29.762,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2614784,
+       "t": 59.292,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 8,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 4,
+     "flagged": 4,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.209
+    }
+   },
+   "notes": {
+    "A": {
+     "tp": 12543,
+     "fp": 775,
+     "fn": 6225,
+     "acc_n": 6583,
+     "acc_d": 18768,
+     "switches": 75,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 288,
+     "n_est": 218,
+     "on_tp": 91,
+     "off_tp": 78,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 1,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "B": {
+     "tp": 17188,
+     "fp": 4392,
+     "fn": 1580,
+     "acc_n": 13286,
+     "acc_d": 18768,
+     "switches": 85,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 288,
+     "n_est": 380,
+     "on_tp": 180,
+     "off_tp": 146,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 4,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "C": {
+     "tp": 17498,
+     "fp": 945,
+     "fn": 1270,
+     "acc_n": 17266,
+     "acc_d": 18768,
+     "switches": 33,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 288,
+     "n_est": 275,
+     "on_tp": 232,
+     "off_tp": 196,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "D0": {
+     "tp": 17314,
+     "fp": 1210,
+     "fn": 1454,
+     "acc_n": 17070,
+     "acc_d": 18768,
+     "switches": 41,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 288,
+     "n_est": 295,
+     "on_tp": 242,
+     "off_tp": 208,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "D3": {
+     "tp": 17292,
+     "fp": 1234,
+     "fn": 1476,
+     "acc_n": 17051,
+     "acc_d": 18768,
+     "switches": 45,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 288,
+     "n_est": 295,
+     "on_tp": 240,
+     "off_tp": 207,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "E": {
+     "tp": 18557,
+     "fp": 289,
+     "fn": 211,
+     "acc_n": 18556,
+     "acc_d": 18768,
+     "switches": 2,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 288,
+     "n_est": 288,
+     "on_tp": 288,
+     "off_tp": 288,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 1,
+     "cases": 1
+    }
+   },
+   "stem_scan": 0,
+   "s1_is_s2": true,
+   "song": 0
+  },
+  {
+   "name": "30초 경계 2",
+   "voices": 3,
+   "events": [],
+   "dur": 64.0,
+   "methods": {
+    "S0": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.4918071917988325,
+        "mix": -0.702652489402761,
+        "gain": 5.194459681201593,
+        "leak_db": null,
+        "drop_n": 148,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 2.5611309265981506,
+        "mix": -5.381650350455041,
+        "gain": 7.942781277053191,
+        "leak_db": null,
+        "drop_n": 19,
+        "drop_d": 3165
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 3.000677736577992,
+        "mix": -3.4427047971962175,
+        "gain": 6.443382533774209,
+        "leak_db": null,
+        "drop_n": 8,
+        "drop_d": 3167
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 11.75,
+        "end": 13.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 50.5,
+        "end": 52.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 54.25,
+        "end": 55.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 61.25,
+        "end": 62.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 63.0,
+        "end": 63.75
+       },
+       {
+        "a": 0,
+        "b": 2,
+        "start": 63.0,
+        "end": 63.75
+       }
+      ],
+      "clicks": [
+       {
+        "slot": 0,
+        "at": 1323008,
+        "ratio": 5.93,
+        "mix": 0.53
+       },
+       {
+        "slot": 2,
+        "at": 1323008,
+        "ratio": 3.33,
+        "mix": 0.53
+       },
+       {
+        "slot": 2,
+        "at": 2646016,
+        "ratio": 4.82,
+        "mix": 0.53
+       },
+       {
+        "slot": 4,
+        "at": 1323008,
+        "ratio": 3.9,
+        "mix": 0.53
+       },
+       {
+        "slot": 4,
+        "at": 2646016,
+        "ratio": 3.28,
+        "mix": 0.53
+       }
+      ],
+      "joints": 6,
+      "residual_db": -13.523467913167757,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1323008,
+       "t": 30.0,
+       "event": "",
+       "clicked": [
+        0,
+        2,
+        4
+       ],
+       "ratio": 5.93,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2646016,
+       "t": 60.0,
+       "event": "",
+       "clicked": [
+        2,
+        4
+       ],
+       "ratio": 4.82,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 5,
+     "slot_bounds": 6,
+     "old_hit": 2,
+     "wrong": 0,
+     "wrong_n": 3,
+     "flagged": 3,
+     "scan": 5,
+     "scan_near": 5,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 26.236
+    },
+    "S1": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.482362540734669,
+        "mix": -0.702652489402761,
+        "gain": 5.18501503013743,
+        "leak_db": null,
+        "drop_n": 148,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 2.6783437984676732,
+        "mix": -5.381650350455041,
+        "gain": 8.059994148922714,
+        "leak_db": null,
+        "drop_n": 19,
+        "drop_d": 3165
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 2.939930178342305,
+        "mix": -3.4427047971962175,
+        "gain": 6.382634975538522,
+        "leak_db": null,
+        "drop_n": 6,
+        "drop_d": 3167
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 11.75,
+        "end": 13.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 50.5,
+        "end": 52.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 54.25,
+        "end": 55.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 61.25,
+        "end": 62.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 63.0,
+        "end": 63.75
+       },
+       {
+        "a": 0,
+        "b": 2,
+        "start": 63.0,
+        "end": 63.75
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -13.548062962256488,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 6,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 14.168
+    },
+    "S2": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.482362540734669,
+        "mix": -0.702652489402761,
+        "gain": 5.18501503013743,
+        "leak_db": null,
+        "drop_n": 148,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 2.6783437984676732,
+        "mix": -5.381650350455041,
+        "gain": 8.059994148922714,
+        "leak_db": null,
+        "drop_n": 19,
+        "drop_d": 3165
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 2.939930178342305,
+        "mix": -3.4427047971962175,
+        "gain": 6.382634975538522,
+        "leak_db": null,
+        "drop_n": 6,
+        "drop_d": 3167
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 11.75,
+        "end": 13.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 50.5,
+        "end": 52.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 54.25,
+        "end": 55.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 61.25,
+        "end": 62.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 63.0,
+        "end": 63.75
+       },
+       {
+        "a": 0,
+        "b": 2,
+        "start": 63.0,
+        "end": 63.75
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -13.548062962256488,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 6,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.276
+    },
+    "S3": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.482690587974733,
+        "mix": -0.702652489402761,
+        "gain": 5.185343077377494,
+        "leak_db": null,
+        "drop_n": 148,
+        "drop_d": 3167
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 2.6783995236987708,
+        "mix": -5.381650350455041,
+        "gain": 8.060049874153812,
+        "leak_db": null,
+        "drop_n": 19,
+        "drop_d": 3165
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 2.939520227596815,
+        "mix": -3.4427047971962175,
+        "gain": 6.3822250247930326,
+        "leak_db": null,
+        "drop_n": 6,
+        "drop_d": 3167
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 11.75,
+        "end": 13.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 50.5,
+        "end": 52.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 54.25,
+        "end": 55.25
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 61.25,
+        "end": 62.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 63.0,
+        "end": 63.75
+       },
+       {
+        "a": 0,
+        "b": 2,
+        "start": 63.0,
+        "end": 63.75
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -13.548707975592787,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1314304,
+       "t": 29.803,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2613248,
+       "t": 59.257,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 6,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.291
+    }
+   },
+   "notes": {
+    "A": {
+     "tp": 15622,
+     "fp": 1174,
+     "fn": 3136,
+     "acc_n": 9068,
+     "acc_d": 18758,
+     "switches": 164,
+     "voices_ref": 3,
+     "voices_est": 5,
+     "n_ref": 287,
+     "n_est": 284,
+     "on_tp": 121,
+     "off_tp": 102,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 9,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "B": {
+     "tp": 17523,
+     "fp": 3793,
+     "fn": 1235,
+     "acc_n": 14717,
+     "acc_d": 18758,
+     "switches": 84,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 287,
+     "n_est": 339,
+     "on_tp": 196,
+     "off_tp": 161,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 2,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "C": {
+     "tp": 17325,
+     "fp": 1233,
+     "fn": 1433,
+     "acc_n": 16101,
+     "acc_d": 18758,
+     "switches": 60,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 287,
+     "n_est": 300,
+     "on_tp": 217,
+     "off_tp": 181,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 16,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "D0": {
+     "tp": 17009,
+     "fp": 1362,
+     "fn": 1749,
+     "acc_n": 16216,
+     "acc_d": 18758,
+     "switches": 54,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 287,
+     "n_est": 294,
+     "on_tp": 227,
+     "off_tp": 197,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 10,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "D3": {
+     "tp": 17030,
+     "fp": 1364,
+     "fn": 1728,
+     "acc_n": 16256,
+     "acc_d": 18758,
+     "switches": 52,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 287,
+     "n_est": 293,
+     "on_tp": 230,
+     "off_tp": 202,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 10,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "E": {
+     "tp": 18499,
+     "fp": 320,
+     "fn": 259,
+     "acc_n": 18497,
+     "acc_d": 18758,
+     "switches": 10,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 287,
+     "n_est": 287,
+     "on_tp": 285,
+     "off_tp": 285,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 1,
+     "cases": 1
+    }
+   },
+   "stem_scan": 0,
+   "s1_is_s2": true,
+   "song": 1
+  },
+  {
+   "name": "30초 경계 3",
+   "voices": 3,
+   "events": [],
+   "dur": 64.0,
+   "methods": {
+    "S0": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.5803120451306025,
+        "mix": -4.317484829441638,
+        "gain": 8.89779687457224,
+        "leak_db": null,
+        "drop_n": 68,
+        "drop_d": 3166
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 5.525827467538075,
+        "mix": -3.9340187180617194,
+        "gain": 9.459846185599794,
+        "leak_db": null,
+        "drop_n": 91,
+        "drop_d": 3164
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 7.68222959049419,
+        "mix": -1.1088681109105876,
+        "gain": 8.791097701404777,
+        "leak_db": null,
+        "drop_n": 3,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 49.0,
+        "end": 50.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 57.75,
+        "end": 58.5
+       }
+      ],
+      "clicks": [
+       {
+        "slot": 0,
+        "at": 1323008,
+        "ratio": 3.98,
+        "mix": 0.29
+       },
+       {
+        "slot": 0,
+        "at": 2646016,
+        "ratio": 7.97,
+        "mix": 0.81
+       },
+       {
+        "slot": 2,
+        "at": 1323008,
+        "ratio": 7.86,
+        "mix": 0.29
+       },
+       {
+        "slot": 2,
+        "at": 2646016,
+        "ratio": 15.53,
+        "mix": 0.81
+       },
+       {
+        "slot": 4,
+        "at": 1323008,
+        "ratio": 4.88,
+        "mix": 0.29
+       },
+       {
+        "slot": 4,
+        "at": 2646016,
+        "ratio": 4.53,
+        "mix": 0.81
+       }
+      ],
+      "joints": 6,
+      "residual_db": -14.363729731047417,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1323008,
+       "t": 30.0,
+       "event": "",
+       "clicked": [
+        0,
+        2,
+        4
+       ],
+       "ratio": 7.86,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2646016,
+       "t": 60.0,
+       "event": "",
+       "clicked": [
+        0,
+        2,
+        4
+       ],
+       "ratio": 15.53,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": null,
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 6,
+     "slot_bounds": 6,
+     "old_hit": 2,
+     "wrong": 0,
+     "wrong_n": 5,
+     "flagged": 3,
+     "scan": 6,
+     "scan_near": 6,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 26.528
+    },
+    "S1": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.540534704130802,
+        "mix": -4.317484829441638,
+        "gain": 8.85801953357244,
+        "leak_db": null,
+        "drop_n": 53,
+        "drop_d": 3166
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 5.534520635991047,
+        "mix": -3.9340187180617194,
+        "gain": 9.468539354052766,
+        "leak_db": null,
+        "drop_n": 92,
+        "drop_d": 3164
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 7.668378365011811,
+        "mix": -1.1088681109105876,
+        "gain": 8.777246475922398,
+        "leak_db": null,
+        "drop_n": 3,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 49.0,
+        "end": 50.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 57.75,
+        "end": 58.5
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -14.277143671412983,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 5,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 13.616
+    },
+    "S2": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.540534704130802,
+        "mix": -4.317484829441638,
+        "gain": 8.85801953357244,
+        "leak_db": null,
+        "drop_n": 53,
+        "drop_d": 3166
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 5.534520635991047,
+        "mix": -3.9340187180617194,
+        "gain": 9.468539354052766,
+        "leak_db": null,
+        "drop_n": 92,
+        "drop_d": 3164
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 7.668378365011811,
+        "mix": -1.1088681109105876,
+        "gain": 8.777246475922398,
+        "leak_db": null,
+        "drop_n": 3,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 49.0,
+        "end": 50.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 57.75,
+        "end": 58.5
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -14.277143671412983,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1312000,
+       "t": 29.751,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [
+        0
+       ],
+       "wrong": []
+      },
+      {
+       "at": 2612992,
+       "t": 59.252,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 5,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.034
+    },
+    "S3": {
+     "sound": {
+      "voices": [
+       {
+        "ref": 0,
+        "slot": 0,
+        "si_sdr": 4.5271670561308675,
+        "mix": -4.317484829441638,
+        "gain": 8.844651885572507,
+        "leak_db": null,
+        "drop_n": 53,
+        "drop_d": 3166
+       },
+       {
+        "ref": 1,
+        "slot": 4,
+        "si_sdr": 5.534484717553329,
+        "mix": -3.9340187180617194,
+        "gain": 9.468503435615048,
+        "leak_db": null,
+        "drop_n": 92,
+        "drop_d": 3164
+       },
+       {
+        "ref": 2,
+        "slot": 2,
+        "si_sdr": 7.668145788747125,
+        "mix": -1.1088681109105876,
+        "gain": 8.777013899657714,
+        "leak_db": null,
+        "drop_n": 3,
+        "drop_d": 3165
+       }
+      ],
+      "refs": 3,
+      "excluded": 0,
+      "sounding": 3,
+      "missed": 0,
+      "extra": 0,
+      "extra_db": null,
+      "copies": 0,
+      "solo": false,
+      "swaps": [
+       {
+        "a": 0,
+        "b": 1,
+        "start": 49.0,
+        "end": 50.0
+       },
+       {
+        "a": 0,
+        "b": 1,
+        "start": 57.75,
+        "end": 58.5
+       }
+      ],
+      "clicks": [],
+      "joints": 24,
+      "residual_db": -14.258839526311025,
+      "dur": 64.0
+     },
+     "bounds": [
+      {
+       "at": 1309696,
+       "t": 29.698,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [
+        0
+       ],
+       "wrong": []
+      },
+      {
+       "at": 2612480,
+       "t": 59.24,
+       "event": "",
+       "clicked": [],
+       "ratio": 0.0,
+       "perm": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       "by": [
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre",
+        "timbre"
+       ],
+       "unsure": [],
+       "wrong": []
+      }
+     ],
+     "clicks": 0,
+     "slot_bounds": 6,
+     "old_hit": 0,
+     "wrong": 0,
+     "wrong_n": 5,
+     "flagged": 3,
+     "scan": 0,
+     "scan_near": 0,
+     "holes": [],
+     "shift": 0,
+     "length": [
+      2822400,
+      2822400
+     ],
+     "frames": 6401,
+     "seconds": 1.037
+    }
+   },
+   "notes": {
+    "A": {
+     "tp": 15812,
+     "fp": 1244,
+     "fn": 2950,
+     "acc_n": 7061,
+     "acc_d": 18762,
+     "switches": 148,
+     "voices_ref": 3,
+     "voices_est": 5,
+     "n_ref": 296,
+     "n_est": 301,
+     "on_tp": 99,
+     "off_tp": 90,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 11,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "B": {
+     "tp": 18021,
+     "fp": 1617,
+     "fn": 741,
+     "acc_n": 12586,
+     "acc_d": 18762,
+     "switches": 43,
+     "voices_ref": 3,
+     "voices_est": 4,
+     "n_ref": 296,
+     "n_est": 320,
+     "on_tp": 189,
+     "off_tp": 171,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 4,
+     "count_ok": 0,
+     "cases": 1
+    },
+    "C": {
+     "tp": 17797,
+     "fp": 831,
+     "fn": 965,
+     "acc_n": 17261,
+     "acc_d": 18762,
+     "switches": 50,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 296,
+     "n_est": 292,
+     "on_tp": 243,
+     "off_tp": 211,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 8,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "D0": {
+     "tp": 17422,
+     "fp": 1043,
+     "fn": 1340,
+     "acc_n": 16994,
+     "acc_d": 18762,
+     "switches": 38,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 296,
+     "n_est": 298,
+     "on_tp": 250,
+     "off_tp": 229,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 6,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "D3": {
+     "tp": 17544,
+     "fp": 948,
+     "fn": 1218,
+     "acc_n": 17086,
+     "acc_d": 18762,
+     "switches": 42,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 296,
+     "n_est": 299,
+     "on_tp": 251,
+     "off_tp": 228,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 8,
+     "count_ok": 1,
+     "cases": 1
+    },
+    "E": {
+     "tp": 18550,
+     "fp": 288,
+     "fn": 212,
+     "acc_n": 18550,
+     "acc_d": 18762,
+     "switches": 2,
+     "voices_ref": 3,
+     "voices_est": 3,
+     "n_ref": 296,
+     "n_est": 296,
+     "on_tp": 293,
+     "off_tp": 293,
+     "dur": 64.0,
+     "win_n": 0,
+     "win_d": 0,
+     "pair_swaps": 0,
+     "count_ok": 1,
+     "cases": 1
+    }
+   },
+   "stem_scan": 0,
+   "s1_is_s2": true,
+   "song": 2
+  }
+ ]
+}
