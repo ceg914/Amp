@@ -21,8 +21,8 @@ from amp.core.model import Note
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import match as MT
 from amp.engine.harmony.analysis import RegionResult
-from amp.engine.harmony.state import (EXCLUDED, GONE, HarmonyRegion, Voice, auto_voice_curve, curve_of, deleted_notes, mark_deletions, new_voice_id,
-                                      paste, working_note)
+from amp.engine.harmony.state import (EXCLUDED, GONE, TAKE, UNCLEAR, HarmonyRegion, Voice, auto_voice_curve, curve_of, deleted_notes, mark_deletions,
+                                      new_voice_id, paste, scope_of, working_note)
 from amp.lyrics import linking
 
 EPS = 1e-6
@@ -314,7 +314,7 @@ def plan_swap(region: HarmonyRegion, a: str, b: str, t0: float, t1: float, *, sp
     why: list[tuple[str, str, str]] = []
     cut: list[str] = []
     marks = dict(region.marks)
-    auto = {n.id: n for r in region.results for v in r.voices for n in v.notes}
+    auto = {n.id: n for r in (*region.results, *region.takes) for v in r.voices for n in v.notes}
     work = {}
     for vid, v in pair.items():
         sung = {lk.note_id for links in v.lyrics.alignment.links.values() for lk in links if lk.confirmed}
@@ -452,8 +452,13 @@ def apply_result(region: HarmonyRegion, result: RegionResult, mode: str) -> Appl
         raise ValueError(f"알 수 없는 반영 방식: {mode}")
     if result.start < region.start - 0.011 or result.end > region.end + 0.011:
         raise EditError("분석 결과가 이 구간을 벗어납니다.")
-    if mode != SEPARATE and "separation" in result.meta:
+    kind = scope_of(result)
+    if kind == TAKE and mode == SEPARATE:  # 구간 전체의 결과 목록(results)에는 넣지 않는다. 구버전이 거기서 골라 구간 전체에 반영할 수 있다
+        return ApplyPlan(region.with_take(result), mode)
+    if kind == TAKE:
         raise EditError("성부 하나만 다시 채보한 결과라 구간 전체에 반영할 수 없습니다. '음원 분리'에서 그 성부에만 반영하세요.")
+    if kind == UNCLEAR and mode != SEPARATE:
+        raise EditError("성부 하나만 채보한 결과일 수 있어 구간 전체에 반영하지 않습니다. 반영하면 다른 성부의 음표가 지워질 수 있습니다. 결과 파일은 그대로 둡니다.")
     region = region.with_result(result)
     if mode == SEPARATE:
         return ApplyPlan(region, mode)

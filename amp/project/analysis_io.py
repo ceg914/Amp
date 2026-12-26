@@ -23,7 +23,7 @@ from amp.lyrics import linking, pronunciation
 from amp.lyrics import ops as lyrics_ops
 from amp.lyrics.model import LyricsState
 from amp.project import schema
-from amp.project.layout import ProjectPaths
+from amp.project.layout import BACKUP_DIR, ProjectPaths
 from amp.storage import serialization as ser
 
 
@@ -205,7 +205,7 @@ def save_v06_files(paths: ProjectPaths, project: Project, protect_plan=None) -> 
     if project.harmony is not None:  # v0.7.4. 화음 구간을 만들지 않았으면 폴더를 만들지 않는다 (지우지도 않는다)
         from amp.project import harmony_io
 
-        harmony_io.save(paths.harmony, project.harmony, protect_plan)
+        harmony_io.save(paths.harmony, project.harmony, protect_plan, paths.root / BACKUP_DIR)
 
 
 def load_bass_file(paths: ProjectPaths, report: "LoadReport"):
@@ -234,12 +234,12 @@ def load_protect(paths: ProjectPaths, report: "LoadReport"):
         return None
 
 
-def load_harmony(paths: ProjectPaths, report: "LoadReport"):
-    """v0.7.4 화음 구간 상태 또는 None. 읽지 못한 부분은 경고만 남긴다 (파일은 그대로 둔다)."""
+def load_harmony(paths: ProjectPaths, report: "LoadReport", writer: str = ""):
+    """v0.7.4 화음 구간 상태 또는 None. 읽지 못한 부분은 경고만 남긴다 (파일은 그대로 둔다). writer: 이 폴더를 마지막으로 저장한 버전."""
     from amp.project import harmony_io, protect_recovery
 
     try:
-        state = harmony_io.load(paths.harmony, report.warnings)
+        state = harmony_io.load(paths.harmony, report.warnings, writer)
         return protect_recovery.attach(paths.harmony, paths.protect_json, state, report.warnings)
     except Exception as e:  # noqa: BLE001
         report.warnings.append(f"화음 구간을 읽지 못해 화음 없이 엽니다 (파일은 그대로 둡니다): {e}")

@@ -504,7 +504,7 @@ def _json(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], 
            "version": p.options.version, "timeline": {"kind": p.options.timeline, "offset_s": p.axis.offset, "span": list(p.span),
                                                       "note": "출력 시각 + offset_s = 원곡 시각"},
            "tempo": [{"time": round(t.time, 6), "bpm": t.bpm} for t in p.axis.tempo.points], "beats_per_bar": p.axis.tempo.beats_per_bar,
-           "transpose": p.options.transpose, "voices": vs, "review_items": items, "results": [_result_meta(r) for r in p.region.results],
+           "transpose": p.options.transpose, "voices": vs, "review_items": items, "results": [*(_result_meta(r) for r in p.region.results), *({**_result_meta(r), "scope": "voice"} for r in p.region.takes)],
            "notes_on_data": {"rule_score": "SONATLAS 규칙으로 계산한 점수입니다. 확률이 아닙니다.", "identity": IDENTITY_NOTE,
                              "pronunciation": "가사 글자에서 규칙으로 추정한 발음이며 실제 부른 발음을 인식한 값이 아닙니다.",
                              **({"voicing": VOICING_NOTE} if any(p.region.score_kind(v.voice) for v in voices) else {})}}

@@ -44,6 +44,7 @@ from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import SCORE_NOTES, check_region
 from amp.lyrics import linking, ops, pronunciation, vocal
+from amp.project import voice_results as VR
 
 OPEN_SHORTCUT, EDIT_SHORTCUT = "Shift+F8", "Ctrl+Shift+V"
 OVERLAY, SPLIT, FOCUS, COMPARE, SIDES = "overlay", "split", "focus", "compare", "sides"
@@ -765,6 +766,10 @@ class HarmonyController(QObject):
         res = r.result(result_id) if r is not None and result_id else None
         if res is None:
             return
+        if ST.scope_of(res) == ST.UNCLEAR:
+            self.error(f"{res.start:.2f}~{res.end:.2f}초의 이 결과는 구간 전체를 분석한 것인지, 성부 하나만 채보한 것인지 기록이 맞지 않습니다. "
+                       f"반영하면 그 사이 다른 성부의 음표가 지워질 수 있어 막았습니다. 결과는 지우지 않고 그대로 두었습니다.")
+            return
         if RV.is_voice_result(res):  # 성부 하나를 다시 채보한 결과다. 구간 전체에 반영하면 다른 성부의 음표가 지워진다
             vid = self.sep.target_of(r, res)
             if vid:
@@ -812,7 +817,7 @@ class HarmonyController(QObject):
         n = "자동" if res.settings.expected_voices is None else f"{res.settings.expected_voices}성부"
         name = (res.meta.get("model") or {}).get("name", res.settings.backend)
         part = "" if res.start <= region.start + 0.02 and res.end >= region.end - 0.02 else f" · {res.start:.1f}~{res.end:.1f}초"
-        return f"결과 {i}: {name} · {n}{part}" + (" (작업본의 바탕)" if res.result_id == region.active_result else "")
+        return f"결과 {i}: {name} · {n}{part}" + (" · 출처 불명, 반영할 수 없음" if ST.scope_of(res) == ST.UNCLEAR else "") + (" (작업본의 바탕)" if res.result_id == region.active_result else "")
 
     # --- 보기 --------------------------------------------------------------------------------
 
@@ -1282,8 +1287,18 @@ class HarmonyController(QObject):
         text = f"이 구간은 다른 소리({inp.get('label', '?')})로 분석한 결과입니다. 지금 소리는 {src['label']}입니다. 필요하면 다시 분석하세요." if old else ""
         if r is not None and r.missing:
             text += ("\n" if text else "") + f"읽지 못한 자동 결과가 {len(r.missing)}개 있습니다. 파일은 그대로 두었습니다."
+        f = self.w.session.folder
+        if r is not None and r.takes and f is not None and VR.left_behind(f.paths.harmony, replace(self.state, regions=(r,))):
+            text += ("\n" if text else "") + ("0.7.5가 저장한 재채보 결과가 구간 전체의 결과 목록에 섞여 있습니다. 0.7.4~0.7.4.5에서 그것을 반영하면 다른 성부의 음표가 지워집니다. "
+                                              "이 버전에서 한 번 저장하면 구버전이 보지 못하는 자리로 옮깁니다. 아직 파일을 바꾸지 않았습니다.")
         set_warning(p.stale, text)
         self.sep.refresh()
+
+    def saved(self) -> None:
+        """저장을 마쳤다. 옮길 것이 있다는 안내를 거둔다."""
+        r = self.current()
+        if r is not None and r.takes:
+            self._refresh_source()
 
     def _show_result_info(self, *_a) -> None:
         r, p = self.current(), self.analyze_page

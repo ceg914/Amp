@@ -183,7 +183,7 @@ def test_same_result_twice_and_ids_stay_unique(region):
     two = RV.plan(one, vid, t, E.PROTECT).region
     assert notes(two.voices[0]) == NEW
     ids = [n.id for v in two.voices for n in v.notes]
-    assert len(set(ids)) == len(ids) and len(two.results) == 2
+    assert len(set(ids)) == len(ids) and len(two.results) == 1 and [x.result_id for x in two.takes] == [t.result_id]  # v0.7.5.1: 재채보 결과는 구간 전체의 결과 목록에 넣지 않는다
     assert all(two.note_status(two.voices[0], n) == "original" for n in two.voices[0].notes)
 
 

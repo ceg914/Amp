@@ -48,7 +48,7 @@ def of_result(result) -> list[str]:
 def used_results(region) -> list:
     """작업본의 바탕이 된 자동 결과와, 일부를 다시 분석해 받아들인 결과."""
     ids = {rid for v in region.voices for rid, _vid in v.sources} | {region.active_result}
-    return [r for r in region.results if r.result_id in ids]
+    return [r for r in (*region.results, *region.takes) if r.result_id in ids]
 
 
 def region_items(region) -> list[dict]:

@@ -5,6 +5,8 @@
 - 음표의 분석 정보(점수·이유·잘림)는 작업본이 아니라 자동 결과에 있다. 작업본 음표는 ``origin_ids`` 로 찾아가므로 나누기·합치기·
   다른 성부로 옮기기를 해도 따라간다
 - 사용자 표시(확정·무시·제외·재분석 필요)는 ``marks`` 에 따로 둔다. 표시가 있는 음표는 재분석이 덮어쓰지 않는다
+- 성부 하나만 다시 채보한 결과는 ``takes`` 에 따로 둔다 (v0.7.5.1). ``results`` 는 구간 전체를 분석한 결과만 담는다. 구버전은 results를 모두
+  구간 전체의 결과로 보고, 거기에 성부 하나짜리가 있으면 반영하면서 다른 성부의 음표를 지운다
 - 성부 번호·이름은 표시용이다. 실제 가수가 몇 명인지, 누구인지, 다른 구간의 성부와 같은 사람인지는 정하지 않는다
 """
 
@@ -29,6 +31,11 @@ GONE = "gone:"  # v0.7.4.3: marks의 "gone:<자동 음표 id>" = 사용자가 �
 AUTO, REVIEW, UNCERTAIN, EDITED = "auto", "review", "uncertain", "edited"
 STATE_LABELS = {AUTO: "자동 추정", REVIEW: "검토 필요", UNCERTAIN: "불확실", EDITED: "사용자 수정", CONFIRMED: "사용자 확정",
                 IGNORED: "검토 안 함(무시)", EXCLUDED: "제외", REDO: "재분석 필요"}
+
+# 자동 결과가 구간 전체의 것인가 (v0.7.5.1)
+WHOLE, TAKE, UNCLEAR = "whole", "take", "unclear"
+APPLIED = "applied"  # 재채보 결과의 meta에 적는 반영 자리 {"region_id", "voice_id", "voice_name"}
+TAKE_MODEL = "separated_pyin"  # 분리한 파형 하나를 다시 채보한 결과의 모델 이름 (revoice.MODEL_ID)
 
 PALETTE = ("#AD96F5", "#66C8BE", "#E6B879", "#82A8E8", "#D693B9", "#A9C88C")
 MAX_GAIN_DB = 12.0
@@ -61,6 +68,19 @@ class Voice:
 VIEW_FIELDS = ("visible", "solo", "mute", "gain_db")
 
 
+def scope_of(result: RegionResult) -> str:
+    """구간 전체의 결과(WHOLE), 분리한 파형 하나를 다시 채보한 결과(TAKE), 어느 쪽인지 알 수 없는 결과(UNCLEAR).
+
+    분리 기록·모델·입력 종류가 모두 재채보를 가리킬 때만 TAKE다. 성부 수는 보지 않는다: 혼자 부른 구간의 결과도 성부가 하나다."""
+    m = result.meta
+    sep, inp = m.get("separation"), m.get("input")
+    signs = ("separation" in m, (m.get("model") or {}).get("id") == TAKE_MODEL, isinstance(inp, dict) and inp.get("kind") == "separated")
+    if not any(signs):
+        return WHOLE
+    sound = isinstance(sep, dict) and bool(sep.get("id")) and isinstance(sep.get("slot"), int)
+    return TAKE if all(signs) and sound and len(result.voices) == 1 else UNCLEAR
+
+
 @dataclass(frozen=True, eq=False)
 class HarmonyRegion:
     region_id: str
@@ -68,7 +88,7 @@ class HarmonyRegion:
     start: float
     end: float
     voices: tuple[Voice, ...] = ()
-    results: tuple[RegionResult, ...] = ()  # 오래된 것부터. 지우기는 사용자가 고를 때만
+    results: tuple[RegionResult, ...] = ()  # 구간 전체를 분석한 결과. 오래된 것부터. 지우기는 사용자가 고를 때만
     active_result: str = ""  # 작업본이 마지막으로 받아들인 결과
     marks: dict = field(default_factory=dict)  # 음표 id 또는 검토 항목 키 → MARKS
     missing: tuple[str, ...] = ()  # 파일을 읽지 못한 결과 id. 다시 저장할 때 목록에서 빠지지 않게 들고 있는다
@@ -76,6 +96,9 @@ class HarmonyRegion:
     # v0.7.4.3 (amp.project.protect_recovery)
     protect_file: tuple[bool, int | None] = (False, None)  # 읽은 파일에 보호 구간 기록이 있었는지, 그 세대
     lost: object | None = None  # 구버전이 저장하면서 빠진 보호 구간. 사용자가 정할 때까지 달아 둔다
+    # v0.7.5.1 (amp.project.voice_results)
+    takes: tuple[RegionResult, ...] = ()  # 이 구간의 성부 하나에 반영한 재채보 결과. 구간 전체의 결과를 고르는 목록에는 나오지 않는다
+    misapplied: object | None = None  # 구버전이 재채보 결과를 구간 전체에 반영한 흔적 (amp.project.take_recovery.Misapplied)
 
     # --- 찾기 --------------------------------------------------------------------------
 
@@ -89,6 +112,12 @@ class HarmonyRegion:
         return next((i for i, v in enumerate(self.voices) if v.voice_id == vid), -1)
 
     def result(self, rid: str | None = None) -> RegionResult | None:
+        """id로 찾는다. 재채보 결과도 찾는다 (음표의 출처를 물을 때). 구간 전체의 결과만 볼 때는 whole."""
+        rid = rid or self.active_result
+        return next((r for r in (*self.results, *self.takes) if r.result_id == rid), None)
+
+    def whole(self, rid: str | None = None) -> RegionResult | None:
+        """구간 전체를 분석한 결과."""
         rid = rid or self.active_result
         return next((r for r in self.results if r.result_id == rid), None)
 
@@ -123,6 +152,15 @@ class HarmonyRegion:
             return replace(self, results=tuple(replace(r, links=result.links) if r is old else r for r in self.results))
         return replace(self, results=self.results + (result,))
 
+    def with_take(self, take: RegionResult, vid: str = "") -> "HarmonyRegion":
+        """성부 vid에 반영한 재채보 결과를 더한다. 같은 id면 그대로 둔다. 처음 반영한 자리를 meta에 적는다: 색인이 깨져도 어느 구간의 것인지 안다."""
+        if any(r.result_id == take.result_id for r in self.takes):
+            return self
+        if not isinstance(take.meta.get(APPLIED), dict):
+            v = next((v for v in self.voices if v.voice_id == vid or not vid and any(r == take.result_id for r, _v in v.sources)), None)
+            take = replace(take, meta={**take.meta, APPLIED: {"region_id": self.region_id, "voice_id": v.voice_id if v else "", "voice_name": v.name if v else ""}})
+        return replace(self, takes=self.takes + (take,))
+
     def next_voice_name(self) -> str:
         used = {v.name for v in self.voices}
         n = 1
@@ -136,7 +174,7 @@ class HarmonyRegion:
         cache = self.__dict__.get("_info_cache")
         if cache is None:
             cache = {}
-            for r in self.results:
+            for r in (*self.results, *self.takes):
                 for v in r.voices:
                     cache.update(v.info)
             object.__setattr__(self, "_info_cache", cache)
@@ -307,7 +345,7 @@ def deleted_notes(region: HarmonyRegion) -> list[tuple[str, Note]]:
     fresh = bool(region.results) and region.active_result == region.results[0].result_id and first <= {region.active_result} and all(len(v.sources) <= 1 for v in region.voices)
     have = _origins(region)
     out = []
-    for r in region.results:
+    for r in (*region.results, *region.takes):
         for av in r.voices:
             for n in av.notes:
                 if n.id in ids or (fresh and r is region.results[0] and n.id not in have):

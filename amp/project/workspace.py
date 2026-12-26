@@ -237,7 +237,7 @@ class ProjectFolder:
             n = self.cache().remove_stale_temp(older_than_s=0)
             removed += [f"cache 임시 폴더 {n}개"] if n else []
         harmony = self.paths.harmony
-        for d in (self.root, self.paths.analysis, self.paths.exports, self.paths.stems, harmony, *harmony.glob("region_*"),
+        for d in (self.root, self.paths.analysis, self.paths.exports, self.paths.stems, harmony, harmony / "voice_results", *harmony.glob("region_*"),
                   *harmony.glob("region_*/results"), *harmony.glob("separations/sep_*")):
             if not d.exists():
                 continue
@@ -412,7 +412,7 @@ class ProjectFolder:
         review, reference = load_step5_files(self.paths, report)
         hybrid_plan, suggestion_state = load_v06_files(self.paths, report)
         bass = load_bass_file(self.paths, report)
-        harmony = load_harmony(self.paths, report)
+        harmony = load_harmony(self.paths, report, self.meta.app_version)
         return Project(audio=self.audio_ref(), analysis=analysis, score=score, lyrics=lyrics, review=review,
                        reference=reference, hybrid=hybrid_plan, suggestions=suggestion_state, bass=bass,
                        harmony=harmony, protect=load_protect(self.paths, report)), report

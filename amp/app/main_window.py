@@ -323,6 +323,10 @@ class MainWindow(QMainWindow):
         self.protect = ProtectController(self)  # v0.7.4.2 보호 구간 (호흡·쉼표). 메인 보컬과 화음 성부가 함께 쓴다
         self.protect_recovery = ProtectRecovery(self)  # v0.7.4.3 구버전이 버린 화음 보호 구간 되돌리기
         self.menu_analysis.addAction(self.protect_recovery.act)
+        from amp.app.take_recovery_dialog import TakeRecovery
+
+        self.take_recovery = TakeRecovery(self)  # v0.7.5.1 구버전이 재채보 결과를 구간 전체에 반영해 사라진 음표 되돌리기
+        self.menu_analysis.addAction(self.take_recovery.act)
         self.menu_lanes.addAction(self.protect.act_lane)
         self.view.extend_menu = self.fill_roll_menu
         self.inspector.analysis.set_settings(AnalysisSettings.from_dict(self._stored_settings()))
@@ -1407,6 +1411,7 @@ class MainWindow(QMainWindow):
         if ok:
             self.autosave.discard()
             self._remember_opened()
+            self.harmony.saved()
         return ok
 
     def save_as(self) -> None:

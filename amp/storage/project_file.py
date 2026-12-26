@@ -182,7 +182,9 @@ def load_project(path: str) -> Project:
             if "analysis/harmony/manifest.json" in names:
                 from amp.project import harmony_io
 
-                harmony = harmony_io.from_reader(lambda rel: z.read("analysis/harmony/" + rel), warnings)
+                at = "analysis/harmony/"
+                harmony = harmony_io.from_reader(lambda rel: z.read(at + rel), warnings, takes=[n[len(at):] for n in names if n.startswith(at + harmony_io.VR.FOLDER + "/")],
+                                                 writer=str(meta.get("app_version") or manifest.get("app_version") or ""))
     except FileNotFoundError:
         raise ProjectFormatError(f"파일을 찾을 수 없습니다: {path}") from None
     except zipfile.BadZipFile:

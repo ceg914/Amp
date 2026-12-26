@@ -457,9 +457,8 @@ def test_stored_voice_result_never_replaces_the_whole_region(qtbot, sep, monkeyp
     a_notes = r.voices[0].notes
     opened = []
     choose(monkeypatch, E.SEPARATE, hook=lambda d: opened.append(d.vid))
-    p = h.analyze_page
-    p.results.setCurrentIndex(p.results.findData(res.result_id))
-    p.apply_result.click()
+    assert h.analyze_page.results.findData(res.result_id) < 0  # v0.7.5.1: 구간 전체의 결과 목록에는 나오지 않는다
+    h.apply_stored(res.result_id)  # 다른 길로 들어와도 그 성부에만 반영하는 창이 열린다
     assert opened == [r.voices[1].voice_id] and h.current().voices[0].notes == a_notes
 
 

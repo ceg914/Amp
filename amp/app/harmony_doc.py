@@ -103,4 +103,6 @@ def carry_over(current: ST.HarmonyRegion | None, snapshot: ST.HarmonyRegion) -> 
     links = {r.result_id: r.links for r in snapshot.results if LK.checked(r)}  # 같은 결과의 연결 검사는 검사한 쪽을 지킨다
     kept = tuple(replace(r, links=links[r.result_id]) if not LK.checked(r) and r.result_id in links else r for r in current.results)
     results = kept + tuple(r for r in snapshot.results if r.result_id not in known)
-    return replace(snapshot, voices=voices, results=results, missing=current.missing, name=current.name)
+    have = {r.result_id for r in current.takes}
+    takes = current.takes + tuple(r for r in snapshot.takes if r.result_id not in have)
+    return replace(snapshot, voices=voices, results=results, missing=current.missing, name=current.name, takes=takes)

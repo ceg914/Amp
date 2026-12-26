@@ -3,6 +3,7 @@
 - 결과는 성부가 하나인 RegionResult다. 분리 결과 폴더에 따로 보관하고, 사용자가 반영을 고르기 전에는 작업본을 바꾸지 않는다
 - 반영은 edits.apply_result를 쓰지 않는다. 그 함수는 구간 전체의 새 결과를 받는 것이라, 성부가 하나뿐인 결과를 넣으면 다른 성부의 음표를 지운다.
   여기서는 고른 성부만 바꾸고 나머지 성부는 같은 객체로 남긴다. 작업본의 바탕(active_result)도 그대로 둔다
+- 반영한 결과는 구간의 takes에 넣는다. 0.7.5는 results에 넣었고, 그래서 0.7.4~0.7.4.5가 이것을 구간 전체의 결과로 보고 다른 성부를 지울 수 있었다
 - 새 음표를 넣지 못하는 자리(지킨 음표·확정 구간·직접 지운 자리)에서는 있던 자동 음표도 지우지 않는다
 """
 
@@ -26,7 +27,7 @@ from amp.engine.harmony import state as ST
 from amp.lyrics import linking
 
 VERSION = "1"
-MODEL_ID, MODEL_NAME = "separated_pyin", "분리 파형 재분석 (pYIN)"
+MODEL_ID, MODEL_NAME = ST.TAKE_MODEL, "분리 파형 재분석 (pYIN)"
 F0_NAME = "성부 분리 모델의 내부 F0"
 SPAN_TOL_S = 0.05  # 새 음표가 확정한 호흡·쉼표를 이보다 많이 덮으면 넣지 않는다
 
@@ -34,8 +35,8 @@ MODE_LABELS = {E.SEPARATE: "따로 보관 (작업본은 그대로)", E.AUTO_ONLY
 
 
 def is_voice_result(result: HA.RegionResult) -> bool:
-    """성부 하나를 다시 채보한 결과인가. 구간 전체에 반영하면 안 된다."""
-    return "separation" in result.meta
+    """성부 하나를 다시 채보한 결과이거나, 그럴 수 있는 결과인가. 구간 전체에 반영하면 안 된다."""
+    return ST.scope_of(result) != ST.WHOLE
 
 
 # --- 채보 -------------------------------------------------------------------------------------
@@ -253,7 +254,7 @@ def plan(region: ST.HarmonyRegion, vid: str, result: HA.RegionResult, mode: str)
     ST.paste(nc, region.start_frame, av.confidence, result.start_frame)
     src = ((result.result_id, av.voice_id),) + tuple(s for s in v.sources if s[0] != result.result_id)
     nv = replace(v, notes=tuple(sorted([*stay, *added], key=lambda n: (n.start, n.pitch, n.id))), lyrics=lyrics, sources=src)
-    new = region.with_result(result)
+    new = region.with_take(result, vid)  # 구간 전체의 결과 목록(results)에는 넣지 않는다 (v0.7.5.1)
     new = new.with_voice(E._with_curve(new, nv, np.where(span, nf, f), np.where(span, nc, conf)))
     # 지운 자동 음표의 표시가 없던 예전 작업본은 여기서 옮겨 적는다. 출처가 늘면 나중에 가릴 수 없다 (edits.apply_result와 같다)
     new = new.with_marks({ST.GONE + n.id: ST.EXCLUDED for _w, n in gone_by_user} | {i: None for i in rid})

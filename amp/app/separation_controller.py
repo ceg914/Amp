@@ -330,9 +330,9 @@ class SeparationController(QObject):
             return out
 
         def done(out) -> None:
-            if s in self.items:
+            if s.sid in self._waves and any(x.sid == s.sid for x in self.items):  # 읽는 동안 목록을 다시 읽었으면 같은 결과라도 객체는 다르다
                 self._waves[s.sid] = out
-                if self.sep is s:
+                if self.sep is not None and self.sep.sid == s.sid:
                     self.refresh_rows()
                     self._sync_buttons()
 
@@ -595,8 +595,8 @@ class SeparationController(QObject):
         v = next((v for v in region.voices if any(r == result.result_id for r, _v in v.sources)), None)
         if v is not None:
             return v.voice_id
-        x = result.meta["separation"]
-        return self.mapping().get(x["slot"], "") if self.sep is not None and self.sep.sid == x["id"] else ""
+        x = result.meta.get("separation")
+        return self.mapping().get(x["slot"], "") if isinstance(x, dict) and self.sep is not None and self.sep.sid == x.get("id") else ""
 
     def apply(self) -> None:
         r, res = self.region, self.take(self.slot) if self.slot >= 0 else None
@@ -604,7 +604,7 @@ class SeparationController(QObject):
         if r is None or res is None or not vid:
             self.ctl.error("반영할 성부를 슬롯 옆에서 먼저 고르고, 다시 채보하세요.")
             return
-        if any(x.result_id == res.result_id for y in self.ctl.state.regions if y is not r for x in y.results):
+        if any(x.result_id == res.result_id for y in self.ctl.state.regions if y is not r for x in (*y.results, *y.takes)):
             res = ST.reissue(res)  # 다른 구간이 같은 결과를 쓰고 있다. id가 겹치지 않게 새로 매긴다
         self.offer(r, vid, res)
 
