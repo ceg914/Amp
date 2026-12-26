@@ -121,3 +121,14 @@ def test_real_weights_short_run(tmp_path):
     c.without_model(tmp_path, "cpu")
     assert [x["status"] for x in c.checks] == [C.OK, C.OK, C.OK, C.NOT_RUN, C.OK], c.checks
     assert np.isfinite(r["write_s"]["median"])
+
+
+def test_a_path_in_an_error_line_does_not_count_as_a_started_run():
+    """폴더 이름이 '1/'로 끝나면 추론을 시작하기 전의 오류를 '시작했다'로 세어, 강제 종료 점검이 거짓으로 통과했다 (v0.7.5.2)."""
+    import json
+
+    line = lambda **k: (json.dumps(k, ensure_ascii=True) + "\n").encode()  # noqa: E731
+    assert C.began(line(event="progress", fraction=0.05, message="성부 음원 분리 1/2"))
+    assert not C.began(line(event="progress", fraction=0.05, message="오디오 디코딩 완료"))
+    assert not C.began(line(event="error", code="internal", message="", detail="/work/old0751/amp/engine/worker.py"))
+    assert not C.began(b"/work/old1/amp 1/2\n") and not C.began(b"[1]\n") and not C.began(b"")

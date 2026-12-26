@@ -69,6 +69,7 @@ class Shelf:
 
     entries: list[dict] = field(default_factory=list)
     misapplied: dict[str, dict] = field(default_factory=dict)  # 구간 → 구버전이 재채보 결과를 구간 전체에 반영한 기록. 정하기 전까지 옮겨 적는다
+    settled: dict[str, list[str]] = field(default_factory=dict)  # v0.7.5.2: 구간 → 편집을 되돌리지 않기로 한 사본. 구버전은 이 칸을 모르고 버린다 (다시 묻게 될 뿐이다)
     takes: dict[str, RegionResult] = field(default_factory=dict)
     unread: set[str] = field(default_factory=set)
 
@@ -77,12 +78,13 @@ class Shelf:
         return [self.takes[i] for i in ids if i in self.takes]
 
 
-def _index(data: bytes) -> tuple[list[dict], dict[str, dict]]:
+def _index(data: bytes) -> tuple[list[dict], dict[str, dict], dict[str, list[str]]]:
     d, _ = schema.migrate(schema.HARMONY_VOICE_RESULTS, json.loads(data.decode("utf-8")))
     es = [dict(e) for e in d["entries"]]
     if any(not isinstance(e.get("result_id"), str) or not isinstance(e.get("region_id"), str) or not isinstance(e.get("notes"), list) for e in es):
         raise ProjectFormatError("재채보 결과 색인의 형식이 올바르지 않습니다.")
-    return es, dict(d.get("misapplied") or {})
+    settled = d.get("settled") if isinstance(d.get("settled"), dict) else {}
+    return es, dict(d.get("misapplied") or {}), {str(k): [str(x) for x in v] for k, v in settled.items() if isinstance(v, list)}
 
 
 def read(reader: Callable[[str], bytes], names: Iterable[str], warnings: list[str]) -> Shelf:
@@ -95,7 +97,7 @@ def read(reader: Callable[[str], bytes], names: Iterable[str], warnings: list[st
     if INDEX in names or INDEX + ".bak" in names:
         for name in (INDEX, INDEX + ".bak"):
             try:
-                out.entries, out.misapplied = _index(reader(name))
+                out.entries, out.misapplied, out.settled = _index(reader(name))
                 break
             except Exception as e:  # noqa: BLE001 - 색인을 못 읽어도 프로젝트는 연다
                 problem = problem or f"{type(e).__name__}: {e}"
@@ -125,7 +127,7 @@ def attach(region: ST.HarmonyRegion, shelf: Shelf, warnings: list[str] | None = 
 
     old = [r for r in region.results if ST.scope_of(r) == ST.TAKE]
     region = replace(region, results=tuple(r for r in region.results if ST.scope_of(r) != ST.TAKE),
-                     misapplied=TR.Misapplied.from_dict(shelf.misapplied.get(region.region_id)))
+                     misapplied=TR.Misapplied.from_dict(shelf.misapplied.get(region.region_id)), settled=tuple(shelf.settled.get(region.region_id, ())))
     for t in [*shelf.of(region.region_id), *old]:  # 같은 id면 보관소의 것을 쓴다
         region = region.with_take(t)
     here = {t.result_id for t in region.takes} | shelf.unread
@@ -149,18 +151,20 @@ def members(state: ST.HarmonyState, previous: Shelf | None = None) -> tuple[list
     """([(상대 경로, 내용)] 결과 파일, 색인 또는 None). previous: 디스크의 색인. 지운 구간이나 읽지 못한 결과의 기록을 버리지 않는다."""
     from amp.project import harmony_io
 
-    files, entries, misapplied = [], [], {}
+    files, entries, misapplied, settled = [], [], {}, {}
     for r in state.regions:
         for t in r.takes:
             files += list(zip(rel(t.result_id), harmony_io.result_to_bytes(t)))
             entries.append(entry(r, t))
         if r.misapplied is not None:
             misapplied[r.region_id] = r.misapplied.to_dict()
+        if r.settled:
+            settled[r.region_id] = list(r.settled)
     have = {e["result_id"] for e in entries}
     entries += [e for e in (previous.entries if previous else ()) if e["result_id"] not in have]
     if not entries:
         return [], None
-    body = schema.stamp(schema.HARMONY_VOICE_RESULTS, {"entries": entries, "misapplied": misapplied})
+    body = schema.stamp(schema.HARMONY_VOICE_RESULTS, {"entries": entries, "misapplied": misapplied, **({"settled": settled} if settled else {})})
     return files, (INDEX, json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
 
@@ -274,7 +278,7 @@ def previous(root: Path) -> Shelf:
     for name in (INDEX, INDEX + ".bak"):
         try:
             with open(long_path(root / name), "rb") as f:
-                out.entries, out.misapplied = _index(f.read())
+                out.entries, out.misapplied, out.settled = _index(f.read())
             return out
         except Exception:  # noqa: BLE001 - 없거나 깨졌다
             continue

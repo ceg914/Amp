@@ -309,6 +309,10 @@ class ProjectFolder:
         self.paths.ensure_dirs()
         write_pitch = project.analysis is not None and project.analysis is not self._analysis_written
         plan = self._protect_plan(project.harmony)
+        if project.harmony is not None:  # v0.7.5.2: 구버전이 저장한 프로젝트면, 바로 앞의 저장본에만 있는 편집이 밀려나기 전에 남긴다
+            from amp.project import edit_recovery
+
+            edit_recovery.keep_before_save(self.paths.harmony, self.paths.backup, self.meta.app_version)
         save_analysis_files(self.paths, project, write_pitch=write_pitch, protect_plan=plan)
         if write_pitch:
             self._analysis_written = project.analysis

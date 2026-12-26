@@ -17,6 +17,7 @@ m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 �
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,15 @@ def _child(mode: str, job: dict, work: Path) -> dict:
     if out.is_file():
         return json.loads(out.read_text(encoding="utf-8"))
     return {"error": "crashed", "exit_code": _code(r.returncode), "message": (r.stderr or "").strip()[-300:]}
+
+
+def began(line: bytes) -> bool:
+    """작업 프로세스의 알림 한 줄이 '추론을 시작했다'인가 ('성부 음원 분리 1/2'). 오류 줄에 든 경로의 '1/'은 세지 않는다."""
+    try:
+        ev = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(ev, dict) and ev.get("event") == "progress" and re.search(r" \d+/\d+$", str(ev.get("message") or "")) is not None
 
 
 class SepCheck(Check):
@@ -214,7 +224,7 @@ class SepCheck(Check):
             seen = False
             try:
                 for line in iter(p.stdout.readline, b""):
-                    if b"1/" in line:  # 추론을 시작했다
+                    if began(line):
                         seen = True
                         break
             finally:

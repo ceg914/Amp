@@ -188,18 +188,8 @@ def _links_from(d, result: RegionResult) -> dict | None:
     return d
 
 
-def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
-    d, _ = schema.migrate(schema.HARMONY_REGION, _load_json(read, f"{rid}/region.json"))
-    results, missing = [], []
-    links = d.get("links") if isinstance(d.get("links"), dict) else {}
-    for x in d.get("results", ()):
-        base = f"{rid}/results/{x}"
-        try:
-            r = result_from_bytes(read(base + ".npz"), json.loads(read(base + ".json").decode("utf-8")))
-            results.append(replace(r, links=_links_from(links.get(str(x)), r)))
-        except Exception as e:  # noqa: BLE001 - 자동 결과 하나가 깨져도 사용자 작업본은 연다
-            missing.append(str(x))
-            warnings.append(f"화음 분석 결과 {rid}/{x}을(를) 읽지 못했습니다 (음표·가사 작업본은 그대로 엽니다): {type(e).__name__}")
+def voices_from(d: dict, results: Iterable[RegionResult], warnings: list[str]) -> tuple[Voice, ...]:
+    """작업본의 성부. results: 궤적을 적지 않은 성부의 자동 궤적을 찾을 결과."""
     by_id = {r.result_id: r for r in results}
     voices, seen = [], set()
     for v in d["voices"]:
@@ -221,10 +211,25 @@ def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
         voices.append(Voice(str(v["voice_id"]), str(v.get("name") or v["voice_id"]), str(v.get("color") or ""), notes, curve, lyrics,
                             sources, edited, bool(v.get("locked")), bool(v.get("visible", True)), bool(v.get("solo")), bool(v.get("mute")),
                             float(v.get("gain_db") or 0.0)))
+    return tuple(voices)
+
+
+def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
+    d, _ = schema.migrate(schema.HARMONY_REGION, _load_json(read, f"{rid}/region.json"))
+    results, missing = [], []
+    links = d.get("links") if isinstance(d.get("links"), dict) else {}
+    for x in d.get("results", ()):
+        base = f"{rid}/results/{x}"
+        try:
+            r = result_from_bytes(read(base + ".npz"), json.loads(read(base + ".json").decode("utf-8")))
+            results.append(replace(r, links=_links_from(links.get(str(x)), r)))
+        except Exception as e:  # noqa: BLE001 - 자동 결과 하나가 깨져도 사용자 작업본은 연다
+            missing.append(str(x))
+            warnings.append(f"화음 분석 결과 {rid}/{x}을(를) 읽지 못했습니다 (음표·가사 작업본은 그대로 엽니다): {type(e).__name__}")
     marks = {str(k): str(m) for k, m in (d.get("marks") or {}).items() if m in MARKS}
     kept = d.get("protect") if isinstance(d.get("protect"), dict) else None
     gen = kept.get("generation") if kept is not None else None
-    return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), tuple(voices), tuple(results),
+    return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), voices_from(d, results, warnings), tuple(results),
                          str(d.get("active_result") or ""), marks, tuple(missing), PT.from_dict(kept or {}, warnings),
                          (kept is not None, gen if isinstance(gen, int) else None), PR.Lost.from_dict(d.get("protect_lost")))
 

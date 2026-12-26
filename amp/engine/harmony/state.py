@@ -99,6 +99,7 @@ class HarmonyRegion:
     # v0.7.5.1 (amp.project.voice_results)
     takes: tuple[RegionResult, ...] = ()  # 이 구간의 성부 하나에 반영한 재채보 결과. 구간 전체의 결과를 고르는 목록에는 나오지 않는다
     misapplied: object | None = None  # 구버전이 재채보 결과를 구간 전체에 반영한 흔적 (amp.project.take_recovery.Misapplied)
+    settled: tuple[str, ...] = ()  # v0.7.5.2: 편집을 되돌리지 않기로 정한 사본의 sha256 (amp.project.edit_recovery). 열 때 다시 묻지 않는다
 
     # --- 찾기 --------------------------------------------------------------------------
 
