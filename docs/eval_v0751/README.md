@@ -9,7 +9,7 @@
 | `dev.md`, `dev.json`, `old.json`, `same.json` | 방식을 정할 때 본 자료. 개발 7곡, 이미 공개한 64초 3곡, 30초 이하 61개 | T38~T41 |
 | `final.md`, `final.json` | **최종 14곡, 경계 42곳.** 코드와 채점기를 고정한 뒤 한 번 | T41, T47 |
 | `old64.md` | 0.7.5의 최종 64개를 길이로 나눠 다시 읽은 표, 분모 168과 172 | T47 |
-| `old_versions.md`, `roundtrip.py`, `joined.py` | 구버전 왕복: 유실 재현, 새 프로젝트, 옮긴 프로젝트, 되찾기, 겹쳐 이은 결과 | T42~T44 |
+| `old_versions.md`, `roundtrip.py`, `joined.py` | 구버전 왕복: 유실 재현, 새 프로젝트, 옮긴 프로젝트, 0.7.5로 되돌아간 경우, 되찾기, 겹쳐 이은 결과 | T42~T44 |
 | `leak.md`, `leak.json` | 독창의 가짜 성부와 약한 화음을 짝지은 비교 | T46 |
 | `size.md`, `size.py` | 보관본의 구성과 무손실 압축 실험 | 명세 7장 |
 | `dcs.md`, `dcs.py` | 공개 데모 `dcs take02`를 다시 본 것. 미해결 | 명세 7장 |
