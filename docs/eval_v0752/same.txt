@@ -1,0 +1,15 @@
+기본 분리(공식 이음)의 파형·보관 열쇠·F0를 0.7.5.1과 견줌. 같은 합성음, 실제 가중치, 리눅스 CPU, 스레드 2개, 네트워크 끊음
+
+amp 0.7.5.1
+입력 7345a1c9f8c1ad19 64.0
+44100 0.0 64.0 {'mix.wav': '1bb97a7d87cf4b08', 'slot_1.wav': '720ba5f84ad6cb26', 'slot_2.wav': 'b38e908053d28c64', 'slot_3.wav': 'b9599eb4773dbc3d', 'slot_4.wav': '24f0008e3264b9b2', 'slot_5.wav': 'a9fa2f08ff0efc7f'} 열쇠 a971eb2a3e1e2d66 F0 {'f0_hz': '1fec30346e62', 'confidence': '0240ae735aa2', 'flags': '0b8b249739b3', 'start_frame': 'af5570f5a181', 'frame_rate': '00754a39f7de', 'raw_times': '04a64360b9b6', 'raw_f0': '79b5da26065f', 'raw_voicing': 'd6fa943ef7ec', 'raw_timbre': 'e872d24344e1'}
+44100 3.0 20.0 {'mix.wav': '47fc4d3e0ef852b1', 'slot_1.wav': '8bb21dfde0b819fe', 'slot_2.wav': 'd4ca3b805de0ccc5', 'slot_3.wav': 'fc20f2203d37759b', 'slot_4.wav': '80808c2914f172f4', 'slot_5.wav': 'b0ccc0c0acf99eff'} 열쇠 57b218336d2f6133 F0 {'f0_hz': '27a1fb4e3d12', 'confidence': 'f2f1349f0312', 'flags': '5df2e3c4aff9', 'start_frame': '5fbbc50a5e0b', 'frame_rate': '00754a39f7de', 'raw_times': '0507d255ff01', 'raw_f0': 'e5f7be497102', 'raw_voicing': '0b5b2042ef06', 'raw_timbre': 'a4cb36e8d085'}
+48000 0.0 58.8 {'mix.wav': 'afdf60da777b8213', 'slot_1.wav': '90d235f1757b290c', 'slot_2.wav': '32b11b6ded2b9eff', 'slot_3.wav': 'e7ea5cbb49dd1798', 'slot_4.wav': '01b58d0ce4874f9a', 'slot_5.wav': '42784a5318c80918'} 열쇠 cae67780d680da20 F0 {'f0_hz': '75b73a7bb8a5', 'confidence': '852393a40a3e', 'flags': '741304b615ea', 'start_frame': 'af5570f5a181', 'frame_rate': '00754a39f7de', 'raw_times': 'deba0de22600', 'raw_f0': '6b473bbc9f2c', 'raw_voicing': '0346a5e44c75', 'raw_timbre': '2fede5a440d2'}
+
+amp 0.7.5.2
+입력 7345a1c9f8c1ad19 64.0
+44100 0.0 64.0 {'mix.wav': '1bb97a7d87cf4b08', 'slot_1.wav': '720ba5f84ad6cb26', 'slot_2.wav': 'b38e908053d28c64', 'slot_3.wav': 'b9599eb4773dbc3d', 'slot_4.wav': '24f0008e3264b9b2', 'slot_5.wav': 'a9fa2f08ff0efc7f'} 열쇠 a971eb2a3e1e2d66 F0 {'f0_hz': '1fec30346e62', 'confidence': '0240ae735aa2', 'flags': '0b8b249739b3', 'start_frame': 'af5570f5a181', 'frame_rate': '00754a39f7de', 'raw_times': '04a64360b9b6', 'raw_f0': '79b5da26065f', 'raw_voicing': 'd6fa943ef7ec', 'raw_timbre': 'e872d24344e1'}
+44100 3.0 20.0 {'mix.wav': '47fc4d3e0ef852b1', 'slot_1.wav': '8bb21dfde0b819fe', 'slot_2.wav': 'd4ca3b805de0ccc5', 'slot_3.wav': 'fc20f2203d37759b', 'slot_4.wav': '80808c2914f172f4', 'slot_5.wav': 'b0ccc0c0acf99eff'} 열쇠 57b218336d2f6133 F0 {'f0_hz': '27a1fb4e3d12', 'confidence': 'f2f1349f0312', 'flags': '5df2e3c4aff9', 'start_frame': '5fbbc50a5e0b', 'frame_rate': '00754a39f7de', 'raw_times': '0507d255ff01', 'raw_f0': 'e5f7be497102', 'raw_voicing': '0b5b2042ef06', 'raw_timbre': 'a4cb36e8d085'}
+48000 0.0 58.8 {'mix.wav': 'afdf60da777b8213', 'slot_1.wav': '90d235f1757b290c', 'slot_2.wav': '32b11b6ded2b9eff', 'slot_3.wav': 'e7ea5cbb49dd1798', 'slot_4.wav': '01b58d0ce4874f9a', 'slot_5.wav': '42784a5318c80918'} 열쇠 cae67780d680da20 F0 {'f0_hz': '75b73a7bb8a5', 'confidence': '852393a40a3e', 'flags': '741304b615ea', 'start_frame': 'af5570f5a181', 'frame_rate': '00754a39f7de', 'raw_times': 'deba0de22600', 'raw_f0': '6b473bbc9f2c', 'raw_voicing': '0346a5e44c75', 'raw_timbre': '2fede5a440d2'}
+
+세 구간 모두 같음
