@@ -33,7 +33,7 @@ from amp.engine.harmony import joins as J
 SECONDS = (10, 30, 60, 120)
 NAMES = {J.OFFICIAL: "공식 (앱)", J.OVERLAP: "겹쳐 잇기 (평가용)"}
 COMMAND = 'python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"'
-MANUAL = ("0.7.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 두 방식으로 분리해 이은 자리를 A/B로 번갈아 듣기", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
+MANUAL = ("0.7.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 분리해 이은 자리의 딱 소리 듣기 (고치지 못한 채로 남아 있음)", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
           "내보낸 WAV를 다른 프로그램에서 열기")
 
 
