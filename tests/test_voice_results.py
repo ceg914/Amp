@@ -318,7 +318,7 @@ def edited(state):
 @pytest.mark.parametrize("writer, bak, why", [("0.7.4.5", True, ""), ("0.7.4.2", True, TR.NO_MARKS), ("0.7.4.5", False, TR.NO_BEFORE), ("", True, TR.UNKNOWN)])
 def test_candidates_say_how_sure_they_are(state, tmp_path, writer, bak, why):
     st, dead = edited(state)
-    tid = hurt(tmp_path, st, bak=bak)
+    hurt(tmp_path, st, bak=bak)
     was = tree(tmp_path)
     r = one(HIO.load(tmp_path, [], writer))
     assert tree(tmp_path) == was and r.misapplied.why == why and r.misapplied.base == one(st).active_result

@@ -109,10 +109,11 @@ def test_separate_listen_retranscribe_export_reopen_and_cancel(qtbot, make_windo
 
 
 def test_a_long_span_joined_both_ways_is_heard_exported_and_reopened(qtbot, make_window, tmp_path):
-    """v0.7.5.1 T41·T44: 30초를 넘는 구간을 공식 방식으로 분리 → [겹쳐 이어 다시 분리] → 같은 자리에서 번갈아 듣기 → WAV → 모델 없이 다시 열기."""
+    """v0.7.5.1 T41: 30초를 넘는 구간을 앱에서 분리하면 언제나 공식 방식이다. 평가 도구의 겹쳐 이은 결과를 더해 같은 자리에서 번갈아 듣기 → WAV → 모델 없이 다시 열기."""
     from amp.devtools import voice_sep_score as SC
     from amp.engine.harmony import joins as J
     from amp.engine.harmony import separate as SP
+    from amp.engine.worker_client import run_worker
 
     case = make_case("30초 경계", "dev", 0)
     y = np.asarray(case.y, np.float32)[: 34 * CASE_SR]
@@ -127,7 +128,6 @@ def test_a_long_span_joined_both_ways_is_heard_exported_and_reopened(qtbot, make
     w.session.set_vespa_dir("head", H)
     w.harmony._refresh_models()
     p.set_span(0.0, 34.0)
-    assert p.join.currentData() == J.OFFICIAL  # 고르지 않으면 공식 방식이다
     p.device.setCurrentIndex(p.device.findData("cpu"))
     p.run.click()
     qtbot.waitUntil(lambda: c.sep is not None or "못했습니다" in p.status.text(), timeout=180_000)
@@ -136,11 +136,11 @@ def test_a_long_span_joined_both_ways_is_heard_exported_and_reopened(qtbot, make
     before = {f.name: f.read_bytes() for f in a.folder.iterdir()}
     assert SP.method_of(a) == J.OFFICIAL and "join" not in a.meta["key"] and [round(j["sample"] / CASE_SR) for j in a.meta["joins"]] == [30]
 
-    p.rejoin.click()
-    qtbot.waitUntil(lambda: c.sep.sid != a.sid or "못했습니다" in p.status.text(), timeout=180_000)
+    b = SP.run_separation(w.session._pitch_input_job()(), 0.0, 34.0, w.session.folder.paths.harmony, run_worker, T, H, "cpu", method=J.OVERLAP)
+    c.reload(b.sid)
     settle(qtbot, w)
-    b = c.sep
-    assert SP.method_of(b) == J.OVERLAP and b.frames == a.frames == len(y) and c.listen.other.sid == a.sid
+    c.set_other(a.sid)
+    assert c.sep.sid == b.sid and SP.method_of(b) == J.OVERLAP and b.frames == a.frames == len(y) and c.listen.other.sid == a.sid
     assert {f.name: f.read_bytes() for f in a.folder.iterdir()} == before  # 예전 결과는 그대로다
     j = b.meta["joins"][0]
     for k in range(5):

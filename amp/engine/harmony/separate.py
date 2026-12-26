@@ -30,11 +30,10 @@ ENGINE_VERSION = "1"  # 자르기·기록이 바뀌면 올린다
 WORKER = "worker.json"
 LINK, JOIN, SHORT_JOIN = "link", "join", "short_join"
 JOIN_FILE = "joins.npz"  # 겹쳐 이은 자리마다 섞기 전 두 조각의 같은 시간
-JOIN_METHODS = {J.OFFICIAL: "공식 방식 그대로 (기본)", J.OVERLAP: "30초 경계를 겹쳐 잇기 (실험)"}
 
 
 def setting_for(method: str, start: float, end: float) -> J.Setting | None:
-    """고른 방식의 설정. 30초 조각 하나로 끝나는 구간은 이을 자리가 없어 두 방식이 같은 계산이다."""
+    """그 방식의 설정. 30초 조각 하나로 끝나는 구간은 이을 자리가 없어 두 방식이 같은 계산이다."""
     return J.Setting() if method == J.OVERLAP and end - start > M.CHUNK_S else None
 
 
@@ -171,7 +170,7 @@ def run_separation(inp, start: float, end: float, harmony: str | Path, runner, t
                    progress=None, token=None, numba_cache_dir: str | None = None, force: bool = False, wanted: Callable[[], bool] = lambda: True, method: str = J.OFFICIAL) -> ST.Separation:
     """구간 하나를 분리해 보관한다. 같은 조건의 결과가 있으면 그것을 돌려준다 (모델이 없어도 된다).
     wanted: 목록에 올리기 직전에 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 False이고, 결과를 버린다.
-    method: 30초 경계를 잇는 방식 (JOIN_METHODS)."""
+    method: 30초 경계를 잇는 방식. 앱은 언제나 joins.OFFICIAL이다. joins.OVERLAP은 최종 평가에서 채택하지 않아 평가·점검 도구만 쓴다 (docs/eval_v0751/final.md)."""
     report = progress or (lambda f, m: None)
     start, end = HA.check_region(start, end, inp.duration)
     harmony = Path(harmony)

@@ -6,7 +6,7 @@
     python -m amp.devtools.voice_join_eval final  --jobs 3 --out 최종.json     코드·채점기를 커밋한 뒤 한 번
     python -m amp.devtools.voice_join_eval show   결과.json
 
-    S0 공식 방식 · S1 겹쳐 읽고 음색으로만 잇기 · S2 S1에 겹친 구간으로 확인하기 · S3 S2에서 두 조각이 가장 비슷한 자리를 찾아 잇기 (앱의 '겹쳐 잇기')
+    S0 공식 방식 · S1 겹쳐 읽고 음색으로만 잇기 · S2 S1에 겹친 구간으로 확인하기 · S3 S2에서 두 조각이 가장 비슷한 자리를 찾아 잇기 (후보. 최종 평가에서 채택하지 않아 앱은 S0만 쓴다)
     채보: A harmonic_v2 · B M0TET linear · C 모델 내부 F0(S0) · D0 분리(S0) 뒤 다시 채보 · D3 분리(S3) 뒤 다시 채보 · E 정답 파형 다시 채보
 
 - 기존 클릭 판정기(voice_sep_score.click)는 고치지 않고 그대로 부른다. 파일 전체를 훑는 판정은 따로 센다

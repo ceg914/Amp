@@ -1,5 +1,6 @@
-"""v0.7.5.1 '음원 분리' 쪽: 30초 경계 방식 고르기, 두 결과 번갈아 듣기, 숨긴 슬롯 되살리기, 두 모델이 다른 자리 (T45, T46). 모델은 돌리지 않는다."""
+"""v0.7.5.1 '음원 분리' 쪽: 늘 공식 방식으로 분리하기, 겹쳐 이은 결과 읽기, 두 결과 번갈아 듣기, 숨긴 슬롯 되살리기, 두 모델이 다른 자리 (T45, T46). 모델은 돌리지 않는다."""
 
+import inspect
 import json
 from dataclasses import replace
 
@@ -12,7 +13,7 @@ from amp.engine.harmony import suspects as SU
 from amp.project import separation_store as SS
 from tests import separation_fixture as FX
 from tests.ui.test_harmony_ui import hz, win  # noqa: F401
-from tests.ui.test_separation_ui import Handle, add, heard, pick, ready, sep, settle, tones  # noqa: F401
+from tests.ui.test_separation_ui import add, heard, pick, ready, sep, settle, tones  # noqa: F401
 
 
 def rewrite(s, **meta):
@@ -22,49 +23,36 @@ def rewrite(s, **meta):
     return SS.load(s.folder)
 
 
-def test_official_is_the_default_and_the_hint_follows_the_length(qtbot, sep, monkeypatch):  # noqa: F811
+def test_only_the_official_way_can_be_run_and_the_hint_follows_the_length(qtbot, sep, monkeypatch):  # noqa: F811
+    """겹쳐 잇기는 최종 평가에서 기준에 미달해 앱에서 고를 수 없다 (docs/eval_v0751/final.md)."""
     w, p = sep, sep.harmony.sep.page
     calls = []
     monkeypatch.setattr(w.session, "run_separation", lambda *a, **k: calls.append((a, k)))
     ready(monkeypatch, w)
-    assert p.join.currentData() == J.OFFICIAL and [p.join.itemData(i) for i in range(p.join.count())] == [J.OFFICIAL, J.OVERLAP]
+    assert not hasattr(p, "join") and not hasattr(p, "rejoin") and "method" not in inspect.signature(type(w.session).run_separation).parameters
     p.set_span(0.0, 4.0)
-    assert "30초 이하" in p.join_hint.text()
+    assert not p.join_hint.isVisibleTo(p)
     p.run.click()
-    assert calls[-1][1] == {}  # v0.7.5와 같은 호출
-    p.join.setCurrentIndex(1)
-    p.run.click()
-    assert calls[-1][1] == {"method": J.OVERLAP}
+    assert len(calls[-1][0]) == 6 and calls[-1][1] == {}  # v0.7.5와 같은 호출
     p.end.setMaximum(100.0)
     p.set_span(0.0, 65.0)
-    assert "실험 방식" in p.join_hint.text() and "공식 구현의 출력과 다릅니다" in p.join_hint.text()
-    p.join.setCurrentIndex(0)
-    assert "딱 소리" in p.join_hint.text()
+    assert p.join_hint.isVisibleTo(p) and "딱 소리가 날 수 있습니다" in p.join_hint.text() and "30초 이하로 나눠" in p.join_hint.text()
 
 
-def test_a_joined_result_says_how_it_was_joined_and_can_be_redone(qtbot, sep, monkeypatch):  # noqa: F811
+def test_a_result_says_how_its_pieces_were_joined(qtbot, sep):  # noqa: F811
+    """평가 도구로 만든 겹쳐 이은 결과가 프로젝트에 있어도 읽고 구별한다."""
     w, c = sep, sep.harmony.sep
     old = c.sep
-    assert not c.page.rejoin.isVisibleTo(c.page)  # 이은 자리가 없다
+    assert "30초 경계" not in c.page.info.text()  # 이은 자리가 없다
     rewrite(old, joins=[{"sample": 100, "perm": [0, 1, 2, 3, 4], "cosine": [], "short": False}])
     before = {f.name: f.read_bytes() for f in old.folder.iterdir()}
     c.reload(old.sid)
-    assert "30초 경계 1곳을 공식 방식" in c.page.info.text() and c.page.rejoin.isVisibleTo(c.page)
-    ready(monkeypatch, w)
-    calls, h = [], Handle()
-
-    def start(*a, **k):
-        calls.append((a, k))
-        return h
-
-    monkeypatch.setattr(w.session, "run_separation", start)
-    c.page.rejoin.click()
-    assert calls[0][0][:2] == (round(old.start, 2), round(old.end, 2)) and calls[0][1] == {"method": J.OVERLAP}
+    assert "30초 경계 1곳을 공식 방식" in c.page.info.text() and "딱 소리가 날 수 있습니다" in c.page.info.text()
     new = add(w)
     new = rewrite(new, key={**new.meta["key"], "join": J.Setting().record()}, joins=[{"sample": 100, "perm": [0, 1, 2, 3, 4], "short": False}])
-    h.finished.emit(new)
-    assert c.sep.sid == new.sid and c.listen.other.sid == old.sid and SP.method_of(c.sep) == J.OVERLAP  # 예전 결과가 B로 들어간다
-    assert "겹쳐 이었습니다" in c.page.info.text() and "겹쳐 잇기" in c.page.results.currentText() and not c.page.rejoin.isVisibleTo(c.page)
+    c.reload(new.sid)
+    assert c.sep.sid == new.sid and SP.method_of(c.sep) == J.OVERLAP and c.page.other.findData(old.sid) > 0  # 예전 결과를 B로 고를 수 있다
+    assert "겹쳐 이었습니다 (평가 도구의 방식" in c.page.info.text() and "겹쳐 잇기" in c.page.results.currentText()
     assert {f.name: f.read_bytes() for f in old.folder.iterdir() if f.name in before} == before
     settle(qtbot, w)
 

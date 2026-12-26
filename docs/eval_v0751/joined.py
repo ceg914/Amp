@@ -2,7 +2,7 @@
 
     SONATLAS_VESPA_TRANSCRIBER_DIR=… SONATLAS_VESPA_HEAD_DIR=… python docs/eval_v0751/joined.py --old 0.7.5=<폴더> --old 0.7.4.5=<폴더>
 
-이 버전의 창에서 34초 합성음을 실제 가중치로 두 방식 모두 분리해 저장한다. 구버전 창에서 열어 목록·파형·이은 자리를 읽고 저장한 뒤, 이 버전에서 다시 연다.
+이 버전의 창에서 34초 합성음을 실제 가중치로 분리하고(공식 방식), 앱에서는 고를 수 없는 겹쳐 잇기의 결과를 엔진으로 하나 더 만들어 저장한다. 구버전 창에서 열어 목록·파형·이은 자리를 읽고 저장한 뒤, 이 버전에서 다시 연다.
 구버전은 설치 파일이 아니라 그 커밋의 파이썬 코드다. 임시 폴더에서만 쓴다.
 """
 
@@ -47,6 +47,8 @@ def step(name: str, root: str, tmp: Path) -> dict:
 
         from amp.devtools import voice_sep_cases as CS
         from amp.engine.harmony import joins as J
+        from amp.engine.harmony import separate as SP
+        from amp.engine.worker_client import run_worker
 
         y = np.asarray(CS.make("30초 경계", "dev", 0).y, np.float32)[: 34 * SR]
         sf.write(tmp / "합성음.wav", np.stack([y, y], 1), SR, subtype="FLOAT")
@@ -56,15 +58,15 @@ def step(name: str, root: str, tmp: Path) -> dict:
         w.session.set_vespa_dir("transcriber", os.environ["SONATLAS_VESPA_TRANSCRIBER_DIR"])
         w.session.set_vespa_dir("head", os.environ["SONATLAS_VESPA_HEAD_DIR"])
         w.harmony._refresh_models()
-        for n, m in enumerate((J.OFFICIAL, J.OVERLAP), 1):
-            c.page.set_span(0.0, 34.0)
-            c.page.device.setCurrentIndex(c.page.device.findData("cpu"))
-            c.page.join.setCurrentIndex(c.page.join.findData(m))
-            c.page.run.click()
-            try:
-                B._wait(app, lambda: len(c.items) == n and not w.session.busy and w.runner.active_count == 0, TMO)
-            except TimeoutError:
-                raise RuntimeError(f"분리하지 못했습니다: {c.page.status.text()} / {c.page.model_state.text()} / {c.page.run.isEnabled()} / {said}") from None
+        c.page.set_span(0.0, 34.0)
+        c.page.device.setCurrentIndex(c.page.device.findData("cpu"))
+        c.page.run.click()
+        try:
+            B._wait(app, lambda: len(c.items) == 1 and not w.session.busy and w.runner.active_count == 0, TMO)
+        except TimeoutError:
+            raise RuntimeError(f"분리하지 못했습니다: {c.page.status.text()} / {c.page.model_state.text()} / {c.page.run.isEnabled()} / {said}") from None
+        b = SP.run_separation(w.session._pitch_input_job()(), 0.0, 34.0, w.session.folder.paths.harmony, run_worker, os.environ["SONATLAS_VESPA_TRANSCRIBER_DIR"], os.environ["SONATLAS_VESPA_HEAD_DIR"], "cpu", method=J.OVERLAP)
+        c.reload(b.sid)
     elif root:
         B._open(app, w, root)
     c = getattr(w.harmony, "sep", None)

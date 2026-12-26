@@ -14,7 +14,6 @@ from amp.app import theme
 from amp.app.theme.icons import icon
 from amp.app.widgets.harmony_panel import AnalyzePage, _Bar, _page, _tool, button, hint, table, warn_label
 from amp.engine.harmony.m0tet import DEVICES
-from amp.engine.harmony.separate import JOIN_METHODS
 
 OFF, VOICES, SUM, INPUT = "off", "voices", "sum", "input"
 LISTEN = {OFF: "원래 재생 (분리한 소리 끄기)", VOICES: "분리한 성부 (솔로·음소거·레벨 적용)", SUM: "분리한 성부의 합 (모든 슬롯, 저장된 크기 그대로)", INPUT: "분리에 쓴 보컬 (비교용)"}
@@ -215,13 +214,9 @@ class SeparationPage(QWidget):
         for k, label in DEVICES.items():
             self.device.addItem(label, k)
         f.addRow("장치", self.device)
-        self.join = QComboBox()
-        for k, label in JOIN_METHODS.items():
-            self.join.addItem(label, k)
-        self.join.setToolTip("30초를 넘는 구간은 30초 조각으로 나눠 분리합니다. 그 조각을 잇는 방식입니다")
-        f.addRow("30초 경계", self.join)
-        self.join_hint = hint("")
-        f.addRow("", self.join_hint)
+        self.join_hint = hint("30초마다 나눠 분리한 뒤 그대로 이어 붙입니다. 이은 자리에서 딱 소리가 날 수 있습니다. 쉬는 곳에서 30초 이하로 나눠 따로 분리하면 이은 자리가 생기지 않습니다.")
+        f.addRow("30초 경계", self.join_hint)
+        self.form = f
         self.model_state = hint("")
         f.addRow("모델 상태", self.model_state)
         self.model_settings = button("모델 설정 열기…", "모델 관리 창에서 받아 둔 두 폴더를 정합니다. 이 프로그램이 모델을 내려받지는 않습니다")
@@ -267,8 +262,6 @@ class SeparationPage(QWidget):
         self.show_quiet = QCheckBox("숨긴 슬롯도 보기")
         self.show_quiet.setToolTip("소리가 거의 없다고 보아 목록에서 뺀 슬롯을 다시 보여 줍니다. 파형은 지우지 않았습니다")
         v.addWidget(self.show_quiet)
-        self.rejoin = button("같은 구간을 겹쳐 이어 다시 분리", "30초 경계를 겹쳐 잇는 실험 방식으로 새 결과를 만듭니다. 지금 결과는 그대로 남습니다")
-        v.addWidget(self.rejoin)
         lay.addWidget(box)
 
         self.listen_box = box = QGroupBox("듣기")

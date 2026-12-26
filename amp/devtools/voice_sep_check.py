@@ -7,6 +7,7 @@ m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 �
 
 - CPU와 CUDA에서 10·30·60·120초: 최초 실행, 앱처럼 매번 불러오는 반복(3회 이상), 보관한 결과를 다시 쓰는 시간. 불러오기·추론·파일 쓰기 시간, 최대 RAM, VRAM 할당/예약, 출력 크기.
   30초가 넘는 길이는 공식 방식과 겹쳐 잇기를 따로 재고, 이은 자리의 클릭 수도 적는다 (30초 이하는 두 방식의 결과가 같다)
+  겹쳐 잇기는 최종 평가에서 채택하지 않아 앱에서 고를 수 없다. 실제 장치에서도 같은 값이 나오는지 보려고 점검에만 남겼다
 - 저장한 WAV를 다시 읽어 길이와 해시, 30초 경계와 짧은 마지막 조각, 44.1·48kHz
 - 로컬 RoFormer 바로 뒤와 M0TET linear 바로 뒤의 연속 실행, 취소한 뒤 다시 실행, 강제 종료 뒤 다시 실행, 메모리 부족 뒤 다시 실행
 - 한쪽 폴더가 없을 때, linear만 있을 때, 손상된 복사본, 모델을 치운 뒤 듣기·내보내기
@@ -30,7 +31,7 @@ from amp.devtools.m0tet_check import (ACCESS_VIOLATION, FAIL, MOCK, NOT_RUN, OK,
 from amp.engine.harmony import joins as J
 
 SECONDS = (10, 30, 60, 120)
-NAMES = {J.OFFICIAL: "공식", J.OVERLAP: "겹쳐 잇기"}
+NAMES = {J.OFFICIAL: "공식 (앱)", J.OVERLAP: "겹쳐 잇기 (평가용)"}
 COMMAND = 'python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"'
 MANUAL = ("0.7.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 두 방식으로 분리해 이은 자리를 A/B로 번갈아 듣기", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
           "내보낸 WAV를 다른 프로그램에서 열기")

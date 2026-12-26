@@ -13,7 +13,7 @@ Copyright (c) 2026 Junyoung Koh, Jungwoo Kim, Thomas Sesmat, Zeynel Tok and Carl
 
 그대로 둔 것: 30초 조각을 겹치지 않고 이어 붙인다. 경계의 음색 연결, 유성 문턱 0.5, 비터비 경로, 혼합음의 위상.
 
-v0.7.5.1: separate에 joins.Setting을 주면 조각을 겹쳐 읽고 섞는다 (실험, 공식 출력과 다르다). 주지 않거나 소리가 조각 하나에 들어가면 위의 방식 그대로다.
+v0.7.5.1: separate에 joins.Setting을 주면 조각을 겹쳐 읽고 섞는다 (평가 도구용, 공식 출력과 다르다). 주지 않거나 소리가 조각 하나에 들어가면 위의 방식 그대로다.
 """
 
 from __future__ import annotations
