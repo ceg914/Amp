@@ -4,12 +4,14 @@
 - 후보는 최초 분석 결과의 자동 음표 가운데 작업본에 없는 것뿐이다. 사용자가 지웠다고 표시된 것, 고치거나 옮겨서 남아 있는 것은 넣지 않는다
 - '사라졌다'고 말하는 것은 반영하기 직전의 저장본(region.json.bak)에 있었고 지운 표시를 남기는 버전(0.7.4.3부터)이 저장했을 때만이다.
   나머지는 '보류'다. 직접 지운 것과 가릴 수 없다는 이유를 함께 보여 주고, 사용자가 고를 때만 되돌린다
+- 그 음표에 이어 둔 가사 연결도 함께 끊겼다. 직전 저장본에 연결이 있으면 음표와 같이 되돌린다. 그 뒤에 다른 음표로 다시 이은 음절은 그대로 둔다
 - 열 때는 표시만 달고 아무것도 바꾸지 않는다. 되돌리기와 그대로 두기는 실행 취소할 수 있는 편집 하나다
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -18,6 +20,9 @@ import numpy as np
 from amp.core.model import Note
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import state as ST
+from amp.lyrics import io as lyrics_io
+from amp.lyrics.model import LyricsState, NoteLink
+from amp.project import schema
 
 SURE, HOLD, BLOCKED = "sure", "hold", "blocked"
 LEVELS = {SURE: "사라짐", HOLD: "보류", BLOCKED: "되돌릴 수 없음"}
@@ -32,6 +37,27 @@ WHY = {
 }
 
 
+def _row_links(d) -> dict[str, list[dict]]:
+    return {str(sid): [{"note": str(x["note"]), "origin": str(x["origin"]), "confidence": None if x.get("confidence") is None else float(x["confidence"]),
+                        "source": str(x["source"]), "confirmed": bool(x["confirmed"]), "role": str(x.get("role") or "")} for x in rows] for sid, rows in d.items()}
+
+
+def _links(v: dict) -> dict:
+    """저장된 성부의 가사 연결: 음절 → 이어 둔 음표(작업 음표 id와 자동 음표 id). 여러 조각으로 나눈 음표는 자동 음표 하나로 돌아오므로 넣지 않는다."""
+    if not v.get("alignment"):
+        return {}
+    try:
+        al = lyrics_io.alignment_from_dict(schema.migrate(schema.ALIGNMENT, v["alignment"])[0], [])
+    except Exception:  # noqa: BLE001 - 연결을 읽지 못해도 음표의 판단은 그대로다
+        return {}
+    whose = {str(n["id"]): [str(o) for o in n.get("origin_ids") or ()] for n in v["notes"]}
+    n = Counter(o for os in whose.values() for o in os)
+    origin = {i: os[0] for i, os in whose.items() if len(os) == 1 and n[os[0]] == 1}
+    out = {sid: [{"note": k.note_id, "origin": origin.get(k.note_id, ""), "confidence": k.confidence, "source": k.source, "confirmed": k.confirmed, "role": k.role} for k in ks]
+           for sid, ks in al.links.items() if any(k.note_id in origin for k in ks)}
+    return {"links": out} if out else {}
+
+
 @dataclass(frozen=True, eq=False)
 class Misapplied:
     """재채보 결과가 구간 전체에 반영된 구간의 기록."""
@@ -40,7 +66,7 @@ class Misapplied:
     base: str  # 그 전에 작업본의 바탕이던 구간 전체의 결과
     writer: str = ""
     why: str = NO_BEFORE  # ''이면 확실하다
-    before: tuple[dict, ...] = ()  # 반영하기 직전 저장본의 성부: id·이름·색·출처·음표 id
+    before: tuple[dict, ...] = ()  # 반영하기 직전 저장본의 성부: id·이름·색·출처·음표 id, 있으면 가사 연결
 
     def to_dict(self) -> dict:
         return {"take": self.take, "base": self.base, "writer": self.writer, "why": self.why, "before": list(self.before)}
@@ -49,7 +75,8 @@ class Misapplied:
     def from_dict(cls, d) -> "Misapplied | None":
         try:
             before = tuple({"voice_id": str(v["voice_id"]), "name": str(v["name"]), "color": str(v.get("color") or ""),
-                            "sources": [[str(a), str(b)] for a, b in v["sources"]], "notes": [str(x) for x in v["notes"]]} for v in d.get("before", ()))
+                            "sources": [[str(a), str(b)] for a, b in v["sources"]], "notes": [str(x) for x in v["notes"]],
+                            **({"links": _row_links(v["links"])} if v.get("links") else {})} for v in d.get("before", ()))
             return cls(str(d["take"]), str(d["base"]), str(d.get("writer") or ""), str(d["why"]) if d["why"] in WHY else NO_BEFORE, before)
         except (KeyError, TypeError, ValueError, AttributeError):
             return None
@@ -88,7 +115,7 @@ def look(region: ST.HarmonyRegion, read: Callable[[str], bytes], writer: str) ->
             old, base = d, str(d["active_result"])
             before = tuple({"voice_id": str(v["voice_id"]), "name": str(v.get("name") or ""), "color": str(v.get("color") or ""),
                             "sources": [[str(s["result_id"]), str(s["voice_id"])] for s in v.get("sources", ())],
-                            "notes": sorted({str(o) for n in v["notes"] for o in n.get("origin_ids") or ()})} for v in d["voices"])
+                            "notes": sorted({str(o) for n in v["notes"] for o in n.get("origin_ids") or ()}), **_links(v)} for v in d["voices"])
     except Exception:  # noqa: BLE001 - 직전 저장본이 없거나 읽지 못하면 없는 것으로 본다
         old = None
     if old is None:
@@ -149,8 +176,21 @@ def lost_regions(state) -> list[ST.HarmonyRegion]:
     return [] if state is None else [r for r in state.regions if r.misapplied is not None and items(r)]
 
 
+def _relink(lyrics: LyricsState, links: dict[str, list[dict]], back: dict[str, str]) -> LyricsState:
+    """되돌린 음표(자동 음표 id → 작업 음표 id)의 가사 연결을 다시 잇는다. 음절이 없어졌거나 다른 음표로 이어져 있으면 두지 않는다."""
+    new = {}
+    for sid, rows in links.items():
+        now = {k.note_id: k for k in lyrics.alignment.links.get(sid, ())}
+        ids = [back.get(x["origin"]) or x["note"] for x in rows]
+        if sid not in lyrics.text.index or not set(now) <= set(ids) or not any(x["origin"] in back for x in rows):
+            continue
+        ks = [now.get(i) or NoteLink(i, x["confidence"], x["source"], x["confirmed"], x["role"]) for i, x in zip(ids, rows) if i in now or x["origin"] in back]
+        new[sid] = ks if any(k.role != "approach" for k in ks) else [replace(k, role="") for k in ks]  # 주 음표를 고르지 않았으면 접근음만 남기지 않는다
+    return replace(lyrics, alignment=lyrics.alignment.with_links(new)).with_history("되돌린 음표의 연결", f"{len(new)}음절") if new else lyrics
+
+
 def restore(region: ST.HarmonyRegion, note_ids) -> ST.HarmonyRegion:
-    """고른 음표만 되돌린다. 있던 음표·가사·표시는 그대로다. 작업본의 바탕도 구간 전체의 결과로 되돌린다. 고르지 않은 것은 후보로 남는다."""
+    """고른 음표와 그 음표에 이어 둔 가사 연결만 되돌린다. 있던 음표·가사·표시는 그대로다. 작업본의 바탕도 구간 전체의 결과로 되돌린다. 고르지 않은 것은 후보로 남는다."""
     m = region.misapplied
     if m is None:
         return region
@@ -182,7 +222,8 @@ def restore(region: ST.HarmonyRegion, note_ids) -> ST.HarmonyRegion:
         ST.paste(nc, region.start_frame, av.confidence, r.start_frame)
         put = E._covered(region, notes) & ~np.isfinite(f)  # 지금 있는 궤적은 덮지 않는다
         src = v.sources if (rid, av_id) in v.sources else (*v.sources, (rid, av_id))
-        v = replace(v, notes=tuple(sorted([*v.notes, *notes], key=lambda n: (n.start, n.pitch, n.id))), sources=src)
+        links = _relink(v.lyrics, (was or {}).get("links") or {}, {it.note.id: n.id for it, n in zip(its, notes)})
+        v = replace(v, notes=tuple(sorted([*v.notes, *notes], key=lambda n: (n.start, n.pitch, n.id))), sources=src, lyrics=links)
         region = region.with_voice(E._with_curve(region, v, np.where(put, nf, f), np.where(put, nc, c)))
     region = replace(region, active_result=m.base)
     return region if any(it.ok for it in items(region)) else replace(region, misapplied=None)

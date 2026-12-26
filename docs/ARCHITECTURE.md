@@ -353,7 +353,7 @@ stems/
 | 모듈 | 책임 |
 |---|---|
 | `project/voice_results.py` | `analysis/harmony/voice_results/`에 한 성부짜리 결과를 둔다. 구버전은 이 폴더를 읽지도 지우지도 않는다. 0.7.5가 쓴 것은 저장할 때 `backup/`에 사본을 남기고 옮긴다. 열기만 하면 파일이 바뀌지 않는다 |
-| `project/take_recovery.py` · `app/take_recovery_dialog.py` | 구버전에서 이미 사라진 자동 음표를 '사라짐'과 '보류'로 나눠 보여 주고 고른 것만 되돌린다. 실행 취소 한 단계 |
+| `project/take_recovery.py` · `app/take_recovery_dialog.py` | 구버전에서 이미 사라진 자동 음표를 '사라짐'과 '보류'로 나눠 보여 주고 고른 것만 되돌린다. 그 음표의 가사 연결은 직전 저장본에서 가져와 다시 잇고, 그 사이 다른 음표에 이은 음절은 건드리지 않는다. 실행 취소 한 단계 |
 | `engine/harmony/state.py` | 구간의 `takes`(한 성부)와 `results`(전체)를 나눈다. 분석·비교·내보내기의 결과 목록에는 `results`만 나온다 |
 
 - 결과가 한 성부짜리인지는 이름이나 성부 수로 짐작하지 않고 만든 방식의 기록으로 정한다. 독창을 분석한 정상 결과는 옮기지 않는다. 가릴 수 없는 결과는 그대로 두고 알린다.

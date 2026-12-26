@@ -17,6 +17,8 @@ from amp.core.errors import AmpError
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import state as ST
+from amp.lyrics import ops
+from amp.lyrics.model import LyricsState, NoteLink
 from amp.project import harmony_io as HIO
 from amp.project import take_recovery as TR
 from amp.project import voice_results as VR
@@ -369,6 +371,91 @@ def test_undecided_candidates_survive_saving_and_partial_restore_keeps_the_rest(
     HIO.save(tmp_path, st.with_region(left))
     r = one(HIO.load(tmp_path, [], "0.7.5.1"))
     assert r.misapplied is None and TR.items(r) == [] and sum(len(v.notes) for v in r.voices) == len(NEW) + 2
+
+
+def sung(state):
+    """성부 3에 가사를 넣고 음표마다 한 음절씩 이었다. 둘째 연결은 확정했고, 끝 음절은 끝의 두 음표에 이었다(앞이 접근음). 성부 2에는 자동 연결 하나."""
+    r = one(state)
+    low, mid = r.voices[1:]
+    s = ops.apply_text(LyricsState(), "가 나 다")
+    ids = [x.id for x in s.text.syllables]
+    ns = sorted(mid.notes, key=lambda n: n.start)
+    s = replace(s, alignment=s.alignment.with_links({ids[0]: [NoteLink(ns[0].id, 0.5, "auto")], ids[1]: [NoteLink(ns[1].id, None, "user", True)],
+                                                     ids[2]: [NoteLink(ns[-2].id, None, "auto", False, "approach"), NoteLink(ns[-1].id, None, "auto")]}))
+    return state.with_region(r.with_voice(replace(mid, lyrics=s))), mid.voice_id, ids, [n.id for n in ns]
+
+
+def cut(root, vid):
+    """구버전이 한 일: 음표를 지우면서 연결도 끊었다. 음절은 남아 성부는 사라지지 않는다."""
+    p = root / "region_001/region.json"
+    d, was = json.loads(p.read_text(encoding="utf-8")), json.loads(p.with_name("region.json.bak").read_text(encoding="utf-8"))
+    v = next(v for v in was["voices"] if v["voice_id"] == vid)
+    v["notes"] = []
+    for row in v["alignment"]["syllables"]:
+        row["linked_note_ids"], row["links"] = [], []
+    d["voices"] = [x for x in d["voices"] if x["voice_id"] != vid] + [v]
+    p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+
+def test_lyric_links_come_back_with_their_notes(state, tmp_path):
+    st, vid, ids, ns = sung(state)
+    assert len(ns) >= 4
+    want = one(st).voice(vid).lyrics
+    hurt(tmp_path, st)
+    cut(tmp_path, vid)
+    r = one(HIO.load(tmp_path, [], "0.7.4.5"))
+    assert not r.voice(vid).notes and r.voice(vid).lyrics.text == want.text and not r.voice(vid).lyrics.alignment.links
+    all_ = [i.note.id for i in TR.items(r)]
+    assert TR.restore(r, all_).voice(vid).lyrics.alignment.links == want.alignment.links
+    # 일부만 되돌리면 그 음표의 연결만 온다. 저장하고 다시 연 뒤 나머지를 되돌려도 이어진다
+    part = TR.restore(r, [ns[1], ns[-2]])
+    got = part.voice(vid).lyrics.alignment.links
+    assert set(got) == {ids[1], ids[2]} and got[ids[1]] == want.alignment.links[ids[1]] and [(k.note_id, k.role) for k in got[ids[2]]] == [(ns[-2], "")]
+    HIO.save(tmp_path, st.with_region(part))
+    r = one(HIO.load(tmp_path, [], "0.7.5.1"))
+    rest = TR.restore(r, [i.note.id for i in TR.items(r)])
+    got = rest.voice(vid).lyrics.alignment.links
+    assert {k: [x.note_id for x in v] for k, v in got.items()} == {k: [x.note_id for x in v] for k, v in want.alignment.links.items()} and got[ids[1]][0].confirmed
+
+
+def test_links_made_after_the_loss_are_left_alone(state, tmp_path):
+    from amp.core.model import Note
+
+    st, vid, ids, ns = sung(state)
+    hurt(tmp_path, st)
+    cut(tmp_path, vid)
+    r = one(HIO.load(tmp_path, [], "0.7.4.5"))
+    v = r.voice(vid)
+    mine = Note("mine", r.start + 0.01, r.start + 0.05, 50)  # 사라진 뒤에 새 음표를 그려 첫 음절에 이었고, 둘째 음절은 지웠다
+    ly = ops.apply_text(v.lyrics, "가 다")
+    ly = replace(ly, alignment=ly.alignment.with_links({ids[0]: [NoteLink("mine", None, "user", True)]}))
+    assert ids[0] in ly.text.index and ids[1] not in ly.text.index
+    r = r.with_voice(replace(v, notes=(mine,), lyrics=ly))
+    back = TR.restore(r, [i.note.id for i in TR.items(r)]).voice(vid)
+    assert set(ns) < {n.id for n in back.notes} and [k.note_id for k in back.lyrics.alignment.links[ids[0]]] == ["mine"] and ids[1] not in back.lyrics.alignment.links
+    assert back.lyrics.text == ly.text
+
+
+@pytest.mark.parametrize("how", ["missing", "broken", "split"])
+def test_unreadable_or_split_links_do_not_change_what_is_offered(state, tmp_path, how):
+    """연결을 읽지 못해도 음표의 후보와 확실함은 그대로다. 나눠 둔 음표의 연결은 어느 조각의 것인지 알 수 없어 잇지 않는다."""
+    st, vid, ids, ns = sung(state)
+    hurt(tmp_path, st)
+    cut(tmp_path, vid)
+    p = tmp_path / "region_001/region.json.bak"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    v = next(v for v in d["voices"] if v["voice_id"] == vid)
+    if how == "missing":
+        del v["alignment"]
+    elif how == "broken":
+        v["alignment"]["syllables"] = 3
+    else:
+        v["notes"].append({**v["notes"][0], "id": "half"})
+    p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    r = one(HIO.load(tmp_path, [], "0.7.4.5"))
+    assert set(ns) <= {i.note.id for i in TR.items(r)} and {i.level for i in TR.items(r)} == {TR.SURE}
+    links = TR.restore(r, [i.note.id for i in TR.items(r)]).voice(vid).lyrics.alignment.links
+    assert set(links) == ({ids[1], ids[2]} if how == "split" else set())
 
 
 def test_a_taken_spot_and_a_locked_voice_are_not_overwritten(state, tmp_path):

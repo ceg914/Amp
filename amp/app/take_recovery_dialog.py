@@ -38,6 +38,7 @@ class TakeRecoveryDialog(QDialog):
                 c.setCheckState(Qt.CheckState.Checked if it.level == TR.SURE else Qt.CheckState.Unchecked)
         lay.addWidget(self.table, 1)
         lay.addWidget(hint("되돌리는 것은 처음 분석한 자동 음표뿐입니다. 직접 고쳤던 음표가 함께 사라졌다면 여기서 고친 모습으로 돌아오지 않습니다.\n"
+                           "반영하기 직전의 저장본이 있으면 그 음표에 이어 둔 가사 연결도 함께 돌아옵니다. 그 뒤에 다른 음표로 이은 음절은 그대로 둡니다.\n"
                            "지금 있는 음표·가사·표시는 바꾸지 않습니다. 되돌리기와 그대로 두기는 Ctrl+Z로 취소할 수 있고, 저장할 때 기록합니다."))
         self.all = button("보류한 음표도 모두 고르기", "직접 지웠던 음표가 섞여 있을 수 있습니다. 고른 뒤 확인하세요")
         self.put = button("고른 음표 되돌리기", "고르지 않은 것은 그대로 남아 다음에 다시 정할 수 있습니다", primary=True)

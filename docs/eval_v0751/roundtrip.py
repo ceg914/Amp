@@ -5,6 +5,7 @@
     python docs/eval_v0751/roundtrip.py new   --old …                                                            이 버전에서 새로 만든 프로젝트
     python docs/eval_v0751/roundtrip.py damaged --maker <0.7.5 폴더> --old …                                     구버전이 이미 지운 프로젝트를 이 버전에서 되찾기
     python docs/eval_v0751/roundtrip.py moved --maker <0.7.5 폴더> --old …                                       0.7.5 프로젝트를 이 버전에서 저장해 옮긴 뒤
+    python docs/eval_v0751/roundtrip.py back  --maker <0.7.5 폴더> --old …                                       옮긴 프로젝트를 0.7.5로 되돌아가 다른 성부를 다시 채보한 뒤 (남은 위험)
 
 - 저장할 때마다 그 버전의 코드로 메인 창을 따로 띄운다. 구버전은 설치 파일이 아니라 그 커밋의 파이썬 코드다
 - 반영은 그 버전의 '분석 결과 반영' 창에서 방식을 고르고 확인을 누른 것과 같은 길로 한다
@@ -35,11 +36,17 @@ BASES = (60, 64, 67, 72)
 STEPS = (0, 2, 4, 5, 7)
 MODES = ("auto_only", "protect", "replace")
 MODE_NAME = {"auto_only": "자동 음표만 교체", "protect": "편집을 보호하며 교체", "replace": "구간 전체 교체"}
-FULL, TAKE, AGAIN = "r1", "t1", "r2"
+FULL, TAKE, AGAIN, OTHER = "r1", "t1", "r2", "t2"
 
 
 def note_rows(v) -> list:
     return [[round(n.start, 3), round(n.end, 3), n.pitch] for n in sorted(v.notes, key=lambda n: (n.start, n.pitch))]
+
+
+def links(v) -> list:
+    """가사 연결: 음절, 그 음표의 시작(성부에 없는 음표면 None), 확정했는지."""
+    at = {n.id: round(n.start, 3) for n in v.notes}
+    return [[x.text, at.get(k.note_id), k.confirmed] for x in v.lyrics.text.syllables for k in v.lyrics.alignment.links.get(x.id, ())]
 
 
 def tree(root: str, sub: str) -> dict[str, str]:
@@ -76,9 +83,7 @@ def make(app, w, tmp: Path) -> str:
     import numpy as np
     import soundfile as sf
 
-    from amp.engine.harmony import edits as E
-    from amp.engine.harmony import revoice as RV
-    from amp.engine.harmony.analysis import RegionResult
+    from amp.lyrics import linking
     from amp.project import separation_store as SS
     from tests import separation_fixture as FX
 
@@ -100,6 +105,9 @@ def make(app, w, tmp: Path) -> str:
     h.select_voice(ids[1])
     h.apply_lyrics("가 나 다 라 마")
     ns = h.doc.score.notes()
+    syl = [x.id for x in h.doc.lyrics.text.syllables]  # 앞의 네 음절을 음표와 잇는다. 셋째만 사용자가 확정한 연결이다
+    h.doc.push_lyrics(linking.link_sequential(h.doc.lyrics, syl[:4], ns[:4]), "음표와 순서대로 연결")
+    h.doc.push_lyrics(linking.confirm_links(h.doc.lyrics, syl[2:3]), "연결 확정")
     h.doc.move_notes([ns[0].id], 0.0, 1)
     h.doc.delete_notes([ns[4].id])
     h.select_voice(ids[3])
@@ -110,15 +118,30 @@ def make(app, w, tmp: Path) -> str:
     rows = [(k, [(x, y, hz(base + STEPS[i])) for i, (x, y) in enumerate(SPANS)]) for k, base in enumerate(BASES)]
     s = FX.make(w.session.folder.paths.harmony, waves=waves[:, a:b], sr=sr, offset=a, rows=rows, sounding=(0, 1, 2, 3), input_id=src["input_id"], input_kind=src["kind"], region_id=r.region_id)
     SS.write_map(s, r.region_id, dict(enumerate(ids)))
-    one = FX.f0_result([(0, [(1.0, 1.5, hz(60)), (1.6, 1.8, hz(62)), (1.8, 2.1, hz(63)), (2.3, 2.8, hz(64)), (2.9, 3.4, hz(65)), (3.5, 3.9, hz(67))])], s.start, s.end)
-    v = replace(one.voices[0], voice_id="t1v", notes=tuple(n.with_(id="t1" + n.id) for n in one.voices[0].notes))
-    take = RegionResult(TAKE, s.start, s.end, one.start_frame, (v,), meta={
-        "model": {"id": RV.MODEL_ID, "name": RV.MODEL_NAME, "version": "1"}, "versions_code": {}, "device": "cpu", "separation": {"id": s.sid, "slot": 0},
-        "input": {"kind": "separated", "id": f"{s.sid}:0", "hash": s.slots[0]["sha256"], "label": "분리 파형 슬롯 1"}})
-    SS.save_take(s, 0, {}, take)
-    if not h.apply(h.current(), RV.plan(h.current(), ids[0], take, E.PROTECT), "분리 파형 재채보 반영"):
-        raise RuntimeError("반영하지 못했습니다")
+    take_one(h, s, 0, TAKE, [(1.0, 1.5, 60), (1.6, 1.8, 62), (1.8, 2.1, 63), (2.3, 2.8, 64), (2.9, 3.4, 65), (3.5, 3.9, 67)])
     return str(w.session.folder.root)
+
+
+def take_one(h, s, slot: int, rid: str, rows) -> None:
+    """슬롯 하나를 다시 채보한 결과를 만들어 그 순서의 성부에 반영한다."""
+    from dataclasses import replace
+
+    from amp.engine.harmony import edits as E
+    from amp.engine.harmony import revoice as RV
+    from amp.engine.harmony.analysis import RegionResult
+    from amp.project import separation_store as SS
+    from tests import separation_fixture as FX
+
+    one = FX.f0_result([(0, [(a, b, 440 * 2 ** ((p - 69) / 12)) for a, b, p in rows])], s.start, s.end)
+    v = replace(one.voices[0], voice_id=f"{rid}v", notes=tuple(n.with_(id=rid + n.id) for n in one.voices[0].notes))
+    take = RegionResult(rid, s.start, s.end, one.start_frame, (v,), meta={
+        "model": {"id": RV.MODEL_ID, "name": RV.MODEL_NAME, "version": "1"}, "versions_code": {}, "device": "cpu", "separation": {"id": s.sid, "slot": slot},
+        "input": {"kind": "separated", "id": f"{s.sid}:{slot}", "hash": s.slots[slot]["sha256"], "label": f"분리 파형 슬롯 {slot + 1}"}})
+    SS.save_take(s, slot, {}, take)
+    r = h.current()
+    plan = RV.plan(r, r.voices[slot].voice_id, take, E.PROTECT)
+    if plan.blocked or not h.apply(r, plan, "분리 파형 재채보 반영"):
+        raise RuntimeError(f"반영하지 못했습니다: {plan.blocked}")
 
 
 def _apply(h, w, rid: str, mode: str) -> str:
@@ -164,7 +187,7 @@ def content(h) -> dict:
     r = h.current()
     by = lambda v: [s for s in getattr(r, "protect", None).spans if not s.voice_ids or v.voice_id in s.voice_ids] if hasattr(r, "protect") else []  # noqa: E731
     return {"voices": [{"id": v.voice_id, "name": v.name, "notes": note_rows(v), "locked": v.locked, "lyrics": " ".join(s.text for s in v.lyrics.text.syllables),
-                        "linked": sum(len(x) for x in v.lyrics.alignment.links.values()), "spans": len(by(v)), "sources": [list(s) for s in v.sources],
+                        "linked": links(v), "spans": len(by(v)), "sources": [list(s) for s in v.sources],
                         "voiced": int(__import__("numpy").isfinite(v.curve.f0_hz).sum()) if v.curve is not None else 0} for v in r.voices],
             "results": [x.result_id for x in r.results], "takes": [x.result_id for x in getattr(r, "takes", ())], "active": r.active_result,
             "gone": sorted(k for k in r.marks if k.startswith("gone:")), "marks": len(r.marks)}
@@ -217,6 +240,10 @@ def step(name: str, root: str, tmp: Path, arg: str) -> dict:
         w.undo_group.undo()
         out["after_undo"] = content(h)
         w.undo_group.redo()
+    elif name == "other":  # 0.7.5: 넷째 성부를 새로 다시 채보해 반영한다
+        from amp.project import separation_store as SS
+
+        take_one(h, SS.listing(w.session.folder.paths.harmony, [])[0], 3, OTHER, [(1.0, 1.5, 72), (1.6, 2.1, 74), (2.3, 2.8, 76), (2.9, 3.4, 77), (3.5, 3.9, 78)])
     elif name == "recover":  # 이 버전: 사라진 음표의 후보를 보고, 모두 골라 되돌리고, 취소하고, 다시 실행한다
         from amp.project import take_recovery as TR
 
@@ -270,6 +297,10 @@ def lost(before: dict, after: dict) -> list[list]:
 
 def counts(c: dict) -> str:
     return "·".join(str(len(v["notes"])) for v in c["voices"])
+
+
+def linked(c: dict) -> int:
+    return sum(len(v["linked"]) for v in c["voices"])
 
 
 def copy(root: str, tmp: Path, name: str) -> str:
@@ -370,18 +401,35 @@ def case_damaged(maker: str, version: str, old: str, tmp: Path) -> tuple[list[li
         ok(f"{m}: 후보", (gone > 0) == bool(y["items"]) == y["dialog"], str(y["items"]))
         ok(f"{m}: 처음에 고른 것은 확실한 것만", y["picked"] == sure)
         if y["dialog"]:
-            ok(f"{m}: 실행 취소 한 번", [v["notes"] for v in y["after_undo"]["voices"]] == [v["notes"] for v in hurt["voices"]])
+            ok(f"{m}: 실행 취소 한 번", y["after_undo"]["voices"] == hurt["voices"])
+        ok(f"{m}: 가사 연결", [v["linked"] for v in back["voices"]] == [v["linked"] for v in base["voices"]], str([v["linked"] for v in back["voices"]]))
+        ok(f"{m}: 가사·잠금", [(v["lyrics"], v["locked"]) for v in back["voices"]] == [(v["lyrics"], v["locked"]) for v in base["voices"]])
         erased = [71]  # 처음에 직접 지운 음표(성부 2의 마지막 음, B4)
         ok(f"{m}: 직접 지운 음표", all(it[2] not in erased for it in y["items"]) or version in ("0.7.4", "0.7.4.1", "0.7.4.2") and m == "replace" or y["why"] != "", str(y["items"]))
         ok(f"{m}: 자동 음표", all(n[2] == 65 for n in others), str(others))  # 반음 올려 고친 음표는 자동 음표로만 돌아온다
-        ok(f"{m}: 저장하고 다시 연 뒤", [v["notes"] for v in z["voices"]] == [v["notes"] for v in back["voices"]] and z["active"] == FULL and z["takes"] == [TAKE], str(z["active"]))
-        rows.append([version, MODE_NAME[m], counts(base), counts(hurt), gone, f"{sure}·{hold}", counts(back), len(others), "통과" if not any(m in b for b in bad) else "실패"])
+        ok(f"{m}: 저장하고 다시 연 뒤", [(v["notes"], v["linked"]) for v in z["voices"]] == [(v["notes"], v["linked"]) for v in back["voices"]] and z["active"] == FULL and z["takes"] == [TAKE], str(z["active"]))
+        rows.append([version, MODE_NAME[m], counts(base), counts(hurt), gone, f"{sure}·{hold}", counts(back), len(others), f"{linked(base)} → {linked(hurt)} → {linked(back)}", "통과" if not any(m in b for b in bad) else "실패"])
     return rows, bad
+
+
+def case_back(maker: str, version: str, old: str, tmp: Path) -> tuple[list, list[str]]:
+    """이 버전에서 옮긴 프로젝트를 0.7.5로 되돌아가 다른 성부를 새로 다시 채보하고 저장한다. 그대로 구버전에서 열 때와, 이 버전에서 한 번 더 저장하고 열 때."""
+    a = run(maker, "make", "", tmp)
+    run(str(ROOT), "resave", a["root"], tmp)
+    before = run(maker, "other", a["root"], tmp)["content"]
+    out = []
+    for name in ("그대로", "다시 저장"):
+        p = copy(a["root"], tmp, name)
+        if name == "다시 저장":
+            run(str(ROOT), "resave", p, tmp)
+        x = run(old, "apply", p, tmp, f"{OTHER}:protect")
+        out += ["보임" if x["found"] else "없음", sum(map(len, lost(before, x["content"])[:3]))]
+    return [version, *out, "위험이 남음" if out[1] else "유실 없음"], [f"{version}: 다시 저장했는데 {out[2]}, {out[3]}개 사라짐"] if out[3] or out[2] != "없음" else []
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("lost", "new", "moved", "damaged", "step"))
+    ap.add_argument("what", choices=("lost", "new", "moved", "damaged", "back", "step"))
     ap.add_argument("--old", action="append", default=[], metavar="버전=폴더")
     ap.add_argument("--maker", default=str(ROOT))
     ap.add_argument("--jobs", type=int, default=2)
@@ -412,11 +460,24 @@ def main() -> int:
 
             with ThreadPoolExecutor(a.jobs) as ex:
                 got = list(ex.map(three, olds))
-            print("| 구버전 | 반영 방식 | 만든 때 음표 | 구버전이 반영한 뒤 | 다른 성부에서 사라짐 | 후보 (사라짐·보류) | 모두 되돌린 뒤 | 돌아오지 않은 음표 | 판정 |\n|---|---|---|---|---|---|---|---|---|")
+            print("| 구버전 | 반영 방식 | 만든 때 음표 | 구버전이 반영한 뒤 | 다른 성부에서 사라짐 | 후보 (사라짐·보류) | 모두 되돌린 뒤 | 돌아오지 않은 음표 | 가사 연결 (만든 때 → 사라진 뒤 → 되돌린 뒤) | 판정 |\n|---|---|---|---|---|---|---|---|---|---|")
             for rows, _bad in got:
                 for r in rows:
                     print("| " + " | ".join(map(str, r)) + " |")
             bad = [b for _rows, bs in got for b in bs]
+            print("\n".join(["", "어긋난 것:", *bad]) if bad else "\n어긋난 것 없음")
+            return 1 if bad else 0
+        if a.what == "back":
+            def four(vo):
+                with tempfile.TemporaryDirectory(prefix="take-roundtrip-") as d:
+                    return case_back(maker, *vo, Path(d))
+
+            with ThreadPoolExecutor(a.jobs) as ex:
+                got = list(ex.map(four, olds))
+            print("| 구버전 | 0.7.5에서 넷째 성부를 다시 채보해 저장한 뒤 전체 결과 목록에 | 다른 성부에서 사라진 음표 | 이 버전에서 한 번 더 저장한 뒤 목록에 | 사라진 음표 | 그대로 열면 |\n|---|---|---|---|---|---|")
+            for row, _bad in got:
+                print("| " + " | ".join(map(str, row)) + " |")
+            bad = [b for _row, bs in got for b in bs]
             print("\n".join(["", "어긋난 것:", *bad]) if bad else "\n어긋난 것 없음")
             return 1 if bad else 0
         with ThreadPoolExecutor(a.jobs) as ex:
