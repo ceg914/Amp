@@ -30,6 +30,8 @@ class SeparatedExportDialog(QDialog):
         self.last = None  # 저장한 목록
         lay = QVBoxLayout(self)
         lay.addWidget(hint(X.NOTICE + ". 음표로 만든 합성 가이드 WAV와는 다른 파일입니다."))
+        self.waveform = QLabel("내보낼 파형: " + X.WAVEFORMS[getattr(self.s, "fix", None) is not None])
+        lay.addWidget(self.waveform)
         self.list = QListWidget()
         self.list.setMinimumHeight(130)
         lay.addWidget(self.list)

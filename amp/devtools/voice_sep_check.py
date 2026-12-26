@@ -1,4 +1,4 @@
-"""성부 음원 분리의 실기기 점검 (v0.7.5, v0.7.5.1에서 30초 경계의 두 이음 방식). windows_check.py --separation-check가 부른다. '추가 기능 설치' 창에서는 v를 고른다.
+"""성부 음원 분리의 실기기 점검 (v0.7.5, v0.7.5.1에서 30초 경계의 두 이음 방식, v0.7.5.2에서 경계 보정본과 저장본에서 되찾기). windows_check.py --separation-check가 부른다. '추가 기능 설치' 창에서는 v를 고른다.
 
     python scripts/windows_check.py --separation-check                      모델 관리에서 고른 두 폴더로
     python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"
@@ -8,6 +8,9 @@ m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 �
 - CPU와 CUDA에서 10·30·60·120초: 최초 실행, 앱처럼 매번 불러오는 반복(3회 이상), 보관한 결과를 다시 쓰는 시간. 불러오기·추론·파일 쓰기 시간, 최대 RAM, VRAM 할당/예약, 출력 크기.
   30초가 넘는 길이는 공식 방식과 겹쳐 잇기를 따로 재고, 이은 자리의 클릭 수도 적는다 (30초 이하는 두 방식의 결과가 같다)
   겹쳐 잇기는 최종 평가에서 채택하지 않아 앱에서 고를 수 없다. 실제 장치에서도 같은 값이 나오는지 보려고 점검에만 남겼다
+- 30초가 넘는 길이마다 보관한 결과로 경계 보정본을 만든다: 최초·반복 3회·다시 쓰기 시간, 앞뒤 클릭 수, 모델을 부른 횟수(0이어야 한다), 고친 구간 밖에서 바뀐 표본(0이어야 한다),
+  늘어난 RAM과 파일 크기. 보정본을 저장·다시 읽기·내보내기 하고, 원본 파일이 그대로인지 본다
+- 화음 작업본을 구버전이 덮어쓴 모양으로 꾸며 놓고 바로 앞의 저장본에서 고친 음표를 되찾는다 (모델 없이도 돈다)
 - 저장한 WAV를 다시 읽어 길이와 해시, 30초 경계와 짧은 마지막 조각, 44.1·48kHz
 - 로컬 RoFormer 바로 뒤와 M0TET linear 바로 뒤의 연속 실행, 취소한 뒤 다시 실행, 강제 종료 뒤 다시 실행, 메모리 부족 뒤 다시 실행
 - 한쪽 폴더가 없을 때, linear만 있을 때, 손상된 복사본, 모델을 치운 뒤 듣기·내보내기
@@ -34,7 +37,7 @@ from amp.engine.harmony import joins as J
 SECONDS = (10, 30, 60, 120)
 NAMES = {J.OFFICIAL: "공식 (앱)", J.OVERLAP: "겹쳐 잇기 (평가용)"}
 COMMAND = 'python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"'
-MANUAL = ("0.7.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 분리해 이은 자리의 딱 소리 듣기 (고치지 못한 채로 남아 있음)", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
+MANUAL = ("0.7.5.1 위에 덮어 설치한 뒤 기존 프로젝트와 모델 폴더 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 분리해 이은 자리의 딱 소리를 듣고, 경계 보정본(B)과 같은 자리에서 견주기", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
           "내보낸 WAV를 다른 프로그램에서 열기")
 
 
@@ -61,6 +64,7 @@ class SepCheck(Check):
     def __init__(self, transcriber: str, head: str, devices, seconds=SECONDS, repeat: int = REPEAT, linear: str = "", model_files: dict | None = None, log=print) -> None:
         super().__init__("", devices, seconds, repeat, log)
         self.t, self.h, self.linear, self.model_files = transcriber, head, linear, model_files or {}
+        self.fixes: list[dict] = []  # 경계 보정본의 시간표
 
     def separate(self, wav: Path, seconds: float, device: str, store: Path, *, force: bool = True, token=None, progress=None, folders=None, **method):
         from amp.engine.harmony import separate as SP
@@ -113,7 +117,115 @@ class SepCheck(Check):
         g = row["again_s"]
         self.log(f"[{OK}] {device.upper()} {seconds}초 {NAMES[method]}: 최초 {row['first_s']:.2f}초, 반복 {g['median']:.2f}초({g['min']:.2f}~{g['max']:.2f}), 다시 쓰기 {row['cache_hit_s']['median']:.2f}초, 이은 자리 {row['joins']}곳 중 클릭 {row['clicked']}곳")
 
+    def fixing(self, work: Path, device: str, seconds: int) -> None:
+        """timing이 보관한 공식 결과의 30초 경계를 고친다. 모델을 부르면 실패로 적는다."""
+        import tracemalloc
+
+        from amp.devtools.voice_sep_score import CLICK_RATIO, click
+        from amp.engine import worker_client
+        from amp.engine.harmony import patches as P
+        from amp.engine.harmony import repair as RP
+        from amp.project import separation_fix as SF
+        from amp.project import separation_store as SS
+
+        def go():
+            s = next(x for x in SS.listing(work / f"분리 {device} {seconds} {J.OFFICIAL}") if x.meta["joins"])
+            was = {f.name: f.read_bytes() for f in s.folder.iterdir()}
+            calls, real = [], worker_client._run_once  # 어느 모듈이 어떤 이름으로 불러도 여기를 지난다
+
+            def once(fresh: bool):
+                if fresh:
+                    SF.remove(s)
+                t = time.perf_counter()
+                out = RP.run(s)
+                return time.perf_counter() - t, out
+            worker_client._run_once = lambda *a, **k: calls.append(a[0]) or real(*a, **k)
+            try:
+                first, out = once(True)
+                again, hits = [once(True)[0] for _ in range(self.repeat)], [once(False) for _ in range(self.repeat)]
+                SF.remove(s)
+                tracemalloc.start()
+                RP.run(s)
+                ram = tracemalloc.get_traced_memory()[1] / 1e6
+            finally:
+                tracemalloc.stop()
+                worker_client._run_once = real
+            if calls:
+                raise RuntimeError(f"모델 작업을 {len(calls)}번 부름")
+            if any((s.folder / n).read_bytes() != b for n, b in was.items()):
+                raise RuntimeError("원본 결과의 파일이 바뀜")
+            at, slots = RP.bounds_of(s), range(len(s.slots))
+            a = [s.read(i) for i in slots]
+            count = lambda ys: sum(any(click(y, x, s.sample_rate) > CLICK_RATIO for y in ys) for x in at)  # noqa: E731
+            row = {"device": device, "seconds": seconds, "joins": len(at), "clicked": count(a), "calls": 0, "ram_mb": round(ram, 1), "first_s": round(first, 3), "again_s": _stat(again),
+                   "applied": out.count(P.APPLIED), "held": out.count(P.HELD), "failed": out.count(P.FAILED)}
+            self.fixes.append(row)
+            if out.fixed is None:
+                return f"경계 {len(at)}곳. {out.text()}"
+            f = SF.load(SS.load(s.folder))
+            if not all(o.reused for _t, o in hits):
+                raise RuntimeError("보관한 보정본을 다시 쓰지 못함")
+            b, outside = [f.read(i) for i in slots], 0
+            for i in slots:
+                m = a[i] != b[i]
+                for q in f.patches:
+                    if q["slot"] == i:
+                        m[q["from"]:q["to"]] = False
+                outside += int(m.sum())
+            row.update(clicked_after=count(b), outside=outside, cache_hit_s=_stat([t for t, _o in hits]), kb=round(sum((s.folder / n).stat().st_size for n in (SF.JSON, SF.NPZ)) / 1e3, 1))
+            if outside:
+                raise RuntimeError(f"고친 구간 밖에서 {outside}표본이 바뀜")
+            self._fixed_export(work / f"보정 내보내기 {device} {seconds}", f, b)
+            return (f"경계 {len(at)}곳 가운데 클릭 {row['clicked']}곳 → {row['clicked_after']}곳. 고침 {row['applied']}, 보류 {row['held']}, 실패 {row['failed']}. 최초 {first:.2f}초, 반복 {row['again_s']['median']:.2f}초, "
+                    f"다시 쓰기 {row['cache_hit_s']['median']:.2f}초, 모델 호출 0번, 구간 밖에서 바뀐 표본 0, 원본 파일 그대로, 늘어난 RAM {ram:.0f}MB, 파일 {row['kb']:.0f}KB. 저장·다시 읽기·내보내기 확인")
+        self.run(f"경계 보정본 {seconds}초 ({device.upper()})", REAL, go)
+
+    @staticmethod
+    def _fixed_export(folder: Path, f, waves) -> None:
+        import soundfile as sf
+
+        from amp.export import separated_export as SX
+
+        doc = SX.export(f, [i for i in SX.items(f.slots, [], {}, True) if i.sounding], folder, SX.FLOAT32, SX.SELECTION, f.end)
+        for x in doc["files"]:
+            if not np.array_equal(sf.read(folder / x["file"], dtype="float32")[0], waves[x["slot"] - 1]):
+                raise RuntimeError(f"{x['file']}이 보정본과 다름")
+
     # --- 항목 ---
+
+    def recovery(self, work: Path) -> None:
+        """구버전의 '구간 전체 교체'가 남기는 파일 모양을 만들고, 바로 앞의 저장본에서 고친 음표를 되찾아 저장하고 다시 연다. 사용자의 파일은 쓰지 않는다."""
+        def go():
+            from dataclasses import replace
+
+            from amp.core.model import Note
+            from amp.engine.harmony import analysis as HA
+            from amp.engine.harmony import state as ST
+            from amp.project import edit_recovery as ER
+            from amp.project import harmony_io as HIO
+
+            root, backup = work / "되찾기" / "harmony", work / "되찾기" / "backup"
+            f = np.full((2, 401), np.nan, np.float32)
+            voices = []
+            for k in range(2):
+                f[k, 50:350] = 220.0 * (k + 1)
+                voices.append(HA.AutoVoice(f"v{k}", f"Voice {k + 1:02d}", f[k], np.ones(401, np.float32), np.zeros(401, np.uint8), tuple(Note(f"v{k}n{i}", 0.5 + i, 1.4 + i, 57 + 12 * k) for i in range(3)), {}))
+            r = ST.region_from_result("region_001", HA.RegionResult("check", 0.0, 4.0, 0, tuple(voices), meta={}))
+            v = r.voices[1]
+            mine = r.with_voice(replace(v, notes=(v.notes[0].with_(pitch=v.notes[0].pitch + 2), *v.notes[1:], Note("mine", 3.6, 3.9, 71))))
+            HIO.save(root, ST.HarmonyState().with_region(mine))
+            HIO.save(root, ST.HarmonyState().with_region(mine.with_voice(replace(mine.voices[1], notes=()))))  # 편집이 지워진 저장
+            now = HIO.load(root, [], "0.7.4.5").region("region_001")
+            copy, items = ER.offer(root, backup, now).copies[0]
+            back = ER.apply(now, copy, [i.key for i in items if i.ok])
+            kept = ER.keep(backup, now, copy)
+            HIO.save(root, ST.HarmonyState().with_region(back), backup=backup)
+            again = HIO.load(root, []).region("region_001")
+            key = lambda x: [(n.id, n.start, n.end, n.pitch) for n in sorted(x.voices[1].notes, key=lambda n: n.start)]  # noqa: E731
+            if key(again) != key(mine) or not (kept / "region.json").is_file():
+                raise RuntimeError("되찾은 음표가 고친 값과 다르거나 되찾기 직전의 사본이 없음")
+            return f"고친 음표와 넣은 음표를 포함해 {len(key(again))}개가 고친 값으로 돌아오고, 되찾기 직전의 작업본이 따로 남음"
+        self.run("저장본에서 고친 음표 되찾기 (꾸민 프로젝트)", REAL, go)
 
     def edges(self, work: Path, device: str) -> None:
         from amp.engine.harmony import vespa as V
@@ -432,6 +544,8 @@ def run_all(transcriber: str, head: str, device: str = "both", seconds=SECONDS, 
                 for s in c.seconds:
                     for m in (J.OFFICIAL, J.OVERLAP) if s > 30 else (J.OFFICIAL,):
                         c.timing(work, d, s, m)
+                    if s > 30 and not next(x for x in c.rows if (x["device"], x["seconds"], x["join"]) == (d, s, J.OFFICIAL)).get("error"):
+                        c.fixing(work, d, s)
                 if all(r.get("error") for r in c.rows if r["device"] == d):
                     if d == "cpu" and c.crashed.get("cpu"):
                         c.onednn(work)
@@ -444,12 +558,14 @@ def run_all(transcriber: str, head: str, device: str = "both", seconds=SECONDS, 
             c.errors(work, env["cuda"])
             if live:
                 c.without_model(work, live[0])
+    with tempfile.TemporaryDirectory(prefix="sonatlas 점검 ") as tmp:
+        c.recovery(Path(tmp) / "한글 폴더")
     after = _files(ckpt)
     c.add("기존 PyTorch와 RoFormer 체크포인트", REAL, OK if before == after else FAIL,
           "점검 앞뒤의 버전·크기·수정 시각이 같음" + ("" if before["roformer_checkpoint"] else " (RoFormer 체크포인트는 고른 것이 없음)") if before == after else "점검 앞뒤가 다름")
     for m in MANUAL:
         c.checks.append({"name": m, "how": REAL, "status": NOT_RUN, "detail": "사람이 직접 확인"})
-    return {"env": env, "seconds": list(c.seconds), "repeat": c.repeat, "rows": c.rows, "checks": c.checks, "command": COMMAND}
+    return {"env": env, "seconds": list(c.seconds), "repeat": c.repeat, "rows": c.rows, "fixes": c.fixes, "checks": c.checks, "command": COMMAND}
 
 
 def text(rep: dict) -> str:

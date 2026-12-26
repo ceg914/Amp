@@ -30,8 +30,9 @@ FORMATS = {FLOAT32: "WAV 32비트 부동소수점 (내부 파형 그대로)", PC
 SELECTION, SONG = "selection", "song"
 BASES = {SELECTION: "선택 구간 (고른 길이 그대로)", SONG: "원곡 전체 길이 (구간 밖은 무음)"}
 _SUBTYPE = {FLOAT32: ("FLOAT", 4), PCM24: ("PCM_24", 3), PCM16: ("PCM_16", 2)}
-MANIFEST = "separated_manifest.json"
-SUFFIX = "_separated.wav"
+MANIFEST, FIXED_MANIFEST = "separated_manifest.json", "separated_fixed_manifest.json"
+SUFFIX, FIXED_SUFFIX = "_separated.wav", "_separated_fixed.wav"
+WAVEFORMS = {False: "분리한 원본 그대로", True: "30초 경계의 클릭을 고친 보정본 (실험)"}
 NOTICE = "분리 모델이 추정한 파형입니다. 가수별 원래 녹음이 아니며 다른 성부가 섞이거나 빠질 수 있습니다"
 TMP = ".sonatlas-"
 
@@ -45,24 +46,25 @@ class Item:
     voice_id: str = ""  # 이어 둔 편집 성부. 없으면 ''
     voice_name: str = ""
     sounding: bool = True
+    fixed: bool = False  # 경계 보정본. 원본과 이름이 달라 서로 덮어쓰지 않는다
 
     @property
     def file(self) -> str:
-        return f"Voice_{self.number:02d}{SUFFIX}"
+        return f"Voice_{self.number:02d}{FIXED_SUFFIX if self.fixed else SUFFIX}"
 
     @property
     def label(self) -> str:
         return f"슬롯 {self.slot + 1} → " + (self.voice_name or "이어 둔 성부 없음") + f" → {self.file}"
 
 
-def items(slots: list[dict], voices: list[tuple[str, str]], mapping: dict[int, str]) -> list[Item]:
+def items(slots: list[dict], voices: list[tuple[str, str]], mapping: dict[int, str], fixed: bool = False) -> list[Item]:
     """슬롯마다 파일 하나. voices: 작업본 성부의 (id, 이름), 순서대로. 이은 슬롯은 그 성부의 번호를, 나머지는 성부 수 다음 번호를 쓴다 (소리가 있는 슬롯부터)."""
     ids = [v for v, _n in voices]
     names = dict(voices)
     linked = {s: v for s, v in mapping.items() if v in names}
     free = iter(range(len(ids) + 1, len(ids) + len(slots) + 1))
     out = [Item(x["slot"], ids.index(linked[x["slot"]]) + 1 if x["slot"] in linked else next(free), linked.get(x["slot"], ""), names.get(linked.get(x["slot"], ""), ""),
-                bool(x["sounding"])) for x in sorted(slots, key=lambda x: not x["sounding"])]
+                bool(x["sounding"]), fixed) for x in sorted(slots, key=lambda x: not x["sounding"])]
     return sorted(out, key=lambda i: i.number)
 
 
@@ -83,8 +85,12 @@ def pcm_cut_db(peaks: list[float], fmt: str) -> float:
     return 0.0 if fmt == FLOAT32 or peak < 1.0 else math.ceil(20 * math.log10(peak * (1 + 1e-4)) * 10 + 1e-9) / 10
 
 
+def manifest_of(fixed: bool) -> str:
+    return FIXED_MANIFEST if fixed else MANIFEST
+
+
 def conflicts(folder: str | os.PathLike, chosen: list[Item]) -> list[str]:
-    return [n for n in (*(i.file for i in chosen), MANIFEST) if os.path.exists(long_path(Path(folder) / n))]
+    return [n for n in (*(i.file for i in chosen), *sorted({manifest_of(i.fixed) for i in chosen})) if os.path.exists(long_path(Path(folder) / n))]
 
 
 def _encode(y: np.ndarray, sr: int, fmt: str) -> bytes:
@@ -125,6 +131,9 @@ def export(s, chosen: list[Item], folder: str | os.PathLike, fmt: str = FLOAT32,
         raise EditError("내보낼 성부를 고르세요.")
     if fmt not in FORMATS or basis not in BASES:
         raise ValueError("알 수 없는 형식")
+    fix = getattr(s, "fix", None)
+    if any(i.fixed != (fix is not None) for i in chosen):  # 고른 것과 다른 파형을 쓰지 않는다
+        raise EditError("고른 파형(원본·보정본)과 내보낼 목록이 다릅니다. 창을 닫고 다시 여세요.")
     folder = Path(folder)
     total, start = length(s, basis, song_duration)
     waves = {i.slot: s.read(i.slot) for i in chosen}  # 여기서 저장할 때와 같은 파일인지 확인한다
@@ -162,8 +171,11 @@ def export(s, chosen: list[Item], folder: str | os.PathLike, fmt: str = FLOAT32,
                "separation": s.sid, "start_s": s.start, "end_s": s.end, "basis": basis, "offset_samples": s.offset, "sample_rate": s.sample_rate, "format": FORMATS[fmt],
                "common_cut_db": cut_db, "normalized": False, "model": m, "input": {"kind": s.meta["input"]["kind"], "label": s.meta["input"]["label"]},
                "residual_db": s.meta.get("residual_db"), "residual_note": "잔차는 분리에 쓴 보컬에서 다섯 슬롯의 합을 뺀 값입니다. 반주나 제거된 성부를 뜻하지 않습니다",
-               "files": files}
-        put(MANIFEST, json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8"))
+               "waveform": WAVEFORMS[fix is not None], "files": files}
+        if fix is not None:
+            doc["boundary_fix"] = {"source": fix["source"]["separation"], "created": fix["created"], "setting": fix["setting"], "patches": [{**p, "slot": p["slot"] + 1} for p in fix["patches"]],
+                                   "left": [{"t": x["t"], "slot": x["slot"] + 1, "state": x["state"], "why": x["why"]} for x in fix["log"] if x["state"] != "applied"]}
+        put(manifest_of(fix is not None), json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8"))
         hit = conflicts(folder, chosen)
         if hit and not overwrite:
             raise EditError(f"같은 이름의 파일이 이미 있어 저장하지 않았습니다: {', '.join(hit)}")

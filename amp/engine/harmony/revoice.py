@@ -99,13 +99,13 @@ def run(s, slot: int, params, runner, progress=None, token=None, numba_cache_dir
     s.read(slot)  # 저장할 때와 다른 파일이면 여기서 알린다
     skip, first = lead(s.offset, s.sample_rate)
     with tempfile.TemporaryDirectory(prefix="sonatlas-revoice-") as d:
-        runner("pitch", {"input": str(s.path(slot)), "skip": skip, "out_dir": d}, lambda f, m: report(0.95 * f, m), token, numba_cache_dir)
+        runner("pitch", {"input": str(s.wave_file(slot, Path(d))), "skip": skip, "out_dir": d}, lambda f, m: report(0.95 * f, m), token, numba_cache_dir)
         frames = PitchFrames.load(Path(d) / "pitch.npz")
         pmeta = json.loads((Path(d) / "meta.json").read_text(encoding="utf-8"))
     v = build(frames, first, s.start, s.end, params)
     inp = s.meta["input"]
     meta = {"model": {"id": MODEL_ID, "name": MODEL_NAME, "version": VERSION}, "versions_code": key, "separation": {"id": s.sid, "slot": slot},
-            "input": {"kind": "separated", "id": f"{s.sid}:{slot}", "hash": s.slots[slot]["sha256"], "label": f"분리 파형 슬롯 {slot + 1} ({inp.get('label', '')})"},
+            "input": {"kind": "separated", "id": f"{s.sid}:{slot}", "hash": s.slots[slot]["sha256"], "label": f"{s.wave_label} 슬롯 {slot + 1} ({inp.get('label', '')})"},
             "libraries": pmeta.get("versions", {}), "created": now_iso(), "device": "cpu"}
     r = HA.RegionResult(HA._new("r"), s.start, s.end, int(np.ceil(s.start * HA.FR - 1e-6)), (replace(v, name=f"슬롯 {slot + 1}"),), (), HA.HarmonySettings(), meta)
     if token is not None:

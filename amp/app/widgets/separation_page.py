@@ -214,7 +214,8 @@ class SeparationPage(QWidget):
         for k, label in DEVICES.items():
             self.device.addItem(label, k)
         f.addRow("장치", self.device)
-        self.join_hint = hint("30초마다 나눠 분리한 뒤 그대로 이어 붙입니다. 이은 자리에서 딱 소리가 날 수 있습니다. 쉬는 곳에서 30초 이하로 나눠 따로 분리하면 이은 자리가 생기지 않습니다.")
+        self.join_hint = hint("30초마다 나눠 분리한 뒤 그대로 이어 붙입니다. 이은 자리에서 딱 소리가 날 수 있습니다. 쉬는 곳에서 30초 이하로 나눠 따로 분리하면 이은 자리가 생기지 않습니다. "
+                              "분리한 뒤에 아래의 [30초 경계 클릭 고치기]로 보정본을 따로 만들 수도 있습니다 (실험).")
         f.addRow("30초 경계", self.join_hint)
         self.form = f
         self.model_state = hint("")
@@ -251,6 +252,16 @@ class SeparationPage(QWidget):
         v.addWidget(self.info)
         self.stale = warn_label()
         v.addWidget(self.stale)
+        self.fix_box = QWidget()
+        fv = QVBoxLayout(self.fix_box)
+        fv.setContentsMargins(0, 0, 0, 0)
+        self.fix = button("30초 경계 클릭 고치기 (실험)", "조각을 이은 자리에서 튀는 슬롯만 앞뒤 23ms 안에서 다시 써 보정본을 따로 만듭니다. 원본 파형·음표·가사는 바꾸지 않고 모델도 다시 돌리지 않습니다. "
+                          "합성 음원에서만 확인한 기능이라 들어 보고 고르세요")
+        fv.addWidget(self.fix)
+        self.fix_state = hint("")
+        self.fix_state.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        fv.addWidget(self.fix_state)
+        v.addWidget(self.fix_box)
         self.map_state = hint("")
         v.addWidget(self.map_state)
         self.rows: dict[int, SlotRow] = {}

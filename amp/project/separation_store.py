@@ -43,6 +43,8 @@ class Separation:
     folder: Path
     meta: dict
 
+    take_name, wave_label = "pitch", "분리 파형"  # 다시 채보한 결과의 파일 이름과 입력 이름표 (경계 보정본은 다르다)
+
     @property
     def start(self) -> float:
         return float(self.meta["start"])
@@ -77,6 +79,10 @@ class Separation:
             return OK if os.stat(long_path(self.path(slot))).st_size == self.slots[slot]["bytes"] else CHANGED
         except OSError:
             return GONE
+
+    def wave_file(self, slot: int, folder: Path) -> Path:
+        """작업 프로세스에 넘길 슬롯 파형 파일. folder: 파일을 만들어야 할 때 쓸 임시 폴더."""
+        return self.path(slot)
 
     def _wav(self, rec: dict, name: str) -> np.ndarray:
         import io
@@ -203,7 +209,7 @@ def remove(s: Separation) -> None:
 
 
 def _take(s: Separation, slot: int) -> tuple[Path, Path]:
-    return s.folder / f"pitch_{slot + 1}.npz", s.folder / f"pitch_{slot + 1}.json"
+    return s.folder / f"{s.take_name}_{slot + 1}.npz", s.folder / f"{s.take_name}_{slot + 1}.json"
 
 
 def save_take(s: Separation, slot: int, key: dict, result) -> None:

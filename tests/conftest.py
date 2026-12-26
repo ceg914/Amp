@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+import amp.engine.worker  # noqa: F401 - 불러올 때의 표준 출력을 잡아 둔다. capsys를 쓰는 시험이 처음 부르면 닫힌 출력을 잡아 뒤의 시험이 깨진다
 from amp.core.model import Note
 
 

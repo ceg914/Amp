@@ -62,4 +62,6 @@ python -m amp.devtools.voice_patch_eval final --jobs 3 --out docs/eval_v0752/fin
 
 ## 바꾼 것
 
-(최종 자료를 돌리기 전까지 없음)
+없음. 후보, 설정, 판정기, 자료, 기준은 커밋 `ad59d75` 그대로다.
+
+최종 자료는 2026-12-26에 한 번 돌렸고 판정은 [final.md](final.md)에 있다. 그 뒤에 한 것은 원인을 보려고 여덟 곡을 다시 분리해 조용한 슬롯을 들여다본 것뿐이고 판정에 쓰지 않았다.

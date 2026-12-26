@@ -132,3 +132,47 @@ def test_a_path_in_an_error_line_does_not_count_as_a_started_run():
     assert not C.began(line(event="progress", fraction=0.05, message="오디오 디코딩 완료"))
     assert not C.began(line(event="error", code="internal", message="", detail="/work/old0751/amp/engine/worker.py"))
     assert not C.began(b"/work/old1/amp 1/2\n") and not C.began(b"[1]\n") and not C.began(b"")
+
+
+def clicked(store, sr=44100):
+    """30초 경계 하나에서 튀는 보관 결과. 모델 없이 만든다."""
+    from tests.test_separation_fix import make as stored
+
+    return stored(store, sr)[0]
+
+
+def test_boundary_fix_is_timed_checked_and_calls_no_model(tmp_path, monkeypatch):
+    c = check()
+    clicked(tmp_path / f"분리 cpu 60 {C.J.OFFICIAL}")
+    c.fixing(tmp_path, "cpu", 60)
+    assert c.checks[-1]["status"] == C.OK, c.checks
+    r = c.fixes[0]
+    assert (r["joins"], r["clicked"], r["clicked_after"], r["outside"], r["calls"]) == (1, 1, 0, 0, 0) and r["again_s"]["n"] == 3 and r["applied"] >= 1
+    from amp.engine import worker_client
+    from amp.engine.harmony import repair as RP
+    from amp.project import separation_fix as SF
+
+    real = RP.run
+    monkeypatch.setattr(worker_client, "_run_once", lambda *a, **k: None)
+
+    def calls_model(s, *a, **k):
+        worker_client.run_worker("harmony_separate", {}, None, None)
+        return real(s, *a, **k)
+    monkeypatch.setattr(RP, "run", calls_model)
+    c.fixing(tmp_path, "cpu", 60)
+    assert c.checks[-1]["status"] == C.FAIL and "모델 작업" in c.checks[-1]["detail"]
+    monkeypatch.setattr(RP, "run", real)
+    monkeypatch.setattr(SF.Fixed, "read", lambda self, i: self.base.read(i) + (i == 1) * 1e-3)
+    c.fixing(tmp_path, "cpu", 60)
+    assert c.checks[-1]["status"] == C.FAIL
+
+
+def test_recovery_check_runs_without_a_model_and_fails_when_nothing_comes_back(tmp_path, monkeypatch):
+    from amp.project import edit_recovery as ER
+
+    c = check()
+    c.recovery(tmp_path / "a")
+    assert c.checks[-1]["status"] == C.OK and "4개" in c.checks[-1]["detail"], c.checks
+    monkeypatch.setattr(ER, "apply", lambda now, copy, keys: now)
+    c.recovery(tmp_path / "b")
+    assert c.checks[-1]["status"] == C.FAIL

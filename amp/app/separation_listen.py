@@ -88,6 +88,13 @@ class SeparationListen(QObject):
         self.other, self.pair, self.swap = sep, dict(pair or {}), self.swap and sep is not None
         self.update()
 
+    def forget(self, sid: str) -> None:
+        """이 결과의 소리를 다시 읽게 한다. 같은 이름으로 새로 만들었거나 지웠을 때 부른다."""
+        if self.other is not None and self.other.sid == sid:
+            self.set_other(None)
+        if self.sep is not None and self.sep.sid == sid:
+            self.set_source(None)
+
     def set_swap(self, on: bool) -> None:
         self.swap = bool(on) and self.other is not None
         self.apply()

@@ -22,8 +22,10 @@ from amp.core.errors import AmpError
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP
 from amp.engine.harmony import edits as E
-from amp.engine.harmony import m0tet as M
 from amp.engine.harmony import joins as J
+from amp.engine.harmony import m0tet as M
+from amp.engine.harmony import patches as P
+from amp.engine.harmony import repair as RP
 from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import separate as SP
 from amp.engine.harmony import state as ST
@@ -31,6 +33,7 @@ from amp.engine.harmony import suspects as SU
 from amp.engine.harmony import vespa as V
 from amp.engine.harmony.analysis import check_region
 from amp.export import separated_export as SX
+from amp.project import separation_fix as SF
 from amp.project import separation_store as SS
 
 BINS = 600
@@ -65,6 +68,8 @@ class SeparationController(QObject):
         self._f0: dict[str, object] = {}
         self._maps: dict[str, dict] = {}
         self._takes: dict[tuple[str, int], object] = {}
+        self._fix_text = {}  # 원본 결과 id → 마지막 '경계 클릭 고치기'의 결과 글
+        self._fixing = False
         self._busy = False
         self._connect()
 
@@ -83,6 +88,7 @@ class SeparationController(QObject):
         p.cancel.clicked.connect(lambda: self.handle is not None and self.handle.cancel())
         p.results.activated.connect(lambda _i: self.select(p.results.currentData()))
         p.remove.clicked.connect(self.remove)
+        p.fix.clicked.connect(self.fix)
         p.listen.currentIndexChanged.connect(lambda _i: self.listen.set_mode(p.listen.currentData()))
         p.level.toggled.connect(self.listen.set_match)
         p.loop.clicked.connect(lambda: self.sep and self.w.listening.set_region(self.sep.start, self.sep.end, enable=True, play=True))
@@ -127,6 +133,8 @@ class SeparationController(QObject):
 
     def pair_with(self, other: SS.Separation) -> dict[int, int]:
         """{지금 결과의 슬롯: 다른 결과에서 같은 음으로 겹치는 슬롯}. 모델 내부 F0로 맞춘다."""
+        if self.sep is not None and other.folder == self.sep.folder:  # 원본과 그 보정본. 슬롯이 그대로다
+            return {i: i for i in range(len(other.slots))}
         r = self.f0(self.sep) if self.sep is not None else None
         if r is None or self.f0(other) is None:
             return {}
@@ -153,9 +161,9 @@ class SeparationController(QObject):
         r, s = self.region, self.sep
         if r is None:
             return None
-        maps = self._maps.get(s.sid)
+        maps = self._maps.get(s.folder.name)  # 보정본은 원본과 대응을 함께 쓴다
         if maps is None:
-            maps = self._maps[s.sid] = SS.read_map(s)
+            maps = self._maps[s.folder.name] = SS.read_map(s)
         m = maps.get(r.region_id)
         if m is None or (m["auto"] and any(r.index(v) < 0 for v in m["voices"].values())):  # 처음 보거나, 자동으로 이은 성부가 없어졌다
             f = r.matrix()
@@ -164,7 +172,7 @@ class SeparationController(QObject):
         return m
 
     def _store_map(self, rid: str, m: dict) -> None:
-        self._maps[self.sep.sid][rid] = m
+        self._maps[self.sep.folder.name][rid] = m
         try:
             SS.write_map(self.sep, rid, m["voices"], m["auto"])
         except AmpError as e:
@@ -191,7 +199,7 @@ class SeparationController(QObject):
     def export_items(self) -> list[SX.Item]:
         """슬롯마다 내보낼 파일. 화면의 대응과 같은 값에서 만든다."""
         r = self.region
-        return SX.items(self.sep.slots, [(v.voice_id, v.name) for v in r.voices] if r is not None else [], self.mapping()) if self.sep is not None else []
+        return SX.items(self.sep.slots, [(v.voice_id, v.name) for v in r.voices] if r is not None else [], self.mapping(), isinstance(self.sep, SF.Fixed)) if self.sep is not None else []
 
     # --- 고르기·보이기 -----------------------------------------------------------------------
 
@@ -202,16 +210,28 @@ class SeparationController(QObject):
             self._forget()
             self._folder = folder
         warnings: list[str] = []
-        self.items = SS.listing(folder.paths.harmony, warnings) if folder is not None else []
+        self.items = []
+        for s in SS.listing(folder.paths.harmony, warnings) if folder is not None else ():
+            self.items.append(s)
+            if SF.exists(s):
+                try:
+                    self.items.append(SF.load(s))
+                except AmpError as e:
+                    self._fix_text[s.sid] = str(e)
+                    warnings.append(str(e))
         for x in warnings:
             self.ctl.message(x)
         self.sep = next((s for s in self.items if s.sid == keep), None)
+        if self.sep is None and keep.endswith(SF.TAG):  # 고른 보정본이 없어졌다. 원본을 고르되 알린다
+            self.sep = next((s for s in self.items if s.sid + SF.TAG == keep), None)
+            self.page.status.setText("고른 경계 보정본을 읽지 못해 원본 분리 결과로 바꿨습니다. 지금 듣고 내보내는 소리는 고치지 않은 원본입니다.")
         self.refresh()
         self.ctl.fill_sides()
 
     def _forget(self) -> None:
         self._waves, self._f0, self._maps, self._takes = {}, {}, {}, {}
         self.items, self.sep, self.slot = [], None, -1
+        self._fix_text, self._fixing = {}, False
 
     def project_closed(self) -> None:
         """다른 프로젝트를 연 뒤에 온다. 이때 session.folder와 화음 상태는 이미 새 프로젝트 것이다."""
@@ -289,7 +309,8 @@ class SeparationController(QObject):
         except (KeyError, ValueError):
             at = "?"
         way = " · 겹쳐 잇기" if SP.method_of(s) == J.OVERLAP else ""
-        return f"{fmt_time(s.start)}~{fmt_time(s.end)} · 소리가 있는 슬롯 {n}개{way} · {s.meta['input'].get('label', '?')} · {at}"
+        first = "경계 보정본 · " if isinstance(s, SF.Fixed) else ""  # 상자가 좁으면 뒤가 잘린다. 원본과 헷갈리지 않게 앞에 적는다
+        return f"{first}{fmt_time(s.start)}~{fmt_time(s.end)} · 소리가 있는 슬롯 {n}개{way} · {s.meta['input'].get('label', '?')} · {at}"
 
     def _show_info(self) -> None:
         p, s = self.page, self.sep
@@ -299,18 +320,22 @@ class SeparationController(QObject):
             p.map_state.setText("")
             set_warning(p.stale, "")
             p.show_quiet.setVisible(False)
+            p.fix_box.setVisible(False)
             return
         t, res = s.meta.get("timing") or {}, s.meta.get("resources") or {}
         lines = [f"{s.start:.2f}~{s.end:.2f}초 · {s.sample_rate}Hz 모노 · {s.frames}샘플 · 장치 {str(s.meta.get('device', '?')).upper()}"
                  + (f" · {t['total_s']:.1f}초 걸림" if t.get("total_s") is not None else "") + (f" · 최대 RAM {res['peak_rss_mb']:.0f}MB" if res.get("peak_rss_mb") else ""),
                  f"잔차 {s.meta['residual_db']:.1f}dB (분리에 쓴 보컬에서 다섯 슬롯의 합을 뺀 값. 반주나 빠진 성부를 뜻하지 않고, 작다고 잘 나뉜 것도 아닙니다)", V.LICENSE_NOTE]
         joins = s.meta.get("joins") or []
-        if joins:
+        if isinstance(s, SF.Fixed):
+            lines.insert(1, f"경계 보정본 (실험): 원본에서 튀던 자리 {len(s.patches)}개만 다시 썼습니다. 고친 자리는 경계 앞뒤 {RP.SETTING.reach / V.RATE * 1000:.0f}ms 안이고 나머지 소리는 원본과 같습니다")
+        elif joins:
             lines.insert(1, f"30초 경계 {len(joins)}곳을 " + ("겹쳐 이었습니다 (평가 도구의 방식. 공식 구현의 출력과 다릅니다)" if SP.method_of(s) == J.OVERLAP else "공식 방식대로 그대로 이어 붙였습니다. 이은 자리에서 딱 소리가 날 수 있습니다"))
         p.info.setText("\n".join(lines))
         quiet = [f"{x['slot'] + 1}번 ({x['reason'] or '소리 없음'})" for x in s.slots if not x["sounding"]]
         p.quiet.setText("소리가 거의 없어 숨긴 슬롯: " + ", ".join(quiet) + ". 파형은 그대로 있습니다" if quiet else "")
         p.show_quiet.setVisible(any(not x["sounding"] and x["peak"] > 0 for x in s.slots))
+        self._show_fix()
         src, inp = self.w.session.pitch_source(), s.meta["input"]
         old = src is not None and (inp.get("kind"), inp.get("id")) != (src["kind"], src["input_id"])
         set_warning(p.stale, f"지금 고른 소리({src['label']})가 아니라 '{inp.get('label', '?')}'에서 분리한 결과입니다. 듣기와 내보내기는 그대로 됩니다." if old else "")
@@ -318,6 +343,55 @@ class SeparationController(QObject):
         p.map_state.setText("지금 화음 구간과 겹치지 않아 편집 성부와 이어 두지 않았습니다. 듣기와 내보내기는 됩니다." if r is None else
                             "슬롯 → 편집 성부: " + ("음높이가 겹치는 시간으로 자동 제안했습니다. 들어 보고 틀리면 바꾸세요." if m["auto"] else "직접 정한 대응입니다.")
                             + " 음표를 교환하거나 대응을 바꿔도 저장된 분리 파형은 그대로입니다.")
+
+    # --- 경계 클릭 고치기 -----------------------------------------------------------------------
+
+    def _show_fix(self) -> None:
+        """30초 경계가 있는 원본에만 단추를 보인다. 보정본을 고르면 무엇을 고치고 무엇을 남겼는지 적는다."""
+        p, s = self.page, self.sep
+        fixed = isinstance(s, SF.Fixed)
+        p.fix_box.setVisible(fixed or not RP.can(s))
+        p.fix.setVisible(not fixed)
+        p.fix.setEnabled(not self._fixing and not self._busy)
+        p.fix_state.setText(self._fix_report(s.fix["log"]) if fixed else self._fix_text.get(s.sid, "경계 보정본이 있습니다. 위의 목록에서 고르면 듣고 내보낼 수 있습니다." if any(x.sid == s.sid + SF.TAG for x in self.items) else ""))
+
+    @staticmethod
+    def _fix_report(rows: list[dict]) -> str:
+        return "\n".join(f"{fmt_time(x['t'])} 슬롯 {x['slot'] + 1}: {P.STATES[x['state']]}" + (f". {x['why']}" if x["why"] else "") for x in rows)
+
+    def fix(self) -> None:
+        s, w = self.sep, self.w
+        if s is None or self._fixing or RP.can(s):
+            return
+        folder, p = w.session.folder, self.page
+        self._fixing = True
+        p.fix.setEnabled(False)
+        p.remove.setEnabled(False)
+        p.fix_state.setText("경계를 확인하는 중…")
+        h = w.runner.submit("경계 클릭 고치기", lambda progress, token: RP.run(s, progress, token, lambda: w.session.folder is folder))
+
+        def ended(text: str, got=None) -> None:
+            if w.session.folder is not folder:
+                return
+            self._fixing = False
+            self._fix_text[s.sid] = text
+            if got is not None:
+                self._waves.pop(s.sid + SF.TAG, None)
+                self._takes = {k: v for k, v in self._takes.items() if k[0] != s.sid + SF.TAG}
+                self.listen.forget(s.sid + SF.TAG)
+                now = self.sep.sid if self.sep is not None else ""
+                self.reload(now)
+                if now == s.sid:  # 그사이 다른 결과를 고르지 않았다. 원본을 고른 채로 두고 B에 보정본을 건다
+                    self.set_other(got.sid)
+            self.refresh()
+
+        def done(out) -> None:
+            ended(out.text() + (" 원본은 그대로 있습니다. 'B 듣기'로 같은 자리에서 견줘 보고, 쓰려면 위의 목록에서 '경계 보정본'을 고르세요." if out.fixed is not None else "")
+                  + ("\n" + self._fix_report(out.log) if out.log else ""), out.fixed)
+
+        h.finished.connect(done)
+        h.failed.connect(lambda msg, _d: ended(f"고치지 못했습니다: {msg}\n원본 분리 결과는 그대로입니다."))
+        h.cancelled.connect(lambda: ended("취소했습니다. 원본 분리 결과는 그대로입니다."))
 
     def refresh_rows(self) -> None:
         """슬롯 줄의 이름·색·상태. 음표를 고칠 때마다 '음표만 교환됨'도 다시 본다."""
@@ -473,7 +547,8 @@ class SeparationController(QObject):
         p.apply.setEnabled(got is not None and bool(self.mapping().get(self.slot)))
         p.compare_roll.setEnabled(bool(self.mapping().get(self.slot)) and (got is not None or self.f0_voice(self.slot) is not None))
         p.export.setEnabled(s is not None)
-        p.remove.setEnabled(s is not None and not self._busy)
+        p.remove.setEnabled(s is not None and not self._busy and not self._fixing)
+        p.fix.setEnabled(s is not None and not self._busy and not self._fixing)
         p.loop_doubt.setEnabled(row_data(p.doubts) is not None)
 
     # --- 실행 ------------------------------------------------------------------------------
@@ -565,7 +640,11 @@ class SeparationController(QObject):
         s = self.sep
         if s is None:
             return
-        ans = QMessageBox.question(self.w, "분리 결과 지우기", f"{fmt_time(s.start)}~{fmt_time(s.end)}의 분리 결과를 프로젝트에서 지웁니다. 성부 파형과 이 파형을 다시 채보한 결과도 함께 지워지며 "
+        if isinstance(s, SF.Fixed):
+            self._remove_fix(s)
+            return
+        also = "경계 보정본, " if SF.exists(s) else ""
+        ans = QMessageBox.question(self.w, "분리 결과 지우기", f"{fmt_time(s.start)}~{fmt_time(s.end)}의 분리 결과를 프로젝트에서 지웁니다. {also}성부 파형과 이 파형을 다시 채보한 결과도 함께 지워지며 "
                                    "되돌릴 수 없습니다.\n\n원본·보컬·작업본의 음표와 이미 내보낸 WAV는 지우지 않습니다. 계속할까요?",
                                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
         if ans != QMessageBox.StandardButton.Yes:
@@ -578,6 +657,24 @@ class SeparationController(QObject):
         self.sep, self.slot = None, -1
         self.reload()
         self.page.status.setText("분리 결과를 지웠습니다.")
+
+    def _remove_fix(self, s: SF.Fixed) -> None:
+        ans = QMessageBox.question(self.w, "경계 보정본 지우기", "경계 보정본과 이것을 다시 채보한 결과만 지웁니다. 원본 분리 결과와 작업본의 음표, 이미 내보낸 WAV는 그대로입니다. 계속할까요?",
+                                   QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if ans != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            SF.remove(s.base)
+        except AmpError as e:
+            self.ctl.error(str(e))
+            return
+        self.listen.forget(s.sid)
+        self._waves.pop(s.sid, None)
+        self._takes = {k: v for k, v in self._takes.items() if k[0] != s.sid}
+        self._fix_text.pop(s.base.sid, None)
+        self.sep = None
+        self.reload(s.base.sid)
+        self.page.status.setText("경계 보정본을 지웠습니다. 원본 분리 결과를 골랐습니다.")
 
     # --- 듣기·의심 구간 ------------------------------------------------------------------------
 
