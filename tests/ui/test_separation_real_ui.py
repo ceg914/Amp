@@ -106,3 +106,75 @@ def test_separate_listen_retranscribe_export_reopen_and_cancel(qtbot, make_windo
     c2.page.run.click()
     qtbot.waitUntil(lambda: len(c2.items) == 2, timeout=180_000)
     assert c2.sep.sid != s.sid and c2.sep.frames == int(5.5 * CASE_SR)
+
+
+def test_a_long_span_joined_both_ways_is_heard_exported_and_reopened(qtbot, make_window, tmp_path):
+    """v0.7.5.1 T41·T44: 30초를 넘는 구간을 공식 방식으로 분리 → [겹쳐 이어 다시 분리] → 같은 자리에서 번갈아 듣기 → WAV → 모델 없이 다시 열기."""
+    from amp.devtools import voice_sep_score as SC
+    from amp.engine.harmony import joins as J
+    from amp.engine.harmony import separate as SP
+
+    case = make_case("30초 경계", "dev", 0)
+    y = np.asarray(case.y, np.float32)[: 34 * CASE_SR]
+    song = tmp_path / "long.wav"
+    sf.write(song, np.stack([y, y], 1), CASE_SR, subtype="FLOAT")
+    w = make_window()
+    create(qtbot, w, str(song))
+    settle(qtbot, w)
+    c = w.harmony.sep
+    p = c.page
+    w.session.set_vespa_dir("transcriber", T)
+    w.session.set_vespa_dir("head", H)
+    w.harmony._refresh_models()
+    p.set_span(0.0, 34.0)
+    assert p.join.currentData() == J.OFFICIAL  # 고르지 않으면 공식 방식이다
+    p.device.setCurrentIndex(p.device.findData("cpu"))
+    p.run.click()
+    qtbot.waitUntil(lambda: c.sep is not None or "못했습니다" in p.status.text(), timeout=180_000)
+    settle(qtbot, w)
+    a = c.sep
+    before = {f.name: f.read_bytes() for f in a.folder.iterdir()}
+    assert SP.method_of(a) == J.OFFICIAL and "join" not in a.meta["key"] and [round(j["sample"] / CASE_SR) for j in a.meta["joins"]] == [30]
+
+    p.rejoin.click()
+    qtbot.waitUntil(lambda: c.sep.sid != a.sid or "못했습니다" in p.status.text(), timeout=180_000)
+    settle(qtbot, w)
+    b = c.sep
+    assert SP.method_of(b) == J.OVERLAP and b.frames == a.frames == len(y) and c.listen.other.sid == a.sid
+    assert {f.name: f.read_bytes() for f in a.folder.iterdir()} == before  # 예전 결과는 그대로다
+    j = b.meta["joins"][0]
+    for k in range(5):
+        assert np.array_equal(b.read(k)[: j["overlap"][0]], a.read(k)[: j["overlap"][0]])  # 첫 조각은 두 방식이 같은 계산이다
+        for at in (j["from"], j["sample"], j["to"], J.SPAN):
+            assert SC.click(b.read(k), at, CASE_SR) < SC.CLICK_RATIO or SC.click(y, at, CASE_SR) >= SC.CLICK_RATIO or SC.db(float(np.abs(np.diff(b.read(k)[at - 2: at + 2])).max()) ** 2) < SC.CLICK_DB
+
+    w.seek(30.5)
+    pick(p, SPG.SUM)
+    qtbot.waitUntil(lambda: len(c.listen.track_names()) >= 2, timeout=30_000)
+    k = int(30.5 * CASE_SR)
+    for on, s in ((False, b), (True, a), (False, b)):
+        p.swap.setChecked(on)
+        assert np.allclose(heard(w, 30.5), sum(s.read(i) for i in range(5))[k:k + 4000], atol=1e-3) and abs(w.current_time() - 30.5) < 0.02
+
+    assert w.save()
+    settle(qtbot, w)
+    root = w.session.folder.root
+    w.close()
+    w2 = make_window("w2")
+    for part in ("transcriber", "head"):
+        w2.session.set_vespa_dir(part, "")
+    assert w2.open_project(str(root))
+    qtbot.waitUntil(lambda: w2.session.audio is not None and w2.harmony.sep.sep is not None, timeout=20_000)
+    c2 = w2.harmony.sep
+    assert {x.sid for x in c2.items} == {a.sid, b.sid}
+    c2.select(b.sid)
+    c2.export()
+    d = c2.export_dlg
+    d.folder.setText(str(tmp_path / "out"))
+    d.basis.setCurrentIndex(d.basis.findData(SX.SELECTION))
+    d.save.click()
+    qtbot.waitUntil(lambda: d.last is not None or "못했습니다" in d.state.text(), timeout=60_000)
+    files = d.last["files"]
+    d.reject()
+    assert files and all(np.array_equal(sf.read(tmp_path / "out" / f["file"], dtype="float32")[0], b.read(f["slot"] - 1)) for f in files)
+    settle(qtbot, w2)

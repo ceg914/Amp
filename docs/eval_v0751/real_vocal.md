@@ -12,6 +12,20 @@
 
 채택 기준의 경계 40곳을 채우려면 95초짜리 구간으로 14개쯤 필요합니다. 그보다 적으면 도구가 잠정 결과라고 적습니다.
 
+## 공개 자료를 찾아본 것 (2026-12-26)
+
+성부별로 따로 녹음한 공개 합창 자료의 조건을 찾아봤습니다. **아무것도 내려받지 않았습니다.** Zenodo와 jaCappella 누리집은 이 환경에서 열리지 않아, 이용 조건을 원문으로 확인한 자료가 없습니다. 쓰려면 아래 페이지에서 조건을 먼저 읽어야 합니다.
+
+| 자료 | 검색으로 알게 된 것 | 이용 조건 | 두 모델의 훈련과 겹치는지 |
+|---|---|---|---|
+| [Dagstuhl ChoirSet](https://zenodo.org/records/4608395) | 아마추어 합창단이 부른 두 곡. 사람마다 가까운 마이크. 박자·음표·F0 주석, 일부 F0는 사람이 적음 | [mirdata](https://mirdata.readthedocs.io/en/latest/_modules/mirdata/datasets/dagstuhl_choirset.html)에는 CC BY 4.0으로 적혀 있음. 기록 페이지에서 확인하지 못함 | 훈련 자료 목록에 없음. 다만 VESPA 공개 데모에 쓰였고, 그 가운데 `take02`가 재현되지 않음 ([dcs.md](dcs.md)) |
+| [ESMUC Choir Dataset](https://zenodo.org/records/5848990) | 성악 전공생 12명, 세 곡. 사람마다 가까운 마이크, F0와 음표 주석 | 확인하지 못함 | 목록에 없음. 공개 데모에 쓰임 |
+| [Choral Singing Dataset](https://zenodo.org/records/2649950) | 검색 결과만으로는 구성을 확인하지 못함 | 확인하지 못함 | 목록에 없음 |
+| [Cantoría Dataset](https://zenodo.org/records/5878677) | 전문 사중창 11곡 | 확인하지 못함 | **채보기의 훈련에 쓰임.** 독립 평가에 쓸 수 없음 |
+| [jaCappella](https://huggingface.co/datasets/jaCappella/jaCappella) | 50곡, 성부별 스튜디오 녹음, 악보(MusicXML). F0 주석은 카드에 없음 | 별도 이용 조건에 동의하고 정보를 내야 받을 수 있음 | **헤드와 채보기의 훈련에 쓰임.** 훈련에 쓰지 않은 곡의 목록을 확인해야 함 |
+
+훈련 목록에 '한국어 앙상블'처럼 이름이 없는 자료도 있어 겹치지 않는다고 단정할 수 없습니다. 가까운 마이크에는 옆 사람의 소리도 들어갑니다. 그런 녹음을 정답으로 쓰면 누설과 SI-SDR이 실제와 다르게 재집니다.
+
 ## 등록
 
 ```bash

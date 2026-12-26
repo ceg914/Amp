@@ -1,0 +1,584 @@
+{
+ "what": "same",
+ "commit": "2e97b5ac6fe34728583775f9d5938cdb268560fe (고친 파일 있음)",
+ "cases_digest": "",
+ "libraries": {
+  "numpy": "2.5.3"
+ },
+ "vespa": {
+  "transcriber": "11146077de012b89",
+  "head": "c1b072d17a844e51",
+  "code": "fcde7bfbd0cc",
+  "port": "1",
+  "decoder": "viterbi/0.5/5168"
+ },
+ "setting": {
+  "id": "overlap",
+  "version": "1",
+  "overlap": 22016,
+  "mix": 1024,
+  "evidence": true,
+  "seek": true
+ },
+ "files_sha256": {
+  "voice_join_eval.py": "158aa5a63f7fb9ceb6f04f208891f8ad79f5ea4f9dbe63035e6325058a5b0949",
+  "voice_join_cases.py": "baf9a68802011c29d747449bcb4b44b827dc2ffa2dd9526d116ae80cc226b364",
+  "voice_sep_score.py": "dde36b78137ceceb9d18fa43ce090750b4638fa4dfe3ba0ef064e9eed52e125d",
+  "voice_sep_eval.py": "ce7a942675edea39ab7d4409f313d5d0b897e948a06a11d0106ce86c4fffa6be",
+  "voice_sep_cases.py": "d6dfa2a522321c4fb2ef8264a25fa5170910e8c96ddc9ddcb928f2fec083e581",
+  "joins.py": "3ead24c6bcc97e2dfc0bfdab647ff6f40cc2a02e163ccf6cef2c73e363db09ad",
+  "vespa_model.py": "45fdb1ff7c7c45c9040951260cfdc40e859653458eba355b4756abba6f056fcf",
+  "separate.py": "cc7ddbe0deb323ef3d9b14d249a758080e88bbe6df63d7e744864d9639b05ee6"
+ },
+ "cases": [
+  {
+   "case": "두 성부 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "두 성부 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "두 성부 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "두 성부 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "두 성부 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "세 성부 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "세 성부 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "세 성부 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "세 성부 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "세 성부 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "네 성부 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "네 성부 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "네 성부 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "네 성부 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "네 성부 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "다섯 성부 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "다섯 성부 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "다섯 성부 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "다섯 성부 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "다섯 성부 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "교차 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "교차 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "교차 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "교차 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "교차 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "합류·분기 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "합류·분기 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "합류·분기 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "합류·분기 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "합류·분기 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "유니즌 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "유니즌 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "유니즌 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "유니즌 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "유니즌 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "옥타브 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "옥타브 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "옥타브 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "옥타브 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "옥타브 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "긴 쉼 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "긴 쉼 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "긴 쉼 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "긴 쉼 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "긴 쉼 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔향 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔향 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔향 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔향 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔향 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔여 반주 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔여 반주 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔여 반주 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔여 반주 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "잔여 반주 5",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "독창 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "독창 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "독창 3",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "독창 4",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "무음 1",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  },
+  {
+   "case": "무음 2",
+   "dur": 8.0,
+   "waves": true,
+   "notes": true,
+   "joins": 0,
+   "same": true,
+   "setting": false
+  }
+ ]
+}
