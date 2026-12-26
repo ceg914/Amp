@@ -26,7 +26,7 @@ def test_without_the_weights_everything_is_marked_not_run(tmp_path, monkeypatch)
     monkeypatch.setattr(W, "_probe", lambda: {"torch": "2.16.0", "torch_cuda": None, "cuda_available": False})
     monkeypatch.setattr(C.SepCheck, "separate", lambda *_a, **_k: pytest.fail("모델이 없는데 실행함"))
     rep = C.run_all("", str(tmp_path / "없는 폴더"), log=lambda *_: None)
-    assert [(r["device"], r["seconds"]) for r in rep["rows"]] == [(d, s) for d in ("cpu", "cuda") for s in (10, 30, 60)] and all("PQ-STFT" in r["not_run"] and "헤드" in r["not_run"] for r in rep["rows"])
+    assert [(r["device"], r["seconds"]) for r in rep["rows"]] == [(d, s) for d in ("cpu", "cuda") for s in (10, 30, 60, 120)] and all("PQ-STFT" in r["not_run"] and "헤드" in r["not_run"] for r in rep["rows"])
     assert {c["status"] for c in rep["checks"] if "점검 전체" in c["name"] or c["name"] in C.MANUAL} == {C.NOT_RUN}
     text = C.text(rep)
     assert "--separation-check" in text and "음질 평가 아님" in text and "실제 Windows" not in text.splitlines()[1]
@@ -47,7 +47,7 @@ def test_wrong_results_are_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(C.SepCheck, "separate", leaves)
     c.edges(tmp_path, "cpu")
     got = {x["name"]: x["status"] for x in c.checks}
-    assert len(got) == 7 and set(got.values()) == {C.FAIL}, got
+    assert len(got) == 12 and set(got.values()) == {C.FAIL}, got
 
     monkeypatch.setattr(C.shutil, "copytree", lambda s, d, **_k: (d.mkdir(), [(d / n).write_bytes(b"0123456789") for n in ("model.safetensors",)]))
     monkeypatch.setattr(C.SepCheck, "separate", lambda *_a, **_k: NS())

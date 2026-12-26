@@ -637,9 +637,11 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
-    def run_separation(self, start: float, end: float, device: str = "auto", force: bool = False, region_id: str = "", wanted=lambda: True) -> TaskHandle | None:
+    def run_separation(self, start: float, end: float, device: str = "auto", force: bool = False, region_id: str = "", wanted=lambda: True,
+                       method: str = "official") -> TaskHandle | None:
         """v0.7.5: 고른 구간의 보컬을 성부별 파형으로 나눠 analysis/harmony/separations/에 보관한다. 보컬 분리·가사 인식·정렬을 다시 하지 않고 음표도 바꾸지 않는다.
-        wanted: 목록에 올리기 직전에 작업 스레드에서 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 결과를 버린다."""
+        wanted: 목록에 올리기 직전에 작업 스레드에서 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 결과를 버린다.
+        method: 30초 경계를 잇는 방식 (separate.JOIN_METHODS)."""
         if self.busy:
             return None
         make = self._pitch_input_job()
@@ -651,7 +653,7 @@ class ProjectSession(QObject):
 
         def job(progress, token):
             return SP.run_separation(make(), start, end, folder.paths.harmony, run_worker, dirs["transcriber"], dirs["head"], device, region_id, progress, token,
-                                     app_data_dir("numba"), force, lambda: self.folder is folder and wanted())
+                                     app_data_dir("numba"), force, lambda: self.folder is folder and wanted(), method)
 
         handle = self._submit("성부 음원 분리", job)
         self._track_analysis(handle)

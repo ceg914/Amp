@@ -21,6 +21,7 @@ import numpy as np
 from amp.core.errors import AmpError, AnalysisCancelled
 from amp.core.result_meta import now_iso
 from amp.engine.harmony import analysis as HA
+from amp.engine.harmony import joins as J
 from amp.engine.harmony import m0tet as M
 from amp.engine.harmony import vespa as V
 from amp.project import separation_store as ST
@@ -28,16 +29,33 @@ from amp.project import separation_store as ST
 ENGINE_VERSION = "1"  # 자르기·기록이 바뀌면 올린다
 WORKER = "worker.json"
 LINK, JOIN, SHORT_JOIN = "link", "join", "short_join"
+JOIN_FILE = "joins.npz"  # 겹쳐 이은 자리마다 섞기 전 두 조각의 같은 시간
+JOIN_METHODS = {J.OFFICIAL: "공식 방식 그대로 (기본)", J.OVERLAP: "30초 경계를 겹쳐 잇기 (실험)"}
 
 
-def key_of(input_hash: str, start: float, end: float) -> dict:
-    """이 값이 같으면 다시 계산하지 않는다. 음량·솔로·가사·장치는 들어가지 않는다."""
-    return {"input": input_hash, "range": [round(start, 4), round(end, 4)], "versions": V.versions(), "engine": ENGINE_VERSION}
+def setting_for(method: str, start: float, end: float) -> J.Setting | None:
+    """고른 방식의 설정. 30초 조각 하나로 끝나는 구간은 이을 자리가 없어 두 방식이 같은 계산이다."""
+    return J.Setting() if method == J.OVERLAP and end - start > M.CHUNK_S else None
 
 
-def size_bytes(seconds: float, sample_rate: int) -> int:
-    """보관에 필요한 크기. 슬롯 다섯 개와 분리에 쓴 보컬의 32비트 모노."""
-    return (V.SLOTS + 1) * 4 * int(round(seconds * sample_rate)) + (1 << 20)
+def method_of(s) -> str:
+    """보관한 결과를 만든 방식."""
+    return str((s.meta["key"].get("join") or {}).get("id") or J.OFFICIAL)
+
+
+def key_of(input_hash: str, start: float, end: float, setting: J.Setting | None = None) -> dict:
+    """이 값이 같으면 다시 계산하지 않는다. 음량·솔로·가사·장치는 들어가지 않는다. 공식 방식의 키는 v0.7.5와 같아 예전 결과를 그대로 쓴다."""
+    key = {"input": input_hash, "range": [round(start, 4), round(end, 4)], "versions": V.versions(), "engine": ENGINE_VERSION}
+    return key if setting is None else {**key, "join": setting.record()}
+
+
+def size_bytes(seconds: float, sample_rate: int, method: str = J.OFFICIAL) -> int:
+    """보관에 필요한 크기. 슬롯 다섯 개와 분리에 쓴 보컬의 32비트 모노. 겹쳐 이으면 겹친 구간의 원래 조각 둘을 더한다."""
+    st, extra = setting_for(method, 0.0, seconds), 0
+    if st is not None:
+        w = J.windows(int(round(seconds * V.RATE)), st.overlap)
+        extra = sum(a[1] - b[0] for a, b in zip(w, w[1:])) * V.SLOTS * 2 * 4
+    return (V.SLOTS + 1) * 4 * int(round(seconds * sample_rate)) + extra + (1 << 20)
 
 
 # --- 작업 프로세스 쪽 --------------------------------------------------------------------------
@@ -57,7 +75,8 @@ def build(out: dict, w: M.Window, y: np.ndarray, sr: int) -> tuple[np.ndarray, H
     if not np.isfinite(src).all():
         raise _bad("파형에 숫자가 아닌 값이 있습니다")
     try:
-        r = M.to_result(out, w, HA.HarmonySettings(backend="m0tet", max_voices=V.SLOTS))
+        r = M.to_result(out, w, HA.HarmonySettings(backend="m0tet", max_voices=V.SLOTS),
+                        joins=[j["sample"] / sr for j in out["joins"]] if any("overlap" in j for j in out["joins"]) else None)
     except M.BadOutput as e:
         raise _bad(str(e)) from e
     cut = src[:, w.start - w.read_start: w.end - w.read_start].astype(np.float32)
@@ -76,6 +95,9 @@ def build(out: dict, w: M.Window, y: np.ndarray, sr: int) -> tuple[np.ndarray, H
         if not w.start / sr <= at < w.end / sr:
             continue
         moved = [k for k, p in enumerate(j["perm"]) if p != k]
+        if "overlap" in j:
+            doubts.append(_blended(j, at, moved, clock))
+            continue
         text = f"{clock(at)}은 30초마다 나눠 분리한 조각을 이은 자리라 딱 소리가 날 수 있습니다."  # 최종 평가에서 이음매 20곳 가운데 16곳
         if moved:
             text += " 모델이 낸 슬롯 순서가 달라 음색으로 다시 이었으니 앞뒤가 같은 성부인지도 들어 보세요"
@@ -86,6 +108,31 @@ def build(out: dict, w: M.Window, y: np.ndarray, sr: int) -> tuple[np.ndarray, H
               "residual_db": round(level(mix - cut.sum(0)) - level(mix), 1), "input_rms_db": level(mix)}
     r.meta["model"] = {"id": "vespa_f0", "name": "성부 분리 모델의 내부 F0", "version": V.PORT_VERSION}
     return cut, r, record
+
+
+def _blended(j: dict, at: float, moved: list[int], clock) -> dict:
+    """겹쳐 이은 자리 하나의 검토 항목."""
+    unsure = j["unsure"]
+    text = f"{clock(at)}은 30초마다 나눠 분리한 조각을 겹쳐 이은 자리입니다."
+    if unsure:
+        text += f" 겹친 구간만 보면 슬롯 {'·'.join(str(k + 1) for k in unsure)}이 같은 성부로 이어지는지 뚜렷하지 않습니다. 음색으로 이은 대응을 그대로 두었으니 앞뒤를 들어 보세요"
+    elif moved:
+        text += " 모델이 낸 슬롯 순서가 달라 다시 이었으니 앞뒤가 같은 성부인지 들어 보세요"
+    return {"kind": JOIN, "start": at - 0.05, "end": at + 0.05, "slots": sorted({*moved, *unsure}), "text": text}
+
+
+def write_joins(folder: Path, raw: list[dict]) -> dict:
+    """섞기 전 두 조각의 겹친 구간(44.1kHz)을 남긴다. 나중에 이음매를 다시 볼 때 쓰는 근거이고 재생·내보내기에는 쓰지 않는다."""
+    import io
+
+    buf = io.BytesIO()
+    np.savez(buf, at=np.array([[r["start"], r["end"]] for r in raw]), **{f"{k}_{i}": r[k] for i, r in enumerate(raw) for k in ("before", "after")})
+    data = buf.getvalue()
+    with open(folder / JOIN_FILE, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    return {"file": JOIN_FILE, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def write(folder: Path, cut: np.ndarray, r: HA.RegionResult, sr: int, mix: np.ndarray) -> tuple[list[dict], dict]:
@@ -121,13 +168,15 @@ def write(folder: Path, cut: np.ndarray, r: HA.RegionResult, sr: int, mix: np.nd
 
 
 def run_separation(inp, start: float, end: float, harmony: str | Path, runner, transcriber_dir: str, head_dir: str, device: str = "auto", region_id: str = "",
-                   progress=None, token=None, numba_cache_dir: str | None = None, force: bool = False, wanted: Callable[[], bool] = lambda: True) -> ST.Separation:
+                   progress=None, token=None, numba_cache_dir: str | None = None, force: bool = False, wanted: Callable[[], bool] = lambda: True, method: str = J.OFFICIAL) -> ST.Separation:
     """구간 하나를 분리해 보관한다. 같은 조건의 결과가 있으면 그것을 돌려준다 (모델이 없어도 된다).
-    wanted: 목록에 올리기 직전에 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 False이고, 결과를 버린다."""
+    wanted: 목록에 올리기 직전에 묻는다. 그사이 프로젝트를 바꿨거나 구간을 지웠으면 False이고, 결과를 버린다.
+    method: 30초 경계를 잇는 방식 (JOIN_METHODS)."""
     report = progress or (lambda f, m: None)
     start, end = HA.check_region(start, end, inp.duration)
     harmony = Path(harmony)
-    k = key_of(inp.input_hash, start, end)
+    st = setting_for(method, start, end)
+    k = key_of(inp.input_hash, start, end, st)
     old = None if force else ST.find(harmony, k)
     if old is not None:
         report(1.0, "보관해 둔 분리 결과를 씁니다")
@@ -144,10 +193,11 @@ def run_separation(inp, start: float, end: float, harmony: str | Path, runner, t
 
     tmp = ST.begin(harmony)
     try:
-        need, free = size_bytes(end - start, 48000), shutil.disk_usage(tmp).free
+        need, free = size_bytes(end - start, 48000, method), shutil.disk_usage(tmp).free
         if free < need * 1.1:
             raise M.ModelError("sep_disk", f"디스크 공간이 모자랍니다. 분리 결과에 약 {need / 1e6:.0f}MB가 필요하고 {free / 1e6:.0f}MB가 남아 있습니다.")
-        run("harmony_separate", {"input": inp.path, "start": start, "end": end, "transcriber_dir": t, "head_dir": h, "device": device, "out_dir": str(tmp)},
+        run("harmony_separate", {"input": inp.path, "start": start, "end": end, "transcriber_dir": t, "head_dir": h, "device": device, "out_dir": str(tmp),
+                                   **({"join": st.record()} if st else {})},
                lambda f, m: report(0.97 * f, m), token, numba_cache_dir)
         with open(tmp / WORKER, encoding="utf-8") as f:
             got = json.load(f)

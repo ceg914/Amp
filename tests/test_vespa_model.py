@@ -112,6 +112,40 @@ def test_worker_process_end_to_end(tmp_path):
 
 
 @real
+def test_worker_process_blends_the_thirty_second_boundary(tmp_path):
+    """v0.7.5.1: 같은 입력을 두 방식으로 분리한다. 이은 자리 앞은 같고, 섞기 전 조각·근거·검토 위치가 남고, 따로 보관된다. 30초 이하는 방식을 골라도 같은 요청이다."""
+    from amp.devtools import voice_sep_score as SC
+    from amp.engine.harmony import joins as J
+    from amp.engine.pitch_runs import PitchInput
+    from amp.engine.worker_client import run_worker
+    from amp.project import separation_store as ST
+
+    y = np.concatenate([chord(8.0)] * 5)[: int(34.5 * SR)]
+    sf.write(tmp_path / "v.wav", y, SR, subtype="FLOAT")
+    inp, h = PitchInput(str(tmp_path / "v.wav"), "vocals", "stems:x", "1" * 64, "2" * 64, 34.5, "보컬"), tmp_path / "harmony"
+    a, b = (SP.run_separation(inp, 0.25, 34.25, h, run_worker, T, H, "cpu", method=m) for m in (J.OFFICIAL, J.OVERLAP))
+    assert a.sid != b.sid and "join" not in a.meta["key"] and SP.method_of(b) == J.OVERLAP and {x.sid for x in ST.listing(h)} == {a.sid, b.sid}
+    (ja,), (jb,) = a.meta["joins"], b.meta["joins"]
+    assert ja["sample"] == VM.SPAN and jb["sample"] < VM.SPAN and a.frames == b.frames == 34 * SR
+    d = {x.sid: x.offset - x.meta["window"]["read"][0] for x in (a, b)}  # 이은 자리는 읽은 소리의 처음부터 센다
+    assert d[a.sid] == d[b.sid] == SR // 4
+    at = jb["sample"] - d[b.sid]
+    cut = at - J.Setting().mix
+    assert all(np.allclose(a.read(i)[:cut], b.read(i)[:cut], atol=1e-5) for i in range(5))
+    assert max(SC.click(b.read(i), at + k, SR) for i in range(5) for k in (-512, 0, 512)) < SC.CLICK_RATIO
+    with np.load(b.folder / SP.JOIN_FILE) as z:
+        (s0, s1), q = z["at"][0], z["before_0"]
+        k = s0 - d[b.sid]
+        assert s0 < jb["sample"] < s1 and q.shape == z["after_0"].shape == (5, s1 - s0) and np.allclose(q[:, : cut - k], [b.read(i)[k:cut] for i in range(5)], atol=1e-5)
+    assert (b.folder / SP.JOIN_FILE).stat().st_size < SP.size_bytes(34.0, SR, J.OVERLAP) - SP.size_bytes(34.0, SR) + (1 << 20) and not (a.folder / SP.JOIN_FILE).exists()
+    assert any("겹쳐 이은" in d["text"] for d in b.meta["doubts"]) and any("딱 소리" in d["text"] for d in a.meta["doubts"])
+    n = []
+    assert SP.run_separation(inp, 0.25, 34.25, h, lambda *_a: n.append(1), "", "", method=J.OVERLAP).sid == b.sid and not n  # 모델 없이 다시 쓴다
+    c = SP.run_separation(inp, 0.0, 2.0, h, run_worker, T, H, "cpu", method=J.OVERLAP)
+    assert SP.run_separation(inp, 0.0, 2.0, h, lambda *_a: n.append(1), "", "").sid == c.sid and not n
+
+
+@real
 def test_cancel_stops_the_worker_and_leaves_nothing(tmp_path):
     import time
 

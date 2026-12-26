@@ -22,15 +22,19 @@ from amp.core.errors import AmpError
 from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import compare as CMP
 from amp.engine.harmony import edits as E
+from amp.engine.harmony import m0tet as M
+from amp.engine.harmony import joins as J
 from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import separate as SP
 from amp.engine.harmony import state as ST
+from amp.engine.harmony import suspects as SU
 from amp.engine.harmony import vespa as V
 from amp.engine.harmony.analysis import check_region
 from amp.export import separated_export as SX
 from amp.project import separation_store as SS
 
 BINS = 600
+LINEAR = "m0tet"  # 화음 분석 결과의 모델 id
 PARTS = ("vespa_transcriber", "vespa_head")
 FULL_SONG = ("분리하지 않은 원본을 넣으면 반주도 성부로 나뉘거나 성부에 섞입니다. 이 모델은 목소리만 있는 녹음(아카펠라)을 입력으로 만들어졌습니다. "
              "보컬을 먼저 분리하거나 아카펠라 음원을 쓰는 편이 맞습니다.")
@@ -57,6 +61,7 @@ class SeparationController(QObject):
         self.export_dlg = None
         self._folder = None
         self._original_ok = None
+        self._then_other = ""  # 분리가 끝나면 B로 둘 결과
         self._waves: dict[str, dict[int, object]] = {}  # 결과 id → 슬롯 → 파형 요약 또는 오류 글
         self._f0: dict[str, object] = {}
         self._maps: dict[str, dict] = {}
@@ -70,6 +75,12 @@ class SeparationController(QObject):
         p.use_loop.clicked.connect(self._use_loop)
         for s in (p.start, p.end):
             s.valueChanged.connect(self._show_size)
+        p.join.currentIndexChanged.connect(self._show_join)
+        p.rejoin.clicked.connect(self.rejoin)
+        p.show_quiet.toggled.connect(lambda _on: self.refresh())
+        p.linear.toggled.connect(lambda _on: self._show_doubts())
+        p.other.activated.connect(lambda _i: self.set_other(p.other.currentData() or ""))
+        p.swap.toggled.connect(self.listen.set_swap)
         p.model_settings.clicked.connect(self.open_models)
         p.run.clicked.connect(self.run)
         p.cancel.clicked.connect(lambda: self.handle is not None and self.handle.cancel())
@@ -116,6 +127,25 @@ class SeparationController(QObject):
         if k not in self._takes:
             self._takes[k] = SS.load_take(self.sep, slot)
         return self._takes[k]
+
+    def pair_with(self, other: SS.Separation) -> dict[int, int]:
+        """{지금 결과의 슬롯: 다른 결과에서 같은 음으로 겹치는 슬롯}. 모델 내부 F0로 맞춘다."""
+        r = self.f0(self.sep) if self.sep is not None else None
+        if r is None or self.f0(other) is None:
+            return {}
+        of = {x["voice_id"]: x["slot"] for x in r.meta.get("slots") or () if x["voice_id"]}
+        return {of[v]: k for k, v in SP.suggest(other, [(v.voice_id, r.start_frame, np.asarray(v.f0_hz, float)) for v in r.voices]).items()}
+
+    def linear_review(self) -> list[dict] | None:
+        """저장해 둔 M0TET linear 결과와 다른 자리. linear 결과가 없으면 None. 여기서 모델을 돌리지 않고, 어느 쪽이 맞는지도 정하지 않는다."""
+        r, res = self.region, self.f0(self.sep) if self.sep is not None else None
+        got = [x for x in (r.results if r is not None else ()) if (x.meta.get("model") or {}).get("id") == LINEAR] if res is not None else []
+        if not got:
+            return None
+        try:
+            return CMP.compare(CMP.side_of_result(res, "성부 분리"), CMP.side_of_result(got[-1], "M0TET linear"))["review"]
+        except ValueError:  # 시간이 겹치지 않는다
+            return None
 
     def _params(self):
         return self.w.inspector.analysis.settings().note_params()
@@ -232,10 +262,11 @@ class SeparationController(QObject):
             p.results.addItem("분리한 결과가 없습니다")
         p.results.setCurrentIndex(max(0, p.results.findData(s.sid if s else "")))
         p.results.blockSignals(False)
-        slots = [i for i, x in enumerate(s.slots) if x["sounding"]] if s is not None else []
+        slots = [i for i, x in enumerate(s.slots) if x["sounding"] or (p.show_quiet.isChecked() and x["peak"] > 0)] if s is not None else []
         if self.slot not in slots:
             self.slot = slots[0] if slots else -1
         self.listen.set_source(s)
+        self._fill_other(items)
         for row in p.set_slots(slots):
             row.chosen.connect(self.select_slot)
             row.mapped.connect(self.set_mapping)
@@ -260,7 +291,8 @@ class SeparationController(QObject):
             at = datetime.fromisoformat(s.meta["created"]).astimezone().strftime("%m-%d %H:%M")
         except (KeyError, ValueError):
             at = "?"
-        return f"{fmt_time(s.start)}~{fmt_time(s.end)} · 소리가 있는 슬롯 {n}개 · {s.meta['input'].get('label', '?')} · {at}"
+        way = " · 겹쳐 잇기" if SP.method_of(s) == J.OVERLAP else ""
+        return f"{fmt_time(s.start)}~{fmt_time(s.end)} · 소리가 있는 슬롯 {n}개{way} · {s.meta['input'].get('label', '?')} · {at}"
 
     def _show_info(self) -> None:
         p, s = self.page, self.sep
@@ -269,17 +301,26 @@ class SeparationController(QObject):
             p.quiet.setText("")
             p.map_state.setText("")
             set_warning(p.stale, "")
+            p.show_quiet.setVisible(False)
+            p.rejoin.setVisible(False)
             return
         t, res = s.meta.get("timing") or {}, s.meta.get("resources") or {}
         lines = [f"{s.start:.2f}~{s.end:.2f}초 · {s.sample_rate}Hz 모노 · {s.frames}샘플 · 장치 {str(s.meta.get('device', '?')).upper()}"
                  + (f" · {t['total_s']:.1f}초 걸림" if t.get("total_s") is not None else "") + (f" · 최대 RAM {res['peak_rss_mb']:.0f}MB" if res.get("peak_rss_mb") else ""),
                  f"잔차 {s.meta['residual_db']:.1f}dB (분리에 쓴 보컬에서 다섯 슬롯의 합을 뺀 값. 반주나 빠진 성부를 뜻하지 않고, 작다고 잘 나뉜 것도 아닙니다)", V.LICENSE_NOTE]
+        joins = s.meta.get("joins") or []
+        if joins:
+            lines.insert(1, f"30초 경계 {len(joins)}곳을 " + ("겹쳐 이었습니다 (실험 방식. 공식 구현의 출력과 다릅니다)" if SP.method_of(s) == J.OVERLAP else "공식 방식대로 그대로 이어 붙였습니다. 이은 자리에서 딱 소리가 날 수 있습니다"))
         p.info.setText("\n".join(lines))
         quiet = [f"{x['slot'] + 1}번 ({x['reason'] or '소리 없음'})" for x in s.slots if not x["sounding"]]
-        p.quiet.setText("소리가 거의 없는 슬롯: " + ", ".join(quiet) if quiet else "")
+        p.quiet.setText("소리가 거의 없어 숨긴 슬롯: " + ", ".join(quiet) + ". 파형은 그대로 있습니다" if quiet else "")
+        p.show_quiet.setVisible(any(not x["sounding"] and x["peak"] > 0 for x in s.slots))
         src, inp = self.w.session.pitch_source(), s.meta["input"]
         old = src is not None and (inp.get("kind"), inp.get("id")) != (src["kind"], src["input_id"])
         set_warning(p.stale, f"지금 고른 소리({src['label']})가 아니라 '{inp.get('label', '?')}'에서 분리한 결과입니다. 듣기와 내보내기는 그대로 됩니다." if old else "")
+        p.rejoin.setVisible(bool(joins) and SP.method_of(s) == J.OFFICIAL)
+        p.rejoin.setToolTip("이 결과는 지금 고른 소리와 다른 소리에서 만들었습니다. 다시 분리하면 지금 고른 소리를 씁니다. 지금 결과는 그대로 남습니다" if old else
+                            "30초 경계를 겹쳐 잇는 실험 방식으로 새 결과를 만듭니다. 지금 결과는 그대로 남습니다")
         r, m = self.region, self._map()
         p.map_state.setText("지금 화음 구간과 겹치지 않아 편집 성부와 이어 두지 않았습니다. 듣기와 내보내기는 됩니다." if r is None else
                             "슬롯 → 편집 성부: " + ("음높이가 겹치는 시간으로 자동 제안했습니다. 들어 보고 틀리면 바꾸세요." if m["auto"] else "직접 정한 대응입니다.")
@@ -293,6 +334,7 @@ class SeparationController(QObject):
         of, waves = self.mapping(), self._waves.get(s.sid) or {}
         voices = [(v.voice_id, v.name) for v in r.voices] if r is not None else []
         res = self.f0(s)
+        doubt = SU.find(s.slots, res, s.end - s.start)
         for i, row in self.page.rows.items():
             x, vid = s.slots[i], of.get(i, "")
             color = r.color(vid) if vid else "#8A8494"
@@ -302,7 +344,8 @@ class SeparationController(QObject):
             info = f"활성 {x['voiced_s']:.1f}초 · 의심 {len(spans)}곳 · 파일 {SS.FILE_LABELS[SS.CHANGED if bad and state == SS.OK else state]}"
             n = RV.moved_only(r, vid, s.start, s.end, self.f0_voice(i), res.start_frame if res is not None else 0) if vid else 0
             swapped = f"음표만 교환됨: 다른 성부에서 온 음표 {n}개. 분리 WAV의 소리는 바뀌지 않았습니다." if n else ""
-            row.set_state(voices, vid, color, info, swapped, i == self.slot)
+            row.set_state(voices, vid, color, info, swapped, i == self.slot, f"숨긴 이유: {x['reason'] or '소리 없음'}. 약한 성부일 수도 있으니 들어 보세요." if not x["sounding"] else
+                          "진짜 성부인지 들어 보세요. " + ". ".join(doubt[i]) + "." if i in doubt else "")
             row.set_mix(self.listen.state(i))
             row.wave.set_wave(waves.get(i) if not bad else ((), ()), s.start, s.end, spans, color)
 
@@ -317,7 +360,7 @@ class SeparationController(QObject):
 
     def _read_waves(self, s: SS.Separation) -> None:
         self._waves[s.sid] = {}
-        slots = [i for i, x in enumerate(s.slots) if x["sounding"]]
+        slots = [i for i, x in enumerate(s.slots) if x["sounding"] or x["peak"] > 0]
 
         def job(_p, token):
             out = {}
@@ -356,7 +399,61 @@ class SeparationController(QObject):
     def _show_size(self, *_a) -> None:
         a, b = self.page.span()
         audio = self.w.session.audio
-        self.page.size.setText(f"약 {SP.size_bytes(b - a, audio.sample_rate) / 1e6:.0f}MB (다섯 슬롯과 분리에 쓴 보컬, 32비트 WAV)" if audio is not None and b > a else "—")
+        self.page.size.setText(f"약 {SP.size_bytes(b - a, audio.sample_rate, self.page.join.currentData()) / 1e6:.0f}MB (다섯 슬롯과 분리에 쓴 보컬, 32비트 WAV)" if audio is not None and b > a else "—")
+        self._show_join()
+
+    def _show_join(self, *_a) -> None:
+        p = self.page
+        a, b = p.span()
+        st = SP.setting_for(p.join.currentData(), a, b)
+        p.join_hint.setText("30초 이하라 나누지 않습니다. 두 방식의 결과가 같습니다." if b - a <= M.CHUNK_S else
+                            "공식 구현과 같은 결과입니다. 30초마다 이은 자리에서 딱 소리가 날 수 있습니다." if st is None else
+                            "조각끼리 0.5초를 겹쳐 읽어 부드럽게 잇습니다. 합성음으로만 확인한 실험 방식이고 공식 구현의 출력과 다릅니다. 예전 결과는 바꾸지 않고 새 결과를 만듭니다.")
+
+    def rejoin(self) -> None:
+        """지금 결과와 같은 구간을 겹쳐 이어 새로 분리한다. 다 되면 지금 결과를 B로 둔다."""
+        s, p = self.sep, self.page
+        if s is None:
+            return
+        p.set_span(s.start, s.end)
+        p.join.setCurrentIndex(p.join.findData(J.OVERLAP))
+        self._then_other = s.sid
+        self.run()
+
+    # --- 두 결과 번갈아 듣기 --------------------------------------------------------------------
+
+    def _fill_other(self, items) -> None:
+        p, s, now = self.page, self.sep, self.listen.other
+        same = [x for x in items if s is not None and x.sid != s.sid and min(x.end, s.end) - max(x.start, s.start) > 0.03]
+        p.other.blockSignals(True)
+        p.other.clear()
+        p.other.addItem("고르지 않음" if same else "같은 시간의 다른 결과가 없습니다", "")
+        for x in same:
+            p.other.addItem(self._label(x), x.sid)
+        k = p.other.findData(now.sid if now is not None else "")
+        p.other.setCurrentIndex(max(0, k))
+        p.other.blockSignals(False)
+        p.other.setEnabled(bool(same))
+        if now is not None and k < 0:
+            self.set_other("")
+        else:
+            self._sync_swap()
+
+    def set_other(self, sid: str) -> None:
+        other = next((x for x in self.items if x.sid == sid), None) if sid else None
+        self.listen.set_other(other, self.pair_with(other) if other is not None else {})
+        p = self.page
+        p.other.blockSignals(True)
+        p.other.setCurrentIndex(max(0, p.other.findData(sid)))
+        p.other.blockSignals(False)
+        self._sync_swap()
+
+    def _sync_swap(self) -> None:
+        b = self.page.swap
+        on = self.listen.other is not None
+        b.setEnabled(on)
+        if not on and b.isChecked():
+            b.setChecked(False)
 
     def _show_source(self) -> None:
         p, src = self.page, self.w.session.pitch_source()
@@ -443,7 +540,8 @@ class SeparationController(QObject):
             st = project.harmony
             return w.doc.project is project and (not rid or (st is not None and st.region(rid) is not None))
 
-        h = w.session.run_separation(a, b, p.device.currentData(), p.force.isChecked(), rid, wanted)
+        way = {} if p.join.currentData() == J.OFFICIAL else {"method": p.join.currentData()}
+        h = w.session.run_separation(a, b, p.device.currentData(), p.force.isChecked(), rid, wanted, **way)
         if h is None:
             return
         self.handle, folder = h, w.session.folder
@@ -458,6 +556,7 @@ class SeparationController(QObject):
     def _ended(self, h) -> None:
         if self.handle is h:
             self.handle = None
+        self._then_other = ""
         self._sync_buttons()
 
     def _on_done(self, s: SS.Separation, folder) -> None:
@@ -466,6 +565,8 @@ class SeparationController(QObject):
         old = any(x.sid == s.sid for x in self.items)
         self.slot = -1
         self.reload(s.sid)
+        if self._then_other and self._then_other != s.sid:
+            self.set_other(self._then_other)
         n = sum(x["sounding"] for x in s.slots)
         self.page.status.setText(("같은 조건으로 보관해 둔 결과를 다시 씁니다." if old else "분리해서 프로젝트에 보관했습니다.")
                                  + (f" 소리가 있는 슬롯 {n}개. 들어 보고 확인하세요." if n else " 소리가 있는 슬롯이 없습니다."))
@@ -519,7 +620,16 @@ class SeparationController(QObject):
 
     def _show_doubts(self) -> None:
         t, s = self.page.doubts, self.sep
-        rows = s.meta["doubts"] if s is not None else []
+        rows = list(s.meta["doubts"]) if s is not None else []
+        other = self.linear_review() if s is not None else None
+        c = self.page.linear
+        c.setEnabled(other is not None)
+        c.setText(f"M0TET linear와 다른 자리도 보기 ({len(other)}곳)" if other is not None else "M0TET linear와 다른 자리도 보기")
+        c.setToolTip("분리에 쓴 채보기와 M0TET linear가 다르게 본 자리입니다. 어느 쪽도 정답이 아닙니다" if other is not None else
+                     "이 화음 구간을 '화음 분석'에서 M0TET linear로 분석해 두면 견줄 수 있습니다. 자동으로 실행하지 않습니다")
+        if other and c.isChecked():
+            rows = sorted(rows + [{"kind": "model", "start": x["start"], "end": x["end"], "slots": [], "text": f"{CMP.GROUP_LABELS[x['group']]}: {x['voices']}. {x['text']}"} for x in other],
+                          key=lambda d: d["start"])
         fill(t, [(fmt_time(d["start"]), KINDS.get(d["kind"], d["kind"]), ", ".join(str(i + 1) for i in d["slots"]) or ("모두" if d["kind"] == "join" else "—"), d["text"]) for d in rows],
              [(d["start"], d["end"]) for d in rows])
 

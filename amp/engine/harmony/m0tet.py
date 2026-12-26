@@ -239,13 +239,14 @@ def window(total: int, sr: int, start_s: float, end_s: float, context_s: float =
     return Window(int(sr), a, b, max(0, a - c), min(total, b + c))
 
 
-def model_window(total: int, sr: int, start_s: float, end_s: float) -> Window:
+def model_window(total: int, sr: int, start_s: float, end_s: float, overlap_s: float = 0.0) -> Window:
     """실제로 돌릴 때 읽을 범위. 앞뒤 문맥은 1초까지 읽되, 문맥 때문에 30초 조각이 하나 더 생기면 그만큼 줄인다.
 
     공식 방식은 30초 조각을 끝에서 끝으로 놓고 음색으로 슬롯을 잇는다. 30초를 골랐는데 문맥까지 32초를 읽으면 2초짜리 조각이 생기고,
-    고른 구간 안에서 슬롯을 다시 이어야 한다. 조각이 적을수록 잇는 자리도 적다."""
+    고른 구간 안에서 슬롯을 다시 이어야 한다. 조각이 적을수록 잇는 자리도 적다. overlap_s: 조각끼리 겹쳐 읽는 길이 (v0.7.5.1)."""
     sel = end_s - start_s
-    spare = math.ceil(sel / CHUNK_S - 1e-9) * CHUNK_S - sel
+    pieces = max(1, math.ceil((sel - overlap_s) / (CHUNK_S - overlap_s) - 1e-9))
+    spare = pieces * CHUNK_S - (pieces - 1) * overlap_s - sel
     return window(total, sr, start_s, end_s, max(0, min(int(HA.PAD_S * sr), int(spare / 2 * sr) - 1)) / sr)
 
 
@@ -324,15 +325,14 @@ def to_grid(raw: Raw, w: Window, slot: int, first: int, frames: int, threshold: 
     return f, c
 
 
-def boundary_items(raw: Raw, w: Window, voice_of: dict[int, str], threshold: float = VOICING, chunk_s: float = CHUNK_S) -> list[dict]:
-    """30초 단위의 이음매에서 슬롯이 바뀌었을 수 있는 자리. 다시 잇지 않고 확인할 곳으로만 남긴다."""
+def boundary_items(raw: Raw, w: Window, voice_of: dict[int, str], threshold: float = VOICING, chunk_s: float = CHUNK_S, joins=None) -> list[dict]:
+    """30초 단위의 이음매에서 슬롯이 바뀌었을 수 있는 자리. 다시 잇지 않고 확인할 곳으로만 남긴다. joins: 이음매의 모델 시각(초)이 30초의 배수가 아닐 때."""
     out = []
     t = raw.times
     on = (raw.f0 > 0) & (raw.voicing >= threshold)
     c = np.full(raw.f0.shape, np.nan)
     c[on] = 1200 * np.log2(raw.f0[on] / 440.0)
-    for k in range(1, int(t[-1] // chunk_s) + 1):
-        T = k * chunk_s
+    for T in [k * chunk_s for k in range(1, int(t[-1] // chunk_s) + 1)] if joins is None else joins:
         near = [(t >= T - JOIN_S) & (t < T), (t >= T) & (t < T + JOIN_S)]
         level = [[float(np.nanmedian(c[s][m])) if on[s][m].any() else np.nan for s in range(len(c))] for m in near]
         for i in voice_of:
@@ -349,7 +349,7 @@ def boundary_items(raw: Raw, w: Window, voice_of: dict[int, str], threshold: flo
     return out
 
 
-def to_result(out: Mapping, w: Window, settings: HA.HarmonySettings, threshold: float = VOICING) -> HA.RegionResult:
+def to_result(out: Mapping, w: Window, settings: HA.HarmonySettings, threshold: float = VOICING, joins=None) -> HA.RegionResult:
     """모델 출력 → 화음 구간 결과. 고른 범위로 자르고, 쓸 슬롯을 골라 성부별 음표를 만든다.
 
     성부 수를 정했는데 쓸 슬롯이 모자라면 있는 것만 넣는다 (화면이 '요청 3 · 감지 2'로 알린다). 남으면 소리 낸 시간이 긴 순서로 고르고, 뺀
@@ -393,7 +393,7 @@ def to_result(out: Mapping, w: Window, settings: HA.HarmonySettings, threshold: 
     for x in slots:
         x["voice_id"] = of.get(x["slot"], "")
     F = np.array([v.f0_hz for v in made]).reshape(len(made), b - a)
-    items = sorted([*HA._count_changes(F, g0), *boundary_items(raw, w, of, threshold)], key=lambda i: (i["start"], i["kind"]))
+    items = sorted([*HA._count_changes(F, g0), *boundary_items(raw, w, of, threshold, joins=joins)], key=lambda i: (i["start"], i["kind"]))
     meta = {"info": {"algorithm": {"adapter": ADAPTER_VERSION, "analysis": HA.VERSION, "notes": HA.NOTES_ALGORITHM}, "context": [round(ctx0, 3), round(ctx1, 3)]},
             "window": w.to_dict(), "slots": slots, "score": HA.VOICING_SCORE, "decoder": {"voicing_threshold": threshold, "chunk_s": round(CHUNK_S, 6)},
             "timbre": raw.timbre is not None, "slot_perms": [list(p) for p in raw.slot_perms] if raw.slot_perms is not None else None}

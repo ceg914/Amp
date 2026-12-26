@@ -12,6 +12,8 @@ Copyright (c) 2026 Junyoung Koh, Jungwoo Kim, Thomas Sesmat, Zeynel Tok and Carl
 - 조각을 이을 때 쓴 음색 유사도 표를 함께 돌려준다
 
 그대로 둔 것: 30초 조각을 겹치지 않고 이어 붙인다. 경계의 음색 연결, 유성 문턱 0.5, 비터비 경로, 혼합음의 위상.
+
+v0.7.5.1: separate에 joins.Setting을 주면 조각을 겹쳐 읽고 섞는다 (실험, 공식 출력과 다르다). 주지 않거나 소리가 조각 하나에 들어가면 위의 방식 그대로다.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from amp.engine.harmony import joins as J
 from amp.engine.harmony import vespa as V
 from amp.engine.harmony.m0tet import ModelError, read_tensors
 from amp.engine.harmony.m0tet_model import BINS, CENTS_PER_BIN, F_REF, _Encoder, _Head, _is_oom, _PreNet, pick_device, resample, viterbi
@@ -147,8 +150,28 @@ def plan(n: int) -> list[tuple[int, int, int]]:
     return out
 
 
+def _timbre(v: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+    """유성 확률로 가중한 조각 전체의 음색 (5, 64), 길이 1."""
+    w = v.clamp_min(1e-3)
+    return F.normalize((z * w[..., None]).sum(0) / w.sum(0)[:, None], dim=-1)
+
+
+def _overlapped(net, x: torch.Tensor, sr: int, setting: J.Setting, report) -> tuple[torch.Tensor, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[dict], list[dict]]:
+    """조각을 겹쳐 읽고 잇는다. (파형 44.1kHz, f0, voicing, 음색, slot_perms, joins, 섞기 전 겹친 구간)."""
+    st = J.Stitcher(x.numpy(), setting)
+    pieces = J.windows(len(x), setting.overlap)
+    for i, (s, e) in enumerate(pieces):
+        report(0.95 * i / len(pieces), f"성부 음원 분리 {i + 1}/{len(pieces)}")
+        y, f, v, z = net(x[s:e].to(net.window.device))
+        st.add(J.Piece(s, y[:, : e - s].cpu().numpy(), f.cpu().numpy(), v.t().cpu().numpy(), _timbre(v, z).cpu().numpy()))
+    o = st.finish()
+    at = lambda n: int(round(n * sr / V.RATE))  # noqa: E731  입력 샘플레이트의 표본 번호
+    joins = [{**j, "sample": at(j["sample"]), "from": at(j["from"]), "to": at(j["to"]), "overlap": [at(k) for k in j["overlap"]]} for j in st.joins]
+    return torch.from_numpy(o["y"]), o["f0"], o["voicing"], o["timbre"], o["perms"], joins, st.raw
+
+
 @torch.inference_mode()
-def separate(net: Separator, audio: np.ndarray, sr: int, progress: Callable[[float, str], None] | None = None) -> dict:
+def separate(net: Separator, audio: np.ndarray, sr: int, progress: Callable[[float, str], None] | None = None, setting: J.Setting | None = None) -> dict:
     """모노 소리 (L,) → sources (5, L) 입력 샘플레이트, f0 (5, T) Hz(0 = 무성), voicing (5, T), times (T,), active (5,), timbre (5, 64),
     slot_perms (조각 수, 5), joins [{sample, perm, cosine, short}] (sample은 입력 샘플레이트 기준)."""
     from scipy.optimize import linear_sum_assignment
@@ -156,6 +179,9 @@ def separate(net: Separator, audio: np.ndarray, sr: int, progress: Callable[[flo
     report = progress or (lambda f, m: None)
     dev = net.window.device
     x = resample(torch.from_numpy(np.array(audio, dtype=np.float32)), sr, V.RATE)
+    if setting is not None and len(x) > SPAN:
+        out, f, v, timbre, perms, joins, raw = _overlapped(net, x, sr, setting, report)
+        return _result(out, f, v, timbre, perms, joins, len(audio), sr, report) | {"raw_joins": raw}
     pieces = plan(len(x))
     src, f0, voicing, perms, joins, prev = [], [], [], [], [], None
     for i, (r, s, e) in enumerate(pieces):
@@ -164,8 +190,7 @@ def separate(net: Separator, audio: np.ndarray, sr: int, progress: Callable[[flo
         if len(part) <= V.SHORT:
             part = F.pad(part, (0, 2 * V.SHORT - len(part)))
         y, f, v, z = net(part.to(dev))
-        w = v.clamp_min(1e-3)
-        cur = F.normalize((z * w[..., None]).sum(0) / w.sum(0)[:, None], dim=-1)
+        cur = _timbre(v, z)
         perm = np.arange(V.SLOTS)
         if prev is not None:
             cos = (prev @ cur.T).cpu().numpy()
@@ -179,18 +204,21 @@ def separate(net: Separator, audio: np.ndarray, sr: int, progress: Callable[[flo
         f0.append(f[:, a: a + n].cpu())
         voicing.append(v.t()[:, a: a + n].cpu())
         perms.append(perm)
+    return _result(torch.cat(src, 1), torch.cat(f0, 1).numpy(), torch.cat(voicing, 1).numpy(), prev.cpu().numpy(), np.stack(perms), joins, len(audio), sr, report)
+
+
+def _result(out: torch.Tensor, f: np.ndarray, voicing: np.ndarray, timbre: np.ndarray, perms: np.ndarray, joins: list[dict], n: int, sr: int, report) -> dict:
+    """이은 파형을 한 번에 입력 샘플레이트로 바꾸고 입력과 같은 길이로 맞춘다."""
     report(0.95, "성부 파형을 정리하는 중")
-    out = torch.cat(src, 1)
     if sr != V.RATE:
         out = torch.stack([resample(o, V.RATE, sr) for o in out])
-    f = torch.cat(f0, 1).numpy()
     report(1.0, "성부 음원 분리 완료")
-    return {"sources": out[:, : len(audio)].numpy(), "f0": f, "voicing": torch.cat(voicing, 1).numpy(), "times": np.arange(f.shape[1]) * V.HOP / V.RATE,
-            "active": (f > 0).mean(1) >= V.MIN_ACTIVE, "timbre": prev.cpu().numpy(), "slot_perms": np.stack(perms), "joins": joins}
+    return {"sources": out[:, :n].numpy(), "f0": f, "voicing": voicing, "times": np.arange(f.shape[1]) * V.HOP / V.RATE,
+            "active": (f > 0).mean(1) >= V.MIN_ACTIVE, "timbre": timbre, "slot_perms": perms, "joins": joins}
 
 
 def run(transcriber_dir: str | Path, head_dir: str | Path, audio: np.ndarray, sr: int, device: str = "auto",
-        progress: Callable[[float, str], None] | None = None) -> tuple[dict, dict]:
+        progress: Callable[[float, str], None] | None = None, setting: J.Setting | None = None) -> tuple[dict, dict]:
     """불러와서 한 번 분리한다. (출력, {device, load_s, infer_s}). GPU 메모리가 모자라면 정리하고 oom_gpu로 알린다 (CPU로 몰래 바꾸지 않는다)."""
     import time
 
@@ -202,7 +230,7 @@ def run(transcriber_dir: str | Path, head_dir: str | Path, audio: np.ndarray, sr
         t0 = time.perf_counter()
         net = load(transcriber_dir, head_dir, dev)
         t1 = time.perf_counter()
-        out = separate(net, audio, sr, lambda f, m: report(0.05 + 0.95 * f, m))
+        out = separate(net, audio, sr, lambda f, m: report(0.05 + 0.95 * f, m), setting)
         return out, {"device": dev, "load_s": round(t1 - t0, 3), "infer_s": round(time.perf_counter() - t1, 3)}
     except ModelError:
         raise

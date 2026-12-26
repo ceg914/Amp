@@ -1,13 +1,14 @@
-"""성부 음원 분리의 실기기 점검 (v0.7.5). windows_check.py --separation-check가 부른다. '추가 기능 설치' 창에서는 v를 고른다.
+"""성부 음원 분리의 실기기 점검 (v0.7.5, v0.7.5.1에서 30초 경계의 두 이음 방식). windows_check.py --separation-check가 부른다. '추가 기능 설치' 창에서는 v를 고른다.
 
     python scripts/windows_check.py --separation-check                      모델 관리에서 고른 두 폴더로
     python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"
 
 m0tet_check와 같은 틀이다. 합성음만 쓰고, '실제'와 '모의'를 나누고, 돌리지 못한 것은 '미실행'으로 남긴다. 음질은 재지 않는다.
 
-- CPU와 CUDA에서 10·30·60초: 최초 실행, 앱처럼 매번 불러오는 반복(3회 이상), 보관한 결과를 다시 쓰는 시간. 불러오기·추론·파일 쓰기 시간, 최대 RAM, VRAM 할당/예약, 출력 크기
+- CPU와 CUDA에서 10·30·60·120초: 최초 실행, 앱처럼 매번 불러오는 반복(3회 이상), 보관한 결과를 다시 쓰는 시간. 불러오기·추론·파일 쓰기 시간, 최대 RAM, VRAM 할당/예약, 출력 크기.
+  30초가 넘는 길이는 공식 방식과 겹쳐 잇기를 따로 재고, 이은 자리의 클릭 수도 적는다 (30초 이하는 두 방식의 결과가 같다)
 - 저장한 WAV를 다시 읽어 길이와 해시, 30초 경계와 짧은 마지막 조각, 44.1·48kHz
-- 로컬 RoFormer 바로 뒤와 M0TET linear 바로 뒤의 연속 실행, 취소한 뒤 다시 실행, 강제 종료 뒤 다시 실행
+- 로컬 RoFormer 바로 뒤와 M0TET linear 바로 뒤의 연속 실행, 취소한 뒤 다시 실행, 강제 종료 뒤 다시 실행, 메모리 부족 뒤 다시 실행
 - 한쪽 폴더가 없을 때, linear만 있을 때, 손상된 복사본, 모델을 치운 뒤 듣기·내보내기
 - 접근 위반(3221225477)이 나면 진단용 프로세스 하나에서만 oneDNN을 끄고 견준다. 앱과 시스템의 설정은 바꾸지 않는다
 """
@@ -24,11 +25,14 @@ from pathlib import Path
 
 import numpy as np
 
-from amp.devtools.m0tet_check import (ACCESS_VIOLATION, FAIL, MOCK, NOT_RUN, OK, REAL, REPEAT, SECONDS, Check, _code, _env, _failure, _files, _input, _material, _python,
+from amp.devtools.m0tet_check import (ACCESS_VIOLATION, FAIL, MOCK, NOT_RUN, OK, REAL, REPEAT, Check, _code, _env, _failure, _files, _input, _material, _python,
                                       _stat, scrub)
+from amp.engine.harmony import joins as J
 
+SECONDS = (10, 30, 60, 120)
+NAMES = {J.OFFICIAL: "공식", J.OVERLAP: "겹쳐 잇기"}
 COMMAND = 'python scripts/windows_check.py --separation-check --vespa-transcriber "<PQ-STFT 폴더>" --vespa-head "<head 폴더>"'
-MANUAL = ("0.7.4.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
+MANUAL = ("0.7.5 위에 덮어 설치한 뒤 기존 프로젝트와 M0TET 설정이 그대로인지", "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환", "30초가 넘는 구간을 두 방식으로 분리해 이은 자리를 A/B로 번갈아 듣기", "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기",
           "내보낸 WAV를 다른 프로그램에서 열기")
 
 
@@ -47,28 +51,30 @@ class SepCheck(Check):
         super().__init__("", devices, seconds, repeat, log)
         self.t, self.h, self.linear, self.model_files = transcriber, head, linear, model_files or {}
 
-    def separate(self, wav: Path, seconds: float, device: str, store: Path, *, force: bool = True, token=None, progress=None, folders=None):
+    def separate(self, wav: Path, seconds: float, device: str, store: Path, *, force: bool = True, token=None, progress=None, folders=None, **method):
         from amp.engine.harmony import separate as SP
         from amp.engine.worker_client import run_worker
 
         store.mkdir(parents=True, exist_ok=True)
         t, h = folders if folders is not None else (self.t, self.h)
-        return SP.run_separation(_input(wav, seconds, wav.stem.encode().hex()), 0.0, seconds, store, run_worker, t, h, device, "", progress, token, str(store / "numba"), force)
+        return SP.run_separation(_input(wav, seconds, wav.stem.encode().hex()), 0.0, seconds, store, run_worker, t, h, device, "", progress, token, str(store / "numba"), force, **method)
 
     # --- 시간표 ---
 
-    def timing(self, work: Path, device: str, seconds: int) -> None:
+    def timing(self, work: Path, device: str, seconds: int, method: str = J.OFFICIAL) -> None:
         from amp.devtools.gpu_check import gpu_used_mb
+        from amp.devtools.voice_sep_score import CLICK_RATIO, click
 
-        wav, base = work / f"소리 {seconds}초.wav", work / f"분리 {device} {seconds}"
+        wav, base = work / f"소리 {seconds}초.wav", work / f"분리 {device} {seconds} {method}"
         if not wav.exists():
             _material(wav, seconds, 44100)
-        row: dict = {"device": device, "seconds": seconds, "gpu_used_before_mb": gpu_used_mb() if device == "cuda" else None}
+        how = {"method": method} if method != J.OFFICIAL else {}
+        row: dict = {"device": device, "seconds": seconds, "join": method, "gpu_used_before_mb": gpu_used_mb() if device == "cuda" else None}
         self.rows.append(row)
 
         def once(force: bool):
             t = time.perf_counter()
-            s = self.separate(wav, seconds, device, base, force=force)
+            s = self.separate(wav, seconds, device, base, force=force, **how)
             return time.perf_counter() - t, s
 
         try:
@@ -79,7 +85,7 @@ class SepCheck(Check):
             row.update(_failure(e))
             if row.get("exit_code") == ACCESS_VIOLATION:
                 self.crashed[device] = self.crashed.get(device, 0) + 1
-            self.log(f"[{FAIL}] {device.upper()} {seconds}초: {scrub(row['message'])} (종료 코드 {row.get('exit_code')})")
+            self.log(f"[{FAIL}] {device.upper()} {seconds}초 {NAMES[method]}: {scrub(row['message'])} (종료 코드 {row.get('exit_code')})")
             return
         res = [x.meta["resources"] for _t, x in [(first, s), *again]]
         top = lambda k: max((x[k] for x in res if x.get(k) is not None), default=None)  # noqa: E731
@@ -88,11 +94,13 @@ class SepCheck(Check):
                    cache_hit_s=_stat([t for t, _s in hits]), **{k: _stat([m[k] for m in runs]) for k in ("load_s", "infer_s", "write_s")},
                    ram_peak_mb=top("peak_rss_mb"), vram_allocated_mb=top("gpu_peak_mb"), vram_reserved_mb=top("gpu_reserved_mb"),
                    output_mb=round(sum(p.stat().st_size for p in s.folder.iterdir()) / 1e6, 1))
+        at = [j["sample"] for j in s.meta["joins"]]
+        row.update(joins=len(at), clicked=sum(any(click(y, a, s.sample_rate) > CLICK_RATIO for y in map(s.read, range(len(s.slots)))) for a in at))
         known = {x.sid for _t, x in again} | {s.sid}
         if not all(x.sid in known for _t, x in hits):
             row["message"] = "보관한 결과를 다시 쓰지 못함"
         g = row["again_s"]
-        self.log(f"[{OK}] {device.upper()} {seconds}초: 최초 {row['first_s']:.2f}초, 반복 {g['median']:.2f}초({g['min']:.2f}~{g['max']:.2f}), 다시 쓰기 {row['cache_hit_s']['median']:.2f}초")
+        self.log(f"[{OK}] {device.upper()} {seconds}초 {NAMES[method]}: 최초 {row['first_s']:.2f}초, 반복 {g['median']:.2f}초({g['min']:.2f}~{g['max']:.2f}), 다시 쓰기 {row['cache_hit_s']['median']:.2f}초, 이은 자리 {row['joins']}곳 중 클릭 {row['clicked']}곳")
 
     # --- 항목 ---
 
@@ -102,13 +110,13 @@ class SepCheck(Check):
         D = device.upper()
         span = V.SEGMENT_HOPS * V.HOP
 
-        def whole(wav: Path, frames: int, sr: int, sec: float, tag: str):
+        def whole(wav: Path, frames: int, sr: int, sec: float, tag: str, **how):
             """분리하고, 저장한 파일을 처음부터 다시 읽어 길이·해시·소리가 있는지 본다."""
             import soundfile as sf
 
             from amp.project import separation_store as SS
 
-            s = self.separate(wav, sec, device, work / f"분리 {tag} {device}")
+            s = self.separate(wav, sec, device, work / f"분리 {tag} {device}", **how)
             SS.verify(s.folder, s.meta)  # 다르면 이유를 담은 오류
             for x in s.slots:
                 i = sf.info(str(s.path(x["slot"])))
@@ -129,13 +137,32 @@ class SepCheck(Check):
             return f"{n}샘플을 두 조각으로, 다시 읽은 길이·해시 같음"
         self.run(f"30초 경계를 지나는 구간 ({D})", REAL, boundary)
 
-        for extra in (1, V.SHORT, V.SHORT + 1):
-            def tail(extra=extra):
-                wav, n = work / f"분리 끝 {extra}.wav", span + extra
+        def tail(extra: int, **how):
+            wav, n = work / f"분리 끝 {extra}.wav", span + extra
+            if not wav.exists():
                 _material(wav, span / 44100, 44100, extra)
-                whole(wav, n, 44100, n / 44100, f"끝 {extra}")
-                return f"{n}샘플, 출력 길이 같음"
-            self.run(f"마지막 조각 {extra}샘플 ({D})", REAL, tail)
+            s = whole(wav, n, 44100, n / 44100, f"끝 {extra} {len(how)}", **how)
+            return f"{n}샘플, 출력 길이 같음" + (f", 이은 자리 {s.meta['joins'][0]['sample']}샘플" if how else "")
+        for extra in (1, V.SHORT, V.SHORT + 1):
+            self.run(f"마지막 조각 {extra}샘플 ({D})", REAL, lambda extra=extra: tail(extra))
+        over = {"method": J.OVERLAP}
+        for extra in (1, 512, 1024):
+            self.run(f"겹쳐 잇기, 30초보다 {extra}샘플 긴 구간 ({D})", REAL, lambda extra=extra: tail(extra, **over))
+
+        def blended():
+            """같은 입력을 두 방식으로 분리한다. 이은 자리 밖의 앞부분은 같고, 겹쳐 이은 쪽에만 이음 기록 파일이 있다."""
+            from amp.engine.harmony import separate as SP
+
+            wav, n = work / "분리 겹침.wav", span + 4 * 44100
+            _material(wav, n / 44100, 44100)
+            a, b = whole(wav, n, 44100, n / 44100, "겹침 공식"), whole(wav, n, 44100, n / 44100, "겹침", **over)
+            cut = b.meta["joins"][0]["sample"] - J.Setting().mix
+            if not all(np.allclose(a.read(i)[:cut], b.read(i)[:cut], atol=1e-5) for i in range(V.SLOTS)):
+                raise RuntimeError("이은 자리보다 앞의 소리가 공식 방식과 다름")
+            if (a.folder / SP.JOIN_FILE).exists() or not (b.folder / SP.JOIN_FILE).is_file() or SP.method_of(b) != J.OVERLAP:
+                raise RuntimeError("이음 방식의 기록이 다름")
+            return f"{n}샘플, 이은 자리 앞은 공식 방식과 같음, 다시 읽은 길이·해시 같음"
+        self.run(f"겹쳐 잇기로 30초 경계를 지나는 구간 ({D})", REAL, blended)
 
         def rates():
             for sr in (44100, 48000):
@@ -145,28 +172,29 @@ class SepCheck(Check):
             return "입력과 같은 샘플레이트와 길이로 저장"
         self.run(f"44.1kHz와 48kHz ({D})", REAL, rates)
 
-        def cancel():
+        def cancel(**how):
             from amp.core.errors import AnalysisCancelled
             from amp.engine.context import CancelToken
             from amp.project import separation_store as SS
 
-            sec = max(self.seconds)
-            wav, store, token, at = work / f"소리 {sec}초.wav", work / f"분리 취소 {device}", CancelToken(), []
+            sec = min([x for x in self.seconds if x > 30] or [max(self.seconds)])
+            wav, store, token, at = work / f"소리 {sec}초.wav", work / f"분리 취소 {device} {len(how)}", CancelToken(), []
 
             def stop(_f, m):
                 if "/" in str(m) and not at:  # '성부 음원 분리 1/2'
                     at.append(time.perf_counter())
                     token.cancel()
             try:
-                self.separate(wav, sec, device, store, token=token, progress=stop)
+                self.separate(wav, sec, device, store, token=token, progress=stop, **how)
             except AnalysisCancelled:
                 took = time.perf_counter() - at[0]
                 if SS.listing(store) or any(SS.root_of(store).iterdir()):
                     raise RuntimeError("취소했는데 파일이 남음") from None
-                s = self.separate(wav, sec, device, store)
+                s = self.separate(wav, sec, device, store, **how)
                 return f"추론 중 취소하고 {took:.2f}초 만에 멈춤, 남은 파일 없음, 다시 실행해 {s.frames}샘플"
             raise RuntimeError("취소가 듣지 않음")
         self.run(f"취소한 뒤 다시 실행 ({D})", REAL, cancel)
+        self.run(f"겹쳐 잇기를 취소한 뒤 다시 실행 ({D})", REAL, lambda: cancel(**over))
 
         def killed():
             from amp.devtools.gpu_check import _no_window
@@ -314,6 +342,12 @@ class SepCheck(Check):
         if cuda:
             self.run("CUDA 메모리 부족 (할당 한도를 낮춤)", MOCK, lambda: judge("oom_limit", "이 프로세스의 GPU 한도를 1%로 낮춤"))
         self.run("CUDA 메모리 부족 (예외를 꾸밈)", MOCK, lambda: judge("oom_mock", "추론 중 torch.cuda.OutOfMemoryError"))
+
+        def retry():
+            store = work / "분리 메모리 뒤"
+            s = self.separate(wav, 6.0, job["device"], store)
+            return f"꾸민 메모리 부족 바로 뒤에 같은 구간을 분리해 {s.frames}샘플을 저장 ({job['device'].upper()})"
+        self.run("메모리 부족 뒤 다시 실행", MOCK, retry)
         if cuda:
             self.add("CUDA가 없을 때 CUDA를 고름", REAL, NOT_RUN, "이 컴퓨터에는 CUDA가 있음")
         else:
@@ -385,7 +419,8 @@ def run_all(transcriber: str, head: str, device: str = "both", seconds=SECONDS, 
             work.mkdir()
             for d in todo:
                 for s in c.seconds:
-                    c.timing(work, d, s)
+                    for m in (J.OFFICIAL, J.OVERLAP) if s > 30 else (J.OFFICIAL,):
+                        c.timing(work, d, s, m)
                 if all(r.get("error") for r in c.rows if r["device"] == d):
                     if d == "cpu" and c.crashed.get("cpu"):
                         c.onednn(work)
@@ -415,16 +450,17 @@ def text(rep: dict) -> str:
              f"환경: {where} · {e['os']} · 앱 {e['app']} · Python {e['python']} · PyTorch {e['torch'] or '없음'} (CUDA {e['torch_cuda'] or '없음'}) · CPU {e['cpus']}개 · 드라이버 {e['driver'] or '-'}",
              f"GPU: {e['gpu'] or '없음'}" + (f" · 시작할 때 남은 메모리 {e['gpu_free_mb']}/{e['gpu_total_mb']}MB" if e["gpu"] else ""), "",
              f"시간(초). 반복 {rep['repeat']}회의 중앙값 (최소~최대). 앱은 실행할 때마다 모델을 새로 불러온다",
-             "장치 | 구간 | 최초 | 반복 | 그중 불러오기 | 그중 추론 | 그중 파일 쓰기 | 보관본 다시 쓰기 | 최대 RAM(MB) | VRAM 할당/예약(MB) | 시작 전 GPU 사용(MB) | 출력(MB)"]
+             "장치 | 구간 | 이음 | 최초 | 반복 | 그중 불러오기 | 그중 추론 | 그중 파일 쓰기 | 보관본 다시 쓰기 | 최대 RAM(MB) | VRAM 할당/예약(MB) | 시작 전 GPU 사용(MB) | 출력(MB) | 이은 자리 중 클릭"]
     for r in rep["rows"]:
-        head = f"{r['device'].upper()} | {r['seconds']}초 | "
+        head = f"{r['device'].upper()} | {r['seconds']}초 | {NAMES[r['join']] if r.get('join') and r['seconds'] > 30 else '-'} | "
         if r.get("not_run"):
             lines.append(head + "미실행: " + r["not_run"].replace("\n", " "))
         elif r.get("error"):
             lines.append(head + f"실패: {r['error']} · 종료 코드 {r.get('exit_code')} · {r['message']}")
         else:
             lines.append(head + " | ".join([f(r["first_s"]), f(r["again_s"]), f(r["load_s"]), f(r["infer_s"]), f(r["write_s"]), f(r["cache_hit_s"]), mb(r["ram_peak_mb"]),
-                                            f"{mb(r['vram_allocated_mb'])}/{mb(r['vram_reserved_mb'])}", mb(r["gpu_used_before_mb"]), f(r["output_mb"], 1)]))
+                                            f"{mb(r['vram_allocated_mb'])}/{mb(r['vram_reserved_mb'])}", mb(r["gpu_used_before_mb"]), f(r["output_mb"], 1),
+                                            f"{r['clicked']}/{r['joins']}" if r.get("joins") else "-"]))
     for how, title in ((REAL, "실제로 돌린 항목"), (MOCK, "모의로 일으킨 오류 (실제 장비에서 난 오류가 아님)")):
         lines += ["", title]
         lines += [f"- [{c['status']}] {c['name']}" + (f": {c['detail']}" if c["detail"] else "") + (f" · 종료 코드 {c['exit_code']}" if c.get("exit_code") else "")

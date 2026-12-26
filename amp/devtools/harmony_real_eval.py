@@ -5,6 +5,7 @@
     python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split dev      A(v2)·B(v3) 평가. 성부 수 자동
     python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split final --known-count --out 결과.json
     python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split dev --separation     v0.7.5: 성부 음원 분리의 음질과 다시 채보까지 (voice_sep_eval의 A~E)
+    python -m amp.devtools.harmony_real_eval run 폴더/songs.json --split dev --separation --joins     v0.7.5.1: 30초 경계의 이음 방식 S0~S3과 D의 새 후보까지 (voice_join_eval)
 
 등록 형식 (songs.json)
     {"version": 1, "songs": [{
@@ -46,6 +47,7 @@ SOURCES = ("manual", "derived")
 MIN_SONGS = 5  # 이보다 적으면 구간 대신 곡별 결과로 읽으라고 적는다
 LAG_MAX_S, LAG_WARN_S, LAG_BAD_S = 0.5, 0.02, 0.05
 COLUMNS = ("harmonic_v2", "harmonic_v3")
+JOINED = "vespa_revoice_joined"  # D의 새 후보: 겹쳐 이은 분리(S3)를 다시 채보한다. 30초 이하에서는 vespa_revoice와 같다
 EMPTY = {"version": VERSION, "songs": []}
 EXAMPLE = {"song": "곡01", "split": "dev", "original": "녹음01", "permission": "", "in_training": "unknown",
            "excerpts": [{"id": "1절", "mix": "곡01/합창.wav", "start": 0.0, "end": 30.0,
@@ -335,7 +337,11 @@ def score_case(column: str, song: dict, c, known: bool) -> dict:
     from amp.devtools import voice_sep_eval as SE
     from amp.engine.harmony import links as LK
 
-    if column in SE.NEW:  # 성부 수를 알려 줄 수 없는 경로다
+    if column == JOINED:
+        w = joined(c)
+        on = [x["slot"] for x in w.slots if x["sounding"]]
+        found = r = SE.revoice(w.waves[on], c.info["sr"], [f"slot{i + 1}" for i in on], len(c.y) / c.info["sr"])
+    elif column in SE.NEW:  # 성부 수를 알려 줄 수 없는 경로다
         r = SE.analyze(column, c.y, c.info["sr"], c.info["stems"])
         found = r
     else:
@@ -442,6 +448,33 @@ def report(rows: list[dict], columns: list[str], known: bool, split: str) -> str
     return "\n".join(lines)
 
 
+def joined(c):
+    """겹쳐 이은 분리 결과 (voice_sep_eval.Separated). 30초 이하면 공식 방식과 같은 값이 나온다."""
+    from amp.devtools import voice_join_eval as JE
+    from amp.devtools import voice_sep_eval as SE
+
+    return JE.separate(SE.network(), c.y, c.info["sr"], JE.METHODS["S3"])[0]
+
+
+def join_case(song: dict, c) -> dict | None:
+    """30초가 넘고 모든 성부에 stem이 있는 구간을 네 방식으로 잇고 잰다. 아니면 None."""
+    from amp.devtools import voice_join_eval as JE
+
+    y = np.asarray(c.y, np.float32)
+    if c.info["stems"] is None or len(y) / c.info["sr"] <= JE.J.SPAN / JE.J.V.RATE:
+        return None
+    return {"song": song["song"], **JE.methods_of(c.name, [np.pad(x, (0, len(y) - len(x))) for x in c.info["stems"]], y, [], c.info["sr"])[0]}
+
+
+def join_report(rows: list[dict]) -> str:
+    from amp.devtools import voice_join_eval as JE
+
+    if not rows:
+        return "### 30초 경계의 이음 방식 (실제 보컬)\n\n미실행: 30초가 넘고 모든 성부에 stem이 있는 구간이 없습니다."
+    return "\n".join([f"### 30초 경계의 이음 방식 (실제 보컬)\n\n30초를 넘는 구간 {len(rows)}개, 경계 {JE.summary(rows, 'S3')['bounds']}곳. 채택 기준의 경계 수 40곳에 모자라면 잠정 결과로 읽으세요.", "",
+                      JE.method_table(rows), "", JE.song_table(rows), "", "| 기준 | 값 | |", "|---|---|---|", *(f"| {n} | {v} | {'넘음' if ok else '미달'} |" for n, v, ok in JE.judge(rows)), "", JE.bound_table(rows)])
+
+
 def sound_case(song: dict, c) -> dict | None:
     """분리한 파형을 구간의 정답 파형과 견준다. stem이 하나라도 없으면 None (채점하지 않는다)."""
     from amp.devtools import voice_sep_eval as SE
@@ -461,7 +494,10 @@ def sound_report(rows: list[dict], left_out: int) -> str:
     groups = [[r for r in rows if r["song"] == s] for s in songs]
     lines = ["### 분리한 파형 (실제 보컬)", "", f"구간 {len(rows)}개. stem이 모자라 채점하지 않은 구간 {left_out}개. 정답은 등록한 stem이다.", ""]
     if rows:
-        lines += [SC.table([("**모두**", rows), *zip(songs, groups)]), ""]
+        short, long = [r for r in rows if r["dur"] <= 30], [r for r in rows if r["dur"] > 30]
+        lines += [SC.table([("**모두**", rows), ("30초 이하", short), ("30초 초과", long), *zip(songs, groups)]), ""]
+        got = [(SC.aggregate(g)["si_sdr_all"], sum(r["dur"] for r in g)) for g in groups]
+        lines += [f"SI-SDR(누락 포함): 곡 평균 {np.mean([v for v, _d in got]):.1f}dB, 시간 가중 평균 {sum(v * d for v, d in got) / sum(d for _v, d in got):.1f}dB", ""]
         lo, hi = SC.interval(groups)
         lines.append("개선량의 95% 구간: 곡이 하나라 내지 않음" if lo != lo else f"개선량의 95% 구간 (곡을 다시 뽑음): {lo:+.1f} ~ {hi:+.1f}dB" + (f" (곡 {len(songs)}개로 적음)" if len(songs) < MIN_SONGS else ""))
     return "\n".join(lines)
@@ -489,6 +525,7 @@ def main(argv=None) -> int:
     q.add_argument("--column", action="append", default=[], help="harmony_combine의 열 (기본: harmonic_v2, harmonic_v3)")
     q.add_argument("--known-count", action="store_true", help="정답 성부 수를 알려 준다. 자동과 따로 실행한다")
     q.add_argument("--separation", action="store_true", help="v0.7.5: 성부 음원 분리의 음질과 다시 채보(vespa_f0, vespa_revoice, stem_revoice)를 함께 잰다. 가중치 폴더는 환경 변수로 알려 준다")
+    q.add_argument("--joins", action="store_true", help="v0.7.5.1: --separation과 함께 쓴다. 30초 경계의 이음 방식 S0~S3과, 겹쳐 이은 분리를 다시 채보한 열을 더한다")
     q.add_argument("--out", help="사례별 결과(JSON)")
     ns = p.parse_args(argv)
     if ns.cmd == "init":
@@ -520,12 +557,14 @@ def main(argv=None) -> int:
     from amp.devtools import voice_sep_eval as SE
 
     columns = [X.COLUMNS.get(c, c) for c in ns.column or (tuple(SE.COLUMNS.values()) if ns.separation else COLUMNS)]
-    columns, skipped = SE.ready(columns)
+    columns, skipped = SE.ready([c for c in columns if c != JOINED])
+    if (ns.joins or JOINED in ns.column) and "vespa_revoice" in columns:
+        columns.insert(columns.index("vespa_revoice") + 1, JOINED)
     for c, why in skipped.items():
         print(f"[미실행] {c}: {why}")
     if not columns:
         return 1
-    rows, sound, no_stem, no_e = [], [], 0, 0
+    rows, sound, seams, no_stem, no_e = [], [], [], 0, 0
     for s in songs:
         for x in s["excerpts"]:
             c = case_of(s, x, path.parent)
@@ -536,6 +575,8 @@ def main(argv=None) -> int:
                 got = sound_case(s, c)
                 sound += [got] if got else []
                 no_stem += got is None
+                if ns.joins:
+                    seams += [x for x in [join_case(s, c)] if x]
     if no_e:
         print(f"[미실행] stem_revoice: stem이 없는 구간이 {no_e}개 있어 이 열은 내지 않습니다.")
         columns = [c for c in columns if c != "stem_revoice"]
@@ -543,12 +584,14 @@ def main(argv=None) -> int:
     print("\n" + report(rows, columns, ns.known_count, ns.split))
     if ns.separation:
         print("\n" + (sound_report(sound, no_stem) if "vespa_f0" in columns else "분리 음질: 미실행 (모델 미연결)"))
+        if ns.joins:
+            print("\n" + (join_report(seams) if "vespa_f0" in columns else "이음 방식: 미실행 (모델 미연결)"))
     if ns.out:
         from amp.engine.harmony.run import versions
 
-        meta = {"registry_sha256": _sha(path), "commit": _commit(), "split": ns.split, "known_count": ns.known_count, "columns": [{"source": c} if c in SE.NEW else X.origin(c) for c in columns], "skipped": skipped,
-                "versions": {c: SE.version_of(c) if c in SE.NEW else versions(X.origin(c)["source"]) for c in columns}, "scorers": ["harmony_track_eval.score", "harmony_link_eval.score", "voice_sep_score.score"],
-                "separation": sound, "separation_without_stems": no_stem}
+        meta = {"registry_sha256": _sha(path), "commit": _commit(), "split": ns.split, "known_count": ns.known_count, "columns": [{"source": c} if c in (*SE.NEW, JOINED) else X.origin(c) for c in columns], "skipped": skipped,
+                "versions": {c: SE.version_of("vespa_revoice" if c == JOINED else c) if c in (*SE.NEW, JOINED) else versions(X.origin(c)["source"]) for c in columns}, "scorers": ["harmony_track_eval.score", "harmony_link_eval.score", "voice_sep_score.score"],
+                "separation": sound, "separation_without_stems": no_stem, **({"joins": seams} if ns.joins else {})}
         Path(ns.out).write_text(json.dumps({**meta, "cases": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 

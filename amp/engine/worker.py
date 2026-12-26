@@ -305,24 +305,28 @@ def cmd_harmony_links(args: dict) -> dict:
 
 def cmd_harmony_separate(args: dict) -> dict:
     """v0.7.5: 선택 구간의 성부 음원 분리. args: input, start, end, transcriber_dir, head_dir, device, out_dir.
-    결과는 out_dir의 slot_1~5.wav, mix.wav, result.npz·json, worker.json. 부른 쪽이 확인하고 목록에 올린다."""
+    결과는 out_dir의 slot_1~5.wav, mix.wav, result.npz·json, worker.json. 부른 쪽이 확인하고 목록에 올린다.
+    v0.7.5.1: join이 있으면 30초 경계를 겹쳐 잇는다 (joins.Setting의 record)."""
     import time
     from pathlib import Path
 
+    from amp.engine.harmony import joins as J
     from amp.engine.harmony import m0tet as M
     from amp.engine.harmony import separate as SP
 
     _need_torch()
     from amp.engine.harmony import vespa_model as VM
 
+    st = J.setting_of(args["join"]) if args.get("join") else None
+
     audio = _load(args["input"])
     _progress(0.05, "오디오 디코딩 완료")
     y, sr, channels = audio.mono(), audio.sample_rate, int(audio.samples.shape[1])
     del audio
-    w = M.model_window(len(y), sr, float(args["start"]), float(args["end"]))
+    w = M.model_window(len(y), sr, float(args["start"]), float(args["end"]), st.overlap / J.V.RATE if st else 0.0)
     t0 = time.perf_counter()
     out, info = VM.run(args["transcriber_dir"], args["head_dir"], y[w.read_start:w.read_end], sr, str(args.get("device") or "auto"),
-                       lambda f, m: _progress(0.05 + 0.8 * f, m))
+                       lambda f, m: _progress(0.05 + 0.8 * f, m), st)
     _progress(0.86, "성부 연결을 확인하는 중")
     cut, r, record = SP.build(out, w, y, sr)
     _progress(0.93, "성부 음원을 쓰는 중")
@@ -330,6 +334,8 @@ def cmd_harmony_separate(args: dict) -> dict:
     files, mix = SP.write(Path(args["out_dir"]), cut, r, sr, y[w.start:w.end])
     for x, f in zip(record["slots"], files):
         x.update(f)
+    if out.get("raw_joins"):
+        record["join_file"] = SP.write_joins(Path(args["out_dir"]), out["raw_joins"])
     got = {"mix": mix, "sample_rate": sr, "frames": int(cut.shape[1]), "window": {**w.to_dict(), "channels": channels}, "device": info["device"], "precision": "float32",
            "versions": _versions(), "resources": _resources(),
            "timing": {"load_s": info["load_s"], "infer_s": info["infer_s"], "write_s": round(time.perf_counter() - t1, 3), "total_s": round(time.perf_counter() - t0, 3)}, **record}

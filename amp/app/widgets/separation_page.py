@@ -14,11 +14,12 @@ from amp.app import theme
 from amp.app.theme.icons import icon
 from amp.app.widgets.harmony_panel import AnalyzePage, _Bar, _page, _tool, button, hint, table, warn_label
 from amp.engine.harmony.m0tet import DEVICES
+from amp.engine.harmony.separate import JOIN_METHODS
 
 OFF, VOICES, SUM, INPUT = "off", "voices", "sum", "input"
 LISTEN = {OFF: "원래 재생 (분리한 소리 끄기)", VOICES: "분리한 성부 (솔로·음소거·레벨 적용)", SUM: "분리한 성부의 합 (모든 슬롯, 저장된 크기 그대로)", INPUT: "분리에 쓴 보컬 (비교용)"}
 MIN_DB, MAX_DB = -36, 12
-KINDS = {"link": "연결 의심", "join": "30초 경계", "short_join": "짧은 끝 조각"}
+KINDS = {"link": "연결 의심", "join": "30초 경계", "short_join": "짧은 끝 조각", "model": "두 모델이 다름"}
 
 
 class SlotWave(QWidget):
@@ -111,6 +112,7 @@ class SlotRow(QFrame):
         self.save.setFixedSize(26, 24)
         self.save.setToolTip("이 성부의 분리 WAV 내보내기…")
         self.swapped = warn_label()
+        self.suspect = warn_label()
         self._show_gain(0)
         head = QHBoxLayout()
         head.addWidget(self.title)
@@ -129,6 +131,7 @@ class SlotRow(QFrame):
         body.addWidget(self.wave)
         body.addLayout(ctl)
         body.addWidget(self.swapped)
+        body.addWidget(self.suspect)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.addWidget(self.bar)
@@ -146,7 +149,7 @@ class SlotRow(QFrame):
         self._show_gain(v)
         self.mixed.emit(self.slot, {"gain_db": float(v)})
 
-    def set_state(self, voices: list[tuple[str, str]], vid: str, color: str, info: str, swapped: str, selected: bool) -> None:
+    def set_state(self, voices: list[tuple[str, str]], vid: str, color: str, info: str, swapped: str, selected: bool, suspect: str = "") -> None:
         self.voice.blockSignals(True)
         self.voice.clear()
         self.voice.addItem("이어 두지 않음" if voices else "작업본 성부 없음", "")
@@ -160,6 +163,8 @@ class SlotRow(QFrame):
         self.bar.update()
         self.swapped.setText(swapped)
         self.swapped.setVisible(bool(swapped))
+        self.suspect.setText(suspect)
+        self.suspect.setVisible(bool(suspect))
         if self.property("selected") != selected:
             self.setProperty("selected", selected)
             self.style().unpolish(self)
@@ -210,6 +215,13 @@ class SeparationPage(QWidget):
         for k, label in DEVICES.items():
             self.device.addItem(label, k)
         f.addRow("장치", self.device)
+        self.join = QComboBox()
+        for k, label in JOIN_METHODS.items():
+            self.join.addItem(label, k)
+        self.join.setToolTip("30초를 넘는 구간은 30초 조각으로 나눠 분리합니다. 그 조각을 잇는 방식입니다")
+        f.addRow("30초 경계", self.join)
+        self.join_hint = hint("")
+        f.addRow("", self.join_hint)
         self.model_state = hint("")
         f.addRow("모델 상태", self.model_state)
         self.model_settings = button("모델 설정 열기…", "모델 관리 창에서 받아 둔 두 폴더를 정합니다. 이 프로그램이 모델을 내려받지는 않습니다")
@@ -252,6 +264,11 @@ class SeparationPage(QWidget):
         v.addLayout(self.rows_box)
         self.quiet = hint("")
         v.addWidget(self.quiet)
+        self.show_quiet = QCheckBox("숨긴 슬롯도 보기")
+        self.show_quiet.setToolTip("소리가 거의 없다고 보아 목록에서 뺀 슬롯을 다시 보여 줍니다. 파형은 지우지 않았습니다")
+        v.addWidget(self.show_quiet)
+        self.rejoin = button("같은 구간을 겹쳐 이어 다시 분리", "30초 경계를 겹쳐 잇는 실험 방식으로 새 결과를 만듭니다. 지금 결과는 그대로 남습니다")
+        v.addWidget(self.rejoin)
         lay.addWidget(box)
 
         self.listen_box = box = QGroupBox("듣기")
@@ -261,6 +278,17 @@ class SeparationPage(QWidget):
             self.listen.addItem(label, k)
         self.listen.setToolTip("재생 위치를 바꾸지 않고 소리만 바꿉니다")
         v.addWidget(self.listen)
+        r = QHBoxLayout()
+        self.other = QComboBox()
+        self.other.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.other.setMinimumContentsLength(12)
+        self.other.setToolTip("같은 시간을 담은 다른 분리 결과. 두 결과를 같은 자리에서 번갈아 들을 때 고릅니다. 결과 하나만큼 메모리를 더 씁니다")
+        self.swap = QCheckBox("B 듣기")
+        self.swap.setToolTip("재생 위치를 그대로 두고 A(위에서 고른 결과)와 B를 바꿔 듣습니다. 솔로·음소거·레벨은 음높이로 맞춘 슬롯에 똑같이 적용합니다")
+        r.addWidget(QLabel("B"))
+        r.addWidget(self.other, 1)
+        r.addWidget(self.swap)
+        v.addLayout(r)
         r = QHBoxLayout()
         self.level = QCheckBox("듣는 크기 맞추기")
         self.level.setToolTip("성부마다 듣는 크기를 분리에 쓴 보컬에 맞춥니다. '분리한 성부'를 들을 때만 쓰고, 저장하는 파일에는 적용하지 않습니다")
@@ -278,6 +306,8 @@ class SeparationPage(QWidget):
         self.doubts = table(("시각", "종류", "슬롯", "내용"))
         self.doubts.setMinimumHeight(110)
         v.addWidget(self.doubts)
+        self.linear = QCheckBox("M0TET linear와 다른 자리도 보기")
+        v.addWidget(self.linear)
         self.loop_doubt = button("고른 자리 반복")
         v.addWidget(self.loop_doubt)
         lay.addWidget(box)
