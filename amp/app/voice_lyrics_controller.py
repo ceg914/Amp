@@ -134,6 +134,16 @@ class VoiceLyricsController(QObject):
             return []
         return [v.voice_id for v in r.voices if v.voice_id in (self._picked if self._picked is not None else {self.ctl.voice_id})]
 
+    def open_for(self, vid: str, kind: str) -> None:
+        """이 쪽을 열고 그 성부만 고른다. 전에 고른 성부가 남아 있으면 엉뚱한 성부에서 돌게 된다."""
+        self.ctl.show_page(self.page)
+        self.refresh()
+        self._picked = {vid}
+        ids = [v.voice_id for v in self.ctl.current().voices]
+        self.page.voices.selectRow(ids.index(vid))
+        self.page.job.setCurrentIndex(self.page.job.findData(kind))
+        self.refresh()
+
     # --- 보이기 -------------------------------------------------------------------------------
 
     def refresh(self) -> None:

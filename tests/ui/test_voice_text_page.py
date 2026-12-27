@@ -228,6 +228,20 @@ def test_t75_copy_makes_an_independent_copy(page, monkeypatch):
     assert a.lyrics is src  # 복사본을 고쳐도 원본 성부는 그대로
 
 
+def test_t75_time_matching_after_a_copy_is_for_the_copied_voice(page, monkeypatch):
+    """전에 다른 성부를 골라 뒀어도, 복사하고 넘어가면 받은 성부만 골라져 있다."""
+    h, c = page, page.voice_lyrics
+    a, b = (v.voice_id for v in h.current().voices[:2])
+    h.apply_lyrics("사랑")
+    c._picked = {a}
+    c.refresh()
+    c.page.voices.selectRow(0)
+    h.select_voice(b)
+    copying(monkeypatch)
+    assert h.voice_text.copy_from_voice()
+    assert c.chosen() == [b] and c.voice_id() == b and c.page.job.currentText() == "기존 가사 시간 맞추기"
+
+
 def test_t75_copy_with_times_and_append(page, monkeypatch):
     h = page
     v = h.current().voices

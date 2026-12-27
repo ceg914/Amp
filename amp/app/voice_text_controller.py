@@ -234,7 +234,5 @@ class VoiceTextController(QObject):
         self.refresh()
         self.ctl.message(f"'{v.name}'의 가사를 복사했습니다. 이 성부가 같은 말을 부르는지는 들어 보고 확인하세요.")
         if c["then"]:
-            vl = self.ctl.voice_lyrics
-            self.ctl.show_page(vl.page)
-            vl.page.job.setCurrentIndex(vl.page.job.findData(DR.ALIGN))
+            self.ctl.voice_lyrics.open_for(self.ctl.voice_id, DR.ALIGN)
         return True
