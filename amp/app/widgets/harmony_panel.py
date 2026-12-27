@@ -652,6 +652,13 @@ PAGE_ACTIONS = (  # (열쇠, 글, 설명). 열쇠는 가사 레인의 메뉴와 
     ("loop", "이 자리 반복", "고른 음절의 자리를 반복해서 듣습니다"))
 
 
+PHONE_ACTIONS = (
+    ("phone_measure", "음소 시각 재기", "고른 음절(고르지 않으면 모두)에서 무성 자음이 끝나고 모음이 시작하는 자리를 성부의 소리에서 잽니다. 유성 자음·받침은 재지 않고 비워 둡니다. 가사와 음절 시각은 바꾸지 않습니다"),
+    ("phone_confirm", "음소 확정", "고른 음절의 음소 경계가 맞다고 정합니다. 다시 재도 바뀌지 않습니다"),
+    ("phone_lock", "음소 잠금", "고른 음절의 음소 경계를 잠그거나 풉니다"),
+    ("phone_restore", "잰 값으로", "직접 옮긴 음소 경계를 마지막에 잰 값으로 되돌립니다. 잠근 것은 그대로입니다"))
+
+
 class LyricsPage(QWidget):
     applyRequested = Signal(str)
     copyRequested = Signal()
@@ -660,6 +667,7 @@ class LyricsPage(QWidget):
     syllablesSelected = Signal(list)
     pronunciationRequested = Signal(str)
     waveToggled = Signal(bool)
+    phoneRequested = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -717,6 +725,18 @@ class LyricsPage(QWidget):
         lay.addWidget(self.more)
         self.dict_note = warn_label()
         lay.addWidget(self.dict_note)
+        self.show_phones = QCheckBox("확대하면 음소 보이기")
+        self.show_phones.setToolTip("피아노 롤을 충분히 확대했을 때 가사 아래에 음소 줄을 보입니다. 경계를 끌어 옮기고, 더블클릭하면 그 자리를 반복합니다")
+        lay.addWidget(self.show_phones)
+        g = QGridLayout()
+        self.phone_buttons = {}
+        for i, (key, text, tip) in enumerate(PHONE_ACTIONS):
+            b = self.phone_buttons[key] = button(text, tip)
+            b.clicked.connect(lambda _c=False, k=key: self.phoneRequested.emit(k))
+            g.addWidget(b, i // 2, i % 2)
+        lay.addLayout(g)
+        self.phone_state = hint("")
+        lay.addWidget(self.phone_state)
         self.apply.clicked.connect(lambda: self.applyRequested.emit(self.text.toPlainText()))
         self.copy_main.clicked.connect(self.copyRequested.emit)
         self.copy_voice.clicked.connect(self.copyVoiceRequested.emit)

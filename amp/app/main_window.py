@@ -471,6 +471,8 @@ class MainWindow(QMainWindow):
         self.act_open_project = A("프로젝트 열기…", self.open_project_dialog, "Ctrl+Shift+O", icon_name="folder-open")
         self.act_save = A("프로젝트 저장", self.save, QKeySequence.StandardKey.Save, icon_name="save")
         self.act_save_as = A("다른 이름으로 저장…", self.save_as, "Ctrl+Shift+S")
+        self.act_keep_copy = A("원본 보존 사본 만들기…", self.keep_copy)
+        self.act_keep_copy.setToolTip("저장된 프로젝트를 한 바이트도 고치지 않고 다른 폴더에 복사합니다. 구버전에서 열기 전에 남겨 두세요")
         self.act_open_folder = A("프로젝트 폴더 열기", self.open_project_folder, icon_name="folder")
         self.act_relink = A("원본 다시 연결…", self.relink_audio_dialog, icon_name="link")
         self.act_change_root = A("기본 프로젝트 위치 변경…", self.change_projects_root)
@@ -548,7 +550,7 @@ class MainWindow(QMainWindow):
         self.recent_menu = m.addMenu("최근 프로젝트")
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         m.addSeparator()
-        for a in (self.act_save, self.act_save_as, None, self.act_open_folder, self.act_relink, self.act_change_root,
+        for a in (self.act_save, self.act_save_as, self.act_keep_copy, None, self.act_open_folder, self.act_relink, self.act_change_root,
                   None, self.act_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("편집(&E)")
@@ -902,7 +904,7 @@ class MainWindow(QMainWindow):
         self.act_cancel_analysis.setEnabled(busy)
         self.act_play.setEnabled(has_audio)
         self.act_stop.setEnabled(has_audio)
-        for a in (self.act_save, self.act_save_as, self.act_open_folder, self.act_clear_cache, self.act_export,
+        for a in (self.act_save, self.act_save_as, self.act_keep_copy, self.act_open_folder, self.act_clear_cache, self.act_export,
                   self.act_compare_runs, self.act_no_vocal, self.act_pitch_regions):
             a.setEnabled(is_open)
         self.act_relink.setEnabled(is_open and self.session.folder.meta.original.mode == "link")
@@ -1432,6 +1434,14 @@ class MainWindow(QMainWindow):
         if not parent:
             return
         self.session.save_as(parent, f"{self.session.folder.name} 사본", self._ui_state(), self._playback_state())
+
+    def keep_copy(self) -> None:
+        if not self.session.is_open:
+            return
+        folder = self.session.folder
+        parent = QFileDialog.getExistingDirectory(self, "원본 보존 사본을 둘 위치", str(folder.root.parent))
+        if parent:
+            self.session.keep_copy(parent, f"{folder.name} 원본 보존 사본")
 
     def open_project_folder(self) -> None:
         if self.session.folder is not None:

@@ -28,7 +28,7 @@ from amp.engine.merge import summarize
 from amp.engine.settings import AnalysisSettings
 from amp.engine.transcription import TranscriptionPipeline, TranscriptionRequest, redetect_notes
 from amp.engine.worker_client import run_worker
-from amp.project import runs
+from amp.project import keep_copy, runs
 from amp.project.export import ExportOptions, export_audio
 from amp.project.layout import DEFAULT_ROOT_NAME
 from amp.project.lock import ProjectLock, ProjectLockedError
@@ -467,6 +467,19 @@ class ProjectSession(QObject):
         handle.finished.connect(done)
         return handle
 
+    def keep_copy(self, parent: str, name: str) -> TaskHandle | None:
+        """디스크에 저장된 프로젝트를 한 바이트도 고치지 않고 다른 폴더에 남긴다 (v0.7.6.1). 열린 프로젝트와 아직 저장하지 않은 편집은 그대로다."""
+        if self.folder is None:
+            return None
+        root = self.folder.root
+
+        def job(progress, token):
+            return keep_copy.make(root, parent, name, progress, token.raise_if_cancelled)
+
+        handle = self._submit("원본 보존 사본 만들기", job)
+        handle.finished.connect(lambda k: self.message.emit(f"원본 보존 사본을 만들고 파일 {k.files}개를 모두 대조했습니다: {k.folder}", 10000))
+        return handle
+
     def relink(self, path: str) -> bool:
         if self.folder is None:
             return False
@@ -676,6 +689,43 @@ class ProjectSession(QObject):
         folder = self.folder
         handle = self._submit("성부 가사 작업", lambda progress, token: VJ.run(jobs, folder.paths.harmony, out, progress, token,
                                                                               lambda job: wanted(job) if self.folder is folder else "그사이 다른 프로젝트를 열었습니다"))
+        self._track_analysis(handle)
+        return handle
+
+    def run_lyric_leaks(self, tracks: list, region_id: str, only: str = "") -> TaskHandle | None:
+        """v0.8.0: 성부들의 인식 결과를 서로 견줘 누설을 의심할 줄을 찾는다. (판정, 새로 잰 짝의 수)를 돌려준다. 가사는 바꾸지 않는다."""
+        if self.busy or self.folder is None:
+            return None
+        from amp.engine.harmony import lyric_leak as LL
+        from amp.project import voice_lyrics as VS
+
+        root = self.folder.paths.harmony
+
+        def job(progress, token):
+            review = LL.Review(VS.read_leaks(root, region_id))
+            out = review.run(tracks, only, token.raise_if_cancelled, progress)
+            if review.done:
+                VS.write_leaks(root, region_id, review.keep(tracks))
+            return out, review.done
+
+        handle = self._submit("성부 사이 누설 살펴보기", job)
+        self._track_analysis(handle)
+        return handle
+
+    def run_phone_times(self, inp, spans: dict) -> TaskHandle | None:
+        """v0.8.0: 성부 파형에서 음절마다 무성 자음이 끝나는 자리를 잰다. 음절 id → (시각, 근거 값, 설명) 또는 None. 가사는 바꾸지 않는다."""
+        if self.busy:
+            return None
+        from amp.engine.harmony import phone_timing as PT
+
+        sep = inp.separation
+
+        def job(progress, token):
+            token.raise_if_cancelled()
+            y = sep.read(inp.slot)
+            return PT.measure(y, sep.sample_rate, sep.offset / sep.sample_rate, spans, token.raise_if_cancelled, lambda x: progress(x, "음소 시각 재는 중"))
+
+        handle = self._submit("음소 시각 재기", job)
         self._track_analysis(handle)
         return handle
 

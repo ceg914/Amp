@@ -270,11 +270,14 @@ class TakeRecovery:
         d = self.note = QMessageBox(self.w)
         d.setWindowTitle("0.7.5에서 다시 채보한 결과")
         d.setText("0.7.5가 저장한 재채보 결과가 구간 전체의 결과 목록에 섞여 있습니다.")
-        d.setInformativeText("이대로 0.7.4~0.7.4.5에서 열어 그 결과를 반영하면 다른 성부의 음표가 지워집니다. 이 버전에서 저장하면 구버전이 보지 못하는 자리로 옮기고, "
-                             "옮기기 전 파일은 backup 폴더에 남깁니다.\n\n지금은 아무 파일도 바꾸지 않았습니다.")
+        d.setInformativeText("이대로 0.7.4~0.7.4.5에서 열어 그 결과를 반영하고 저장하면 다른 성부의 음표가 지워집니다. 이미 배포한 구버전이 그렇게 하는 것은 이 버전에서 막을 수 없습니다.\n\n"
+                             "• 저장해서 옮기기: 구버전이 보지 못하는 자리로 옮깁니다. 옮기기 전 파일은 backup 폴더에 남깁니다. 그 뒤에는 구버전에서 열어 저장해도 이 까닭으로 지워지지 않습니다.\n"
+                             "• 원본 보존 사본 만들기: 지금 저장된 그대로 다른 폴더에 복사합니다. 옮기기 전에 남겨 두거나, 구버전에서 꼭 이 상태로 열어야 할 때 쓰세요.\n\n"
+                             "지금은 아무 파일도 바꾸지 않았습니다.")
         save = d.addButton("저장해서 옮기기", QMessageBox.ButtonRole.AcceptRole)
+        keep = d.addButton("원본 보존 사본 만들기…", QMessageBox.ButtonRole.ActionRole)
         d.addButton("나중에", QMessageBox.ButtonRole.RejectRole)
-        d.buttonClicked.connect(lambda b: self.w.save() if b is save else None)
+        d.buttonClicked.connect(lambda b: self.w.save() if b is save else self.w.keep_copy() if b is keep else None)
         d.open()
 
     def _apply(self, d: TakeRecoveryDialog) -> bool:

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFormLay
 from amp.app import theme
 from amp.app.widgets.harmony_panel import _page, button, fill, fmt_time, hint, table, warn_label
 from amp.engine.harmony import lyric_plan as LP
+from amp.lyrics import budget as BG
 from amp.lyrics import draft as DR
 
 LANGUAGES = {"auto": "자동 (모델이 판단)", "ko": "한국어", "ja": "일본어", "en": "영어"}
@@ -20,8 +21,10 @@ JOB_HINTS = {DR.ASR: "Whisper로 새 초안을 만듭니다. 있는 가사는 �
              DR.BOUNDS: "음절의 시작·끝과 다시 소리 낸 자리를 파형에서 재어 제안합니다. 모델을 쓰지 않습니다."}
 WHOLE, LOOP = "region", "loop"
 SPANS = {WHOLE: "화음 구간 전체", LOOP: "반복 구간"}
-TARGETS = {"all": "모든 음절", "changed": "시간이 없거나 바뀐 음절", "selected": "'성부 가사' 표에서 고른 음절"}
+TARGETS = {"all": "모든 음절", "changed": "시간이 없거나 바뀐 음절", "selected": "'성부 가사' 표에서 고른 음절",
+           "risk": "크게 어긋났을 구간만 짧게 잘라 다시"}
 READY, CHECK, NONE = "✓ 준비됨", "? 듣고 확인", "✕ 쓸 수 없음"
+MINUTES = {0: "자동", 3: "3분", 5: "5분", 10: "10분", 20: "20분", 30: "30분", 60: "60분"}  # 성부 하나의 인식 시간 (v0.7.6.1)
 CHECK_ROLE = Qt.ItemDataRole.CheckStateRole
 
 
@@ -78,6 +81,23 @@ class VoiceLyricsPage(QWidget):
         f.addRow("범위", self.span)
         f.addRow("대상", self.target)
         f.addRow("언어", self.language)
+        r = QHBoxLayout()
+        self.recognizer = hint("")
+        self.choose_model = button("모델 바꾸기…", "인식에 쓸 모델을 고르고 이용 조건을 봅니다. 기본은 Whisper입니다")
+        r.addWidget(self.recognizer, 1)
+        r.addWidget(self.choose_model)
+        self.model_row = r
+        f.addRow("인식 모델", r)
+        self.minutes, self.retries = QComboBox(), QComboBox()
+        for k, label in MINUTES.items():
+            self.minutes.addItem(label, k)
+        for k in range(BG.RANGES["retries"][0], BG.RANGES["retries"][1] + 1):
+            self.retries.addItem(f"{k}번" + (" (기본)" if k == BG.DEFAULT.retries else " (0.7.6과 같음)" if k == BG.LIKE_076.retries else ""), k)
+        self.retries.setCurrentIndex(self.retries.findData(BG.DEFAULT.retries))
+        self.minutes.setToolTip("성부 하나의 인식에 쓸 가장 긴 시간. 다 쓰면 거기까지의 초안을 보관하고 듣지 못한 구간을 따로 적습니다. 자동은 첫 30초를 듣는 데 걸린 시간에 맞춥니다. 모델을 불러오는 시간은 넣지 않습니다")
+        self.retries.setToolTip("확신이 낮은 창을 다시 듣는 횟수. 늘리면 오래 걸리고, 말이 더 나온다고 맞는 것은 아닙니다")
+        f.addRow("최대 시간", self.minutes)
+        f.addRow("창마다 다시 듣기", self.retries)
         v.addLayout(f)
         self.job_hint = hint("")
         v.addWidget(self.job_hint)
@@ -154,6 +174,33 @@ class VoiceLyricsPage(QWidget):
         r.addWidget(self.only_review)
         r.addWidget(self.loop)
         v.addLayout(r)
+        self.spots_label = hint("확인할 자리: 두 번 누르면 그 자리로 가서 초안을 만든 파형을 반복합니다")
+        v.addWidget(self.spots_label)
+        self.spots = table(("때", "까닭"), 1)
+        self.spots.setToolTip("가사로 넣지 않았거나 의심할 까닭이 있는 자리. 여기 적힌 것은 자동 판단이라 틀릴 수 있습니다")
+        v.addWidget(self.spots)
+        self.leak_box = QWidget()
+        q = QVBoxLayout(self.leak_box)
+        q.setContentsMargins(0, 0, 0, 0)
+        r = QHBoxLayout()
+        self.leak_run = button("다른 성부와 견주기", "이 초안의 줄마다 다른 성부가 같은 때에 부른 말, 소리 크기, 음, 파형을 견줘 새어 든 말인지 살핍니다. 가사를 옮기거나 지우지 않습니다")
+        self.leak_state = hint("")
+        r.addWidget(self.leak_run)
+        r.addWidget(self.leak_state, 1)
+        q.addLayout(r)
+        self.leaks = table(("판정", "이 성부의 말", "상대", "때"), 1)
+        q.addWidget(self.leaks)
+        self.leak_why = hint("")
+        self.leak_why.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        q.addWidget(self.leak_why)
+        r = QHBoxLayout()
+        self.leak_mine = button("이 성부 듣기", "고른 줄의 자리를 이 성부의 파형으로 반복합니다")
+        self.leak_other = button("상대 듣기", "같은 자리를 상대 성부의 파형으로 반복합니다")
+        self.leak_pick = button("넣기에서 빼기", "이 줄을 작업본에 넣을 줄에서 빼거나 다시 넣습니다. 초안의 글자는 그대로 둡니다")
+        for b in (self.leak_mine, self.leak_other, self.leak_pick):
+            r.addWidget(b)
+        q.addLayout(r)
+        v.addWidget(self.leak_box)
         self.link = QCheckBox("넣은 음절을 비어 있는 음표에 이어 보기")
         self.link.setChecked(True)
         self.link.setToolTip("이미 다른 음절이 가진 음표와 확정한 연결은 건드리지 않습니다")
@@ -181,6 +228,25 @@ class VoiceLyricsPage(QWidget):
         fill_checks(self.plan, cells, [r.key for r in rows], [r.key in on if r.selectable else None for r in rows])
         for i, r in enumerate(rows):
             self.plan.item(i, 0).setToolTip("\n".join((LP.LABELS[r.kind], *r.why)))
+
+    def show_spots(self, rows: list[tuple[float, float, str]]) -> None:
+        t = self.spots
+        fill(t, [(f"{fmt_time(a)}~{fmt_time(b)}", why.split("\n")[0]) for a, b, why in rows], [(a, b) for a, b, _w in rows])
+        for i, (_a, _b, why) in enumerate(rows):
+            t.item(i, 1).setToolTip(why)
+        for w in (t, self.spots_label):
+            w.setVisible(bool(rows))
+        t.setFixedHeight(t.horizontalHeader().sizeHint().height() + sum(t.rowHeight(i) for i in range(min(6, len(rows)))) + 6)
+
+    def show_leaks(self, rows: list, names: dict[str, str]) -> None:
+        """rows: lyric_leak.Verdict들. 누설 의심과 판단 보류가 먼저 나온다."""
+        t = self.leaks
+        fill(t, [(v.label, v.text, names.get(v.other, "—") if v.other else "—", fmt_time(v.start)) for v in rows], [v.line for v in rows])
+        for i, v in enumerate(rows):
+            t.item(i, 0).setToolTip(v.why)
+        for w in (t, self.leak_why, self.leak_mine, self.leak_other, self.leak_pick):
+            w.setVisible(bool(rows))
+        t.setFixedHeight(t.horizontalHeader().sizeHint().height() + sum(t.rowHeight(i) for i in range(min(6, len(rows)))) + 6)
 
     def show_voices(self, rows: list[tuple], ids: list[str], on: list[bool]) -> None:
         t = self.voices

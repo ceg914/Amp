@@ -273,3 +273,42 @@ def test_setting_is_kept_and_unknown_value_falls_back_to_text():
     assert (back.sing_as, back.formats, back.csv_tables) == (sung.READING, ("ustx", "lrc"), ("notes", "syllables"))
     assert replace(P.Settings(), **P.values_from_dict({"sing_as": "모름"})).sing_as == sung.TEXT
     assert all(replace(P.Settings(), **x.values).sing_as == sung.TEXT for kind in (P.SINGLE, P.HARMONY) for x in P.builtins(kind))
+
+
+# --- 음소 시각 (v0.8.0) ----------------------------------------------------------------------
+
+
+def test_phone_times_go_into_json_and_the_syllable_table_and_are_named_missing_elsewhere():
+    from amp.lyrics import phones as PH
+
+    ly, ns = sung_line("가나 사")
+    first, last = ly.text.syllables[0].id, ly.text.syllables[-1].id
+    k = ly.alignment.timing(first).start + 0.08
+    done = PH.set_edge(PH.set_edge(ly, first, 0, k), last, 0, ly.alignment.timing(last).start + 0.1)
+    base = region((ly, ns))
+    plain, p = prep(base, timeline=X.REGION), prep(base.with_voice(replace(base.voices[0], lyrics=done)), timeline=X.REGION)
+    rows = json.loads(one(p, "json").data)["voices"][0]["lyrics"]["syllables"]
+    assert [q["symbols"] for q in rows[0]["phones"]] == [["k"], ["a"]] and rows[0]["phones"][0]["end"] == rows[0]["phones"][1]["start"] == round(k - 10.0, 4)
+    assert rows[0]["phones"][0]["end_by"] == PH.USER and "phones" not in rows[1] and "phones" in rows[2]
+    assert not any("음소" in x for x in one(p, "json").report.omitted)
+    for fmt in (*READ, "lrc"):  # 못 담는 형식은 바이트가 그대로이고, 담지 못했다고 적는다
+        a, b = one(plain, fmt), one(p, fmt)
+        assert a.data == b.data, fmt
+        assert any(x.startswith("음소 시각 2음절") for x in b.report.omitted) and not any("음소 시각" in x for x in a.report.omitted), fmt
+    tables = lambda q: {f.path: f for f in X.build(replace(q, options=replace(q.options, csv_tables=("notes", "syllables"))), "csv")}  # noqa: E731
+    a, b = tables(plain), tables(p)
+    assert a["harmony_notes.csv"].data == b["harmony_notes.csv"].data and any("음소 시각" in x for x in b["harmony_notes.csv"].report.omitted)
+    head, *body = list(csv.reader(io.StringIO(b["harmony_syllables.csv"].data.decode("utf-8-sig"))))
+    assert head[-1] == "phones" and body[0][-1].startswith("k:0.5000-0.5800 a:0.5800-") and body[1][-1] == ""
+    assert "phones" not in a["harmony_syllables.csv"].data.decode("utf-8-sig") and not any("음소 시각" in x for x in b["harmony_syllables.csv"].report.omitted)
+
+
+def test_a_stale_phone_time_is_not_exported():
+    from amp.lyrics import phones as PH
+
+    ly, ns = sung_line("가나")
+    sid = ly.text.syllables[0].id
+    done = PH.set_edge(ly, sid, 0, ly.alignment.timing(sid).start + 0.08)
+    moved = replace(done, alignment=done.alignment.with_timings({sid: SyllableTiming(10.9, 10.95, None, "user", "user", True)}))
+    assert PH.problem(moved, sid)
+    assert all("phones" not in s for s in json.loads(one(prep(region((moved, ns))), "json").data)["voices"][0]["lyrics"]["syllables"])

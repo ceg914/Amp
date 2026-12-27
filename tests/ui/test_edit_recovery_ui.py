@@ -205,3 +205,28 @@ def test_mixed_takes_are_noticed_and_saved_only_on_request(qtbot, old):  # noqa:
     assert not list((folder.paths.harmony / "region_001/results").glob(f"{tid}.*")) and (folder.paths.harmony / f"voice_results/{tid}.npz").exists()
     w.take_recovery.show(False)
     assert w.take_recovery.note is None
+
+
+def test_keep_copy_before_moving(qtbot, old, tmp_path, monkeypatch):  # noqa: F811
+    """안내 창에서 원본 보존 사본을 만든다: 원래 폴더는 그대로이고, 사본에는 저장된 파일이 그대로 있다. 그 뒤에 저장해 옮겨도 사본은 바뀌지 않는다 (T89)."""
+    from amp.app import main_window as MW
+    from amp.project import keep_copy as KC
+
+    w, folder, tid = old
+    opened(qtbot, w, folder)
+    w.session.close()
+    opened(qtbot, w, folder)
+    was, out = files(folder), tmp_path / "보관"
+    out.mkdir()
+    monkeypatch.setattr(MW.QFileDialog, "getExistingDirectory", lambda *a, **k: str(out))
+    x = w.take_recovery.note
+    assert "막을 수 없습니다" in x.informativeText()
+    next(b for b in x.buttons() if "원본 보존" in b.text()).click()
+    qtbot.waitUntil(lambda: any(KC.LIST == p.name for p in out.glob("*/*")) and not list(out.glob("*.part")), timeout=5000)
+    kept = next(out.iterdir())
+    assert files(folder) == was and KC.check(kept) == [] and not w.doc.is_dirty
+    assert (kept / "analysis/harmony/region_001/results" / f"{tid}.npz").exists()  # 옮기기 전의 모양 그대로
+    assert w.save()
+    assert KC.check(kept) == []
+    w.act_keep_copy.trigger()  # 메뉴에서도 만든다
+    qtbot.waitUntil(lambda: len([p for p in out.iterdir() if (p / KC.LIST).exists()]) == 2, timeout=5000)

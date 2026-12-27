@@ -22,6 +22,7 @@ from amp.app import syllable_actions as SA
 from amp.app.harmony_dialogs import ApplyDialog, LinkSwapDialog, MergeDialog, SwapDialog
 from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
 from amp.app.harmony_guide import HarmonyGuide
+from amp.app.phone_controller import PhoneController
 from amp.app.separation_controller import SeparationController
 from amp.app.voice_lyrics_controller import VoiceLyricsController
 from amp.app.voice_text_controller import VoiceTextController
@@ -31,6 +32,7 @@ from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, Analyz
 from amp.app.widgets.link_box import LOOP_LINK, NEXT_LINK, PREV_LINK, LinkLane, sign
 from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
 from amp.app.widgets.lyric_lane import LyricLane
+from amp.app.widgets.phone_lane import PhoneLane
 from amp.compare.review import ReviewItem
 from amp.core import editing
 from amp.core.errors import EditError
@@ -58,10 +60,10 @@ _DOUBTFUL = (ST.REVIEW, ST.UNCERTAIN, ST.REDO)
 class RollRow(QWidget):
     """이름 줄 + 건반 + 피아노 롤 + 가사 레인 한 벌."""
 
-    def __init__(self, view, lane: LyricLane | None = None) -> None:
+    def __init__(self, view, lane: LyricLane | None = None, phones: PhoneLane | None = None) -> None:
         super().__init__()
         self.view = view
-        self.lane = lane
+        self.lane, self.phones, self._lane_on, self._phones_on = lane, phones, True, True
         self.head = QLabel()
         self.head.setContentsMargins(KEYBOARD_WIDTH + 6, 1, 4, 1)
         lay = QVBoxLayout(self)
@@ -84,6 +86,12 @@ class RollRow(QWidget):
             r.addWidget(self.lane_label)
             r.addWidget(lane, 1)
             lay.addLayout(r)
+        if phones is not None:
+            r = QHBoxLayout()
+            r.setSpacing(0)
+            r.addSpacing(KEYBOARD_WIDTH)
+            r.addWidget(phones, 1)
+            lay.addLayout(r)
 
     def set_head(self, text: str, color: str, active: bool) -> None:
         weight = 700 if active else 400
@@ -93,6 +101,16 @@ class RollRow(QWidget):
         if self.lane is not None:
             self.lane.setVisible(on)
             self.lane_label.setVisible(on)
+        self._lane_on = on
+        self._sync_phones()
+
+    def show_phones(self, on: bool) -> None:
+        self._phones_on = on
+        self._sync_phones()
+
+    def _sync_phones(self) -> None:
+        if self.phones is not None:
+            self.phones.set_wanted(self._lane_on and self._phones_on)
 
 
 class RegionSpace:
@@ -150,6 +168,7 @@ class HarmonyController(QObject):
         self.voice_lyrics = VoiceLyricsController(self)  # v0.7.6: 성부별 가사 인식·정렬과 초안
         self.tabs.insertTab(self.tabs.indexOf(self.lyrics_page) + 1, self.voice_lyrics.page, "가사 인식")
         self.voice_text = VoiceTextController(self)  # v0.7.6: '성부 가사' 쪽의 연결·발음·사전·복사
+        self.phones = PhoneController(self)  # v0.8.0: 음소 시각
         self.tabs.currentChanged.connect(lambda _i: self._refresh_voice_lyrics())
         self.w.right_tabs.currentChanged.connect(lambda _i: self.voice_text.sync_wave())
         shrinkable_combos(self.tabs)  # A/B 비교 항목이 길면 창 전체가 1700px 넘게 벌어졌다 (v0.7.4.5까지)
@@ -934,7 +953,9 @@ class HarmonyController(QObject):
         lane.empty_text = "이 성부의 가사 없음 — '성부 가사' 탭에서 넣거나 메인 가사를 복사하세요"
         lane.can_realign = False
         lane.duration = self._duration()
-        row = space.rows[vid] = RollRow(view, lane)
+        row = space.rows[vid] = RollRow(view, lane, PhoneLane(d, w.timeline))
+        self.phones.connect_lane(row.phones, vid)
+        row.show_phones(self.phones.shown)
         view.roll.refresh_looks(self.region(space.region_id).color(vid))
         if w.session.audio is not None:
             view.roll.set_audio_duration(w.session.audio.duration)
@@ -1777,6 +1798,7 @@ class HarmonyController(QObject):
 
     def _refresh_lyrics(self) -> None:
         self.voice_text.refresh()
+        self.phones.refresh()
 
     def apply_lyrics(self, text: str) -> bool:
         d = self.doc

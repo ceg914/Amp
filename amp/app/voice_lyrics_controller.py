@@ -12,15 +12,19 @@ from datetime import datetime
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QMessageBox
 
+from amp.app import recognizer_dialog as RD
 from amp.app.widgets import separation_page as SPG
 from amp.app.widgets import voice_lyrics_page as VP
 from amp.app.widgets.harmony_panel import row_data, set_warning
 from amp.core.errors import AmpError, EditError
+from amp.engine.harmony import lyric_leak as LL
 from amp.engine.harmony import lyric_plan as LP
 from amp.engine.harmony import voice_input as VI
 from amp.engine.harmony import voice_jobs as VJ
 from amp.engine.harmony import voice_lyrics as VLY
+from amp.lyrics import budget as BG
 from amp.lyrics import draft as DR
+from amp.lyrics import recognizers as RC
 from amp.project import separation_fix as SF
 from amp.project import voice_lyrics as VS
 
@@ -39,6 +43,8 @@ class VoiceLyricsController(QObject):
         self.draft: DR.Draft | None = None
         self.plan: LP.Plan | None = None
         self.on: set[str] = set()  # 넣기로 고른 줄
+        self.touched: set[str] = set()  # 이 초안에서 직접 고르거나 뺀 줄. 자동 판정이 건드리지 않는다
+        self.leaks: dict[str, LL.Verdict] = {}  # 줄 id → 누설 판정 (지금 초안)
         self.confirmed: set[str] = set()  # 듣고 확인한 대응
         self.heard: set[str] = set()
         self._sid = ""  # 직접 고른 분리 결과
@@ -47,6 +53,14 @@ class VoiceLyricsController(QObject):
         self._hearing: tuple | None = None
         self._busy = False
         self._filling = False
+        for c, key in ((self.page.minutes, "voice_lyrics/minutes"), (self.page.retries, "voice_lyrics/retries")):
+            try:
+                at = c.findData(int(self.w.settings.value(key, c.currentData())))
+            except (TypeError, ValueError):
+                at = -1
+            if at >= 0:
+                c.setCurrentIndex(at)
+            c.activated.connect(lambda _i, c=c, key=key: self.w.settings.setValue(key, c.currentData()))
         self._connect()
 
     def _connect(self) -> None:
@@ -58,6 +72,7 @@ class VoiceLyricsController(QObject):
         p.confirm.clicked.connect(self.confirm)
         p.fix_map.clicked.connect(self.open_slots)
         p.models.clicked.connect(self.open_models)
+        p.choose_model.clicked.connect(self.choose_model)
         p.run.clicked.connect(lambda: self.run())
         p.common.clicked.connect(self.run_common)
         p.cancel.clicked.connect(lambda: self.handle is not None and self.handle.cancel())
@@ -70,6 +85,13 @@ class VoiceLyricsController(QObject):
         p.plan.itemSelectionChanged.connect(self._show_why)
         p.plan.cellDoubleClicked.connect(lambda _r, _c: self.loop_row())
         p.loop.clicked.connect(self.loop_row)
+        p.spots.cellDoubleClicked.connect(lambda _r, _c: self.loop_spot())
+        p.leak_run.clicked.connect(self.find_leaks)
+        p.leaks.itemSelectionChanged.connect(self._show_leak)
+        p.leaks.cellDoubleClicked.connect(lambda _r, _c: self.hear_leak(False))
+        p.leak_mine.clicked.connect(lambda: self.hear_leak(False))
+        p.leak_other.clicked.connect(lambda: self.hear_leak(True))
+        p.leak_pick.clicked.connect(self.toggle_leak)
         p.keep.clicked.connect(lambda: self.open_draft(""))
         p.apply.clicked.connect(lambda: self.apply())
 
@@ -190,7 +212,8 @@ class VoiceLyricsController(QObject):
         kind = p.job.currentData()
         p.job_hint.setText(VP.JOB_HINTS[kind])
         p.form.setRowVisible(p.target, kind == DR.ALIGN)
-        p.form.setRowVisible(p.language, kind == DR.ASR)
+        for row in (p.language, p.model_row, p.minutes, p.retries):
+            p.form.setRowVisible(row, kind == DR.ASR)
         if inp is None:
             p.detail.setText("화음 구간을 먼저 만드세요.")
             set_warning(p.doubt, "")
@@ -224,6 +247,8 @@ class VoiceLyricsController(QObject):
 
     def _sync(self) -> None:
         p, inp = self.page, self.inputs.get(self.voice_id())
+        c = RD.load(self.w.settings)
+        p.recognizer.setText(c.spec.name + ("" if c.key == RC.WHISPER else f" · {RD.quick(c).text}"))
         ok = self.w.session.folder is not None and not self._busy
         usable = inp is not None and not inp.problem
         p.run.setEnabled(ok and bool(self.chosen()))
@@ -240,6 +265,7 @@ class VoiceLyricsController(QObject):
         p.remove.setEnabled(self.draft is not None and not self._busy)
         p.compare.setEnabled(self.draft is not None and self.draft.kind != DR.BOUNDS and any(self._comparable(d) for d in self.items))
         p.loop.setEnabled(row_data(p.plan) is not None)
+        p.leak_run.setEnabled(ok and self.handle is None)
 
     # --- 듣고 확인하기 ---------------------------------------------------------------------------
 
@@ -253,15 +279,31 @@ class VoiceLyricsController(QObject):
             sep.listen.set_mix(inp.slot, {"solo": False})
             self.w.player.pause()
         else:
-            sep.select(inp.sid)
-            for i in range(len(inp.separation.slots)):
-                sep.listen.set_mix(i, {"solo": i == inp.slot, "mute": False})
-            sep.page.listen.setCurrentIndex(sep.page.listen.findData(SPG.VOICES))
-            sep.refresh_rows()
-            self._hearing = (inp.sid, inp.slot)
+            self._solo(inp.sid, inp.slot, len(inp.separation.slots))
             self.heard.add(inp.stamp)
             self.w.listening.set_region(inp.start, inp.end, enable=True, play=True)
         self._sync()
+
+    def _solo(self, sid: str, slot: int, n: int) -> None:
+        """분리 파형 하나만 들리게 한다."""
+        sep = self.ctl.sep
+        sep.select(sid)
+        for i in range(n):
+            sep.listen.set_mix(i, {"solo": i == slot, "mute": False})
+        sep.page.listen.setCurrentIndex(sep.page.listen.findData(SPG.VOICES))
+        sep.refresh_rows()
+        self._hearing = (sid, slot)
+
+    def _hear_draft(self) -> bool:
+        """초안을 만든 파형만 들리게 한다. 그 분리 결과가 없으면 지금 듣던 소리 그대로다."""
+        d = self.draft
+        s = next((x for x in self.sources() if x.sid == d.input.get("sid")), None) if d is not None else None
+        slot = d.input.get("slot") if d is not None else None
+        if s is None or not isinstance(slot, int) or not 0 <= slot < len(s.slots):
+            return False
+        if self._hearing != (s.sid, slot):
+            self._solo(s.sid, slot, len(s.slots))
+        return True
 
     def confirm(self) -> None:
         inp = self.inputs.get(self.voice_id())
@@ -274,6 +316,15 @@ class VoiceLyricsController(QObject):
         if s is not None:
             self.ctl.sep.select(s.sid)
             self.ctl.show_page(self.ctl.sep.page)
+
+    def recognizer(self) -> RC.Choice | None:
+        """고른 인식 모델. 기본 Whisper면 None (예전과 같은 길로 간다)."""
+        c = RD.load(self.w.settings)
+        return None if c.key == RC.WHISPER else c
+
+    def choose_model(self) -> None:
+        if RD.RecognizerDialog(self.w.settings, self.w).exec():
+            self._sync()
 
     # --- 돌리기 -------------------------------------------------------------------------------
 
@@ -293,6 +344,14 @@ class VoiceLyricsController(QObject):
         asr, mms, text = self.status_of()
         st = ses.lyrics_install_status()
         allow, then = False, True
+        other = self.recognizer() if kind == DR.ASR else None
+        if other is not None:
+            got = RD.quick(other)
+            if not got.ok:
+                self._say(f"{other.spec.name}: {got.text}.\n'모델 바꾸기'에서 고치거나 기본 Whisper로 바꾸세요. 다른 모델로 대신 실행하지 않았습니다.")
+                return None
+            asr = asr or other.spec.own_env or other.key == RC.WHISPER_LOCAL  # 기본 Whisper의 가중치는 없어도 된다
+            st = {**st, "whisper": st["whisper"] or other.spec.own_env}
         if kind != DR.BOUNDS and (not st["torch"] or kind == DR.ASR and not st["whisper"]):
             self._say(text + "\n직접 입력과 음표 잇기는 지금도 됩니다.")
             return None
@@ -308,7 +367,7 @@ class VoiceLyricsController(QObject):
         from amp.app.session import app_data_dir
 
         return VLY.Options(app_data_dir("models", "whisper"), app_data_dir("models", "mms"), str(ses.folder.paths.cache), p.language.currentData(), str(cfg.get("model", "auto")),
-                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then)
+                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then, BG.with_total(p.minutes.currentData(), p.retries.currentData()), other)
 
     def _say(self, text: str) -> None:
         self.page.status.setText(text)
@@ -436,7 +495,7 @@ class VoiceLyricsController(QObject):
     def _make_plan(self) -> None:
         """지금 작업본과 견준 표를 새로 만든다."""
         p, d, r = self.page, self.draft, self.ctl.current()
-        self.plan, self.on = None, set()
+        self.plan, self.on, self.touched, self.leaks = None, set(), set(), {}
         p.into_row.setVisible(d is not None and d.common)
         if d is not None and d.common and not p.into.count():
             self._fill_into()
@@ -449,10 +508,12 @@ class VoiceLyricsController(QObject):
                 text = str(e)
         set_warning(p.stale, text)
         self._show_info()
+        self._show_leaks("")
         self._show_rows()
 
     def _show_info(self) -> None:
         p, d = self.page, self.draft
+        p.show_spots(LP.spots(d) if d is not None else [])
         if d is None:
             p.info.setText("만든 초안을 고르면 지금 작업본과 견준 표가 나옵니다." if self.items else "")
             return
@@ -466,9 +527,6 @@ class VoiceLyricsController(QObject):
         if now is not None and now.sha256 and d.input.get("sid") == now.sid and d.input.get("sha256") != now.sha256:
             lines.append("이 초안을 만든 소리가 지금 보관한 파형과 다릅니다.")
         lines += list(d.warnings)
-        missed = [x for x in d.reasons if x.get("kind") == "missed"]
-        if missed:
-            lines.append("소리는 있는데 말로 인식하지 못한 자리: " + ", ".join(f"{x['start']:.1f}~{x['end']:.1f}초" for x in missed[:6]) + (" 등" if len(missed) > 6 else ""))
         p.info.setText("\n".join(lines))
 
     def rows(self) -> list[LP.Row]:
@@ -483,7 +541,9 @@ class VoiceLyricsController(QObject):
 
     def _on_checks(self) -> None:
         shown = {r.key for r in self.rows()}
-        self.on = (self.on - shown) | set(VP.checked(self.page.plan))
+        now = (self.on - shown) | set(VP.checked(self.page.plan))
+        self.touched |= now ^ self.on
+        self.on = now
         self._show_counts()
 
     def _show_why(self) -> None:
@@ -494,9 +554,103 @@ class VoiceLyricsController(QObject):
             text = f"{LP.MARKS[r.kind]} {LP.LABELS[r.kind]}: '{r.text}'" + (f" ← '{r.before}'" if r.before else "")
             if r.new is not None:
                 text += (f"\n{r.old[0]:.2f}~{r.old[1]:.2f}초 →" if r.old is not None else "\n") + f" {r.new[0]:.2f}~{r.new[1]:.2f}초"
+            leak = self.leaks.get(r.key)
+            text += f"\n· {leak.label}: {leak.why}" if leak is not None and leak.kind == LL.LEAK else ""
             text += "".join(f"\n· {x}" for x in r.why) + ("" if self.draft.kind == DR.BOUNDS else "\n" + VP.score_text(r, self.draft.kind == DR.ASR))
         self.page.why.setText(text)
         self._sync()
+
+    # --- 성부 사이 누설 (v0.8.0) --------------------------------------------------------------------
+
+    def _tracks(self) -> list[LL.Track]:
+        d, r = self.draft, self.ctl.current()
+        return LL.tracks_of(r, self.items, self.sources(), self.inputs, d.draft_id if d is not None else "") if r is not None else []
+
+    @staticmethod
+    def _stamp(tracks: list[LL.Track]) -> tuple:
+        """무엇을 견줬는가. 도는 사이에 달라지면 결과를 버린다."""
+        return tuple((t.voice_id, t.key, t.heard.digest if t.heard is not None else "") for t in tracks)
+
+    def find_leaks(self) -> None:
+        d, w = self.draft, self.w
+        if d is None or d.kind != DR.ASR or d.common:
+            return
+        tracks = self._tracks()
+        if len(tracks) < 2:
+            self._show_leaks("성부가 하나뿐이라 견줄 것이 없습니다.")
+            return
+        h = w.session.run_lyric_leaks(tracks, d.region_id, d.voice_id)
+        if h is None:
+            self.ctl.error("다른 분석이 끝난 뒤에 실행하세요.")
+            return
+        folder, before = w.session.folder, self._stamp(tracks)
+        self.handle = h
+        self._show_leaks("견주는 중…")
+
+        def done(got) -> None:
+            if w.session.folder is not folder or self.draft is not d:
+                return  # 그사이 프로젝트나 초안을 바꿨다
+            if self._stamp(self._tracks()) != before:
+                self._show_leaks("견주는 사이에 초안이나 소리가 바뀌어 결과를 버렸습니다. 다시 견주세요.")
+                return
+            out, new = got
+            self.leaks = {v.line: v for v in out.get(d.voice_id, ())}
+            off = {k for k, v in self.leaks.items() if v.kind == LL.LEAK and k in self.on and k not in self.touched}
+            self.on -= off
+            n = {k: sum(v.kind == k for v in self.leaks.values()) for k in LL.LABELS}
+            self._show_leaks(" · ".join(f"{LL.LABELS[k]} {c}" for k, c in n.items() if c) + (f"\n의심하는 줄 {len(off)}개를 넣기에서 뺐습니다. 듣고 나서 다시 고를 수 있습니다." if off else "") + ("\n바뀐 성부가 든 것만 다시 쟀습니다." if new < len(tracks) - 1 else ""))
+            self._show_rows()
+
+        h.finished.connect(done)
+        h.failed.connect(lambda msg, _d: self.draft is d and self._show_leaks(f"견주지 못했습니다: {msg}"))
+        h.cancelled.connect(lambda: self.draft is d and self._show_leaks("취소했습니다."))
+        h.ended.connect(lambda: self._ended(h))
+        self._sync()
+
+    def _show_leaks(self, text: str) -> None:
+        p, d, r = self.page, self.draft, self.ctl.current()
+        p.leak_box.setVisible(d is not None and d.kind == DR.ASR and not d.common and r is not None and len(r.voices) > 1)
+        p.leak_state.setText(text)
+        order = {LL.LEAK: 0, LL.HOLD: 1}
+        p.show_leaks(sorted(self.leaks.values(), key=lambda v: (order.get(v.kind, 2), v.start)), {v.voice_id: v.name for v in r.voices} if r is not None else {})
+        self._show_leak()
+
+    def _leak(self) -> LL.Verdict | None:
+        return self.leaks.get(row_data(self.page.leaks) or "")
+
+    def _show_leak(self) -> None:
+        p, v = self.page, self._leak()
+        p.leak_why.setText(f"{v.label}: {v.why}. 자동 판단이라 틀릴 수 있습니다" if v is not None else "")
+        row = self.plan.row(v.line) if v is not None and self.plan is not None and any(x.key == v.line for x in self.plan.rows) else None
+        p.leak_mine.setEnabled(v is not None)
+        p.leak_other.setEnabled(v is not None and bool(v.other))
+        p.leak_pick.setEnabled(row is not None and row.selectable and not p.stale.text())
+        p.leak_pick.setText("넣기에서 빼기" if row is None or row.key in self.on else "넣기에 고르기")
+
+    def hear_leak(self, other: bool) -> None:
+        """같은 자리를 이 성부 또는 상대의 파형으로 반복한다. 번갈아 눌러 견준다."""
+        v = self._leak()
+        if v is None or other and not v.other:
+            return
+        t = next((x for x in self._tracks() if x.voice_id == (v.other if other else v.voice_id)), None)
+        sid, _wave, slot, _sha = t.key.split("|") if t is not None and t.key else ("", "", "-1", "")
+        s = next((x for x in self.sources() if x.sid == sid), None)
+        if s is None:
+            self._show_leaks("이 성부의 분리 파형이 지금은 없습니다.")
+            return
+        self._solo(sid, int(slot), len(s.slots))
+        self.w.reveal_time(v.start)
+        self.w.listening.loop_range(v.start, max(v.end, v.start + 0.3))
+        self._sync()
+
+    def toggle_leak(self) -> None:
+        v = self._leak()
+        if v is None or self.plan is None:
+            return
+        self.on ^= {v.line}
+        self.touched.add(v.line)
+        self._show_rows()
+        self._show_leak()
 
     def _show_counts(self) -> None:
         p, r = self.page, self.ctl.current()
@@ -529,8 +683,20 @@ class VoiceLyricsController(QObject):
         key = row_data(self.page.plan)
         if self.plan is not None and key:
             r = self.plan.row(key)
-            self.w.reveal_time(r.start)
-            self.w.listening.loop_range(r.start, max(r.end, r.start + 0.3))
+            self._go(r.start, r.end)
+
+    def loop_spot(self) -> None:
+        span = row_data(self.page.spots)
+        if self.draft is not None and span:
+            self._go(*span)
+
+    def _go(self, a: float, b: float) -> None:
+        """그 자리로 가서 초안을 만든 파형을 반복한다."""
+        self.w.reveal_time(a)
+        if not self._hear_draft():
+            self._say("이 초안을 만든 분리 파형이 지금은 없습니다. 지금 재생하는 소리로 들려줍니다.")
+        self.w.listening.loop_range(a, max(b, a + 0.3))
+        self._sync()
 
     def apply(self) -> bool:
         plan, r = self.plan, self.ctl.current()
