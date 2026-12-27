@@ -19,6 +19,7 @@ from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import HarmonySettings
 from amp.engine.harmony.m0tet import DEVICES
+from amp.lyrics import raw
 
 SENSITIVITY = {"low": "낮음 (약한 성부를 덜 찾음)", "normal": "보통", "high": "높음 (약한 성부도 찾음, 잘못 찾는 음이 늘 수 있음)"}
 STRENGTH = {"weak": "약함 (자주 끊음)", "normal": "보통", "strong": "강함 (빈틈을 넘어 잇기)"}
@@ -633,6 +634,11 @@ class IntervalPage(QWidget):
 # --- 오른쪽: 가사 --------------------------------------------------------------------------
 
 
+def editor_text(text: str) -> str:
+    """글자 상자에 넣었다가 다시 읽은 모양 (줄바꿈은 모두 \\n, 붙임 공백은 보통 공백이 된다)."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace("\u2028", "\n").replace("\u2029", "\n").replace("\xa0", " ")
+
+
 class LyricsPage(QWidget):
     applyRequested = Signal(str)
     copyRequested = Signal()
@@ -698,7 +704,7 @@ class LyricsPage(QWidget):
         from amp.lyrics.pronunciation import marked_text
 
         self.title.setText(f"{name} 가사")
-        text = lyrics.text.text
+        text = editor_text(raw.original(lyrics))
         if not (keep_editor and self.text.toPlainText() != self._shown_text):
             self.text.setPlainText(text)
         self._shown_text = text

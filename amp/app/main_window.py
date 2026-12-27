@@ -1480,15 +1480,15 @@ class MainWindow(QMainWindow):
             self._show_error("복구하지 못했습니다", str(e))
             AutosaveManager.remove_entry(entry)
             return
-        folder = entry.original_path
+        folder, notes = entry.original_path, []
         if folder and is_project_folder(folder) and self.session.open_folder(folder):
             recovered.audio = self.doc.project.audio
-            recovered.harmony = self.session.folder.attach_protect(recovered.harmony)  # 구버전이 만든 자동 저장본일 수 있다
+            recovered.harmony = self.session.folder.attach_protect(recovered.harmony, notes)  # 구버전이 만든 자동 저장본일 수 있다
             self.doc.reset(recovered, folder, dirty=True)
         else:
             self.doc.reset(recovered, None, dirty=True)
         AutosaveManager.remove_entry(entry)
-        self.statusBar().showMessage("자동 저장본을 복구했습니다. 확인한 뒤 저장해 주세요.", 10000)
+        self.statusBar().showMessage(" ".join(["자동 저장본을 복구했습니다. 확인한 뒤 저장해 주세요.", *notes]), 10000)
 
     # --- 편집 -----------------------------------------------------------------
 

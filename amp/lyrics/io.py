@@ -8,6 +8,7 @@ NaN·무한대는 저장하지 않는다(None). 읽을 때 형식이 이상한 �
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from amp.lyrics.model import (
@@ -16,6 +17,7 @@ from amp.lyrics.model import (
     AsrSegment,
     AsrWord,
     HistoryEntry,
+    LyricGuard,
     LyricLine,
     LyricsState,
     LyricsText,
@@ -26,6 +28,7 @@ from amp.lyrics.model import (
     PronDictEntry,
     PronEntry,
     Recognition,
+    Removed,
     SyllableTiming,
     finite_or_none,
 )
@@ -197,7 +200,39 @@ def lyrics_to_dict(state: LyricsState) -> dict:
     body["pronunciation"] = pronunciation_to_dict(state)
     if state.pron_dictionary:  # v0.7.0 프로젝트 사용자 발음 사전 (없으면 적지 않아 이전 파일과 같다)
         body["pron_dictionary"] = pron_dictionary_to_dict(state.pron_dictionary)
+    if state.guard:  # v0.7.6. 구버전은 이 칸을 모르고 버린다. 성부 가사는 project.voice_lyrics가 한 벌 더 둔다
+        body["guard"] = guard_to_dict(state)
     return body
+
+
+def guard_to_dict(state: LyricsState) -> dict:
+    """원문·잠금·지운 가사·구간 언어. 지금 없는 음절·단어의 것은 적지 않는다."""
+    g, words = state.guard, {w.id for ln in state.text.lines for w in ln.words}
+    return {"raw": g.raw, "locks": [s.id for s in state.text.syllables if s.id in g.locks],
+            "removed": [{"text": r.text, "start": _num(r.start), "end": _num(r.end), "draft": r.draft, "time": r.time} for r in g.removed],
+            "languages": {k: v for k, v in g.langs.items() if k in words}, "drafts": list(g.applied)}
+
+
+def _known(g: LyricGuard, text: LyricsText) -> LyricGuard:
+    """없는 음절·단어를 가리키는 것을 뺀다."""
+    if not g.locks and not g.langs:
+        return g
+    words = {w.id for ln in text.lines for w in ln.words}
+    return replace(g, locks=g.locks & text.order.keys(), langs={k: v for k, v in g.langs.items() if k in words})
+
+
+def guard_from_dict(d, warnings: list[str]) -> LyricGuard:
+    if not isinstance(d, dict):
+        return LyricGuard()
+    removed = []
+    for x in d.get("removed") or ():
+        try:
+            removed.append(Removed(str(x["text"]), finite_or_none(x.get("start")), finite_or_none(x.get("end")), str(x.get("draft", "")), str(x.get("time", ""))))
+        except (KeyError, TypeError, AttributeError) as e:
+            warnings.append(f"지운 가사 기록 하나를 읽지 못했습니다: {e}")
+    langs = d.get("languages") if isinstance(d.get("languages"), dict) else {}
+    return LyricGuard(str(d.get("raw") or ""), frozenset(str(x) for x in d.get("locks") or ()), tuple(removed), {str(k): str(v) for k, v in langs.items()},
+                      tuple(str(x) for x in d.get("drafts") or ()))
 
 
 def pron_dictionary_to_dict(entries) -> dict:
@@ -309,7 +344,7 @@ def state_from_dicts(lyrics: dict | None, alignment: dict | None, warnings: list
     al = alignment_from_dict(alignment or {}, warnings)
     pron = pronunciation_from_dict(lyrics.get("pronunciation"), set(text.order), warnings)
     pdict = pron_dictionary_from_dict(lyrics.get("pron_dictionary"), warnings)
-    return LyricsState(text, al, rec, hist, pron, pdict)
+    return LyricsState(text, al, rec, hist, pron, pdict, _known(guard_from_dict(lyrics.get("guard"), warnings), text))
 
 
 # --- STEP 1 형식(notes.json 안의 lyrics + 음표 syllable_id) 옮기기 ---------------------

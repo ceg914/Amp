@@ -11,7 +11,8 @@ from dataclasses import replace
 from typing import Iterable
 
 from amp.core.ids import new_id
-from amp.lyrics.model import Alignment, LyricLine, LyricsState, SyllableTiming
+from amp.lyrics import guard as GD
+from amp.lyrics.model import Alignment, LyricGuard, LyricLine, LyricsState, SyllableTiming
 
 
 def _line_start(state: LyricsState, ln: LyricLine) -> float | None:
@@ -24,8 +25,8 @@ def _with_lines(state: LyricsState, lines: Iterable[LyricLine]) -> LyricsState:
     lines = tuple(ln for ln in lines if ln.words)
     text = replace(state.text, lines=lines)
     ids = {s.id for ln in lines for s in ln.syllables}
-    return replace(state, text=text, alignment=state.alignment.restricted_to(ids),
-                   pronunciation={k: v for k, v in state.pronunciation.items() if k in ids})
+    return GD.tidy(replace(state, text=text, alignment=state.alignment.restricted_to(ids),
+                           pronunciation={k: v for k, v in state.pronunciation.items() if k in ids}))
 
 
 def _drop_links(state: LyricsState, note_ids: set[str]) -> LyricsState:
@@ -59,7 +60,8 @@ def take(state: LyricsState, note_ids: Iterable[str]) -> tuple[LyricsState, Lyri
     if not moved_lines:
         return _drop_links(state, ids), LyricsState(), partial
     rest = _drop_links(_with_lines(state, keep_lines), ids).with_history("다른 성부로 가사 이동", f"{len(moved_lines)}줄")
-    return rest, _with_lines(LyricsState(replace(state.text), state.alignment, None, (), state.pronunciation), moved_lines), partial
+    return rest, _with_lines(LyricsState(replace(state.text), state.alignment, None, (), state.pronunciation,
+                                          guard=LyricGuard(locks=state.guard.locks, langs=state.guard.langs)), moved_lines), partial
 
 
 def put(state: LyricsState, moved: LyricsState) -> LyricsState:
@@ -85,7 +87,8 @@ def put(state: LyricsState, moved: LyricsState) -> LyricsState:
     lang = state.text.language or moved.text.language
     return replace(state, text=replace(state.text, language=lang, lines=tuple(lines)), alignment=al,
                    pronunciation={**state.pronunciation, **moved.pronunciation},
-                   pron_dictionary=state.pron_dictionary + extra).with_history("다른 성부에서 가사 받음", f"{len(moved.text.lines)}줄")
+                   pron_dictionary=state.pron_dictionary + extra,
+                   guard=replace(state.guard, locks=state.guard.locks | moved.guard.locks, langs={**state.guard.langs, **moved.guard.langs})).with_history("다른 성부에서 가사 받음", f"{len(moved.text.lines)}줄")
 
 
 def copy_range(main: LyricsState, start: float, end: float) -> LyricsState:

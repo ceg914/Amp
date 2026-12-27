@@ -322,7 +322,7 @@ def sync(state: LyricsState) -> LyricsState:
         g = gen[s.id]
         e = old.get(s.id)
         if e is None or not e.user_edited:
-            out[s.id] = g
+            out[s.id] = e if e is not None and s.id in state.guard.locks else g  # 잠근 음절은 이웃이 바뀌어도 그대로 (v0.7.6)
             continue
         stale = e.stale or e.original_text != s.text or e.auto_text != g.text
         out[s.id] = replace(e, stale=stale, auto_text=g.text, auto_ipa=g.auto_ipa, language=e.language or g.language)
@@ -414,7 +414,7 @@ def reset(state: LyricsState, ids: Iterable[str]) -> LyricsState:
 def regenerate(state: LyricsState, ids: Iterable[str] | None = None) -> tuple[LyricsState, int, int]:
     """자동 발음을 지금 규칙으로 다시 만든다. 사용자 발음은 건드리지 않는다. (새 상태, 다시 만든 수, 지킨 사용자 발음 수)."""
     chosen = set(state.text.order) if ids is None else {i for i in ids if i in state.text.index}
-    entries = {k: v for k, v in state.pronunciation.items() if not (k in chosen and not v.user_edited)}
+    entries = {k: v for k, v in state.pronunciation.items() if not (k in chosen and not v.user_edited and k not in state.guard.locks)}
     kept = sum(1 for k in chosen if k in entries)
     out = sync(replace(state, pronunciation=entries))
     if out.pronunciation == state.pronunciation:

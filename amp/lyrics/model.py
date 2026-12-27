@@ -305,6 +305,31 @@ class PronDictEntry:
 
 
 @dataclass(frozen=True)
+class Removed:
+    """사용자가 일부러 지운 가사 (v0.7.6). 다시 인식하면 음절 id가 새로 생기므로 id가 아니라 시각과 글자로 적는다."""
+
+    text: str
+    start: float | None = None  # 원곡 시각. 시간이 없던 가사면 None
+    end: float | None = None
+    draft: str = ""  # 초안에서 뺀 줄이면 그 초안 id
+    time: str = ""
+
+
+@dataclass(frozen=True)
+class LyricGuard:
+    """사용자가 정한 것 가운데 가사 글자·시간·연결로는 나타나지 않는 것 (v0.7.6). 비어 있으면 저장하지 않는다."""
+
+    raw: str = ""  # 입력한 그대로의 원문 (공백·빈 줄·전각·풀어쓴 한글). 분석용 글자는 LyricsText에 있다
+    locks: frozenset[str] = frozenset()  # 잠근 음절 id: 글자·시간·발음·연결을 바꾸지 않는다
+    removed: tuple[Removed, ...] = ()  # 다시 인식해도 되살리지 않을 것
+    langs: Mapping[str, str] = field(default_factory=dict)  # 단어 id → 언어 (가사 전체 언어와 다르게 정한 것만)
+    applied: tuple[str, ...] = ()  # 반영한 초안 id
+
+    def __bool__(self) -> bool:
+        return bool(self.raw or self.locks or self.removed or self.langs or self.applied)
+
+
+@dataclass(frozen=True)
 class HistoryEntry:
     time: str
     action: str
@@ -322,6 +347,7 @@ class LyricsState:
     history: tuple[HistoryEntry, ...] = ()
     pronunciation: Mapping[str, PronEntry] = field(default_factory=dict)  # 음절 id → 발음 (STEP 4)
     pron_dictionary: tuple[PronDictEntry, ...] = ()  # 이 프로젝트의 사용자 발음 사전 (v0.7.0)
+    guard: LyricGuard = field(default_factory=LyricGuard)  # 원문·잠금·지운 가사·구간 언어 (v0.7.6)
 
     @property
     def is_empty(self) -> bool:

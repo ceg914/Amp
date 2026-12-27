@@ -363,11 +363,14 @@ class ProjectFolder:
                 raise storage_error(e, plan.to_backup) from e
         return plan
 
-    def attach_protect(self, harmony):
-        """자동 저장본에서 되살린 화음 상태를 이 폴더의 복구 자료와 대조한다 (구버전이 만든 자동 저장본일 수 있다)."""
+    def attach_protect(self, harmony, warnings: list[str] | None = None):
+        """자동 저장본에서 되살린 화음 상태를 이 폴더의 복구 자료·성부 가사 기록과 대조한다 (구버전이 만든 자동 저장본일 수 있다)."""
         from amp.project import protect_recovery as PR
 
-        return PR.attach(self.paths.harmony, self.paths.protect_json, harmony, autosave=True)
+        from amp.project import voice_lyrics as VL
+
+        state = PR.attach(self.paths.harmony, self.paths.protect_json, harmony, autosave=True)
+        return VL.attach_state(self.paths.harmony, state, [] if warnings is None else warnings)
 
     def protect_at_risk(self, harmony) -> bool:
         from amp.project import protect_recovery as PR

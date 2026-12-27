@@ -16,7 +16,7 @@ from amp.core import editing
 from amp.core.errors import EditError
 from amp.core.model import AnalysisResult, AudioRef, Note, Project, Score
 from amp.core.tempo import TempoMap
-from amp.lyrics import linking, pronunciation
+from amp.lyrics import guard, linking, pronunciation
 from amp.lyrics.model import LyricsState
 
 
@@ -356,10 +356,13 @@ class ProjectDocument(QObject):
         텍스트가 바뀌었으면 발음도 같은 명령 안에서 맞춘다(자동 발음은 새로, 사용자 발음은 지키고 재검토 표시).
         """
         old = self.project.lyrics
+        if new is not old:
+            guard.check(old, new)  # 잠근 음절은 어느 명령으로도 바뀌지 않는다 (v0.7.6)
         if new is not old and new.text != old.text:
-            new = pronunciation.sync(new)
+            new = pronunciation.sync(guard.tidy(new))
         if new is old or (new.text == old.text and new.alignment == old.alignment and new.recognition == old.recognition
-                          and new.pronunciation == old.pronunciation and new.pron_dictionary == old.pron_dictionary):
+                          and new.pronunciation == old.pronunciation and new.pron_dictionary == old.pron_dictionary
+                          and new.guard == old.guard):
             return False
         self.undo_stack.push(SetLyricsCommand(self, old, new, text))
         return True
@@ -370,7 +373,9 @@ class ProjectDocument(QObject):
         self.tempoChanged.emit()
 
     def _push(self, removed: list[Note], added: list[Note], text: str, lyrics: LyricsState | None = None) -> None:
-        self.undo_stack.push(ReplaceNotesCommand(self, removed, added, text, lyrics))
+        cmd = ReplaceNotesCommand(self, removed, added, text, lyrics)
+        guard.check(cmd._old_lyrics, cmd._new_lyrics)  # 음표를 바꾸면서 잠근 음절의 연결이 달라지면 막는다 (v0.7.6)
+        self.undo_stack.push(cmd)
 
     def _notes(self, ids: Iterable[str]) -> list[Note]:
         return [self.score.get(i) for i in dict.fromkeys(ids)]

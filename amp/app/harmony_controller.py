@@ -25,7 +25,7 @@ from amp.app.harmony_guide import HarmonyGuide
 from amp.app.separation_controller import SeparationController
 from amp.app.pianoroll.voices import Ghost, ReadOnlyView, SideView, VoiceView, curve_layer
 from amp.app.widgets import shrinkable_combos
-from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, fill, fmt_time, set_warning
+from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, editor_text, fill, fmt_time, set_warning
 from amp.app.widgets.link_box import LOOP_LINK, NEXT_LINK, PREV_LINK, LinkLane, sign
 from amp.app.widgets.keyboard import KEYBOARD_WIDTH, PianoKeyboard
 from amp.app.widgets.lyric_lane import LyricLane
@@ -43,7 +43,8 @@ from amp.engine.harmony import review as HREV
 from amp.engine.harmony import revoice as RV
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import SCORE_NOTES, check_region
-from amp.lyrics import linking, ops, pronunciation, vocal
+from amp.lyrics import guard, linking, ops, pronunciation, raw, vocal
+from amp.lyrics.model import LyricsState
 from amp.project import voice_results as VR
 
 OPEN_SHORTCUT, EDIT_SHORTCUT = "Shift+F8", "Ctrl+Shift+V"
@@ -422,9 +423,19 @@ class HarmonyController(QObject):
                 s.rows[v.voice_id].view.roll.refresh_looks()
         self.refresh()
 
-    def push(self, new: ST.HarmonyRegion, text: str, select=()) -> None:
-        self.space().stack.push(RegionCommand(self, self.current(), new, text, tuple(select)))
+    def push(self, new: ST.HarmonyRegion, text: str, select=()) -> bool:
+        """구간 전체를 바꾸는 명령 하나. 잠근 음절이 바뀌거나 없어지면 아무것도 바꾸지 않고 False."""
+        old = self.current()
+        try:
+            for v in old.voices:
+                if v.lyrics.guard.locks:
+                    guard.check(v.lyrics, new.voice(v.voice_id).lyrics if new.index(v.voice_id) >= 0 else LyricsState())
+        except EditError as e:
+            self.error(str(e))
+            return False
+        self.space().stack.push(RegionCommand(self, old, new, text, tuple(select)))
         self._ensure_active()
+        return True
 
     def _ensure_active(self) -> None:
         """성부를 고치면 성부 피아노 롤을 연다. 메인 보컬 화면인 채로 두면 Ctrl+Z가 방금 한 일이 아니라 메인 보컬을 되돌린다."""
@@ -757,7 +768,8 @@ class HarmonyController(QObject):
             return True
         if self.state.active != region.region_id:
             self.select_region(region.region_id)
-        self.push(plan.region, text)
+        if not self.push(plan.region, text):
+            return False
         self.message(plan.text().replace("\n", " "), 12000)
         return True
 
@@ -1761,7 +1773,9 @@ class HarmonyController(QObject):
         if d is None:
             return False
         self._ensure_active()
-        ok = SA.push(d, lambda s: ops.apply_text(s, text), "성부 가사 수정", self.error)
+        kept = raw.original(d.lyrics)
+        text = kept if text == editor_text(kept) else text  # 편집기는 줄바꿈 종류와 붙임 공백을 바꿔 보여 준다. 고치지 않았으면 원문 그대로 둔다
+        ok = SA.push(d, lambda s: guard.set_text(s, text), "성부 가사 수정", self.error)
         self._refresh_lyrics()
         return ok
 
@@ -1779,7 +1793,7 @@ class HarmonyController(QObject):
             text += "\n지금 있는 성부 가사는 바뀝니다. 실행 취소할 수 있습니다."
         if QMessageBox.question(self.w, "메인 가사 복사", text) == QMessageBox.StandardButton.Yes:
             self._ensure_active()
-            self._guard(lambda: d.push_lyrics(linking.auto_link(new, d.score.notes()), "메인 가사 복사"))
+            self._guard(lambda: d.push_lyrics(guard.with_guard(linking.auto_link(new, d.score.notes()), removed=d.lyrics.guard.removed), "메인 가사 복사"))
             self._refresh_lyrics()
 
     def on_syllable_action(self, kind: str, ids: list) -> None:
