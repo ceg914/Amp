@@ -173,13 +173,13 @@ class LyricsCheck(Check):
             run = Counter(lambda _c: token.cancel() if len(run.calls) > 2 else None)  # 둘째 성부의 작업을 부르는 때
             try:
                 VJ.run(jobs("취소"), root / "harmony", out, token=token, engine=LE.LyricsEngine(run))
-                raise RuntimeError("취소가 듣지 않음")
+                raise RuntimeError(out[0].text() if out[0].state == VJ.FAILED else "취소가 듣지 않음")  # 모델이 돌지 않은 것을 취소의 문제로 적지 않는다
             except AnalysisCancelled:
                 pass
             if [o.state for o in out] != [VJ.DONE, VJ.CANCELLED] or len(VS.listing(root / "harmony", region.region_id)) != 1:
                 raise RuntimeError(f"취소한 뒤의 초안이 맞지 않음: {[o.state for o in out]}")
             again: list = []
-            VJ.run(jobs("취소"), root / "harmony", again)
+            VJ.run(jobs("취소"), root / "harmony", again, engine=LE.LyricsEngine(Counter()))
             if [o.state for o in again] != [VJ.DONE] * 2:
                 raise RuntimeError("; ".join(o.text() for o in again))
             return "끝난 첫 성부의 초안은 남고, 다시 실행하니 두 성부 모두 끝남"
@@ -203,7 +203,10 @@ class LyricsCheck(Check):
         def reopen():
             state = ST.HarmonyState((region,), region.region_id)
             HIO.save(root / "harmony", state)
-            VJ.run(jobs("다시 열기")[:1], root / "harmony", [])
+            out: list = []
+            VJ.run(jobs("다시 열기")[:1], root / "harmony", out, engine=LE.LyricsEngine(Counter()))
+            if out[0].state != VJ.DONE:
+                raise RuntimeError(out[0].text())  # 초안이 없으면 다시 열어 볼 것도 없다
             back = HIO.load(root / "harmony", []).region(region.region_id)
             if [v.lyrics for v in back.voices] != [v.lyrics for v in region.voices] or [v.notes for v in back.voices] != [v.notes for v in region.voices]:
                 raise RuntimeError("초안만 만들었는데 작업본이 바뀜")

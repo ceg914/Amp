@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from amp.core.errors import AnalysisError
 from amp.devtools import voice_lyrics_check as LC
 from amp.devtools import windows_check as W
 from tests.test_lyrics import FakeRunner
@@ -45,9 +46,23 @@ def test_runs_every_item_and_marks_cuda_as_not_run(env, tmp_path):
     state = {c["name"]: c["status"] for c in rep["checks"]}
     assert not [c for c in rep["checks"] if c["status"] == LC.FAIL], [c for c in rep["checks"] if c["status"] == LC.FAIL]
     assert state["둘째 성부에서 취소한 뒤 다시 실행 (CPU)"] == state["모델 없이 직접 입력·연결·저장·내보내기"] == LC.OK
+    kept = next(c["detail"] for c in rep["checks"] if c["name"] == "초안 저장과 다시 열기 (CPU)")
+    assert state["초안 저장과 다시 열기 (CPU)"] == LC.OK and "초안 0개" not in kept
     assert next(c for c in rep["checks"] if "메모리 부족" in c["name"])["how"] == LC.MOCK  # 모의를 실제로 세지 않는다
     text = LC.text(rep)
     assert "정확도 평가 아님" in text and "실제 Windows" not in text.splitlines()[1] and "CUDA 점검 전체" in text
+
+
+def test_a_model_that_cannot_load_is_never_counted_as_passed(env, tmp_path, monkeypatch):
+    """모델이 열리지 않으면 초안이 하나도 없다. '초안 0개를 다시 읽음'을 통과로 적거나 취소의 문제로 적지 않는다 (Wine에서 드러남)."""
+    def dead(command, args, *rest):
+        raise AnalysisError("모델을 열지 못했습니다")
+    monkeypatch.setattr("amp.engine.worker_client.run_worker", dead)
+    rep = LC.run_all(str(models(tmp_path)), seconds=(10,), repeat=1, device="cpu", log=lambda *_a: None)
+    by = {c["name"]: c for c in rep["checks"]}
+    for name in ("둘째 성부에서 취소한 뒤 다시 실행 (CPU)", "초안 저장과 다시 열기 (CPU)", "첫 성부의 GPU 메모리 부족 (CPU)"):
+        assert by[name]["status"] == LC.FAIL and "모델을 열지 못했습니다" in by[name]["detail"], by[name]
+    assert by["모델 없이 직접 입력·연결·저장·내보내기"]["status"] == LC.OK
 
 
 def test_without_weights_it_still_checks_manual_work(env, tmp_path):
