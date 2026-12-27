@@ -120,7 +120,7 @@ class PhoneController(QObject):
                 return
             new, n = PH.put_measured(before, {i: found.get(i) for i in spans})
             changed = d.push_lyrics(new, "음소 시각 재기")
-            c.message(f"경계 {n['put']}개를 쟀습니다. 재지 못한 음절 {n['blank']}개는 음절 단위로 두었습니다." + (f" 직접 정했거나 확정·잠근 {n['kept']}개는 그대로입니다." if n["kept"] else "") + ("" if changed else " 바뀐 것은 없습니다."))
+            c.message(f"경계 {n['put']}개를 쟀습니다. 재지 못한 음절 {n['blank']}개는 음절 단위로 두었습니다." + (f" 직접 정했거나 확정·잠근 {n['kept']}개는 그대로입니다." if n["kept"] else "") + (" 음절의 시각이 어긋나 있으면 이 경계도 어긋납니다. 들어 보고 확정하세요." if n["put"] else "") + ("" if changed else " 바뀐 것은 없습니다."))
 
         h.finished.connect(done)
         h.failed.connect(lambda msg, _d: c.error(f"음소 시각을 재지 못했습니다: {msg}"))
