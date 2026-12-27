@@ -188,7 +188,7 @@ def report(o: dict) -> str:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["init", "check", "run"])
     p.add_argument("path", type=Path)
     p.add_argument("work", type=Path, nargs="?")
