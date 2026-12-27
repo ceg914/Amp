@@ -67,7 +67,8 @@ def main() -> int:
         o = load(f)
         keep = ("input", "wall_s", "audio_s", "rtf", "load_s", "transcribe_s", "first_pass_s", "again_s", "decode_calls", "retries", "peak_rss_mb", "cancel_returns_s", "worker_gone_s", "workers_left", "error")
         out["time"][f.stem[5:]] = {**{k: v for k, v in o.items() if k != "rows"}, "rows": [{**{k: r.get(k) for k in keep if k in r}, "peak_rss_mb": r.get("peak_rss_mb") or (r.get("stats") or {}).get("peak_rss_mb"), **({"unfinished": b.get("unfinished"), "skips": b.get("skips"), "stopped": b.get("stopped"), "limits_s": [b.get("window_limit_s"), b.get("total_limit_s")]} if (b := (r.get("budget") or (r.get("stats") or {}).get("budget"))) else {})} for r in o["rows"]]}
-    for name in ("borders", "conditions"):
+    out["device"] = extra["device"]
+    for name in ("borders", "conditions", "limit_short"):
         out[name] = load(a.results / f"{name}.json") if (a.results / f"{name}.json").exists() else None
     if (a.results / "inputs.json").exists():
         i = load(a.results / "inputs.json")

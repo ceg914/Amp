@@ -7115,16 +7115,16 @@
      "recognize_s": 945.4,
      "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
     },
-    "T": {
-     "voices": 20,
-     "audio_s": 344.9,
-     "recognize_s": 900.8,
-     "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
-    },
     "D": {
      "voices": 2,
      "audio_s": 83.8,
      "recognize_s": 0.6,
+     "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
+    },
+    "T": {
+     "voices": 20,
+     "audio_s": 344.9,
+     "recognize_s": 900.8,
      "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
     }
    },
@@ -8298,16 +8298,16 @@
      "recognize_s": 3574.8,
      "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
     },
-    "T": {
-     "voices": 20,
-     "audio_s": 344.9,
-     "recognize_s": 1367.3,
-     "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
-    },
     "D": {
      "voices": 2,
      "audio_s": 83.8,
      "recognize_s": 1173.4,
+     "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
+    },
+    "T": {
+     "voices": 20,
+     "audio_s": 344.9,
+     "recognize_s": 1367.3,
      "note": "두 작업을 함께 돌린 값이거나 보관본에서 읽은 값이다. 속도는 time을 본다"
     }
    },
@@ -16568,6 +16568,78 @@
    ]
   }
  },
+ "device": {
+  "note": "말이 없는 합성음. 첫 실행과 되풀이의 중앙값(초), 최대 메모리(MB). 출처 docs/eval_v080/device_linux.txt. Wine과 꾸민 오류는 넣지 않았다",
+  "linux_cpu": {
+   "input_10s": {
+    "separation_s": [
+     3.36,
+     3.22
+    ],
+    "recognize_s": [
+     11.06,
+     11.05
+    ],
+    "align_s": [
+     4.46,
+     4.5
+    ]
+   },
+   "input_30s": {
+    "separation_s": [
+     6.07,
+     6.13
+    ],
+    "recognize_s": [
+     15.05,
+     15.07
+    ],
+    "align_s": [
+     6.6,
+     6.59
+    ]
+   },
+   "peak_ram_mb": {
+    "separation": 1630,
+    "recognize": 5124,
+    "align": 2737
+   },
+   "peak_vram_mb": null,
+   "failures": 0
+  },
+  "windows_cpu": {
+   "input_10s": {
+    "separation_s": null,
+    "recognize_s": null,
+    "align_s": null
+   },
+   "input_30s": {
+    "separation_s": null,
+    "recognize_s": null,
+    "align_s": null
+   },
+   "peak_ram_mb": null,
+   "peak_vram_mb": null,
+   "failures": null,
+   "why": "실제 Windows 컴퓨터가 없음"
+  },
+  "windows_cuda_rtx3070ti": {
+   "input_10s": {
+    "separation_s": null,
+    "recognize_s": null,
+    "align_s": null
+   },
+   "input_30s": {
+    "separation_s": null,
+    "recognize_s": null,
+    "align_s": null
+   },
+   "peak_ram_mb": null,
+   "peak_vram_mb": null,
+   "failures": null,
+   "why": "GPU가 없음"
+  }
+ },
  "borders": [
   {
    "lang": "ko",
@@ -18307,6 +18379,48 @@
    ]
   }
  ],
+ "limit_short": {
+  "input": "long",
+  "audio_s": 125.67,
+  "total_s": 30.0,
+  "wall_s": 39.3,
+  "load_s": 3.11,
+  "transcribe_s": 33.89,
+  "last_word_end_s": 77.46,
+  "budget": {
+   "retries": 2,
+   "slow_steps": 2,
+   "jump_s": 5.0,
+   "window_s": 0.0,
+   "total_s": 30.0,
+   "load_s": 900.0,
+   "cut_loops": true,
+   "one_encode": true,
+   "join_gaps": true,
+   "unit_s": 9.93,
+   "window_limit_s": 39.7,
+   "total_limit_s": 30.0,
+   "elapsed_s": 33.89,
+   "stopped": "total",
+   "timed": true,
+   "unfinished": [
+    [
+     77.46,
+     107.46,
+     "total"
+    ],
+    [
+     107.46,
+     125.66,
+     "total"
+    ]
+   ],
+   "skips": [],
+   "retries_done": 0,
+   "decodes": 4,
+   "loops_cut": 0
+  }
+ },
  "inputs": {
   "dev": {
    "scenes": 8,
