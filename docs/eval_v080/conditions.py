@@ -54,11 +54,13 @@ COND = {
     "nohall": ("조용한 데의 말을 버리는 규칙을 끔", None, {"hallucination_silence_threshold": None}, None, {}),
     "nogap": ("빈 구간을 다시 듣지 않음", None, {"gap_fill": False}, None, {}),
     "nocut": ("되풀이를 일찍 끊지 않음", None, {}, None, {"cut_loops": False}),
-    "retry5": ("다시 디코딩 다섯 번까지", None, {}, None, {"retries": 5}),
+    "retry5": ("다시 디코딩 5번", None, {}, None, {"retries": 5}),
     "retry0": ("다시 디코딩하지 않음", None, {}, None, {"retries": 0}),
     "noslow": ("1초씩만 나아가는 창을 건너뛰지 않음", None, {}, None, {"slow_steps": 0}),
     "encode2": ("단어 시각을 잴 때 인코더를 따로", None, {}, None, {"one_encode": False}),
     "nojoin": ("빈 구간을 모으지 않음", None, {}, None, {"join_gaps": False}),
+    "retry3": ("다시 디코딩 3번", None, {}, None, {"retries": 3}),
+    "retry4": ("다시 디코딩 4번", None, {}, None, {"retries": 4}),
     "old076": ("v0.7.6의 한도", None, {}, None, {"retries": 5, "slow_steps": 0, "window_s": 1800.0, "total_s": 7200.0, "cut_loops": False, "one_encode": False, "join_gaps": False}),
 }
 
