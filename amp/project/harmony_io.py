@@ -135,8 +135,8 @@ def _curve_from(d: dict) -> PitchCurve:
     return PitchCurve(float(d["start_time"]), float(d["frame_rate"]), arr("f0_hz", np.nan), arr("confidence", 0.0))
 
 
-def region_to_dict(r: HarmonyRegion, mark: int | None = None, lyrics_mark: bool = False) -> dict:
-    """mark: 보호 구간 기록에 함께 적을 세대 (v0.7.4.3). 주면 비어 있어도 적는다. lyrics_mark: 성부 가사 기록의 표시를 적는다 (v0.7.6)."""
+def region_to_dict(r: HarmonyRegion, mark: int | None = None, lyrics_mark: bool = False, phones_mark: bool = False) -> dict:
+    """mark: 보호 구간 기록에 함께 적을 세대 (v0.7.4.3). 주면 비어 있어도 적는다. lyrics_mark: 성부 가사 기록의 표시를 적는다 (v0.7.6). phones_mark: 음소 시각의 표시 (v0.8.0)."""
     voices = []
     known = set()
     for v in r.voices:
@@ -160,6 +160,8 @@ def region_to_dict(r: HarmonyRegion, mark: int | None = None, lyrics_mark: bool 
         body["links"] = links
     if lyrics_mark or any(v.lyrics.guard for v in r.voices):  # 구버전은 이 칸을 버린다. 없으면 사본과 견준다
         body[VL.MARK] = 1
+    if phones_mark or any(v.lyrics.guard.phones for v in r.voices):  # v0.8.0. 0.7.6은 이 표시를 버린다
+        body[VL.PHONE_MARK] = 1
     return schema.stamp(schema.HARMONY_REGION, body)
 
 
@@ -235,7 +237,7 @@ def region_from(read: Reader, rid: str, warnings: list[str]) -> HarmonyRegion:
     gen = kept.get("generation") if kept is not None else None
     return HarmonyRegion(str(d["region_id"]), str(d.get("name") or rid), float(d["start"]), float(d["end"]), voices_from(d, results, warnings), tuple(results),
                          str(d.get("active_result") or ""), marks, tuple(missing), PT.from_dict(kept or {}, warnings),
-                         (kept is not None, gen if isinstance(gen, int) else None), PR.Lost.from_dict(d.get("protect_lost")), lyrics_marked=VL.MARK in d)
+                         (kept is not None, gen if isinstance(gen, int) else None), PR.Lost.from_dict(d.get("protect_lost")), lyrics_marked=VL.MARK in d, phones_marked=VL.PHONE_MARK in d)
 
 
 # --- 전체 ----------------------------------------------------------------------------------
@@ -247,19 +249,19 @@ def manifest_to_dict(state: HarmonyState) -> dict:
     return schema.stamp(schema.HARMONY, {"active": state.active, "next_number": state.next_number, "regions": regs + [dict(x) for x in state.unread]})
 
 
-def to_members(state: HarmonyState, marks: dict[str, int] | None = None, autosave: bool = False, lyrics: Iterable[str] = ()) -> list[tuple[str, bytes]]:
+def to_members(state: HarmonyState, marks: dict[str, int] | None = None, autosave: bool = False, lyrics: Iterable[str] = (), phones: Iterable[str] = ()) -> list[tuple[str, bytes]]:
     """(analysis/harmony 기준 상대 경로, 내용) 목록. 쓰는 순서대로: 결과 → 작업본 → 목록.
 
     marks: 구간 → 보호 구간 기록에 적을 세대. autosave: 복구 파일에는 복구 자료를 따로 두지 않으므로 아직 정하지 않은 것까지 함께 담는다.
-    lyrics: 성부 가사 기록의 표시를 적을 구간. 자동 저장은 그때 화면에 있던 그대로이므로 기록을 단 구간이면 모두 적는다."""
-    out, lyrics = [], set(lyrics)
+    lyrics·phones: 성부 가사 기록·음소 시각의 표시를 적을 구간. 자동 저장은 그때 화면에 있던 그대로이므로 기록을 단 구간이면 모두 적는다."""
+    out, lyrics, phones = [], set(lyrics), set(phones)
     marks = marks or {}
     for r in state.regions:
         for x in r.results:
             npz, js = result_to_bytes(x)
             out += [(f"{r.region_id}/results/{x.result_id}.npz", npz), (f"{r.region_id}/results/{x.result_id}.json", js)]
         d = region_to_dict(r, PR.AUTOSAVE if autosave and (r.lost is None or len(r.protect)) else marks.get(r.region_id),
-                           r.region_id in lyrics or autosave and r.lyrics_marked)
+                           r.region_id in lyrics or autosave and r.lyrics_marked, r.region_id in phones or autosave and r.phones_marked)
         if autosave and r.lost is not None:
             d["protect_lost"] = r.lost.to_dict()
         out.append((f"{r.region_id}/region.json", _dump(d)))
@@ -290,12 +292,12 @@ def from_reader(read: Reader, warnings: list[str], folder_ids: list[str] | None 
         warnings.append(f"화음 구간 목록을 읽지 못해 폴더에 있는 구간을 모두 엽니다: {e}")
         entries = [{"region_id": x} for x in folder_ids]
     regions, unread = [], []
-    shelf, words = VR.read(read, takes, warnings), VL.read(read, warnings)
+    shelf, words, phones = VR.read(read, takes, warnings), VL.read(read, warnings), VL.read(read, warnings, VL.PHONES)
     for x in entries:
         rid = str(x["region_id"])
         try:
             r = region_from(read, rid, warnings)
-            regions.append(TR.look(VR.attach(VL.attach(r, r.lyrics_marked, words, warnings), shelf, warnings), read, writer))
+            regions.append(TR.look(VR.attach(VL.attach_phones(VL.attach(r, r.lyrics_marked, words, warnings), phones, warnings), shelf, warnings), read, writer))
         except Exception as e:  # noqa: BLE001 - 구간 하나가 깨져도 나머지는 연다
             unread.append(x)
             warnings.append(f"화음 구간 {x.get('name') or rid}을(를) 읽지 못했습니다 (파일은 그대로 둡니다): {e}")
@@ -320,10 +322,10 @@ def save(root: Path, state: HarmonyState, plan: PR.Plan | None = None, backup: P
     """plan: 이번 저장의 보호 구간 세대 (protect_recovery.plan). 복구 자료는 작업본과 목록을 다 쓴 뒤에 쓴다.
 
     backup: 0.7.5가 results에 섞어 둔 재채보 결과를 옮길 때 사본을 둘 폴더. 없으면 옛 파일을 치우지 않는다."""
-    before, words = VR.previous(root), VL.read_folder(root)
+    before, words, phones = VR.previous(root), VL.read_folder(root), VL.read_folder(root, index=VL.PHONES)
     move = VR.start(root, state, backup)
     VR.put(root, state)
-    for rel, data in to_members(state, plan.marks if plan is not None else None, lyrics=VL.tracked(state, words)):
+    for rel, data in to_members(state, plan.marks if plan is not None else None, lyrics=VL.tracked(state, words), phones=VL.tracked_phones(state, phones)):
         path = root / rel
         if "/results/" in rel:
             if (root / rel).with_suffix(".json").exists() and path.exists():
@@ -338,7 +340,7 @@ def save(root: Path, state: HarmonyState, plan: PR.Plan | None = None, backup: P
             pass
         atomic_write_bytes(path, data, backup=True)
     VR.finish(root, state, move, before)
-    VL.write(root, state, words)
+    VL.write(root, state, words, phones)
     if plan is not None:
         PR.write(root, plan)
 
@@ -358,7 +360,7 @@ def disk_files(root: Path) -> dict[str, Path]:
     """저장 충돌 확인용: 사용자가 고치는 파일 (표시 이름 → 경로)."""
     out = {}
     if root.exists():
-        for p in [root / MANIFEST, root / PR.FILE, root / VR.INDEX, root / VL.INDEX, *root.glob("region_*/region.json")]:
+        for p in [root / MANIFEST, root / PR.FILE, root / VR.INDEX, root / VL.INDEX, root / VL.PHONES, *root.glob("region_*/region.json")]:
             if p.exists():
                 out["harmony/" + p.relative_to(root).as_posix()] = p
     return out

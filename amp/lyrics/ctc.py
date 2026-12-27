@@ -323,3 +323,121 @@ def activity_mask(rms_db: np.ndarray, floor_db: float = 35.0, dilate_frames: int
         k = np.ones(2 * dilate_frames + 1)
         act = np.convolve(act.astype(float), k, mode="same") > 0
     return act
+
+
+# --- 정렬이 얼마나 확실한가 (v0.7.6.1) ----------------------------------------------------------
+
+NEAR_S = 0.15  # 고른 시작에서 이만큼 안에 있을 확률을 잰다
+COOL = 0.5  # 모델의 확신을 누르는 정도. 1이면 모델 값 그대로인데, 그러면 틀린 자리에서도 확률이 1에 붙는다
+KNEE = -5.0  # 로그 확률이 이보다 낮은 글자는 누르지 않는다. 길고 조용한 곳의 아주 작은 확률이 모여 커지지 않게 한다
+
+
+def start_posterior(logp: np.ndarray, tokens: np.ndarray, blank: int = 0) -> np.ndarray:
+    """(토큰, 프레임) 토큰이 그 프레임에서 시작할 확률. 가능한 모든 놓는 방법을 더한 것이다 (앞뒤 알고리즘)."""
+    T, L = logp.shape[0], len(tokens)
+    S = 2 * L + 1
+    ext = np.full(S, blank, dtype=np.int64)
+    ext[1::2] = tokens
+    skip = np.zeros(S, dtype=bool)
+    skip[2:] = (ext[2:] != blank) & (ext[2:] != ext[:-2])
+    emit = logp[:, ext].astype(np.float64)
+    enter = np.full((T, S), NEG)  # 바로 앞 프레임에는 다른 상태였다
+    a = np.full(S, NEG)
+    a[:2] = emit[0, :2]
+    enter[0, :2] = emit[0, :2]
+    for t in range(1, T):
+        e = np.full(S, NEG)
+        e[1:] = a[:-1]
+        e[2:] = np.where(skip[2:], np.logaddexp(e[2:], a[:-2]), e[2:])
+        enter[t] = e + emit[t]
+        a = np.logaddexp(a, e) + emit[t]
+    total = float(np.logaddexp(a[-1], a[-2]))
+    if total <= NEG / 2:
+        raise AlignmentFailed("가능한 정렬 경로가 없습니다.")
+    out = np.zeros((L, T))
+    b = np.full(S, NEG)
+    b[-2:] = 0.0
+    for t in range(T - 1, -1, -1):
+        out[:, t] = np.exp(np.minimum(0.0, enter[t, 1::2] + b[1::2] - total))
+        nxt = b + emit[t]
+        c = nxt.copy()
+        c[:-1] = np.logaddexp(c[:-1], nxt[1:])
+        c[:-2] = np.where(skip[2:], np.logaddexp(c[:-2], nxt[2:]), c[:-2])
+        b = c
+    return out
+
+
+def cross_check(logp: np.ndarray, units: list[Unit], results: list[UnitResult], *, dt: float, star: int, blank: int = 0, active: np.ndarray | None = None,
+                anchors: dict[int, tuple[float, float]] | None = None, spans: list[tuple[int, int, float, float]] | None = None) -> dict[str, dict]:
+    """음절마다 그 시작을 얼마나 믿을 수 있는지의 근거. 결과의 시각은 고치지 않는다.
+
+    - ``near``: 고른 시작 ±0.15초 안에서 시작할 확률 (모델의 확신을 눌러 잰 값이라 정답일 확률이 아니다)
+    - ``line``: 앞뒤 줄을 빼고 그 줄만, 앞줄의 시작부터 뒷줄의 끝까지에서 다시 찾은 시작
+    - ``gap``: 모델이 글자를 들은 프레임에서 이 가사의 글자가 가장 그럴듯한 글자보다 얼마나 못한가 (로그 확률의 평균 차이. 0이 가장 좋다)
+    anchors: 고정한 음절 (순번 → (시작, 끝)). 다시 찾을 때도 넘어가지 않는다. spans: 묶음마다 찾을 범위가 정해져 있으면 [(첫 음절, 끝 음절(미포함), 시작 초, 끝 초)]"""
+    anchors = anchors or {}
+    got = {r.syllable_id: r for r in results}
+    out: dict[str, dict] = {r.syllable_id: {} for r in results}
+    rows: list[tuple[int, int]] = []
+    for i, u in enumerate(units):
+        if i in anchors:
+            continue
+        if rows and rows[-1][1] == i and units[rows[-1][0]].line == u.line:
+            rows[-1] = (rows[-1][0], i + 1)
+        else:
+            rows.append((i, i + 1))
+    span = lambda a, b: [got[u.syllable_id] for u in units[a:b] if u.syllable_id in got]  # noqa: E731
+    place = [span(a, b) for a, b in rows]
+    T = len(logp)
+    fixed = {k: (lo, hi) for a, b, lo, hi in spans or () for k in range(a, b)}
+    plain = np.delete(logp, star, axis=1)
+    best, heard = plain.max(axis=1), plain.argmax(axis=1) != blank - (star < blank)
+    lp = apply_activity(logp, active, blank, star)
+    cool = np.where(np.arange(logp.shape[1]) == star, lp, np.where(lp > KNEE, COOL * lp, lp - (1 - COOL) * KNEE))
+    same = lambda i, j: 0 <= j < len(rows) and [u.tokens for u in units[rows[j][0]:rows[j][1]]] == [u.tokens for u in units[rows[i][0]:rows[i][1]]]  # noqa: E731
+    for k, (a, b) in enumerate(rows):
+        if not place[k]:
+            continue
+        lo = min((r.start for r in place[k - 1]), default=0.0) if k else 0.0
+        hi = max((r.detected_end for r in place[k + 1]), default=T * dt) if k + 1 < len(rows) else T * dt
+        if same(k, k - 1):  # 되풀이한 줄이면 이웃 줄 쪽으로 넘어가지 않는다
+            lo = place[k][0].start - 0.1
+        if same(k, k + 1):
+            hi = place[k][-1].detected_end + 0.1
+        lo = max([lo, *(e for i, (_s, e) in anchors.items() if i < a)])
+        hi = min([hi, *(b0 for i, (b0, _e) in anchors.items() if i >= b)])
+        if a in fixed:
+            lo, hi = max(lo, fixed[a][0]), min(hi, fixed[a][1])
+        f0, f1 = max(0, int(lo / dt)), min(T, int(math.ceil(hi / dt)))
+        try:
+            for r in _align_window(lp, units[a:b], f0, f1, star, blank, dt, active, None, allow_coarse=False):
+                if r.syllable_id in out:
+                    out[r.syllable_id]["line"] = round(r.start, 3)
+        except AlignmentFailed:
+            pass
+        loss = n = 0
+        for u in units[a:b]:
+            r = got.get(u.syllable_id)
+            if r is not None and u.tokens:
+                i, j = int(round(r.start / dt)), max(int(round(r.start / dt)) + 1, int(round(r.detected_end / dt)))
+                m = np.flatnonzero(heard[i:j]) + i
+                loss, n = loss + float((logp[m][:, [*u.tokens, blank]].max(axis=1) - best[m]).sum()), n + len(m)
+        for r in place[k]:
+            out[r.syllable_id]["gap"] = round(loss / n, 3) if n else None
+        # 앞뒤 줄까지 함께 놓고 시작의 확률을 잰다. 이웃 줄과 자리를 바꿔 가질 수 있기 때문이다
+        k0, k1 = k if same(k, k - 1) or k == 0 or a in fixed else k - 1, k if same(k, k + 1) or k + 1 == len(rows) or a in fixed else k + 1
+        us = [u for q in range(k0, k1 + 1) for u in units[rows[q][0]:rows[q][1]] if u.tokens]
+        seq, first = [star], {}
+        for u in us:
+            first[u.syllable_id] = len(seq)
+            seq += u.tokens
+        seq.append(star)
+        try:
+            p = start_posterior(cool[f0:f1], np.asarray(seq, np.int64), blank)
+        except AlignmentFailed:
+            continue
+        for r in place[k]:
+            if r.syllable_id in first:
+                c, w = int(round(r.start / dt)) - f0, int(round(NEAR_S / dt))
+                out[r.syllable_id]["near"] = round(float(p[first[r.syllable_id], max(0, c - w): c + w + 1].sum()), 3)
+    return out

@@ -101,6 +101,7 @@ class HarmonyRegion:
     misapplied: object | None = None  # 구버전이 재채보 결과를 구간 전체에 반영한 흔적 (amp.project.take_recovery.Misapplied)
     settled: tuple[str, ...] = ()  # v0.7.5.2: 편집을 되돌리지 않기로 정한 사본의 sha256 (amp.project.edit_recovery). 열 때 다시 묻지 않는다
     lyrics_marked: bool = False  # v0.7.6: 읽은 파일에 성부 가사 기록의 표시가 있었다 (amp.project.voice_lyrics)
+    phones_marked: bool = False  # v0.8.0: 음소 시각의 표시가 있었다. 0.7.6까지는 이 표시를 모르고 버린다
 
     # --- 찾기 --------------------------------------------------------------------------
 

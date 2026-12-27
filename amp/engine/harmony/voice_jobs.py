@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from amp.core.errors import AmpError, AnalysisCancelled
+from amp.core.errors import AmpError, AnalysisCancelled, AnalysisTimeout
 from amp.engine.context import CancelToken
 from amp.engine.harmony import state as ST
 from amp.engine.harmony import voice_input as VI
@@ -21,8 +21,8 @@ from amp.lyrics import draft as DR
 from amp.project import voice_lyrics as VS
 
 log = logging.getLogger(__name__)
-DONE, FAILED, CANCELLED, DROPPED = "done", "failed", "cancelled", "dropped"
-LABELS = {DONE: "초안 저장", FAILED: "실패", CANCELLED: "취소", DROPPED: "버림"}
+DONE, FAILED, CANCELLED, DROPPED, TIMEOUT = "done", "failed", "cancelled", "dropped", "timeout"
+LABELS = {DONE: "초안 저장", FAILED: "실패", TIMEOUT: "시간 초과", CANCELLED: "취소", DROPPED: "버림"}
 
 
 @dataclass(frozen=True, eq=False)
@@ -79,6 +79,8 @@ def run(jobs: list[Job], harmony: Path, out: list[Outcome], progress=None, token
         except AnalysisCancelled:
             out.extend(Outcome(j, CANCELLED) for j in jobs[i:])
             raise
+        except AnalysisTimeout as e:  # 모델이 돌아오지 않았다. 작업 프로세스는 끝냈다. 다음 성부는 새 프로세스에서 한다
+            out.append(Outcome(job, TIMEOUT, None, str(e), "timeout"))
         except (AmpError, OSError) as e:  # 이 성부만 실패다. 다음 성부는 그대로 한다
             out.append(Outcome(job, FAILED, None, str(e), str(getattr(e, "code", "") or "")))
         except MemoryError:
@@ -93,8 +95,12 @@ def run(jobs: list[Job], harmony: Path, out: list[Outcome], progress=None, token
 def summary(out: list[Outcome]) -> str:
     n = {s: [o for o in out if o.state == s] for s in LABELS}
     parts = [f"초안 {len(n[DONE])}개를 보관했습니다. 작업본은 바꾸지 않았습니다." if n[DONE] else "보관한 초안이 없습니다. 작업본은 그대로입니다."]
-    for s in (FAILED, DROPPED):
+    for s in (TIMEOUT, FAILED, DROPPED):
         parts += [o.text() for o in n[s]]
+    for o in n[DONE]:
+        cut = o.draft.info.get("unfinished") or ()
+        if cut:
+            parts.append(f"{o.job.name}: 시간 한도에 걸려 {sum(b - a for a, b in cut):.1f}초를 듣지 못했습니다 ({', '.join(f'{a:.1f}~{b:.1f}초' for a, b in cut[:4])}{' 등' if len(cut) > 4 else ''}).")
     if n[CANCELLED]:
         parts.append("취소해서 만들지 않은 성부: " + ", ".join(o.job.name for o in n[CANCELLED]))
     return "\n".join(parts)

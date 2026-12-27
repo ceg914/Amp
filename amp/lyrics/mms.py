@@ -268,3 +268,21 @@ def emissions(model, wave16k: np.ndarray, device: str = "cpu", report=None, canc
         out = out[idx]
         out[np.isnan(out)] = 0.0
     return out
+
+
+SPLICE_PAD_S = 0.3
+
+
+def splice(model, wave16k: np.ndarray, whole: np.ndarray, clips, device: str = "cpu", report=None) -> np.ndarray:
+    """clips의 [(시작, 끝)] 초만 앞뒤 0.3초를 붙여 잘라 다시 계산하고, 전체 결과(whole)의 그 프레임만 바꾼 사본을 준다.
+
+    모델은 앞뒤 소리에 따라 같은 곳도 다르게 듣는다. 긴 소리에서 밀린 자리가 짧게 자르면 제자리를 찾기도 한다 (v0.7.7)."""
+    y, out = np.asarray(wave16k, dtype=np.float32), whole.copy()
+    for k, (a, b) in enumerate(clips):
+        f0, f1 = max(0, int(a * SAMPLE_RATE) // HOP), min(len(out), -(-int(b * SAMPLE_RATE) // HOP))
+        lo = max(0, f0 - int(SPLICE_PAD_S * SAMPLE_RATE) // HOP)
+        lp = emissions(model, y[lo * HOP: min(len(y), f1 * HOP + int(SPLICE_PAD_S * SAMPLE_RATE))], device)[f0 - lo: f1 - lo]
+        out[f0: f0 + len(lp)] = lp
+        if report:
+            report((k + 1) / len(clips), f"의심 구간 {k + 1}/{len(clips)} 다시 듣는 중 ({device.upper()})")
+    return out

@@ -64,7 +64,7 @@ def take(state: LyricsState, note_ids: Iterable[str]) -> tuple[LyricsState, Lyri
         return _drop_links(state, ids), LyricsState(), partial
     rest = _drop_links(_with_lines(state, keep_lines), ids).with_history("다른 성부로 가사 이동", f"{len(moved_lines)}줄")
     return rest, _with_lines(LyricsState(replace(state.text), state.alignment, None, (), state.pronunciation,
-                                          guard=LyricGuard(locks=state.guard.locks, langs=state.guard.langs)), moved_lines), partial
+                                          guard=LyricGuard(locks=state.guard.locks, langs=state.guard.langs, phones=state.guard.phones)), moved_lines), partial
 
 
 def put(state: LyricsState, moved: LyricsState) -> LyricsState:
@@ -91,7 +91,7 @@ def put(state: LyricsState, moved: LyricsState) -> LyricsState:
     return replace(state, text=replace(state.text, language=lang, lines=tuple(lines)), alignment=al,
                    pronunciation={**state.pronunciation, **moved.pronunciation},
                    pron_dictionary=state.pron_dictionary + extra,
-                   guard=replace(state.guard, locks=state.guard.locks | moved.guard.locks, langs={**state.guard.langs, **moved.guard.langs})).with_history("다른 성부에서 가사 받음", f"{len(moved.text.lines)}줄")
+                   guard=replace(state.guard, locks=state.guard.locks | moved.guard.locks, langs={**state.guard.langs, **moved.guard.langs}, phones={**state.guard.phones, **moved.guard.phones})).with_history("다른 성부에서 가사 받음", f"{len(moved.text.lines)}줄")
 
 
 def copy_range(main: LyricsState, start: float, end: float) -> LyricsState:

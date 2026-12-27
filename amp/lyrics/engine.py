@@ -13,8 +13,9 @@ import difflib
 import json
 import logging
 import re
+import shutil
 import tempfile
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable
@@ -23,6 +24,8 @@ from amp.engine.cache import AnalysisCache
 from amp.engine.context import CancelToken
 from amp.engine.worker_client import run_worker
 from amp.lyrics import ops, review
+from amp.lyrics import recognizers as RC
+from amp.lyrics.budget import Budget
 from amp.lyrics.model import (
     AsrSegment,
     AsrWord,
@@ -37,6 +40,7 @@ log = logging.getLogger(__name__)
 ProgressFn = Callable[[float, str], None]
 ASR_VERSION = 3  # 2: 빔 탐색 + 빈 구간 다시 듣기, 3: 자동 = GPU 여유가 넉넉하면 large-v3 (이전 캐시는 쓰지 않음)
 MMS_VERSION = 1
+ALIGN_LIMIT_S = 1800.0  # 정렬 모델이 돌아오지 않을 때 끝내는 시간. 실제로는 성부 하나에 수 초~수십 초다
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,9 @@ class LyricsRequest:
     use_cache: bool = True
     numba_cache_dir: str | None = None
     allow_download: bool = True  # False: 모델이 없거나 깨졌으면 받지 않고 멈춘다 (v0.7.6 성부 가사)
+    budget: Budget | None = None  # 시간과 되풀이의 한도 (v0.7.6.1 성부 가사). 없으면 예전과 같다
+    recognizer: RC.Choice | None = None  # 기본 Whisper가 아닌 인식 모델 (v0.8.0). 없으면 예전과 같다
+    asr_options: dict | None = None  # 인식 조건 (v0.7.7). 없으면 예전과 같다
 
 
 @dataclass
@@ -67,6 +74,25 @@ class AlignOutput:
     results: list = field(default_factory=list)
     targets: set = field(default_factory=set)
     settings: dict = field(default_factory=dict)
+    check: dict = field(default_factory=dict)  # 음절 id → 다른 조건에서 찾은 시각 (ctc.cross_check). 부르는 쪽이 달라고 할 때만
+
+
+class _Partial(Exception):
+    """시간 한도에 걸려 덜 끝난 결과. 돌려주기는 하지만 완성된 결과로 보관하지 않는다."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__("partial")
+        self.folder = folder
+
+
+def _limits(req: LyricsRequest) -> dict:
+    """결과를 바꾸는 한도만 보관본의 열쇠에 넣는다. 한도가 없는 요청의 열쇠는 예전 그대로다."""
+    out = {} if req.budget is None else {"budget": req.budget.key()}
+    if req.recognizer is not None:  # 같은 자리의 파일이 바뀌면 보관본을 다시 쓰지 않는다
+        out["recognizer"] = [req.recognizer.key, req.recognizer.fingerprint]
+    if req.asr_options:
+        out["options"] = dict(sorted(req.asr_options.items()))
+    return out
 
 
 def _local(req: LyricsRequest) -> dict:
@@ -82,10 +108,19 @@ class LyricsEngine:
     def __init__(self, runner=None) -> None:
         self.runner = runner or run_worker
 
-    def _call(self, command: str, args: dict, progress: ProgressFn, token: CancelToken, req: LyricsRequest) -> dict:
-        return self.runner(command, args, progress, token, req.numba_cache_dir)
+    def _call(self, command: str, args: dict, progress: ProgressFn, token: CancelToken, req: LyricsRequest, limit: float = 0.0) -> dict:
+        """limit: 이 안에 끝나지 않으면 프로세스를 끝낸다 (초). 한도를 준 요청에만 쓴다."""
+        more = {} if req.budget is None or not limit else {"limit_s": limit}
+        own = {"python": req.recognizer.python} if command == "asr" and req.recognizer is not None and req.recognizer.spec.own_env else {}
+        return self.runner(command, {**args, **more}, progress, token, req.numba_cache_dir, **own)
 
-    def _cached(self, req: LyricsRequest, stage: str, params: dict, compute, check, progress, token):
+    def _cached(self, req: LyricsRequest, stage: str, params: dict, compute, check, progress, token, whole=lambda d: True):
+        try:
+            return self._lookup(req, stage, params, compute, check, progress, token, whole)
+        except _Partial as e:
+            return e.folder, False
+
+    def _lookup(self, req: LyricsRequest, stage: str, params: dict, compute, check, progress, token, whole):
         cache = AnalysisCache(req.cache_root) if req.cache_root else None
         key = (req.input_id or "novocals")[:32]
         if cache is not None and req.use_cache:
@@ -108,6 +143,10 @@ class LyricsEngine:
         with cache.writer(key, stage, params) as tmp:
             compute(tmp)
             check(tmp)
+            if not whole(tmp):  # 덜 끝난 결과: 이번에만 쓰고 보관하지 않는다
+                keep = Path(tempfile.mkdtemp(prefix="sonatlas-lyrics-"))
+                shutil.copytree(tmp, keep, dirs_exist_ok=True)
+                raise _Partial(keep)
         return cache.lookup(key, stage, params), False
 
     # --- 가사 인식 -----------------------------------------------------------
@@ -116,19 +155,34 @@ class LyricsEngine:
                   token: CancelToken | None = None) -> tuple[Recognition, bool]:
         progress = progress or (lambda f, m: None)
         token = token or CancelToken()
+        if req.recognizer is not None:
+            req = replace(req, recognizer=None if req.recognizer.key == RC.WHISPER else RC.ready(req.recognizer))
         params = {"model": req.model, "language": req.language, "device": req.device,
-                  "ranges": [list(r) for r in req.no_vocal_ranges], "v": ASR_VERSION}
+                  "ranges": [list(r) for r in req.no_vocal_ranges], "v": ASR_VERSION, **_limits(req)}
+        more = {} if req.budget is None else {"budget": asdict(req.budget)}
+        if req.recognizer is not None:
+            more["recognizer"] = {"key": req.recognizer.key, "path": req.recognizer.path}
+        if req.asr_options:
+            more["options"] = dict(req.asr_options)
 
         def compute(out: Path) -> None:
             self._call("asr", {"input": req.vocals_path, "out_dir": str(out), "model": req.model,
                                "language": req.language, "device": req.device, "download_root": req.whisper_root,
-                               "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **_local(req)}, progress, token, req)
+                               "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **_local(req), **more}, progress, token, req, req.budget.load_s if req.budget else 0.0)
 
         def check(d: Path) -> None:
             json.loads((d / "asr.json").read_text(encoding="utf-8"))["segments"]
 
-        d, reused = self._cached(req, "asr", params, compute, check, progress, token)
+        def whole(d: Path) -> bool:
+            return not ((json.loads((d / "asr.json").read_text(encoding="utf-8")).get("stats") or {}).get("budget") or {}).get("timed")
+
+        d, reused = self._cached(req, "asr", params, compute, check, progress, token, whole)
         raw = json.loads((d / "asr.json").read_text(encoding="utf-8"))
+        if d.name.startswith("sonatlas-lyrics-"):
+            shutil.rmtree(d, ignore_errors=True)  # 방금 만든 임시 폴더
+        if req.recognizer is not None:  # 기본 Whisper가 아닌 모델의 결과는 모양부터 확인한다
+            notes = RC.validate(raw, float((raw.get("stats") or {}).get("audio_s") or 0.0) or max((float(s.get("end") or 0.0) for s in raw.get("segments") or ()), default=0.0), req.recognizer.spec)
+            raw["note"] = " ".join(x for x in (raw.get("note") or "", *notes) if x)
         return recognition_from_raw(raw, req, params), reused
 
     def recognize_region(self, req: LyricsRequest, region: tuple[float, float], progress: ProgressFn | None = None,
@@ -157,12 +211,19 @@ class LyricsEngine:
 
     # --- 정렬 ----------------------------------------------------------------
 
-    def emissions(self, req: LyricsRequest, progress: ProgressFn, token: CancelToken) -> tuple[Path, dict, bool]:
+    def emissions(self, req: LyricsRequest, progress: ProgressFn, token: CancelToken, clips: list | None = None) -> tuple[Path, dict, bool]:
+        """clips: 이 구간 [(시작, 끝)] 초만 짧게 잘라 다시 계산해 끼운 것 (v0.7.7). 따로 보관하고 전체 결과는 그대로 둔다."""
         params = {"model": "mms_fa_uroman", "device": req.device, "v": MMS_VERSION}
+        more: dict = {}
+        if clips:
+            base, _info, _reused = self.emissions(req, lambda f, m: progress(0.5 * f, m), token)
+            params["clips"] = [[round(float(a), 3), round(float(b), 3)] for a, b in clips]
+            more, inner = {"clips": params["clips"], "base": str(base)}, progress
+            progress = lambda f, m: inner(0.5 + 0.5 * f, m)  # noqa: E731
 
         def compute(out: Path) -> None:
             self._call("emissions", {"input": req.vocals_path, "out_dir": str(out), "device": req.device,
-                                     "model_dir": req.mms_root, **_local(req)}, progress, token, req)
+                                     "model_dir": req.mms_root, **_local(req), **more}, progress, token, req, ALIGN_LIMIT_S)
 
         def check(d: Path) -> None:
             import numpy as np
@@ -178,16 +239,17 @@ class LyricsEngine:
 
     def align(self, req: LyricsRequest, state: LyricsState, *, mode: str = "all", ids: Iterable[str] | None = None,
               duration: float | None = None, progress: ProgressFn | None = None,
-              token: CancelToken | None = None) -> AlignOutput:
+              token: CancelToken | None = None, check: bool = False, clips: list | None = None) -> AlignOutput:
+        """check: 조건을 바꿔 다시 놓아 본 시각도 함께 받는다 (AlignOutput.check, v0.7.6.1). 결과는 같다. clips: ``emissions`` 의 것."""
         progress = progress or (lambda f, m: None)
         token = token or CancelToken()
         units, anchors, targets, soft = plan_units(state, mode, ids, with_soft=True)
         if not targets:
             return AlignOutput(state, warnings=["다시 정렬할 음절이 없습니다."])
-        em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token)
+        em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token, clips)
         out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": anchors, "soft_anchors": soft,
-                                       "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges]},
-                         lambda f, m: progress(0.9 + 0.1 * f, m), token, req)
+                                       "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **({"check": True} if check else {})},
+                         lambda f, m: progress(0.9 + 0.1 * f, m), token, req, ALIGN_LIMIT_S)
         model = {"name": info.get("model", "MMS_FA"), "license": info.get("license", ""),
                  "device": info.get("device", ""), "note": info.get("note", ""), "created": _now(),
                  "emissions_reused": reused, **({"stats": info["stats"]} if isinstance(info.get("stats"), dict) else {})}
@@ -201,11 +263,11 @@ class LyricsEngine:
         warnings = list(out.get("warnings") or [])
         if info.get("note"):
             warnings.append(info["note"])
-        return AlignOutput(new, aligned, failed, warnings, reused, model, results, targets, settings)
+        return AlignOutput(new, aligned, failed, warnings, reused, model, results, targets, settings, out.get("check") or {})
 
 
     def align_windows(self, req: LyricsRequest, state: LyricsState, windows: list[tuple[list[str], float, float]],
-                      progress: ProgressFn, token: CancelToken) -> AlignOutput:
+                      progress: ProgressFn, token: CancelToken, check: bool = False) -> AlignOutput:
         """줄마다 정해 준 때 안에서만 찾는다 (v0.7.6 인식 초안). 모델 계산은 한 번이다. windows: [(음절 id, 시작, 끝)] (입력 파형의 시각)."""
         em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token)
         by_id = {s.id: s for s in state.text.syllables}
@@ -213,13 +275,13 @@ class LyricsEngine:
         for k, (ids, a, b) in enumerate(windows):
             spans.append([len(units), len(units) + len(ids), a, b])
             units += [{"id": i, "reading": by_id[i].reading, "line": k} for i in ids]
-        out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": [], "soft_anchors": [], "no_vocal_ranges": [], "windows": spans},
-                         lambda f, m: progress(0.9 + 0.1 * f, m), token, req)
+        out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": [], "soft_anchors": [], "no_vocal_ranges": [], "windows": spans, **({"check": True} if check else {})},
+                         lambda f, m: progress(0.9 + 0.1 * f, m), token, req, ALIGN_LIMIT_S)
         model = {"name": info.get("model", "MMS_FA"), "license": info.get("license", ""), "device": info.get("device", ""), "note": info.get("note", ""), "created": _now(),
                  "emissions_reused": reused, **({"stats": info["stats"]} if isinstance(info.get("stats"), dict) else {})}
         results, targets = out.get("results") or [], {u["id"] for u in units}
         ok = [r["id"] for r in results]
-        return AlignOutput(state, ok, [i for i in targets if i not in set(ok)], list(out.get("warnings") or []), reused, model, results, targets, {"mode": "lines"})
+        return AlignOutput(state, ok, [i for i in targets if i not in set(ok)], list(out.get("warnings") or []), reused, model, results, targets, {"mode": "lines"}, out.get("check") or {})
 
 
 # --- 순수 함수 (테스트 대상) -----------------------------------------------------

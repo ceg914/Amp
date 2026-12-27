@@ -33,13 +33,14 @@ def with_guard(state: LyricsState, **changes) -> LyricsState:
 
 
 def tidy(state: LyricsState) -> LyricsState:
-    """없어진 음절·단어를 가리키는 잠금과 언어를 뺀다."""
+    """없어진 음절·단어를 가리키는 잠금과 언어, 음소 시각을 뺀다."""
     g = state.guard
-    if not g.locks and not g.langs:
+    if not g.locks and not g.langs and not g.phones:
         return state
     words = {w.id for ln in state.text.lines for w in ln.words}
     locks, langs = g.locks & state.text.index.keys(), {k: v for k, v in g.langs.items() if k in words}
-    return state if locks == g.locks and langs == g.langs else with_guard(state, locks=frozenset(locks), langs=langs)
+    phones = {k: v for k, v in g.phones.items() if k in state.text.index}
+    return state if locks == g.locks and langs == g.langs and phones == g.phones else with_guard(state, locks=frozenset(locks), langs=langs, phones=phones)
 
 
 # --- 상태 -----------------------------------------------------------------------------
@@ -63,6 +64,9 @@ def touched(state: LyricsState, sid: str) -> list[str]:
         out.append("직접 정한 발음")
     if sid in state.alignment.melisma:
         out.append("직접 정한 멜리스마")
+    q = state.guard.phones.get(sid)
+    if q is not None and (q.locked or q.confirmed or any(e.by == "user" for e in q.edges)):
+        out.append("직접 정한 음소 경계")
     return out
 
 
@@ -104,7 +108,10 @@ def broken(old: LyricsState, new: LyricsState) -> list[str]:
         if sid not in new.text.index:
             out.append(sid)
         elif sid in new.guard.locks:
-            a, b = _held(old, sid), _held(new, sid)
+            a, b, p = _held(old, sid), _held(new, sid), old.guard.phones.get(sid)
+            if p is not None and p != new.guard.phones.get(sid):
+                out.append(sid)
+                continue
             if a[:-1] != b[:-1] or a[-1] != b[-1] and not (a[-1] is None and not b[-1][2]):  # 없던 자동 발음이 생기는 것은 바뀐 것이 아니다
                 out.append(sid)
     return out

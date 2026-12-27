@@ -25,6 +25,7 @@ GUI가 ``python -m amp.engine.worker <명령> --args-file <JSON 파일>`` 로 �
 from __future__ import annotations
 
 import argparse
+import contextlib
 import errno
 import json
 import os
@@ -464,9 +465,23 @@ def cmd_asr(args: dict) -> dict:
     opts = dict(args.get("options") or {})
     if region:
         opts["gap_fill"] = False
-    result = asr.transcribe(y_in, model_name=args.get("model", "auto"), language=args.get("language", "auto"),
-                            device=args.get("device", "auto"), download_root=args["download_root"], report=_progress,
-                            options=opts or None, **({} if args.get("allow_download", True) else {"allow_download": False}))
+    more = {} if args.get("allow_download", True) else {"allow_download": False}
+    if args.get("budget"):  # v0.7.6.1 성부 가사: 시간과 되풀이의 한도. 메인 보컬은 주지 않으므로 예전과 같다
+        from amp.lyrics.budget import Budget
+
+        more |= {"budget": Budget(**args["budget"]), "limit": lambda s: emit("limit", seconds=round(float(s), 1))}
+    other = args.get("recognizer")  # v0.8.0: 사용자가 고른 다른 모델. 주지 않으면 예전과 같다
+    if other and other["key"] == "qwen3-asr-0.6b":
+        from amp.lyrics import qwen_asr
+
+        result = qwen_asr.transcribe(y_in, path=other["path"], language=args.get("language", "auto"), device=args.get("device", "auto"), report=_progress, **{k: v for k, v in more.items() if k != "allow_download"},
+                                     **({"longest": float(opts["longest"])} if opts.get("longest") else {}))
+    else:
+        if other:
+            more["local"] = other["path"]
+        result = asr.transcribe(y_in, model_name=args.get("model", "auto"), language=args.get("language", "auto"),
+                                device=args.get("device", "auto"), download_root=args["download_root"], report=_progress,
+                                options=opts or None, **more)
     if region:
         result["segments"] = asr.shift_segments(result["segments"], offset, float(region[0]), float(region[1]))
         result["region"] = [float(region[0]), float(region[1])]
@@ -510,8 +525,19 @@ def cmd_emissions(args: dict) -> dict:
     model = mms.load(model_dir, actual)
     load_s = time.monotonic() - t0
     t1 = time.monotonic()
+    if actual == "cpu":
+        from amp.engine import threads as TH
+
+        TH.attach(*(m for n, m in model.named_modules() if type(m).__name__ == "_Layer"))
+    clips = args.get("clips")  # v0.7.7: 이 구간들만 짧게 잘라 다시 계산해 앞의 결과(base)에 끼운다
+    if clips:
+        with np.load(args["base"], allow_pickle=False) as z:
+            whole = z["logp"].astype(np.float32)
+        run = lambda x, dev, tell: mms.splice(model, x, whole, clips, dev, tell)  # noqa: E731
+    else:
+        run = lambda x, dev, tell: mms.emissions(model, x, dev, tell)  # noqa: E731
     try:
-        lp = mms.emissions(model, y, actual, lambda f, m: _progress(0.35 + 0.63 * f, m))
+        lp = run(y, actual, lambda f, m: _progress(0.35 + 0.63 * f, m))
     except Exception as e:  # noqa: BLE001
         if actual == "cuda" and "out of memory" in str(e).lower():
             import torch
@@ -519,7 +545,7 @@ def cmd_emissions(args: dict) -> dict:
             torch.cuda.empty_cache()
             model = model.to("cpu")
             actual, note = "cpu", "GPU 메모리가 부족해 CPU로 다시 계산했습니다."
-            lp = mms.emissions(model, y, "cpu", lambda f, m: _progress(0.35 + 0.63 * f, m))
+            lp = run(y, "cpu", lambda f, m: _progress(0.35 + 0.63 * f, m))
         else:
             raise
     rms_db = _frame_rms_db(y)[: len(lp)]
@@ -558,8 +584,12 @@ def cmd_ctc_align(args: dict) -> dict:
     else:
         results, warnings, released = ctc.align(logp, units, dt=dt, star=mms.STAR, blank=mms.BLANK, anchors=anchors,
                                                 active=act, soft=soft)
+    more = {}
+    if args.get("check") and results:  # v0.7.6.1: 조건을 바꿔 다시 놓아 본 시각. 결과는 고치지 않는다
+        _progress(0.6, "정렬을 다른 조건으로 확인하는 중")
+        more["check"] = ctc.cross_check(logp, units, results, dt=dt, star=mms.STAR, blank=mms.BLANK, active=act, anchors={i: x for i, x in anchors.items() if units[i].syllable_id not in {r.syllable_id for r in results}}, spans=args.get("windows"))
     _progress(1.0, "정렬 완료")
-    return {"results": [{"id": r.syllable_id, "start": r.start, "end": r.end, "confidence": r.confidence,
+    return {**more, "results": [{"id": r.syllable_id, "start": r.start, "end": r.end, "confidence": r.confidence,
                          "start_source": r.start_source, "end_source": r.end_source, "detected_end": r.detected_end}
                         for r in results], "warnings": warnings,
             "released": [units[i].syllable_id for i in released]}
@@ -613,7 +643,10 @@ def main(argv: list[str] | None = None) -> int:
                 args = json.load(f)
         else:
             args = json.loads(ns.args_json)
-        result = COMMANDS[ns.command](args)
+        from amp.engine.threads import Share
+
+        with Share() if ns.command in ("asr", "emissions") else contextlib.nullcontext():
+            result = COMMANDS[ns.command](args)
     except Exception as e:  # noqa: BLE001 - 모든 오류를 코드와 함께 부모에게 알린다
         code, message = _classify(e)
         emit("error", code=code, message=message, detail=traceback.format_exc()[-4000:])
@@ -662,7 +695,9 @@ def _peak_rss_mb() -> float | None:
 
 
 def _resources() -> dict:
-    out: dict = {"peak_rss_mb": _peak_rss_mb()}
+    from amp.engine import threads as TH
+
+    out: dict = {"peak_rss_mb": _peak_rss_mb(), **TH.record()}
     torch = sys.modules.get("torch")
     if torch is not None:
         try:

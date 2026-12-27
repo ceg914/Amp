@@ -24,6 +24,7 @@ import numpy as np
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000
+LOCAL = "local"  # 사용자가 고른 Whisper 계열 모델 (v0.8.0)
 # 이름 → (설명, 대략 크기 MB, 권장 GPU 메모리 GB)
 MODELS = {
     "tiny": ("가장 빠름, 정확도 낮음", 75, 1),
@@ -179,6 +180,42 @@ def find_gaps(active: np.ndarray, segments: list[dict], dt: float = 0.02) -> lis
     return sorted(chosen)
 
 
+PHRASE_MAX_S = 28.0  # 창 하나에 넣을 가장 긴 길이. 30초보다 짧아야 창 하나로 끝난다
+PHRASE_REST_S = 0.35  # 이보다 짧은 쉼에서는 나누지 않는다 (낱말 가운데일 수 있다)
+
+
+def phrase_clips(active: np.ndarray, dt: float = 0.02, longest: float = PHRASE_MAX_S, pad: float = 0.5, rest: float = PHRASE_REST_S) -> list[tuple[float, float]]:
+    """소리가 이어지는 덩어리를 쉼에서 끊어 창으로 묶는다 (v0.7.7, 선택 항목). 30초마다 기계적으로 끊으면 낱말 가운데가 잘릴 수 있다.
+
+    창과 창은 겹치지 않는다. 쉼 없이 longest보다 긴 덩어리는 나누지 않고 그대로 준다 (whisper가 안에서 창을 옮긴다)."""
+    n = len(active)
+    on = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(active, int), [0]])))
+    spans: list[list[int]] = []
+    for a, b in on.reshape(-1, 2):
+        if spans and (a - spans[-1][1]) * dt < rest:
+            spans[-1][1] = int(b)
+        else:
+            spans.append([int(a), int(b)])
+    spans = [x for x in spans if (x[1] - x[0]) * dt >= 0.1]
+    out: list[list[int]] = []
+    i = 0
+    while i < len(spans):
+        j = i
+        while j + 1 < len(spans) and (spans[j + 1][1] - spans[i][0]) * dt + 2 * pad <= longest:
+            j += 1
+        if j + 1 < len(spans) and j > i:  # 남은 것이 있으면 창의 뒤쪽 절반에서 가장 긴 쉼을 고른다
+            late = [k for k in range(i, j + 1) if (spans[k][1] - spans[i][0]) * dt >= longest / 2] or [j]
+            j = max(late, key=lambda k: (spans[k + 1][0] - spans[k][1], k))
+        out.append([spans[i][0], spans[j][1]])
+        i = j + 1
+    p, clips = round(pad / dt), []
+    for k, (a, b) in enumerate(out):
+        lo = max(0, a - p) if k == 0 else max(a - p, (out[k - 1][1] + a) // 2)
+        hi = min(n, b + p) if k + 1 == len(out) else min(b + p, (b + out[k + 1][0]) // 2)
+        clips.append((round(lo * dt, 3), round(hi * dt, 3)))
+    return clips
+
+
 REGION_PAD_S = 0.5
 
 
@@ -289,7 +326,12 @@ def build_from_checkpoint(ckpt: dict, name: str, device: str):
     if left:
         raise RuntimeError(f"체크포인트에 없는 값: {left[:5]}")
     set_precision(model, device)
-    model.set_alignment_heads(whisper._ALIGNMENT_HEADS[name])  # noqa: SLF001
+    if name in whisper._ALIGNMENT_HEADS:  # noqa: SLF001
+        model.set_alignment_heads(whisper._ALIGNMENT_HEADS[name])  # noqa: SLF001
+    else:  # 공식 모델이 아니면 whisper의 기본값: 디코더 뒤쪽 절반의 모든 헤드
+        heads = torch.zeros(dims.n_text_layer, dims.n_text_head, dtype=torch.bool)
+        heads[dims.n_text_layer // 2:] = True
+        model.register_buffer("alignment_heads", heads.to_sparse(), persistent=False)
     return model
 
 
@@ -388,8 +430,10 @@ class _Progress:
 
 
 def transcribe(y16: np.ndarray, *, model_name: str, language: str, device: str, download_root: str,
-               report: Callable[[float, str], None], options: dict | None = None, allow_download: bool = True) -> dict:
-    """allow_download=False: 모델이 없거나 깨졌으면 받지 않고 model_missing·model_damaged로 멈춘다 (v0.7.6 성부 가사)."""
+               report: Callable[[float, str], None], options: dict | None = None, allow_download: bool = True, budget=None, limit=None, local: str = "") -> dict:
+    """allow_download=False: 모델이 없거나 깨졌으면 받지 않고 model_missing·model_damaged로 멈춘다 (v0.7.6 성부 가사).
+    budget: 시간과 되풀이의 한도 (amp.lyrics.budget, v0.7.6.1). 없으면 예전과 같다. limit(초): 부른 쪽에 '지금부터 이만큼 안에 끝난다'고 알린다.
+    local: 사용자가 고른 Whisper 계열 모델의 폴더나 .pt (v0.8.0). 있으면 model_name 대신 이것만 쓰고, 안 되면 다른 모델로 넘어가지 않는다."""
     import threading
 
     try:
@@ -410,7 +454,8 @@ def transcribe(y16: np.ndarray, *, model_name: str, language: str, device: str, 
     threading.Thread(target=heartbeat, daemon=True).start()
     try:
         return _transcribe(y16, prog, torch, whisper, choose_device, model_name=model_name, language=language,
-                           device=device, download_root=download_root, options=options, allow_download=allow_download)
+                           device=device, download_root=download_root, options=options, allow_download=allow_download,
+                           **({} if budget is None else {"budget": budget, "limit": limit}), **({"local": local} if local else {}))
     finally:
         stop.set()
 
@@ -427,16 +472,16 @@ def _cuda(torch, fn: str, *args, default=None):
         return default
 
 
-def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, language, device, download_root, options, allow_download=True):
+def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, language, device, download_root, options, allow_download=True, budget=None, limit=None, local=""):
     """모델 고르기 → 불러오기 → 언어 감지 → 인식 → 빈 구간 다시 듣기. 단계별 시간·메모리를 stats에 남긴다.
 
     GPU 메모리가 모자랄 때: 사용자가 large-v3·medium을 직접 골랐으면 CPU로 넘기지 않고 멈춘다(수십 분 걸려 멈춘 듯 보임).
     '자동'이 large-v3를 골랐다가 모자라면 같은 GPU에서 turbo로 바꾼다. 가벼운 모델은 CPU로 넘기고 알린다.
     """
     actual, note = choose_device(device)
-    auto = model_name in ("", "auto")
+    auto = model_name in ("", "auto") and not local
     free = _gpu_free_bytes() if actual == "cuda" else None
-    name = resolve_model(model_name, actual, free)
+    name = LOCAL if local else resolve_model(model_name, actual, free)
     notes = [note] if note else []
     if actual == "cpu" and device in ("auto", "cuda") and not note:
         notes.append(CPU_SLOW_NOTE)
@@ -448,7 +493,9 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
             stats["gpu_free_before_bytes"], stats["gpu_total_bytes"] = int(info[0]), int(info[1])
     stats["torch"] = getattr(torch, "__version__", "")
     stats["cuda"] = getattr(getattr(torch, "version", None), "cuda", None)
-    if allow_download:
+    if local:
+        stats["local_model"] = True
+    elif allow_download:
         os.makedirs(download_root, exist_ok=True)
     elif auto and not model_downloaded(name, download_root):  # 자동이면 이미 있는 모델을 쓴다
         have = next((m for m in ("turbo", "large-v3") if model_downloaded(m, download_root)), None)
@@ -469,7 +516,7 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
 
     while True:
         try:
-            out = _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download)
+            out = _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download, **({} if budget is None else {"budget": budget, "limit": limit}), **({"local": local} if local else {}))
             break
         except Exception as e:  # noqa: BLE001
             if not (actual == "cuda" and is_oom(e)):
@@ -481,6 +528,8 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
                 notes.append("GPU 메모리가 모자라 large-v3 대신 turbo로 인식했습니다 (모델 '자동').")
                 report(0.15, notes[-1])
                 continue
+            if local:
+                raise AsrError("oom_gpu", "고른 모델을 GPU에 올릴 메모리가 부족합니다. 장치를 CPU로 바꿔 다시 실행하세요. 다른 모델이나 장치로 바꿔 실행하지 않았습니다.") from e
             if name in HEAVY_MODELS:
                 raise _oom_model_error(name) from e
             actual = "cpu"
@@ -495,12 +544,12 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
             "gaps": [list(g) for g in gaps], "options": {k: v for k, v in opts.items()}, "stats": stats}
 
 
-def _encode_once(model, stats: dict) -> None:
+def _encode_once(model, stats: dict, both: bool = False) -> None:
     """같은 30초 창은 인코더를 한 번만 돌린다 (v0.7.6).
 
     Whisper는 확신이 낮으면 온도를 올려 다시 디코딩할 때마다(최대 6번) 같은 창을 처음부터 인코딩한다. CPU에서는 시간 대부분이 인코더다.
     입력과 계산 방식이 모두 같을 때만 앞의 출력을 다시 쓰므로 결과는 비트까지 같다. 단어 시각을 잴 때 Whisper는 SDPA를 끄는데,
-    그러면 인코더 출력도 끝자리가 달라지므로 그때는 따로 계산한다."""
+    그러면 인코더 출력도 끝자리가 달라지므로 그때는 따로 계산한다. both면 그때도 디코딩에 쓴 출력을 다시 쓴다 (v0.7.6.1 성부 가사에서만)."""
     import torch
 
     enc = getattr(model, "encoder", None)
@@ -514,7 +563,7 @@ def _encode_once(model, stats: dict) -> None:
     stats.setdefault("encoder_calls", 0)
 
     def once(x):
-        way = getattr(Attention, "use_sdpa", None)
+        way = None if both else getattr(Attention, "use_sdpa", None)
         old = last.get(way)
         if old is not None and old[0].shape == x.shape and old[0].dtype == x.dtype and torch.equal(old[0], x):
             return old[1]
@@ -526,10 +575,82 @@ def _encode_once(model, stats: dict) -> None:
     enc.forward = once
 
 
-def _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download=True):
+def _install_budget(model, whisper, torch, meter, language: str):
+    """whisper에 한도를 끼운다 (v0.7.6.1). 온도 자리에 넣을 Ladder를 돌려준다. 디코딩 결과의 확신 값은 고치지 않는다.
+
+    - 토큰마다 시간을 본다 (logit filter). 인코더 한 번은 도중에 끊지 못한다
+    - 건너뛸 창과 처리하지 못한 창에는 글자 없는 결과를 준다. whisper가 끝까지 돌아 앞에서 끝난 줄이 남는다"""
+    import sys
     import time
 
-    if allow_download and not model_downloaded(name, download_root):
+    from whisper import decoding as W
+    from whisper.tokenizer import get_tokenizer
+
+    from amp.lyrics import budget as BG
+
+    begin = get_tokenizer(model.is_multilingual, num_languages=model.num_languages, language=language, task="transcribe").timestamp_begin
+
+    class Watch:
+        def __init__(self, tokenizer, first: int, loops: bool) -> None:
+            self.tokenizer, self.first, self.loops, self.n = tokenizer, first, loops, 0
+
+        def apply(self, _logits, tokens) -> None:
+            meter.check()
+            self.n += 1
+            if self.loops and self.n >= 48 and self.n % 16 == 0:
+                rows = [[x for x in r if x < begin] for r in tokens[:, self.first:].tolist()]
+                if all(BG.looping(r) and W.compression_ratio(self.tokenizer.decode(r)) > 2.4 for r in rows):
+                    raise BG.Stop(BG.LOOP)
+
+    class Task(W.DecodingTask):
+        def __init__(self, *a, **k) -> None:
+            super().__init__(*a, **k)
+            self.logit_filters.append(Watch(self.tokenizer, self.sample_begin, meter.b.cut_loops and not meter.last_try()))
+
+    def blank(options, jump: float):
+        ts = begin + round(jump / 0.02)
+        return W.DecodingResult(audio_features=torch.empty(0), language=language, tokens=[begin, ts, ts] if jump > 0 else [], text="", avg_logprob=0.0, no_speech_prob=0.0, temperature=options.temperature, compression_ratio=1.0)
+
+    def where() -> tuple[float, float]:
+        """whisper.transcribe가 지금 듣는 창 (초)."""
+        f = sys._getframe(1)
+        while f is not None and "seek_clip_end" not in f.f_locals:
+            f = f.f_back
+        if f is None:
+            raise RuntimeError("whisper의 구조가 달라 인식 위치를 알 수 없습니다.")
+        v = f.f_locals
+        return v["seek"] / 100.0, min(v["seek"] + 3000, v["content_frames"], v["seek_clip_end"]) / 100.0
+
+    ladder = BG.Ladder(meter, where)
+
+    def decode(segment, options, **kw):
+        w = meter.log[-1]
+        if ladder.replay is not None:
+            r, ladder.replay = ladder.replay, None
+            return r
+        if meter.jump is not None:
+            return blank(options, 0.0 if meter.jump >= w.end - w.start - 0.02 else meter.jump)
+        t = time.monotonic()
+        try:
+            r = Task(model, options).run(segment.unsqueeze(0))[0]
+        except BG.Stop as e:
+            meter.tried(None, options.temperature, time.monotonic() - t, e.why)
+            if e.why == BG.LOOP:  # 다음 온도로 간다. 마지막 시도는 끊지 않으므로 이 결과가 쓰이는 일은 없다
+                return W.DecodingResult(audio_features=torch.empty(0), language=language, tokens=[], text="", avg_logprob=-99.0, temperature=options.temperature, compression_ratio=99.0)
+            best = meter.best
+            meter.cut(e.why)
+            return best if best is not None else blank(options, 0.0)
+        meter.tried(r, options.temperature, time.monotonic() - t)
+        return r
+
+    model.decode = decode
+    return ladder
+
+
+def _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download=True, budget=None, limit=None, local=""):
+    import time
+
+    if allow_download and not local and not model_downloaded(name, download_root):
         report(0.0, f"인식 모델({name}) 내려받는 중")
     restore = _patch_progress(lambda f, m: report(0.02 + 0.13 * f, m),
                               lambda n, t: f"인식 모델({name}) 내려받는 중 {n / 2**20:.0f}/{t / 2**20:.0f}MB")
@@ -539,10 +660,17 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
         if actual == "cuda":
             _cuda(torch, "reset_peak_memory_stats")
         t0 = time.monotonic()
+        if limit is not None:
+            limit(budget.load_s)
         try:
-            model = load_model(name, actual, download_root, **({} if allow_download else {"allow_download": False}))
+            if local:
+                from amp.lyrics import whisper_local
+
+                model = whisper_local.load(local, actual)
+            else:
+                model = load_model(name, actual, download_root, **({} if allow_download else {"allow_download": False}))
         except Exception as e:  # noqa: BLE001
-            if isinstance(e, (OSError, RuntimeError)) and not is_oom(e) and not model_downloaded(name, download_root):
+            if isinstance(e, (OSError, RuntimeError)) and not local and not is_oom(e) and not model_downloaded(name, download_root):
                 raise AsrError("model_download", f"인식 모델({name})을 내려받지 못했습니다: {e}") from e
             raise
         stats["load_s"] = round(time.monotonic() - t0, 2)
@@ -572,6 +700,12 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
     # 사용자 PC에서 같은 60초를 두 번 돌렸을 때 large-v3 인식이 18.7초와 281초로 달랐고, 시간 대부분이 마지막 7초 창에서 걸렸다.
     stats.setdefault("windows", [])
     stats.setdefault("decode_calls", 0)
+    meter = ladder = None
+    if budget is not None:
+        from amp.lyrics import budget as BG
+
+        meter = BG.Meter(budget, len(y16) / 16000.0, tell=limit or (lambda seconds: None))
+        ladder = _install_budget(model, whisper, torch, meter, language)
     if hasattr(model, "decode"):
         decode = model.decode
 
@@ -580,7 +714,11 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
             return decode(*a, **k)
 
         model.decode = counted
-    _encode_once(model, stats)
+    _encode_once(model, stats, budget is not None and budget.one_encode)
+    if actual == "cpu" and hasattr(model, "encoder") and hasattr(model, "decoder"):  # 함께 도는 작업이 있으면 스레드를 나눈다. 혼자면 그대로다
+        from amp.engine import threads as TH
+
+        TH.attach(*model.encoder.blocks, model.decoder.blocks[0])
 
     def run(m, fp16: bool, clip=None, override: dict | None = None, span=(0.18, 0.85), label="가사 인식 중"):
         a, b = span
@@ -605,7 +743,7 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
             extra = {"clip_timestamps": [x for g in clip for x in g]} if clip else {}
             return m.transcribe(
                 y16.astype(np.float32), language=language, task="transcribe", verbose=False,
-                temperature=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0), compression_ratio_threshold=2.4,
+                temperature=ladder if ladder is not None else (0.0, 0.2, 0.4, 0.6, 0.8, 1.0), compression_ratio_threshold=2.4,
                 logprob_threshold=-1.0, word_timestamps=True, fp16=fp16, **o, **extra,
             )
         finally:
@@ -615,11 +753,20 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
     torch.manual_seed(0)
     np.random.seed(0)
     try:
-        out = run(model, actual == "cuda")
+        clips = phrase_clips(frame_activity(y16, floor_db=float((options or {}).get("phrase_floor_db", 35.0)))) if (options or {}).get("phrase_windows") else None
+        if clips is not None:
+            stats["phrase_windows"] = [list(c) for c in clips]
+        out = run(model, actual == "cuda", clip=clips or None)
         segments = _segments(out)
         gaps: list[tuple[float, float]] = []
         if (options or {}).get("gap_fill", True):
             gaps = find_gaps(frame_activity(y16), segments)
+            if meter is not None:
+                meter.again = True
+                if budget.join_gaps:
+                    gaps = BG.join(gaps)
+                if meter.stopped:  # 시간을 다 썼다. 다시 듣지 않는다
+                    gaps = []
             if gaps:  # 1차와 다른 디코딩(빔 ↔ 탐욕)으로 그 구간만 다시 인식
                 alt = {"beam_size": None} if opts.get("beam_size") else {"beam_size": 5}
                 out2 = run(model, actual == "cuda", clip=gaps, override=alt, span=(0.85, 0.98),
@@ -637,4 +784,6 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
         stats["slowest_window"] = max(stats["windows"], key=lambda w: w[3])
     stats["device"] = actual
     stats["model"] = name
+    if meter is not None:
+        stats["budget"] = meter.record()
     return segments, gaps, language, lang_prob, opts

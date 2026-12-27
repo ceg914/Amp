@@ -323,6 +323,8 @@ def _consonant(ev: Evidence, i: int, stop: int, step: int) -> int:
 
 ONSET_S = 0.14  # 음표가 시작하고 이만큼은 첫 자음에서 모음으로 넘어가는 자리로 본다
 DIP_DB, DIP_CUT_DB = 7.0, 5.0  # 다시 소리 낸 것으로 볼 골의 깊이. 유성이 끊긴 자리는 얕아도 된다
+TAIL_S = 0.12  # 음표의 끝에서 이보다 가까운 골은 다음 음절의 첫 자음이거나 소리가 잦아드는 자리다 (v0.7.7)
+SIDE_DB = 15.0  # 골의 양쪽 크기가 이보다 다르면 한쪽은 노래가 아니라 숨이나 잔향이다 (v0.7.7)
 
 
 def restarts(ev: Evidence, a: float, b: float) -> list[tuple[float, str]]:
@@ -333,7 +335,7 @@ def restarts(ev: Evidence, a: float, b: float) -> list[tuple[float, str]]:
     first, k = ev.idx(a, b).start, ev.idx(a + ONSET_S, b - 0.06)
     if k.stop - k.start < 6:
         return []
-    db = np.convolve(ev.db, np.ones(3) / 3, mode="same")
+    db, last = np.convolve(ev.db, np.ones(3) / 3, mode="same"), ev.idx(a, b - TAIL_S).stop
     out = []
     i = k.start
     while i < k.stop:
@@ -343,7 +345,7 @@ def restarts(ev: Evidence, a: float, b: float) -> list[tuple[float, str]]:
             left, right = float(db[lo: i + 1].max()), float(db[i: i + 16].max())
             dip = min(left, right) - float(db[i])
             cut = not ev.voiced[max(0, i - 2): i + 3].all()
-            if dip >= DIP_DB or cut and dip >= DIP_CUT_DB:
+            if (dip >= DIP_DB or cut and dip >= DIP_CUT_DB) and abs(left - right) <= SIDE_DB and i <= last:
                 up = i + int(np.argmax(np.diff(db[i: i + 12]))) + 1 if i + 12 < ev.n else i
                 at = up
                 if not cut:

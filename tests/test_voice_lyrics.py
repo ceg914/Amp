@@ -496,6 +496,16 @@ def test_t69_first_consonant_is_not_a_restart_but_a_soft_one_inside_is():
     assert at == pytest.approx(1.0, abs=0.04) and "끊깁니다" not in why
 
 
+def test_t96_a_dip_at_the_end_of_the_note_or_beside_a_breath_is_not_a_restart():
+    """v0.7.7: 음표 끝 바로 앞의 골은 다음 음절의 자음이고, 한쪽이 훨씬 작은 골은 숨이나 잔향이다. 가운데의 같은 골은 그대로 짚는다."""
+    n = 3 * SR
+    y = lay(n, (0.2, tone(220, 0.8, level=0.3)), (1.1, tone(220, 0.8, level=0.3)))
+    ev = evidence_of(y, [(0.2, 1.9, 220)])
+    assert len(VE.restarts(ev, 0.2, 1.9)) == 1 and VE.restarts(ev, 0.2, 1.14) == []
+    tail = lay(n, (0.2, tone(220, 0.8, level=0.3)), (1.1, tone(220, 0.8, level=0.03)))
+    assert VE.restarts(evidence_of(tail, [(0.2, 1.0, 220)]), 0.2, 1.9) == []
+
+
 def test_order_is_kept_when_only_some_times_are_chosen(words):
     v = words.voices[0]
     ids = [s.id for s in v.lyrics.text.syllables]

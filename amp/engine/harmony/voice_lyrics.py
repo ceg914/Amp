@@ -18,13 +18,18 @@ from typing import Callable
 
 from amp.core.errors import EditError
 from amp.engine.context import CancelToken
+from amp.engine.harmony import align_risk as AR
+from amp.engine.harmony import line_check as LC
+from amp.engine.harmony.line_check import FIT_MIN, WORD_MIN  # noqa: F401 - v0.7.6에서는 여기에 있었다
 from amp.engine.harmony import state as ST
 from amp.engine.harmony import voice_evidence as VE
 from amp.engine.harmony.voice_input import VoiceInput
 from amp.lyrics import draft as DR
 from amp.lyrics import engine as LE
 from amp.lyrics import guard as GD
-from amp.lyrics import ops, review
+from amp.lyrics import budget as BG
+from amp.lyrics import ops
+from amp.lyrics import recognizers as RC
 from amp.lyrics.model import Alignment, LyricsState, LyricsText, SyllableTiming
 
 log = logging.getLogger(__name__)
@@ -34,8 +39,6 @@ CONTEXT_S = 0.5  # 구간 안의 일부만 고르면 앞뒤로 이만큼 더 들
 SAME_WORD = 0.5  # 같은 글자의 두 단어가 이만큼 겹치면 창 경계에서 두 번 나온 것으로 본다
 FAR_S = 0.6  # 인식한 단어 시각과 정렬한 음절 시각이 이보다 멀면 알린다
 LANGUAGES = ("ko", "ja", "en")
-WORD_MIN = 0.5  # 한 줄의 단어 확률(인식 모델) 평균이 이보다 낮으면 처음에 고르지 않는다
-FIT_MIN = 0.12  # 한 줄의 음절 점수(정렬 모델) 평균이 이보다 낮으면 처음에 고르지 않는다
 
 
 @dataclass(frozen=True)
@@ -50,10 +53,17 @@ class Options:
     use_cache: bool = True
     numba_cache_dir: str | None = None
     then_align: bool = True  # 인식한 뒤 음절 시각까지 찾는다
+    budget: BG.Budget = BG.DEFAULT  # 인식의 시간과 되풀이 한도 (v0.7.6.1)
+    recognizer: RC.Choice | None = None  # 기본 Whisper가 아닌 인식 모델 (v0.8.0)
+    asr_options: dict | None = None  # 인식 조건 (v0.7.7)
 
 
 def _request(inp: VoiceInput, path: Path, opt: Options) -> LE.LyricsRequest:
-    return LE.LyricsRequest(str(path), inp.identity, opt.cache_root, opt.whisper_root, opt.mms_root, opt.device, opt.model, opt.language, (), opt.use_cache, opt.numba_cache_dir, opt.allow_download)
+    return LE.LyricsRequest(str(path), inp.identity, opt.cache_root, opt.whisper_root, opt.mms_root, opt.device, opt.model, opt.language, (), opt.use_cache, opt.numba_cache_dir, opt.allow_download, opt.budget, opt.recognizer, opt.asr_options)
+
+
+def _model_name(rec) -> str:
+    return rec.model if rec.model in RC.SPECS else f"whisper-{rec.model}"
 
 
 def _ready(inp: VoiceInput) -> None:
@@ -103,6 +113,21 @@ def clean_words(segments: list[dict]) -> tuple[list[dict], list[str]]:
         if words or not seg["words"]:
             out.append({**seg, "words": words})
     return [s for s in out if s["text"]], dropped
+
+
+def unfinished(rec, to_song, a: float, b: float) -> list[tuple[float, float]]:
+    """시간 한도에 걸려 듣지 못한 구간 (원곡 시각). 가사가 없다는 뜻이 아니다."""
+    rows = (((rec.settings or {}).get("stats") or {}).get("budget") or {}).get("unfinished") or ()
+    spans = sorted((max(a, to_song(x)), min(b, to_song(y))) for x, y, _why in rows)
+    out: list[tuple[float, float]] = []
+    for x, y in spans:
+        if y - x <= 0.05:
+            continue
+        if out and x <= out[-1][1] + 0.05:
+            out[-1] = (out[-1][0], max(out[-1][1], y))
+        else:
+            out.append((x, y))
+    return out
 
 
 def _segments(rec, to_song, a: float, b: float) -> list[dict]:
@@ -169,28 +194,34 @@ def recognize(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Op
         reasons, keep = [], []
         for s in segs:
             got = VE.judge(ev, s["start"], s["end"], s["text"]) if ev is not None else []
-            got += [{"kind": "model", "level": VE.HOLD if w in review.EXCLUDE_REASONS or w == review.R_LOW_CONF else VE.CHECK, "start": s["start"], "end": s["end"], "text": s["text"], "why": w} for w in s["review"] if w != review.R_NO_VOCAL]
+            got += LC.from_model(s["start"], s["end"], s["text"], s["review"])
             s["review"] = [r["why"] for r in got]
             reasons += got
             keep.append(s)
+        cut = unfinished(rec, ax.song, inp.start, inp.end)
         if ev is not None:
-            reasons += VE.unsung(ev, [(s["start"], s["end"]) for s in keep], inp.start, inp.end)
+            reasons += VE.unsung(ev, [(s["start"], s["end"]) for s in keep] + cut, inp.start, inp.end)
+        if cut:
+            reasons += [{"kind": "timeout", "level": VE.CHECK, "start": round(x, 3), "end": round(y, 3), "text": "", "why": "시간 한도에 걸려 듣지 못한 구간입니다"} for x, y in cut]
+            warnings.append(f"시간 한도에 걸려 {sum(y - x for x, y in cut):.1f}초를 듣지 못했습니다. 그 구간은 가사가 없는 것이 아니라 확인하지 않은 것입니다. 한도를 늘리거나 그 구간만 다시 인식하세요.")
         lines, items = _lines(keep)
         for it in items:
             it |= {"line_start": next(s["start"] for s, ln in zip(keep, lines) if any(w.id == it["word_id"] for w in ln.words)),
                    "line_end": next(s["end"] for s, ln in zip(keep, lines) if any(w.id == it["word_id"] for w in ln.words))}
         timings = {it["ids"][0]: SyllableTiming(it["start"], it["end"], it["probability"], "asr_word", "asr_word") for it in items if it["start"] is not None and len(it["ids"]) == 1 and it["end"] > it["start"]}
         lang = rec.language if opt.language == "auto" else opt.language
-        state = LyricsState(LyricsText(lang or "", tuple(lines)), Alignment(timings, {}, {"name": f"whisper-{rec.model}", "device": rec.device, "created": rec.created}, {"source": "asr_words"}), rec)
-        info = {"recognizer": f"whisper-{rec.model}", "recognizer_version": rec.model_version, "language": rec.language, "language_probability": rec.language_probability,
+        state = LyricsState(LyricsText(lang or "", tuple(lines)), Alignment(timings, {}, {"name": _model_name(rec), "device": rec.device, "created": rec.created}, {"source": "asr_words"}), rec)
+        info = {"recognizer": _model_name(rec), "recognizer_version": rec.model_version, "language": rec.language, "language_probability": rec.language_probability,
                 "device": rec.device, "cached": reused, "stats": (rec.settings or {}).get("stats") or {}}
+        if cut:
+            info["unfinished"] = [[round(x, 3), round(y, 3)] for x, y in cut]
         failed: tuple[str, ...] = tuple(s.id for s in state.text.syllables if s.id not in timings)
         from amp.lyrics import pronunciation
 
         state = pronunciation.sync(state)  # 한자를 읽으려면 발음이 먼저 있어야 한다
         if opt.then_align and lines and (lang in LANGUAGES):
             try:
-                state, failed, more, note = _align_draft(state, items, inp, opt, eng, lambda f, m: progress(0.6 + 0.35 * f, m), token)
+                state, failed, more, note = _align_draft(state, items, inp, opt, eng, lambda f, m: progress(0.6 + 0.35 * f, m), token, ev, base.notes if base is not None else ())
                 reasons, info = reasons + more, info | {"aligner": state.alignment.model.get("name", ""), "aligner_info": dict(state.alignment.model or {})}
                 warnings += note
             except Exception as e:  # noqa: BLE001 - 인식은 됐다. 음절 시각만 없는 초안으로 둔다
@@ -200,7 +231,7 @@ def recognize(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Op
                     raise
                 log.warning("인식 초안의 음절 시각을 찾지 못함: %s", e)
                 warnings.append(f"음절 시각은 찾지 못했습니다. 단어 시각만 있습니다. ({e})")
-        reasons += _doubtful(state, items)
+        reasons = LC.settle(reasons + _doubtful(state, items), _facts(state, items))
     progress(1.0, "가사 초안을 만들었습니다")
     info["elapsed_s"] = round(time.monotonic() - t0, 2)
     return DR.new(DR.ASR, region_id=inp.region_id, voice_id=inp.voice_id, voice_name=inp.voice_name, start=inp.start, end=inp.end, input=inp.record(), axis=ax.to_dict(),
@@ -213,7 +244,11 @@ def _doubtful(state: LyricsState, items: list[dict]) -> list[dict]:
     """글자가 틀렸을 것 같은 줄. 버리지 않고 처음에 고르지만 않는다.
 
     분리한 성부에서는 인식 모델이 없는 말을 그럴듯하게 지어낸다. 인식 모델 자신의 단어 확률과, 인식 모델과 상관없는
-    정렬 모델의 점수를 따로 본다. 두 기준은 개발용 합성 노래로 정했다 (docs/eval_v076/rules.md). 정답일 확률이 아니다."""
+    정렬 모델의 점수를 따로 본다. 단어 확률이 높으면 정렬 점수만 낮은 줄은 알리기만 한다 (v0.7.6.1). 정답일 확률이 아니다."""
+    return [r for x in _facts(state, items) for r in LC.scores(x.start, x.end, x.text, x.word, x.fit)]
+
+
+def _facts(state: LyricsState, items: list[dict]) -> list[LC.Line]:
     out = []
     raw = {s.id: s for s in state.recognition.segments} if state.recognition is not None else {}
     for ln in state.text.lines:
@@ -223,12 +258,7 @@ def _doubtful(state: LyricsState, items: list[dict]) -> list[dict]:
         # 일본어는 띄어쓰기가 없어 items에는 한 줄이 한 덩어리다. 인식 모델이 낸 조각의 확률을 쓴다
         said = [w.probability for w in (raw[ln.asr_segment].words if ln.asr_segment in raw else ()) if w.probability is not None]
         fits = [t.confidence for s in ln.syllables if (t := state.alignment.timing(s.id)).aligned and t.start_source == "model" and t.confidence is not None]
-        why = []
-        if said and sum(said) / len(said) < WORD_MIN:
-            why.append(f"단어 확률이 평균 {sum(said) / len(said):.2f}로 낮습니다")
-        if fits and sum(fits) / len(fits) < FIT_MIN:
-            why.append(f"정렬 모델이 이 소리에서 이 글자를 거의 찾지 못했습니다 (점수 평균 {sum(fits) / len(fits):.2f})")
-        out += [{"kind": "model", "level": VE.HOLD, "start": its[0]["line_start"], "end": its[0]["line_end"], "text": ln.text, "why": w} for w in why]
+        out.append(LC.Line(its[0]["line_start"], its[0]["line_end"], ln.text, sum(said) / len(said) if said else None, sum(fits) / len(fits) if fits else None, len(ln.syllables)))
     return out
 
 
@@ -246,7 +276,7 @@ def evidence(inp: VoiceInput) -> VE.Evidence | None:
     return VE.measure(s, inp.slot, result)
 
 
-def _align_draft(state: LyricsState, items: list[dict], inp: VoiceInput, opt: Options, eng: LE.LyricsEngine, progress, token):
+def _align_draft(state: LyricsState, items: list[dict], inp: VoiceInput, opt: Options, eng: LE.LyricsEngine, progress, token, ev=None, notes=()):
     """인식한 줄의 음절 시각. 줄마다 인식한 때 안에서만 찾는다: 되풀이한 가사가 다른 절로 옮겨 가지 않게."""
     out = _align(state, inp, opt, eng, "all", None, progress, token, windows=line_windows(state, items))
     done, failed, warnings, model, settings, more = out["times"], out["failed"], out["warnings"], out["model"], out["settings"], []
@@ -256,6 +286,7 @@ def _align_draft(state: LyricsState, items: list[dict], inp: VoiceInput, opt: Op
         if it["start"] is not None and ts and abs(ts[0].start - it["start"]) > FAR_S:
             more.append({"kind": "disagree", "level": VE.CHECK, "start": min(ts[0].start, it["start"]), "end": max(ts[-1].end, it["end"]), "text": it["text"],
                          "why": f"인식한 시각({it['start']:.2f}초)과 정렬한 시각({ts[0].start:.2f}초)이 다릅니다"})
+    more += risky(state, out, inp, ev, notes)
     keep = {k: v for k, v in state.alignment.timings.items() if k not in done and k in word_of}
     return replace(state, alignment=Alignment({**keep, **done}, {}, model, settings)), [i for i in failed if i not in keep], more, warnings
 
@@ -304,8 +335,8 @@ def _shift(state: LyricsState, to_wav, duration: float) -> LyricsState:
     return replace(state, alignment=replace(state.alignment, timings=out))
 
 
-def _align(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngine, mode: str, ids, progress, token, windows=None) -> dict:
-    """원곡 시각의 새 음절 시각. 고정점(사용자가 정한 시각)은 결과에 넣지 않는다.
+def _align(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngine, mode: str, ids, progress, token, windows=None, clips=None) -> dict:
+    """원곡 시각의 새 음절 시각. 고정점(사용자가 정한 시각)은 결과에 넣지 않는다. clips: 짧게 잘라 다시 들을 구간 (원곡 시각).
 
     windows: [(음절 id, 시작, 끝)] (원곡 시각) 주면 그 묶음마다 그 범위에서만 찾는다."""
     ax = inp.axis
@@ -313,16 +344,71 @@ def _align(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngi
         req = _request(inp, inp.write(Path(tmp)), opt)
         moved = _shift(readable(state), ax.wav, ax.duration)
         if windows is None:
-            res = eng.align(req, moved, mode=mode, ids=ids, duration=ax.duration, progress=progress, token=token)
+            res = eng.align(req, moved, mode=mode, ids=ids, duration=ax.duration, progress=progress, token=token, check=True,
+                            **({"clips": [(max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for a, b in clips]} if clips else {}))
         else:
-            res = eng.align_windows(req, moved, [(i, max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for i, a, b in windows], progress, token)
+            res = eng.align_windows(req, moved, [(i, max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for i, a, b in windows], progress, token, check=True)
     ok, times, raw = set(res.aligned), {}, {}
     for x in res.results:
         if x["id"] in ok:
             raw[x["id"]] = [x["start"], x["end"], x.get("detected_end")]
             times[x["id"]] = SyllableTiming(ax.song(x["start"]), ax.song(x["end"]), x.get("confidence"), str(x.get("start_source", "model")), str(x.get("end_source", "inferred")))
     failed = set(res.targets) - ok
-    return {"times": times, "raw": raw, "failed": [s.id for s in state.text.syllables if s.id in failed], "warnings": list(res.warnings), "model": res.info, "settings": {**res.settings, "zero_s": ax.zero}}
+    return {"times": times, "raw": raw, "failed": [s.id for s in state.text.syllables if s.id in failed], "warnings": list(res.warnings), "model": res.info, "settings": {**res.settings, "zero_s": ax.zero}, "check": res.check}
+
+
+def _rows(state: LyricsState, times: dict) -> list[AR.Syl]:
+    return [AR.Syl(s.id, s.text, k, t.start, t.end, t.start_source) for k, ln in enumerate(state.text.lines) for s in ln.syllables if (t := times.get(s.id)) is not None]
+
+
+def _relisten(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngine, ev, notes, progress, token) -> dict:
+    """크게 어긋났을 구간만 짧게 잘라 다시 정렬한다 (v0.7.7). 확실한 음절과 사용자가 정한 음절은 고정점이고 움직이지 않는다.
+
+    다시 들은 쪽이 더 확실한 묶음만 낸다. 나머지 음절은 결과에 없다 (그대로 둔다)."""
+    got = _align(state, inp, opt, eng, "all", None, lambda f, m: progress(0.4 * f, m), token)
+    fixed = {k: t for k, t in state.alignment.timings.items() if t.aligned and t.user_edited and not t.stale and k not in got["times"]}
+    rows = sorted(_rows(state, {**fixed, **got["times"]}), key=lambda s: s.start)
+    groups = AR.suspects(rows, AR.judge(rows, got["check"], inp.axis.song, ev, [(n.start, n.end) for n in notes]), got["check"], frozenset(fixed))
+    none = {**got, "times": {}, "raw": {}, "failed": [], "check": {}, "settings": {**got["settings"], "mode": "risk"}}
+    if not groups:
+        return {**none, "warnings": [*got["warnings"], "크게 어긋났다고 볼 만한 구간이 없습니다. 어긋난 곳이 없다는 뜻은 아닙니다."]}
+    base, clips, ids = {**fixed, **got["times"]}, [], []
+    for a, b in groups:
+        lo, hi = inp.axis.zero, inp.axis.end
+        if a:  # 앞의 고정점이 자동 결과면 그 끝은 옛 자리에서 정한 값이다. 시작만 지킨다
+            t = base[rows[a - 1].id]
+            lo = t.end if rows[a - 1].id in fixed else t.start
+            if rows[a - 1].id not in fixed:
+                base[rows[a - 1].id] = replace(t, end=min(t.end, t.start + 0.04))
+        if b < len(rows):
+            hi = rows[b].start
+        clips.append((lo, hi))
+        ids += [s.id for s in rows[a:b]]
+    new = _align(replace(state, alignment=replace(state.alignment, timings={**state.alignment.timings, **base})), inp, opt, eng, "selected", ids, lambda f, m: progress(0.4 + 0.6 * f, m), token, clips=clips)
+    times, done = {}, 0
+    now = lambda j: t if (t := state.alignment.timing(rows[j].id)).aligned and not t.stale else got["times"].get(rows[j].id, t)  # noqa: E731 - 지금 화면에 있는 이웃의 시각
+    for a, b in groups:
+        ks = [s.id for s in rows[a:b]]
+        if not AR.improved(ks, got["check"], new["check"], new["times"]):
+            continue
+        first, last = new["times"][ks[0]], new["times"][ks[-1]]
+        if a and now(a - 1).start >= first.start or b < len(rows) and now(b).start < last.end - 1e-6:
+            continue  # 지금 놓인 이웃과 겹치면 내지 않는다
+        if a and now(a - 1).end > first.start + 1e-6:  # 늘어져 있던 앞 음절의 끝만 당긴다. 사용자가 정한 음절이면 묶음을 내지 않는다
+            if rows[a - 1].id in fixed:
+                continue
+            times.setdefault(rows[a - 1].id, replace(now(a - 1), end=first.start))
+        done += 1
+        times |= {k: new["times"][k] for k in ks}
+    raw = {k: new["raw"].get(k) or got["raw"][k] for k in times}
+    said = f"의심 구간 {len(groups)}곳을 다시 들어 {done}곳의 시각을 새로 냈습니다." + (f" {len(groups) - done}곳은 다시 들어도 더 확실해지지 않거나 이웃 음절과 겹쳐 그대로 두었습니다." if done < len(groups) else "")
+    return {**none, "times": times, "raw": raw, "check": {k: new["check"].get(k) or got["check"].get(k) or {} for k in times}, "model": new["model"], "warnings": [*got["warnings"], said]}
+
+
+def risky(state: LyricsState, got: dict, inp: VoiceInput, ev, notes=()) -> list[dict]:
+    """새로 맞춘 음절 가운데 크게 어긋났을 구간 (까닭 목록의 꼴)."""
+    rows = _rows(state, got["times"])
+    return AR.ranges(rows, AR.judge(rows, got["check"], inp.axis.song, ev, [(n.start, n.end) for n in notes]))
 
 
 def align(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Options, mode: str = "all", ids=None, progress: ProgressFn | None = None, token: CancelToken | None = None,
@@ -336,28 +422,29 @@ def align(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Option
     unread = [s.id for s in readable(st).text.syllables if not s.reading]
     locked = st.guard.locks
     held = replace(st, alignment=replace(st.alignment, timings={k: replace(t, user_edited=True, stale=False) if k in locked and t.aligned else t for k, t in st.alignment.timings.items()}))
-    got = _align(held, inp, opt, eng, mode, ids, lambda f, m: progress(0.95 * f, m), token)
+    ev = evidence(inp)
+    got = _relisten(held, inp, opt, eng, ev, base.notes, lambda f, m: progress(0.95 * f, m), token) if mode == "risk" else _align(held, inp, opt, eng, mode, ids, lambda f, m: progress(0.95 * f, m), token)
     times = {k: v for k, v in got["times"].items() if k not in unread}
-    failed = [i for i in dict.fromkeys([*got["failed"], *(i for i in unread if ids is None or i in set(ids))])]
+    failed = [i for i in dict.fromkeys([*got["failed"], *(i for i in unread if mode != "risk" and (ids is None or i in set(ids)))])]
     items = []
     for s in st.text.syllables:
         if s.id in times:
             o, n = st.alignment.timing(s.id), times[s.id]
             items.append({"id": s.id, "text": s.text, "old": [o.start, o.end], "new": [n.start, n.end], "raw": got["raw"][s.id], "score": n.confidence, "start_source": n.start_source, "end_source": n.end_source})
     warnings = list(got["warnings"]) + list(inp.notes)
-    if unread:
+    if unread and mode != "risk":
         warnings.append(f"읽는 법을 모르는 음절 {len(unread)}개는 시각을 찾지 않았습니다 (지원하지 않는 글자).")
     if failed:
         warnings.append(f"시각을 찾지 못한 음절 {len(failed)}개는 비워 두었습니다. 남은 자리에 고르게 나누지 않습니다.")
     reasons = []
-    ev = evidence(inp)
     if ev is not None:
         for it in items:
             reasons += [{**r, "id": it["id"]} for r in VE.judge(ev, *it["new"], "") if r["kind"] in (VE.SILENCE, VE.LEAK, VE.BREATH)]
+    reasons += risky(st, {**got, "times": times}, inp, ev, base.notes)
     state = replace(st, alignment=replace(st.alignment.with_timings(times), model=got["model"], settings=got["settings"]))
     progress(1.0, "시간 후보를 만들었습니다")
     return DR.new(DR.ALIGN, region_id=inp.region_id, voice_id=inp.voice_id, voice_name=inp.voice_name, start=inp.start, end=inp.end, input=inp.record(), axis=inp.axis.to_dict(), base=fingerprint(base, region),
-                  lyrics=state, items=tuple(items), failed=tuple(failed), reasons=tuple(reasons), raw={"times": got["raw"], "unit": "s", "zero": "입력 파형의 첫 샘플"},
+                  lyrics=state, items=tuple(items), failed=tuple(failed), reasons=tuple(reasons), raw={"times": got["raw"], "check": got["check"], "unit": "s", "zero": "입력 파형의 첫 샘플"},
                   info={"aligner": got["model"].get("name", ""), "aligner_info": got["model"], "mode": mode, "elapsed_s": round(time.monotonic() - t0, 2)}, warnings=tuple(warnings))
 
 

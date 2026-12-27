@@ -318,6 +318,28 @@ class Removed:
 
 
 @dataclass(frozen=True)
+class PhoneEdge:
+    """음절 안의 이웃한 두 음소 사이 (v0.8.0). 시각을 모르면 None이고 by도 비어 있다."""
+
+    time: float | None = None  # 원곡 시각(초)
+    by: str = ""  # voicing(소리에서 잼) / user
+    score: float | None = None  # 잰 근거의 값. 정확할 확률이 아니다
+    why: str = ""
+
+
+@dataclass(frozen=True)
+class SylPhones:
+    """음절 하나의 음소와 그 사이 경계 (v0.8.0, amp.lyrics.phones). 바깥쪽 경계는 음절의 시각이다."""
+
+    symbols: tuple[str, ...]
+    edges: tuple[PhoneEdge, ...]  # 음소 수 - 1개
+    auto: tuple[PhoneEdge, ...] = ()  # 마지막에 잰 그대로 (되돌리기용)
+    origin: str = ""  # 발음의 출처: 사전·규칙과 버전
+    locked: bool = False
+    confirmed: bool = False
+
+
+@dataclass(frozen=True)
 class LyricGuard:
     """사용자가 정한 것 가운데 가사 글자·시간·연결로는 나타나지 않는 것 (v0.7.6). 비어 있으면 저장하지 않는다."""
 
@@ -327,9 +349,10 @@ class LyricGuard:
     langs: Mapping[str, str] = field(default_factory=dict)  # 단어 id → 언어 (가사 전체 언어와 다르게 정한 것만)
     applied: tuple[str, ...] = ()  # 반영한 초안 id
     common: tuple[PronDictEntry, ...] = ()  # 이 가사에 쓴 사용자 공통 사전 항목. 공통 사전이 바뀌어도 다시 계산하기 전에는 이 값을 쓴다
+    phones: Mapping[str, SylPhones] = field(default_factory=dict)  # 음절 id → 음소와 그 시각 (v0.8.0)
 
     def __bool__(self) -> bool:
-        return bool(self.raw or self.locks or self.removed or self.langs or self.applied or self.common)
+        return bool(self.raw or self.locks or self.removed or self.langs or self.applied or self.common or self.phones)
 
 
 @dataclass(frozen=True)

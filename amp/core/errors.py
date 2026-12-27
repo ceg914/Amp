@@ -25,6 +25,12 @@ class AnalysisCancelled(AmpError):
     """사용자가 분석을 취소했을 때."""
 
 
+class AnalysisTimeout(AnalysisError):
+    """정한 시간 안에 끝나지 않아 멈췄을 때 (v0.7.6.1). 취소나 실패와 구별한다."""
+
+    code = "timeout"
+
+
 class StorageError(AmpError):
     """파일을 쓰거나 읽지 못했을 때 (디스크 부족, 권한, 잠김 등)."""
 

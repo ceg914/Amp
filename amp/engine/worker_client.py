@@ -15,11 +15,12 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections import deque
 from pathlib import Path
 
 from amp.core.install_hints import located as install_located
-from amp.core.errors import AnalysisCancelled, AnalysisError
+from amp.core.errors import AnalysisCancelled, AnalysisError, AnalysisTimeout
 from amp.engine.context import CancelToken, ProgressFn
 
 log = logging.getLogger(__name__)
@@ -94,7 +95,10 @@ def run_worker(
     python: str | None = None,
 ) -> dict:
     """작업 프로세스를 돌린다. 어긋난 numba 캐시 때문에 죽었을 수 있으면 캐시 색인을 지우고 한 번만 다시 한다 (v0.7.4.1).
-    두 창이 처음 분석을 동시에 하면 캐시 파일의 짝이 어긋나고, 그 뒤로는 분석할 때마다 죽었다."""
+    두 창이 처음 분석을 동시에 하면 캐시 파일의 짝이 어긋나고, 그 뒤로는 분석할 때마다 죽었다.
+
+    args의 limit_s (v0.7.6.1): 이만큼(초) 지나도 끝나지 않으면 프로세스를 끝내고 AnalysisTimeout을 낸다. 모델 호출이 돌아오지 않아도 멈춘다.
+    작업 쪽이 'limit' 이벤트로 남은 시간을 다시 알리면 그때부터 다시 센다. 진행률 알림으로는 늘어나지 않는다: 멈춘 호출 옆에서도 진행률은 계속 올 수 있다."""
     try:
         return _run_once(command, args, progress, token, numba_cache_dir, python)
     except WorkerError as e:
@@ -117,6 +121,7 @@ def _run_once(
     python: str | None = None,
 ) -> dict:
     report = progress or (lambda f, m: None)
+    limit = args.get("limit_s")
     # 인자는 임시 파일로 넘긴다. 명령줄에 JSON을 그대로 붙이면 가사 정렬(음절 수백 개의 읽기·고정점)이
     # Windows 명령줄 한도(32,767자)를 넘어 "[WinError 206] 파일 이름이나 확장명이 너무 깁니다"로 시작조차 못 했다.
     try:
@@ -160,11 +165,15 @@ def _run_once(
 
     result: dict | None = None
     error: dict | None = None
+    deadline = None if limit is None else time.monotonic() + limit
     try:
         while True:
             if token is not None and token.cancelled:
                 _terminate(proc)
                 raise AnalysisCancelled("분석을 취소했습니다.")
+            if deadline is not None and time.monotonic() > deadline:
+                _terminate(proc)
+                raise AnalysisTimeout(f"정한 시간({_span(limit)}) 안에 끝나지 않아 멈췄습니다. 만들다 만 결과는 저장하지 않았습니다.")
             try:
                 ev = events.get(timeout=0.1)
             except queue.Empty:
@@ -174,6 +183,9 @@ def _run_once(
             kind = ev.get("event")
             if kind == "progress":
                 report(float(ev.get("fraction", 0.0)), str(ev.get("message", "")))
+            elif kind == "limit" and deadline is not None:
+                limit = float(ev.get("seconds", limit))
+                deadline = time.monotonic() + limit
             elif kind == "result":
                 result = ev
             elif kind == "error":
@@ -200,6 +212,10 @@ def _run_once(
         raise err
     result.pop("event", None)
     return result
+
+
+def _span(seconds: float) -> str:
+    return f"{seconds / 60:.0f}분" if seconds >= 120 else f"{seconds:.0f}초"
 
 
 def _remove(path: str) -> None:

@@ -43,6 +43,7 @@ from amp.export import vibrato as VB
 from amp.export.common import BeatTickMap, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
 from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_ufdata, read_ustx, write_file  # noqa: F401 - 화면·시험이 여기서 가져다 쓴다
 from amp.export.synth_prep import SynthPrep, for_export, for_plain
+from amp.lyrics import phones as PH
 from amp.lyrics.model import LyricsState
 from amp.project.layout import sanitize_name
 
@@ -246,7 +247,23 @@ def _report(p: Prepared, fmt: str, voices, extra: list[ExportReport] | None = No
         rep.info.append(f"구간 시작은 원곡 {p.span[0]:.3f}초이고, 그 마디의 {p.axis.tempo.bar_beat(0.0)[1]:.2f}박 자리입니다.")
     if p.skipped and len(voices) == len(p.voices):
         rep.warnings.append("음표가 없어 넣지 않은 성부: " + ", ".join(p.skipped))
+    if fmt != "json":
+        rep.omitted += _phone_note(p, voices)
     return rep
+
+
+def _phone_note(p: Prepared, voices) -> list[str]:
+    """음소 시각이 있는 프로젝트에서만 나오는 안내. 음소 시각을 담는 것은 JSON과 CSV의 음절표뿐이다."""
+    n = sum(any(e.time is not None for e in x.edges) for v in voices for x in v.voice.lyrics.guard.phones.values()) if p.options.lyrics else 0
+    return [f"음소 시각 {n}음절 (JSON과 CSV의 '{CSV_EXTRA['syllables']}'에만 담깁니다)"] if n else []
+
+
+def _phones(p: Prepared, ly, sid: str) -> list[dict]:
+    """음절 안에서 시각을 아는 묶음. 경계를 하나도 모르거나 지금의 발음과 맞지 않으면 비운다."""
+    if (x := ly.guard.phones.get(sid)) is None or PH.problem(ly, sid) or all(e.time is None for e in x.edges):
+        return []
+    return [{"symbols": list(q.symbols), "start": round(q.start - p.axis.offset, 4), "end": round(q.end - p.axis.offset, 4), "start_by": q.start_by, "end_by": q.end_by, "locked": x.locked, "confirmed": x.confirmed}
+            for q in PH.parts(ly, sid)]
 
 
 def _merge_reports(rep: ExportReport, named: list[tuple[str, ExportReport]]) -> ExportReport:
@@ -468,7 +485,8 @@ def _syllables(p: Prepared, v: VoiceOut) -> list[dict]:
         out.append({"id": s.id, "text": s.text, "start": round(t.start - p.axis.offset, 4) if t.aligned else None,
                     "end": round(t.end - p.axis.offset, 4) if t.aligned else None, "notes": notes,
                     "links_confirmed": bool(ly.alignment.links.get(s.id)) and all(k.confirmed for k in ly.alignment.links[s.id]),
-                    "pronunciation": None if e is None else {"text": e.text, "ipa": e.ipa, "status": e.status, "source": e.source, "user_edited": e.user_edited}})
+                    "pronunciation": None if e is None else {"text": e.text, "ipa": e.ipa, "status": e.status, "source": e.source, "user_edited": e.user_edited},
+                    **({"phones": ph} if (ph := _phones(p, ly, s.id)) else {})})
     return out
 
 
@@ -623,11 +641,13 @@ def _syllable_table(p: Prepared, voices, bom: bool, fmt) -> tuple[bytes, ExportR
     """원문·시각·발음·연결을 음절마다 한 줄. 시각이 없는 음절도 빈칸으로 남긴다."""
     rep = _report(p, "csv", voices)
     rep.format = f"CSV · {CSV_EXTRA['syllables']}"
-    rows = []
+    rows, phones = [], []
+    rep.omitted = [x for x in rep.omitted if x not in _phone_note(p, voices)]  # 이 표에는 담긴다
     for v in voices:
         ly = v.voice.lyrics
         for x in _syllables(p, v):
             e = ly.pronunciation.get(x["id"])
+            phones.append(" ".join(f"{''.join(q['symbols'])}:{fmt(q['start'])}-{fmt(q['end'])}" for q in x.get("phones", ())))
             a, b = x["start"], x["end"]
             rows.append([v.voice.voice_id, v.voice.name, x["id"], ly.text.index[x["id"]][0] + 1, x["text"], fmt(a), fmt(b),
                          fmt(None if a is None else a + p.axis.offset), "" if e is None else e.text, "" if e is None else e.ipa, "" if e is None else e.language,
@@ -635,6 +655,9 @@ def _syllable_table(p: Prepared, voices, bom: bool, fmt) -> tuple[bytes, ExportR
     rep.lyrics = len(rows)
     rep.info.append("발음은 가사 글자에서 추정했거나 직접 정한 값입니다. 부른 소리를 들은 결과가 아닙니다.")
     head = ["voice_id", "voice", "syllable_id", "line", "text", "start_s", "end_s", "song_start_s", "pronunciation", "ipa", "language", "pron_status", "pron_source", "locked", "note_ids"]
+    if any(phones):
+        head, rows = [*head, "phones"], [[*r, q] for r, q in zip(rows, phones)]
+        rep.info.append("phones 열에는 시각을 재거나 직접 정한 음소 묶음만 있습니다. 경계를 모르는 음소는 앞뒤와 묶어 적습니다.")
     return _csv_bytes(head, rows, bom), rep
 
 
@@ -720,7 +743,7 @@ def _lrc(p: Prepared, v: VoiceOut, stem: str | None) -> OutFile:
     f = F.build_lrc(v.project, replace(p.options.base(), range=span), f"{p.title} - {v.voice.name}")
     f.report.warnings = [f"{v.voice.name}: {w}" for w in f.report.warnings]
     f.report.info.append(f"시간축: {TIMELINE_LABELS[p.options.timeline]}")
-    f.report.omitted.append("발음 표기·IPA")
+    f.report.omitted += ["발음 표기·IPA", *_phone_note(p, (v,))]
     return replace(f, path=f"{stem or v.folder}.lrc", voices=(v.voice.voice_id,))
 
 

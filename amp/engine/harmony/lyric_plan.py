@@ -16,6 +16,7 @@ from amp.core import editing
 from amp.core import protect as PT
 from amp.core.errors import EditError
 from amp.core.ids import new_id
+from amp.engine.harmony import align_risk as AR
 from amp.engine.harmony import lyrics_move as LM
 from amp.engine.harmony import state as ST
 from amp.engine.harmony import voice_evidence as VE
@@ -95,7 +96,20 @@ def _protected(spans, a: float, b: float) -> tuple[str, ...]:
 def _reasons(d: DR.Draft, a: float, b: float) -> tuple[tuple[str, ...], bool]:
     """[a, b)에 걸린 의심의 글과, 처음에 고르지 않아야 하는지."""
     got = [r for r in d.reasons if r.get("text") and min(b, r["end"]) - max(a, r["start"]) > 0.5 * min(b - a, r["end"] - r["start"])]
-    return tuple(dict.fromkeys(r["why"] for r in got)), any(r["level"] == VE.HOLD for r in got)
+    return tuple(dict.fromkeys(r["why"] for r in got)), any(r["level"] == VE.HOLD and r["kind"] != AR.RISK for r in got)  # 시각이 의심스러워도 글자는 맞을 수 있다
+
+
+def spots(d: DR.Draft) -> list[tuple[float, float, str]]:
+    """들어 볼 자리 (시작, 끝, 까닭들). 같은 자리의 까닭은 한 줄로 모으고 먼저 봐야 할 것(처음에 고르지 않은 까닭)을 앞에 적는다."""
+    got: dict[tuple[float, float], list[dict]] = {}
+    for r in d.reasons:
+        got.setdefault((round(float(r["start"]), 2), round(float(r["end"]), 2)), []).append(r)
+    out = []
+    for (a, b), rs in sorted(got.items()):
+        why = dict.fromkeys(r["why"] for r in sorted(rs, key=lambda r: r["level"] != VE.HOLD))
+        text = next((r["text"] for r in rs if r.get("text")), "")
+        out.append((a, b, (f"'{text}' " if text else "") + "\n".join(why)))
+    return out
 
 
 def make(d: DR.Draft, region: ST.HarmonyRegion, voice_id: str = "") -> Plan:
@@ -234,7 +248,8 @@ def _times(d: DR.Draft, region: ST.HarmonyRegion, v: ST.Voice) -> list[Row]:
     st, spans = v.lyrics, _spans(region, v.voice_id)
     bad: dict[str, list[dict]] = {}
     for r in d.reasons:
-        bad.setdefault(r.get("id", ""), []).append(r)
+        for i in r.get("ids") or (r.get("id", ""),):
+            bad.setdefault(i, []).append(r)
     rows = []
     for it in d.items:
         got = bad.get(it["id"], [])

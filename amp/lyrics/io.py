@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from amp.lyrics import phones as PH
 from amp.lyrics.model import (
     MELISMA_DECISIONS,
     Alignment,
@@ -211,15 +212,16 @@ def guard_to_dict(state: LyricsState) -> dict:
     return {"raw": g.raw, "locks": [s.id for s in state.text.syllables if s.id in g.locks],
             "removed": [{"text": r.text, "start": _num(r.start), "end": _num(r.end), "draft": r.draft, "time": r.time} for r in g.removed],
             "languages": {k: v for k, v in g.langs.items() if k in words}, "drafts": list(g.applied),
-            **({"common_dictionary": [pron_dict_entry(e) for e in g.common]} if g.common else {})}
+            **({"common_dictionary": [pron_dict_entry(e) for e in g.common]} if g.common else {}),
+            **({"phones": PH.to_dict(g.phones, [s.id for s in state.text.syllables])} if g.phones else {})}
 
 
 def _known(g: LyricGuard, text: LyricsText) -> LyricGuard:
     """없는 음절·단어를 가리키는 것을 뺀다."""
-    if not g.locks and not g.langs:
+    if not g.locks and not g.langs and not g.phones:
         return g
     words = {w.id for ln in text.lines for w in ln.words}
-    return replace(g, locks=g.locks & text.order.keys(), langs={k: v for k, v in g.langs.items() if k in words})
+    return replace(g, locks=g.locks & text.order.keys(), langs={k: v for k, v in g.langs.items() if k in words}, phones={k: v for k, v in g.phones.items() if k in text.order})
 
 
 def guard_from_dict(d, warnings: list[str]) -> LyricGuard:
@@ -233,7 +235,7 @@ def guard_from_dict(d, warnings: list[str]) -> LyricGuard:
             warnings.append(f"지운 가사 기록 하나를 읽지 못했습니다: {e}")
     langs = d.get("languages") if isinstance(d.get("languages"), dict) else {}
     return LyricGuard(str(d.get("raw") or ""), frozenset(str(x) for x in d.get("locks") or ()), tuple(removed), {str(k): str(v) for k, v in langs.items()},
-                      tuple(str(x) for x in d.get("drafts") or ()), pron_dictionary_from_dict({"entries": d.get("common_dictionary")}, warnings))
+                      tuple(str(x) for x in d.get("drafts") or ()), pron_dictionary_from_dict({"entries": d.get("common_dictionary")}, warnings), PH.from_dict(d.get("phones"), warnings))
 
 
 def pron_dict_entry(e: PronDictEntry) -> dict:

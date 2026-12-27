@@ -32,11 +32,13 @@ HARMONY_PROTECT = "sonatlas.harmony_protect_recovery"  # v0.7.4.3: 화음 보호
 HARMONY_VOICE_RESULTS = "sonatlas.harmony_voice_results"  # v0.7.5.1: 성부 하나에 반영한 재채보 결과의 색인
 HARMONY_VOICE_LYRICS = "sonatlas.harmony_voice_lyrics"  # v0.7.6: 성부 가사의 원문·잠금·지운 가사 사본
 HARMONY_LYRIC_DRAFT = "sonatlas.harmony_lyric_draft"  # v0.7.6: 성부 가사 초안 하나 (바꾸지 않음)
+HARMONY_VOICE_PHONES = "sonatlas.harmony_voice_phones"  # v0.8.0: 성부 가사의 음소 시각 사본
+HARMONY_LYRIC_LEAKS = "sonatlas.harmony_lyric_leaks"  # v0.8.0: 성부 사이 누설을 견준 근거. 없으면 다시 잰다
 
 CURRENT = {PROJECT: 1, PITCH: 1, NOTES: 2, TEMPO: 1, LYRICS: 2, ALIGNMENT: 3, REVIEW: 1, REFERENCE: 1, HYBRID: 1,
            SUGGESTIONS: 1, BASS: 1, PROTECT: 1, EXPORT_SETTINGS: 1,
            EXPORT_PRESET: 1, HARMONY: 1, HARMONY_REGION: 1, HARMONY_RESULT: 1, HARMONY_PROTECT: 1,
-           HARMONY_VOICE_RESULTS: 1, HARMONY_VOICE_LYRICS: 1, HARMONY_LYRIC_DRAFT: 1}
+           HARMONY_VOICE_RESULTS: 1, HARMONY_VOICE_LYRICS: 1, HARMONY_LYRIC_DRAFT: 1, HARMONY_LYRIC_LEAKS: 1, HARMONY_VOICE_PHONES: 1}
 
 LABELS = {PROJECT: "프로젝트 파일", PITCH: "피치 분석 파일", NOTES: "음표 파일", TEMPO: "템포 파일",
           LYRICS: "가사 파일", ALIGNMENT: "가사 정렬 파일", REVIEW: "검토 상태 파일", REFERENCE: "참조 악보 파일",
@@ -44,7 +46,8 @@ LABELS = {PROJECT: "프로젝트 파일", PITCH: "피치 분석 파일", NOTES: 
           PROTECT: "보호 구간 파일", EXPORT_SETTINGS: "내보내기 설정 파일", EXPORT_PRESET: "내보내기 프리셋 파일",
           HARMONY: "화음 구간 목록 파일", HARMONY_REGION: "화음 구간 파일", HARMONY_RESULT: "화음 분석 결과 파일",
           HARMONY_PROTECT: "화음 보호 구간 복구 자료", HARMONY_VOICE_RESULTS: "재채보 결과 색인",
-          HARMONY_VOICE_LYRICS: "성부 가사 기록 사본", HARMONY_LYRIC_DRAFT: "성부 가사 초안"}
+          HARMONY_VOICE_LYRICS: "성부 가사 기록 사본", HARMONY_LYRIC_DRAFT: "성부 가사 초안", HARMONY_LYRIC_LEAKS: "성부 사이 누설 근거",
+          HARMONY_VOICE_PHONES: "성부 음소 시각 사본"}
 
 
 def _notes_v1_to_v2(d: dict) -> dict:
