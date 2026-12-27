@@ -104,7 +104,7 @@ def score(a) -> None:
             for q, r in r2.items():
                 picked[(way, *q)] += r
             quiet = end - sum(min(end, b + EDGE) - max(0.0, x - EDGE) for _l, _t, x, b in v.lines)
-            what = "가사 성부의 쉼" if v.lines else {"hum": "허밍 성부", "ah": "모음 코러스 성부"}[v.empty[0][0]]
+            what = "가사 성부의 쉼" if v.lines else {"hum": "허밍 성부", "ah": "모음 코러스 성부", "breath": "숨소리 성부"}[v.empty[0][0]]
             false[way, what][0] += loose
             false[way, what][1] += loose2
             false[way, what][2] += quiet
