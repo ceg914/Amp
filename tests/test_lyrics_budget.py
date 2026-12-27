@@ -69,6 +69,37 @@ def test_retries_are_capped_and_the_best_attempt_is_kept():
     assert BG.better(res(-3.0, 1.0), res(-0.1, 9.0)) and not BG.better(res(-2), res(-1))
 
 
+def test_attempts_stuck_in_a_loop_do_not_use_up_the_retries():
+    """세 번 모두 같은 말만 되풀이하면 그 가운데 하나를 쓰는 수밖에 없었다 (개발 자료 두 성부에서 헛말 187글자)."""
+    loop = lambda lp: res(lp, 13.8)  # noqa: E731
+    m, c, _ = meter()
+    low = [loop(-0.3), loop(-0.1), loop(-0.1), res(-2.5), res(-1.6), res(-3.0)]
+    got = turn(m, c, 0, 30, low)
+    assert got == [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, ("again", low[4])]  # 되풀이 셋을 빼고 두 번 더. 되풀이가 아닌 것 가운데 고른다
+    m, c, _ = meter()
+    assert turn(m, c, 0, 30, [loop(-0.3), res(-0.4)]) == [0.0, 0.2]
+    m, c, _ = meter()
+    assert len([x for x in turn(m, c, 0, 30, [loop(-0.3)]) if isinstance(x, float)]) == 6  # 끝까지 되풀이여도 여섯 번에서 멈춘다
+    m, c, _ = meter(retries=0)
+    assert turn(m, c, 0, 30, [loop(-0.3)]) == [0.0]  # 다시 하지 않기로 했으면 하지 않는다
+    m, c, _ = meter(window_s=10.0)
+    assert len([x for x in turn(m, c, 0, 30, [loop(-0.3)], cost=6.0) if isinstance(x, float)]) == 2  # 시간 한도는 그대로 걸린다
+    m, c, _ = meter()
+    m.begin(0, 30)
+    assert not m.last_try()
+    for k in range(5):
+        m.tried(None, 0.2 * k, 1.0, BG.LOOP)
+    assert m.last_try() and m.may_retry()  # 여섯 번째만 끊지 않는다
+
+
+def test_a_sliver_left_at_the_end_is_not_decoded():
+    m, c, _ = meter(audio=16.5)
+    assert turn(m, c, 0, 16.5, [res()]) == [0.0]
+    assert turn(m, c, 16.34, 16.5, [res()]) == ["jump"] and m.log[-1].skipped == "tail" and not m.unfinished
+    m, c, _ = meter(audio=16.5, cut_loops=False)
+    assert turn(m, c, 16.34, 16.5, [res()]) == [0.0]  # 0.7.6과 같은 설정에서는 예전처럼 듣는다
+
+
 def test_automatic_limits_follow_the_first_decode_and_never_restart():
     m, c, said = meter(audio=90.0)
     assert m.total == BG.TOTAL_MAX and said == [BG.FIRST_S]

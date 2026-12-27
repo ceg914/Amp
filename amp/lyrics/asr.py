@@ -599,7 +599,7 @@ def _install_budget(model, whisper, torch, meter, language: str):
             self.n += 1
             if self.loops and self.n >= 48 and self.n % 16 == 0:
                 rows = [[x for x in r if x < begin] for r in tokens[:, self.first:].tolist()]
-                if all(BG.looping(r) and W.compression_ratio(self.tokenizer.decode(r)) > 2.4 for r in rows):
+                if all(BG.looping(r) and W.compression_ratio(self.tokenizer.decode(r)) > BG.LOOP_RATIO for r in rows):
                     raise BG.Stop(BG.LOOP)
 
     class Task(W.DecodingTask):

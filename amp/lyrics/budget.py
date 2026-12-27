@@ -16,10 +16,12 @@ import math
 import time
 from dataclasses import asdict, dataclass, field, replace
 
-VERSION = 1
+VERSION = 2  # 2: 되풀이에 빠진 시도는 횟수에 넣지 않음, 끝에 남은 짧은 조각을 듣지 않음
 TEMPERATURES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 WINDOW_S = 30.0
+LOOP_RATIO = 2.4  # 압축률이 이보다 크면 되풀이로 본다. whisper의 기본값
 SLOW_STEP_S = 1.05  # 창이 이만큼도 나아가지 못하면 '제자리'로 센다 (whisper는 의심스러운 결과를 버리고 1초만 간다)
+TAIL_S = 0.3  # 성부의 끝에 이보다 짧게 남은 조각은 듣지 않는다. 음절이 들어갈 길이가 아니고, 30초 창을 통째로 계산해 지어낸 말만 얻는다
 TOTAL, WINDOW, LOOP = "total", "window", "loop"
 
 
@@ -27,7 +29,7 @@ TOTAL, WINDOW, LOOP = "total", "window", "loop"
 class Budget:
     """0은 '자동'이다. 자동은 첫 디코딩이 이 컴퓨터에서 걸린 시간에 맞춘다."""
 
-    retries: int = 2  # 창 하나에서 온도를 올려 다시 디코딩하는 횟수. 0.7.6은 5
+    retries: int = 2  # 창 하나에서 온도를 올려 다시 디코딩하는 횟수. 0.7.6은 5. 같은 말을 되풀이하기만 한 시도는 세지 않는다 (모두 합쳐 여섯 번까지)
     slow_steps: int = 2  # 제자리 창이 이만큼 이어지면 건너뛴다. 0이면 건너뛰지 않는다 (0.7.6)
     jump_s: float = 5.0  # 건너뛰는 길이. 건너뛴 데는 '빈 구간 다시 듣기'에서 한 번 더 듣는다
     window_s: float = 0.0  # 창 하나의 누적 시간
@@ -141,6 +143,9 @@ class Meter:
         if self.left <= 0:
             self._give_up(w, TOTAL)
             self.jump = 0.0
+        elif self.b.cut_loops and 0 < end - start < TAIL_S:
+            self.jump = end - start
+            w.skipped = "tail"
         elif self.b.slow_steps and self._slow >= self.b.slow_steps or step is not None and step <= 0:  # 전혀 나아가지 못하면 한도와 상관없이 건너뛴다
             self.jump = end - start if self.again else min(self.b.jump_s, end - start)
             w.skipped = "slow"
@@ -153,7 +158,8 @@ class Meter:
 
     def may_retry(self) -> bool:
         w = self.log[-1]
-        if len(w.tries) > self.b.retries:
+        loops = sum(looped(t) for t in w.tries) if self.b.retries and self.b.cut_loops else 0
+        if len(w.tries) - loops > self.b.retries:
             return False
         if self.left <= 0 or self.clock() - w.began > self.window:
             self.timed = True
@@ -161,7 +167,9 @@ class Meter:
         return True
 
     def last_try(self) -> bool:
-        return len(self.log[-1].tries) >= self.b.retries
+        """이 뒤로는 어떤 결과가 나와도 다시 하지 않는가. 되풀이에 빠지면 한 번 더 하므로, 온도를 다 썼을 때만 그렇다."""
+        n = len(self.log[-1].tries)
+        return n >= len(TEMPERATURES) - 1 or not self.b.retries
 
     def tried(self, result, temperature: float, seconds: float, cut: str = "") -> None:
         if self.unit is None and not cut:
@@ -200,9 +208,14 @@ class Meter:
                 "loops_cut": sum(1 for w in self.log for t in w.tries if t["cut"] == LOOP), "log": rows}
 
 
+def looped(t: dict) -> bool:
+    """이 시도가 같은 말의 되풀이로 끝났는가 (whisper가 결과를 버리는 기준과 같다)."""
+    return t["cut"] == LOOP or (t["ratio"] or 0.0) > LOOP_RATIO
+
+
 def better(a, b) -> bool:
     """되풀이가 적은 쪽, 같으면 로그 확률이 높은 쪽."""
-    bad = lambda r: float(r.compression_ratio) > 2.4  # noqa: E731
+    bad = lambda r: float(r.compression_ratio) > LOOP_RATIO  # noqa: E731
     return (not bad(a), float(a.avg_logprob)) > (not bad(b), float(b.avg_logprob))
 
 
