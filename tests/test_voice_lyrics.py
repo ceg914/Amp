@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from amp.core import protect as PT
-from amp.core.errors import AmpError, EditError
+from amp.core.errors import AmpError, AnalysisTimeout, EditError
 from amp.engine.context import AnalysisCancelled, CancelToken
 from amp.engine.harmony import edits as E
 from amp.engine.harmony import lyric_plan as LP
@@ -788,6 +788,22 @@ def test_t78_voices_run_one_by_one_and_one_failure_does_not_stop_the_rest(region
     assert r.heard == ["위", "아래"] and [o.state for o in out] == [VJ.FAILED, VJ.DONE] and out[1].draft.lyrics.text.text == "아래"
     assert [d.voice_id for d in VS.listing(tmp_path / "harmony")] == [region.voices[1].voice_id]
     assert any(m.startswith("[2/2]") for m in said) and "실패" in VJ.summary(out) and "초안 1개" in VJ.summary(out)
+
+
+@pytest.mark.parametrize("error,state", [(AnalysisTimeout("모델이 90초 동안 돌아오지 않아 끝냈습니다"), VJ.TIMEOUT), (RuntimeError("뜻밖의 오류"), VJ.FAILED), (MemoryError(), VJ.FAILED)])
+def test_t84_a_voice_that_hangs_or_breaks_does_not_touch_the_others(region, sep, tmp_path, error, state):
+    """앞 성부의 모델이 멈추거나 뜻밖의 오류를 내도 뒤 성부는 끝나고, 앞 성부의 반쪽 초안은 남지 않는다. 다시 하면 그 성부만 새로 듣는다 (v0.7.6.1)."""
+    def before(who):
+        if who == "위":
+            raise error
+
+    r, out = PerVoice(before), []
+    VJ.run(jobs(region, sep, tmp_path, 0, 1), tmp_path / "harmony", out, engine=LE.LyricsEngine(r))
+    assert r.heard == ["위", "아래"] and [o.state for o in out] == [state, VJ.DONE] and out[0].draft is None
+    assert [d.voice_id for d in VS.listing(tmp_path / "harmony")] == [region.voices[1].voice_id] and VJ.LABELS[state] in VJ.summary(out)
+    again, out = PerVoice(), []
+    VJ.run(jobs(region, sep, tmp_path, 0, 1), tmp_path / "harmony", out, engine=LE.LyricsEngine(again))
+    assert again.heard == ["위"] and [o.draft.lyrics.text.text for o in out] == ["위", "아래"]
 
 
 def test_t78_cancel_keeps_finished_drafts_and_writes_no_half_draft(region, sep, tmp_path):

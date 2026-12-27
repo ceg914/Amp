@@ -19,6 +19,7 @@ sys.path[:0] = [str(HERE.parents[1]), str(HERE), str(HERE.parent / "eval_v076")]
 
 def truth_chars(v):
     """성부의 정답 글자와 때. 합성·주석 자료의 음절마다 (읽기, 시작, 끝)."""
+    from amp.devtools import voice_lyrics_scores as S
     from amp.lyrics import guard as GD
     from amp.lyrics import ops
     from amp.lyrics import pronunciation as PR
@@ -28,9 +29,9 @@ def truth_chars(v):
         t = ops.make_text(text, lang)
         pr = PR.generate(t)
         keys = [GD.letters((pr[s.id].text if s.id in pr else "") or s.text) for s in t.syllables]
-        ts = [(s.start, s.end) for s in v.sounds if a - 0.05 <= s.start < b + 0.05]
-        same = len(ts) == len(keys)
-        out += [(c, *(ts[i] if same else (a, b))) for i, k in enumerate(keys) for c in k]
+        ss = [s for s in v.sounds if a - 0.05 <= s.start < b + 0.05]
+        at = {i: (s.start, s.end) for s, g in zip(ss, S.pieces([s.text for s in ss], [x.text for x in t.syllables])) for i in g}  # 영어의 정답은 낱말마다 하나다
+        out += [(c, *at.get(i, (a, b))) for i, k in enumerate(keys) for c in k]
     return sorted(out, key=lambda x: x[1])
 
 
@@ -42,7 +43,11 @@ def facts(a) -> None:
     from amp.project import separation_store as SS
     from score8 import _load
 
+    from amp.lyrics.pronunciation import english
+
     PR.enable_kanji()
+    if (path := english.find_installed()) is not None:  # 인식할 때와 같은 발음으로 견준다. 사전이 없으면 영어 철자와 발음 기호를 견주게 된다
+        PR.enable_english(path)
     rows = []
     for k, _name, vs, res, _C in _load(a.work, a.split, a.tag, a.old):
         d = a.work / a.split / f"{k:02d}"
