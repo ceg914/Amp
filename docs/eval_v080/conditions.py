@@ -123,9 +123,11 @@ class Bench:
 
     def __init__(self, models: Path, threads: int) -> None:
         import torch
+        from amp.engine.threads import Share
         from amp.lyrics import asr
 
         torch.set_num_threads(threads)
+        self.share = Share().__enter__()  # 앱의 작업 프로세스와 함께 돌면 스레드를 나눈다. 등록하지 않으면 상대는 혼자인 줄 알고 코어를 다 쓴다
         self.asr, self.torch, self.root = asr, torch, str(models / "whisper")
         self.model = asr.load_model("turbo", "cpu", self.root, allow_download=False)
         self.forward, self.cache, self.hits = self.model.encoder.forward, {}, 0
@@ -257,7 +259,7 @@ def main() -> int:
     p.add_argument("--way", nargs="*")
     p.add_argument("--models", type=Path)
     p.add_argument("--cond", nargs="*")
-    p.add_argument("--threads", type=int, default=2)
+    p.add_argument("--threads", type=int, default=4)
     a = p.parse_args()
     {"waves": waves, "run": run, "show": show}[a.step](a)
     return 0

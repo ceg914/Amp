@@ -133,7 +133,7 @@ def main() -> int:
     ap.add_argument("--split", default="dev")
     ap.add_argument("--lang", nargs="*", default=["ko", "ja", "en"])
     ap.add_argument("--cond", nargs="*", default=["base", "phrase"])
-    ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     from conditions import COND, Bench, words
