@@ -17,8 +17,8 @@
 | T91 | Windows·CUDA 진단 | `tests/test_install_check.py` | 리눅스 CPU, Wine 10. **실제 Windows와 CUDA는 미실행** | [windows.md](windows.md) | @T91 |
 | T92 | 외부 앱 가져오기 | `docs/eval_v080/formats.py` | OpenUtau의 읽기 코드, MuseScore 3.2.3. **OpenUtau·VOX Factory 화면은 미실행** | [external_apps.md](external_apps.md) | **부분**. 파일 읽기까지 |
 | T93 | 인식 조건별 비교 | `docs/eval_v080/conditions.py` | 실제 Whisper | [conditions.md](conditions.md) | 통과 (비교를 끝냄). 기본값으로 채택한 조건은 없음 |
-| T94 | 실제 창 경계 | `docs/eval_v080/borders.py`, `tests/test_voice_lyrics.py`(좌표) | 실제 Whisper | [conditions.md](conditions.md) | @T94 |
-| T95 | 음절 종료, 부분 재정렬 | `tests/test_relisten.py`, `tests/test_voice_lyrics.py`의 `t95` | 실제 MMS_FA | [bounds.md](bounds.md), [align_risk.md](align_risk.md) | @T95 |
+| T94 | 실제 창 경계 | `docs/eval_v080/borders.py`, `tests/test_voice_lyrics.py`(좌표) | 실제 Whisper | [conditions.md](conditions.md) | **부분**. 두 번 나온 말과 뒤집힌 순서 0/30. 경계에 걸친 줄의 오류는 남음(한 18/52, 일 34/76, 영 12/43) |
+| T95 | 음절 종료, 부분 재정렬 | `tests/test_relisten.py`, `tests/test_voice_lyrics.py`의 `t95` | 실제 MMS_FA | [bounds.md](bounds.md), [align_risk.md](align_risk.md) | **부분**. 끝 ±100ms는 모든 자료에서 늘어남. 의심 구간 다시 듣기는 새 자료에서 이득이 없음 |
 | T96 | 재발음·멜리스마 | `tests/test_voice_lyrics.py`의 `t96` | 실제 MMS_FA | [bounds.md](bounds.md) | 통과 (회귀 60/67 그대로, 헛짚음 20 → 9). 새 자료에서는 99 → 97/125, 헛짚음 41 → 21 |
 | T97 | 언어별 사전·캐시 | `tests/test_dictionary_cache.py` | 모델 없음 | | 통과 |
 | T98 | 모델 전환·누락 | `tests/test_recognizers.py`, `tests/ui/test_recognizer_ui.py` | 모의와 실제 폴더 | [recognizers.md](recognizers.md) | 통과 |
