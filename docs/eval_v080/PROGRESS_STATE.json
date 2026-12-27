@@ -29,7 +29,7 @@
    ]
   },
   "v0.7.6.2": {
-   "status": "구현과 리눅스 진단 끝, 설치 확인 전",
+   "status": "끝",
    "files": [
     "docs/eval_v080/register.py",
     "docs/eval_v080/formats.py",
@@ -45,8 +45,8 @@
     "실제 Windows, CUDA, OpenUtau 화면, VOX Factory는 장비가 없어 미실행",
     "권한 있는 성부별 녹음이 없음"
    ],
-   "next": "설치 파일 만들기, Wine 설치 확인",
-   "head": "d6e9e1b",
+   "next": "없음",
+   "head": "dbfb1d5",
    "results": [
     "docs/eval_v080/device_linux.txt",
     "docs/eval_v080/windows.md",
@@ -105,9 +105,31 @@
    ]
   },
   "최종제출": {
-   "status": "진행 중",
-   "next": "전체 시험, 구버전 왕복, 설치 파일, Wine, 보고서, 지표, 소스 묶음",
-   "head": "d6e9e1b"
+   "status": "문서까지 끝",
+   "next": "소스 묶음, SHA256SUMS",
+   "head": "dbfb1d5",
+   "build": "dbfb1d5",
+   "tests": {
+    "가중치 없음": "통과 2210, 건너뜀 33, 실패 0",
+    "분리·화음 가중치": "통과 2238, 건너뜀 5, 실패 0"
+   },
+   "files": [
+    "SONATLAS_V0_7_6_1_TO_V0_8_0_IMPLEMENTATION_REPORT.md",
+    "SONATLAS_V0_8_0_METRICS.json",
+    "RELEASE_NOTES_v0.8.0.md",
+    "docs/eval_v080/device_linux.txt",
+    "docs/eval_v080/device_wine.txt"
+   ],
+   "commands": [
+    "python installer/build_windows.py --out <폴더>",
+    "python -m pytest -q"
+   ],
+   "open": [
+    "실제 Windows와 CUDA",
+    "OpenUtau·VOX Factory 화면",
+    "권한 있는 성부별 녹음",
+    "원격에 올리지 않음"
+   ]
   }
  },
  "task": "SONATLAS v0.7.6.1 → v0.8.0 통합 구현",
@@ -189,5 +211,5 @@
   "os": "Linux 컨테이너, CPU 4코어, RAM 16GB, GPU 없음",
   "python": "3.13.18"
  },
- "updated": "2026-12-27T18:49:18+00:00"
+ "updated": "2026-12-27T19:04:42+00:00"
 }

@@ -22,11 +22,11 @@ DATA = {"s_dev": "새 합성 개발 8장면", "s_final": "새 합성 최종 15�
 
 
 def moved(rows: list) -> dict:
-    """다시 듣기의 앞뒤. 값은 (시작 오차, 끝 오차) 초."""
+    """다시 듣기의 앞뒤. 값은 (시작 오차, 끝 오차) 초. 시각을 놓지 못한 음절(None)은 분모에 넣고 틀린 것으로 센다."""
     out = {}
     for name, c in (("start", 0), ("end", 1)):
-        e = {w: np.abs([r[w][c] if r[w][c] is not None else 1e9 for r in rows]) for w in ("before", "after")}
-        out[name] = {w: {"n": len(rows), "within100": int((x <= 0.1).sum()), "over250": int((x > 0.25).sum()), "over1000": int((x > 1.0).sum())} for w, x in e.items()}
+        e = {w: np.abs([r[w][c] if r[w] else 1e9 for r in rows]) for w in ("before", "after")}
+        out[name] = {w: {"n": len(rows), "unaligned": sum(not r[w] for r in rows), "within100": int((x <= 0.1).sum()), "over250": int((x > 0.25).sum()), "over1000": int((x > 1.0).sum())} for w, x in e.items()}
     return out
 
 
@@ -66,7 +66,7 @@ def main() -> int:
     for f in sorted(a.results.glob("time_*.json")):
         o = load(f)
         keep = ("input", "wall_s", "audio_s", "rtf", "load_s", "transcribe_s", "first_pass_s", "again_s", "decode_calls", "retries", "peak_rss_mb", "cancel_returns_s", "worker_gone_s", "workers_left", "error")
-        out["time"][f.stem[5:]] = {**{k: v for k, v in o.items() if k != "rows"}, "rows": [{**{k: r.get(k) for k in keep if k in r}, "peak_rss_mb": r.get("peak_rss_mb") or (r.get("stats") or {}).get("peak_rss_mb"), **({"unfinished": b["unfinished"], "skips": b["skips"], "stopped": b["stopped"], "limits_s": [b["window_limit_s"], b["total_limit_s"]]} if (b := (r.get("budget") or (r.get("stats") or {}).get("budget"))) else {})} for r in o["rows"]]}
+        out["time"][f.stem[5:]] = {**{k: v for k, v in o.items() if k != "rows"}, "rows": [{**{k: r.get(k) for k in keep if k in r}, "peak_rss_mb": r.get("peak_rss_mb") or (r.get("stats") or {}).get("peak_rss_mb"), **({"unfinished": b.get("unfinished"), "skips": b.get("skips"), "stopped": b.get("stopped"), "limits_s": [b.get("window_limit_s"), b.get("total_limit_s")]} if (b := (r.get("budget") or (r.get("stats") or {}).get("budget"))) else {})} for r in o["rows"]]}
     for name in ("borders", "conditions"):
         out[name] = load(a.results / f"{name}.json") if (a.results / f"{name}.json").exists() else None
     if (a.results / "inputs.json").exists():

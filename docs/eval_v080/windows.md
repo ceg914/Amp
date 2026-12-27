@@ -8,7 +8,7 @@
 | 실제 Windows 10/11 x64, RTX 3070 Ti 8GB | 미실행 | |
 | 스피커로 듣기 | 미실행 | |
 | 리눅스 CPU 4코어 | 실행 | [device_linux.txt](device_linux.txt) |
-| Wine 10 (실제 Windows 아님) | 일부 실행 | [device_wine.txt](device_wine.txt) |
+| Wine 10 (실제 Windows 아님) | 설치와 저장, 모델 없는 흐름만 실행 | [device_wine.txt](device_wine.txt) |
 
 ## 명령 하나
 

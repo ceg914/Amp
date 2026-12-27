@@ -1,6 +1,6 @@
 {
  "version": "0.8.0",
- "code": {"base": "386ef0b", "rules_frozen": "e03f0cd", "evaluation_frozen": "823ea6a", "build": "@@"},
+ "code": {"base": "386ef0b", "rules_frozen": "e03f0cd", "evaluation_frozen": "823ea6a", "build": "dbfb1d5"},
  "environment": {"os": "Linux x86_64 컨테이너", "cpu_cores": 4, "ram_gb": 16, "gpu": null, "python": "3.13.18", "torch": "2.16.0+cpu", "openai_whisper": "20250625", "qwen_env": "transformers 4.57.6, accelerate 1.12.0, qwen-asr 0.0.6", "espeak_ng": "1.51", "seed": "인식은 torch.manual_seed(0). 자료의 씨앗은 inputs.seeds의 파일에 있다"},
  "models": {
   "whisper-turbo": {"file": "large-v3-turbo.pt", "sha256": "aff26ae408abcba5fbf8813c21e62b0941638c5f6eebfb145be0c9839262a19a", "code_license": "MIT", "weight_license": "MIT", "use": "기본 인식"},
@@ -10,7 +10,7 @@
   "M0TET-PQ-STFT": {"file": "model.safetensors", "sha256": "11146077de012b896a43271985dc4309cd9df83a52d54b881bcd1b8b4cf38399", "weight_license": "CC BY-NC 4.0 (비상업용)", "use": "평가 장면의 분리"}
  },
  "regression": {
-  "tests": null,
+  "tests": {"without_weights": {"passed": 2210, "skipped": 33, "failed": 0, "v076": {"passed": 2077, "skipped": 33, "failed": 0}}, "with_separation_weights": {"passed": 2238, "skipped": 5, "failed": 0}, "commit": "d6e9e1b"},
   "exports": {"compared": 8372, "same": 8372, "against": "24b79cf"},
   "default_separation_and_f0": {"files": 20, "same": 20, "f0_same": true, "against": "386ef0b", "file": "docs/eval_v080/same.txt"},
   "main_vocal_path": {"voices": 4, "same_default_threads": 4, "same_two_threads": 3, "difference": "한 성부의 확신 값이 소수 여섯째 자리부터 다름. 글자와 시각은 같음. 스레드 수를 다시 맞추는 것이 까닭이며 되돌리는 설정은 없음", "against": "386ef0b", "file": "docs/eval_v080/route_a.txt"}

@@ -108,10 +108,10 @@ def main() -> int:
     groups = [(w, None) for w in sorted({r["way"] for r in rows})] + ([("V", "주석확인")] if a.split[0] == "v" else [])
     for w, sub in groups:
         for lang in ("ko", "ja", "en", ""):
-            G = [r for r in rows if r["way"] == w and r["before"] and (not lang or r["lang"] == lang) and not (sub and r["doubt"])]
+            G = [r for r in rows if r["way"] == w and (not lang or r["lang"] == lang) and not (sub and r["doubt"])]
             if not G:
                 continue
-            f = lambda q, c, G=G: np.abs([r[q][c] for r in G])  # noqa: E731
+            f = lambda q, c, G=G: np.abs([r[q][c] if r[q] else np.inf for r in G])  # noqa: E731
             num = lambda q, f=f: [f"{int((f(q, 0) <= .1).sum())}/{len(f(q, 0))}", *(int((f(q, 0) > t).sum()) for t in (.25, .5, 1.0)), f"{int((f(q, 1) <= .1).sum())}/{len(f(q, 1))}"]  # noqa: E731
             out.append([w + (sub or ""), lang or "전체", sum(r["before"] != r["after"] for r in G), *(f"{x} → {y}" for x, y in zip(num("before"), num("after")))])
     print(table(["길", "언어", "움직인 조각", "시작 ±100ms", ">250ms", ">500ms", ">1s", "끝 ±100ms"], out))

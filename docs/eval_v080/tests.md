@@ -14,7 +14,7 @@
 | T88 | 일본어 대형 정렬 오류 | `…::test_two_equally_likely_places_are_warned_and_a_clear_one_is_not` | 실제 MMS_FA | [align_risk.md](align_risk.md) | **부분**. 1초 넘는 음절 가운데 짚은 것: 합성 최종 21/30, 실가창 15/99. v0.7.6 최종 장면의 5개는 모두 경고 안이지만 4개는 성부의 92%를 덮은 경고 |
 | T89 | 구버전 사본 보호 | `tests/test_keep_copy.py`, `tests/ui/test_edit_recovery_ui.py` | 구버전 여섯 판의 실제 코드 | [old_version.md](old_version.md) | 통과 |
 | T90 | 실가창 등록 검증 | `tests/test_register8.py` | 합성 장면을 녹음처럼 꾸며 끝까지 | [real_vocal.md](real_vocal.md) | **부분**. 도구는 끝까지 돎. 권한 있는 실제 성부별 녹음이 없음 |
-| T91 | Windows·CUDA 진단 | `tests/test_install_check.py` | 리눅스 CPU, Wine 10. **실제 Windows와 CUDA는 미실행** | [windows.md](windows.md) | @T91 |
+| T91 | Windows·CUDA 진단 | `tests/test_install_check.py` | 리눅스 CPU, Wine 10. **실제 Windows와 CUDA는 미실행** | [windows.md](windows.md) | **부분**. 진단은 리눅스 CPU에서 실패 0건. Wine에서는 저장 점검 넷까지(하나는 모의 디스크 부족, 하나는 모의 파일 잠김). 실제 Windows 10/11과 RTX 3070 Ti에서는 미실행 |
 | T92 | 외부 앱 가져오기 | `docs/eval_v080/formats.py` | OpenUtau의 읽기 코드, MuseScore 3.2.3. **OpenUtau·VOX Factory 화면은 미실행** | [external_apps.md](external_apps.md) | **부분**. 파일 읽기까지 |
 | T93 | 인식 조건별 비교 | `docs/eval_v080/conditions.py` | 실제 Whisper | [conditions.md](conditions.md) | 통과 (비교를 끝냄). 기본값으로 채택한 조건은 없음 |
 | T94 | 실제 창 경계 | `docs/eval_v080/borders.py`, `tests/test_voice_lyrics.py`(좌표) | 실제 Whisper | [conditions.md](conditions.md) | **부분**. 두 번 나온 말과 뒤집힌 순서 0/30. 경계에 걸친 줄의 오류는 남음(한 18/52, 일 34/76, 영 12/43) |
@@ -26,9 +26,9 @@
 | T100 | 모델별 비교 | `docs/eval_v080/score8.py compare` | 실제 Whisper와 Qwen3-ASR | [recognizers.md](recognizers.md) | 통과 (비교를 끝냄). 채택하지 않음 |
 | T101 | 음소 대응·미지원 처리 | `tests/test_phones.py` | 모델 없음 | [phonemes.md](phonemes.md) | 통과 |
 | T102 | 경계 편집 | `tests/test_phones.py`, `tests/ui/test_phone_ui.py` | 모델 없음 | [phonemes.md](phonemes.md) | 통과 |
-| T103 | 프로젝트 왕복 | `tests/ui/test_phone_ui.py::test_saved_reopened_and_brought_back_after_an_older_version` | 구버전 열 판의 실제 코드 | [roundtrip.txt](roundtrip.txt) | @T103 |
+| T103 | 프로젝트 왕복 | `tests/ui/test_phone_ui.py::test_saved_reopened_and_brought_back_after_an_older_version` | 구버전 열 판의 실제 코드 | [roundtrip.txt](roundtrip.txt) | 통과. 0.7.4~0.7.6의 열 판에서 저장만, 고치고 저장, 다른 이름으로 저장한 뒤 음소 시각·잠금·원문·초안이 모두 남음 |
 | T104 | 음소 시각 정확도 | `docs/eval_v080/phonemes.py` | 주석이 있는 실가창 | [phonemes.md](phonemes.md) | **부분**. 무성 첫 자음 뒤의 경계만 잼 (모든 음소 경계의 23%) |
 | T105 | 성부 누설·유니즌 반례 | `tests/test_lyric_leak.py` | 실제 Whisper의 초안과 파형 | [leaks.md](leaks.md) | **부분**. 정상 합창 오경보 0/64. 실제로 분리한 소리의 누설은 0/6 |
 | T106 | 성부 변경·늦은 결과 | `tests/test_lyric_leak.py`, `tests/ui/test_lyric_leak_ui.py`, `tests/ui/test_phone_ui.py` | 모의 초안 | [leaks.md](leaks.md) | 통과 |
 | T107 | 내보내기 회귀 | `scripts/export_compare.py` | 0.7.6의 코드와 견줌 | [export_compare.txt](export_compare.txt), [same.txt](same.txt), [route_a.txt](route_a.txt) | 통과. 내보내기 8,372건, 분리 파일 20개와 F0가 비트까지 같음. 메인 보컬 경로는 이 컨테이너의 처음 설정(4스레드)에서 네 성부 모두 같음. 스레드 수를 달리 묶으면 한 성부의 확신 값이 소수 여섯째 자리부터 다르고 글자와 시각은 같음 |
-| T108 | 최종 설치·복구 | `tests/test_install_check.py` | Wine 10의 설치본, 리눅스의 소스 묶음. **실제 Windows는 미실행** | [windows.md](windows.md) | @T108 |
+| T108 | 최종 설치·복구 | `tests/test_install_check.py` | Wine 10의 설치본, 리눅스의 소스 묶음. **실제 Windows는 미실행** | [device_wine.txt](device_wine.txt), [windows.md](windows.md) | **부분**. Wine에서 0.7.6 위에 덮어 설치, 제거, 새 설치, 다시 제거가 되고 프로젝트 246개·설정·추가 기능·모델 파일이 그대로. 실제 Windows에서는 미실행 |
