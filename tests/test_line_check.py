@@ -52,9 +52,7 @@ def test_repeated_chorus_is_kept_unless_the_sound_disagrees():
 
 def test_low_scores():
     assert held(LC.scores(0, 1, "가", 0.49, 0.9)) and held(LC.scores(0, 1, "가", None, 0.11))
-    assert held(LC.scores(0, 1, "가", 0.55, 0.05)) and held(LC.scores(0, 1, "가", 0.9, 0.0))
-    alone = LC.scores(0, 1, "가", 0.8, 0.05)
-    assert alone and not held(alone)  # 인식 모델이 확신하면 정렬 점수 하나로는 알리기만 한다
+    assert held(LC.scores(0, 1, "가", 0.55, 0.05)) and held(LC.scores(0, 1, "가", 0.9, 0.11))  # 인식 모델이 확신해도 정렬 점수가 낮으면 뺀다 (v0.7.6과 같다)
     assert LC.scores(0, 1, "가", 0.8, 0.5) == []
 
 

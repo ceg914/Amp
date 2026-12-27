@@ -244,7 +244,7 @@ def _doubtful(state: LyricsState, items: list[dict]) -> list[dict]:
     """글자가 틀렸을 것 같은 줄. 버리지 않고 처음에 고르지만 않는다.
 
     분리한 성부에서는 인식 모델이 없는 말을 그럴듯하게 지어낸다. 인식 모델 자신의 단어 확률과, 인식 모델과 상관없는
-    정렬 모델의 점수를 따로 본다. 단어 확률이 높으면 정렬 점수만 낮은 줄은 알리기만 한다 (v0.7.6.1). 정답일 확률이 아니다."""
+    정렬 모델의 점수를 따로 본다. 정답일 확률이 아니다."""
     return [r for x in _facts(state, items) for r in LC.scores(x.start, x.end, x.text, x.word, x.fit)]
 
 

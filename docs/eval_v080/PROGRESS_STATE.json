@@ -2,15 +2,82 @@
  "schema": 1,
  "stages": {
   "v0.7.6.1": {
-   "status": "진행 중",
+   "status": "구현과 시험 끝, 최종 측정 전",
    "files": [
+    "amp/lyrics/budget.py",
+    "amp/engine/threads.py",
+    "amp/engine/harmony/line_check.py",
     "docs/eval_v080/rules.md",
-    "docs/eval_v080/cases8.py",
-    "docs/eval_v080/real_pick.py",
+    "docs/eval_v080/align_risk.md",
+    "docs/eval_v080/old_version.md",
     "docs/eval_v080/timing.py"
    ],
-   "next": "기준 시간 측정(timing.py run)이 끝나면 amp/lyrics/budget.py의 기본값을 정한다",
-   "head": "386ef0b"
+   "next": "timing.md, false_lyrics.md 작성",
+   "head": "d3e5ab2",
+   "commands": [
+    "python -m pytest tests/test_lyrics_budget.py tests/test_line_check.py tests/test_keep_copy.py"
+   ],
+   "open": [
+    "코드를 고정한 뒤 처리 시간을 단독으로 다시 재기",
+    "R 최종 장면으로 한도의 영향 확인"
+   ]
+  },
+  "v0.7.6.2": {
+   "status": "구현과 시험 끝, 진단 실행 전",
+   "files": [
+    "docs/eval_v080/register.py",
+    "docs/eval_v080/formats.py",
+    "docs/eval_v080/windows.md",
+    "docs/eval_v080/external_apps.md",
+    "amp/devtools/install_check.py"
+   ],
+   "commands": [
+    "python -m pytest tests/test_register8.py tests/test_install_check.py",
+    "python scripts/windows_check.py --diagnose --no-play"
+   ],
+   "open": [
+    "실제 Windows, CUDA, OpenUtau 화면, VOX Factory는 장비가 없어 미실행"
+   ],
+   "next": "리눅스 CPU 진단과 Wine 설치 확인",
+   "head": "d3e5ab2"
+  },
+  "v0.7.7": {
+   "status": "구현 끝, 조건 비교 실행 중",
+   "files": [
+    "docs/eval_v080/conditions.py",
+    "docs/eval_v080/borders.py",
+    "docs/eval_v080/notes.py",
+    "docs/eval_v080/ends.py",
+    "docs/eval_v080/relisten.py"
+   ],
+   "commands": [
+    "python -m pytest tests/test_relisten.py tests/test_voice_lyrics.py tests/test_dictionary_cache.py"
+   ],
+   "open": [
+    "인식 조건 여덟 가지와 창 경계의 개발 자료 결과",
+    "최종 자료 채점은 코드 고정 뒤 한 번"
+   ],
+   "next": "conditions.md 작성",
+   "head": "d3e5ab2"
+  },
+  "v0.8.0": {
+   "status": "구현 끝, 최종 비교 전",
+   "files": [
+    "docs/eval_v080/recognizers.md",
+    "docs/eval_v080/phonemes.md",
+    "docs/eval_v080/leaks.md",
+    "docs/eval_v080/leaks.py",
+    "docs/eval_v080/phonemes.py"
+   ],
+   "commands": [
+    "python -m pytest tests/test_recognizers.py tests/test_phones.py tests/test_lyric_leak.py"
+   ],
+   "open": [
+    "X-dev의 남은 장면으로 누설 문턱 확인",
+    "최종 자료에서 Whisper와 Qwen3-ASR 비교"
+   ],
+   "next": "코드 고정, 최종 채점, 설치본, 보고서",
+   "head": "d3e5ab2"
   }
  },
  "task": "SONATLAS v0.7.6.1 → v0.8.0 통합 구현",
@@ -92,5 +159,5 @@
   "os": "Linux 컨테이너, CPU 4코어, RAM 16GB, GPU 없음",
   "python": "3.13.18"
  },
- "updated": "2026-12-27T06:48:17+00:00"
+ "updated": "2026-12-27T11:25:20+00:00"
 }

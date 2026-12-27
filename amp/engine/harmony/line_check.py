@@ -1,9 +1,9 @@
 """인식한 줄이 실제로 부른 가사인지 근거를 모아 정한다 (v0.7.6.1). Qt·모델 비의존.
 
 자막에 흔한 말이라는 까닭만으로 버리지 않는다. 실제 가사가 그 말과 같을 수 있고, 후렴은 같은 말이 되풀이된다.
-- 강한 근거는 하나로도 처음 선택에서 뺀다: 소리의 근거(무음·숨·잔향·허밍·누설), 깨진 글자, 아주 낮은 인식 확신이나 단어 확률
+- 강한 근거는 하나로도 처음 선택에서 뺀다: 소리의 근거(무음·숨·잔향·허밍·누설), 깨진 글자, 낮은 인식 확신·단어 확률·정렬 점수
 - 자막 문구는 처음에 고르지 않는다. 다만 인식 모델과 상관없는 정렬 모델이 그 자리에서 그 글자를 찾았고, 시각이 맞고, 앞뒤에 받아쓰지 못한 소리가 없으면 고른다
-- 되풀이와 낮은 정렬 점수는 하나만으로는 알리기만 한다. 다른 근거와 겹치면 뺀다
+- 되풀이는 하나만으로는 알리기만 한다
 빼는 것은 '처음에 고르지 않는다'는 뜻이다. 원문은 초안에 그대로 있고 사용자가 고를 수 있다. 깨진 글자를 추측해 고치지 않는다.
 문턱은 개발 자료로 정했다 (docs/eval_v080/false_lyrics.md)."""
 
@@ -17,9 +17,8 @@ from amp.lyrics import review
 BROKEN, PHRASE, REPEAT, WEAK = "broken", "phrase", "repeat", "weak"
 BAD = "\ufffd"
 WORD_MIN = 0.50  # 단어 확률의 평균. v0.7.6의 값 그대로
-FIT_MIN = 0.12  # 정렬 점수의 평균. v0.7.6의 값 그대로인데, 이제 이것만으로는 빼지 않는다
-FIT_NONE = 0.01
-WORD_FAIR = 0.62
+FIT_MIN = 0.12  # 정렬 점수의 평균. v0.7.6의 값 그대로. 단어 확률이 높으면 봐주는 규칙은 재 보고 버렸다 (맞는 줄 하나에 틀린 줄 열 개 넘게 딸려 왔다)
+WORD_FAIR = 0.62  # 자막 문구를 고르려면 단어 확률이 이만큼은 되어야 한다
 PHRASE_FIT = 0.30  # 자막 문구를 고르려면 정렬 점수가 이만큼은 되어야 한다
 PHRASE_SYL = 4  # 이보다 짧은 문구("아멘")는 우연히 맞을 수 있어 고르지 않는다
 LEFT_S = 1.0  # 문구의 앞뒤에 받아쓰지 못한 소리가 이만큼 이어지면
@@ -64,8 +63,7 @@ def scores(start: float, end: float, text: str, word: float | None, fit: float |
     if word is not None and word < WORD_MIN:
         out.append(row(VE.HOLD, f"단어 확률이 평균 {word:.2f}로 낮습니다"))
     if fit is not None and fit < FIT_MIN:
-        alone = fit >= FIT_NONE and word is not None and word >= WORD_FAIR
-        out.append(row(VE.CHECK if alone else VE.HOLD, f"정렬 모델이 이 소리에서 이 글자를 거의 찾지 못했습니다 (점수 평균 {fit:.2f})"))
+        out.append(row(VE.HOLD, f"정렬 모델이 이 소리에서 이 글자를 거의 찾지 못했습니다 (점수 평균 {fit:.2f})"))
     return out
 
 
@@ -93,8 +91,6 @@ def settle(reasons: list[dict], lines: list[Line]) -> list[dict]:
                 if out[k]["kind"] == PHRASE:
                     more = "부르지 않은 말로 보고 처음에 고르지 않았습니다: " + ", ".join(against) if against else "정렬 모델도 이 자리에서 같은 글자를 찾아 처음에 고릅니다"
                     out[k] = {**out[k], "level": VE.HOLD if against else VE.CHECK, "why": f"{out[k]['why']}. {more}"}
-        elif REPEAT in kinds and WEAK in kinds and all(out[k]["level"] != VE.HOLD for k in own):
-            out.append({"kind": "false", "level": VE.HOLD, "start": ln.start, "end": ln.end, "text": ln.text, "why": "부르지 않은 말일 수 있습니다: 같은 말의 되풀이, 낮은 정렬 점수"})
     return out
 
 

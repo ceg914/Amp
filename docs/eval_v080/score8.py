@@ -86,7 +86,17 @@ def _reading(text: str) -> str:
     return "".join(pr[s.id].text or "" for s in t.syllables) if t is not None else ""
 
 
-def score(work: Path, split: str, tag: str = "", old: bool = False) -> dict:
+def as_076(asr):
+    """같은 초안에 v0.7.6의 규칙을 적용한다: 낮은 정렬 점수와 자막 문구는 언제나 뺐고, 깨진 글자의 까닭은 없었다."""
+    from dataclasses import replace
+
+    from amp.engine.harmony import line_check as LC
+    from amp.engine.harmony import voice_evidence as VE
+
+    return replace(asr, reasons=tuple({**r, "level": VE.HOLD} if r["kind"] in (LC.WEAK, LC.PHRASE) else r for r in asr.reasons if r["kind"] != LC.BROKEN))
+
+
+def score(work: Path, split: str, tag: str = "", old: bool = False, rule076: bool = False) -> dict:
     from amp.devtools import voice_lyrics_scores as S
     from amp.engine.harmony import align_risk as AR
     from amp.engine.harmony import lyric_plan as LP
@@ -106,7 +116,7 @@ def score(work: Path, split: str, tag: str = "", old: bool = False) -> dict:
             way, i = ("V" if split[0] == "v" else "B" if split.startswith("real") and key[0] == "T" else key[0]), int(key[1:])
             v = vs[i]
             mark = marked["voices"].get(str(i)) or {"lines": {}, "sounds": {}}
-            asr = DR.from_dict(got["asr"])
+            asr = as_076(DR.from_dict(got["asr"])) if rule076 else DR.from_dict(got["asr"])
             plan, ws = LP.make(asr, region), words_of(asr)
             rows: dict[int, list] = defaultdict(list)
             loose = [0, 0]
@@ -312,9 +322,10 @@ def main() -> int:
     p.add_argument("--split", default="dev")
     p.add_argument("--tag", default="")
     p.add_argument("--regression", action="store_true", help="v0.7.6의 자료")
+    p.add_argument("--rule076", action="store_true", help="같은 초안에 v0.7.6의 규칙을 적용해 견준다")
     p.add_argument("--out", type=Path)
     a = p.parse_args()
-    o = score(a.work, a.split, a.tag, a.regression)
+    o = score(a.work, a.split, a.tag, a.regression, a.rule076)
     if a.out:
         a.out.write_text(json.dumps(o, ensure_ascii=False), encoding="utf-8")
     print(show(o))
