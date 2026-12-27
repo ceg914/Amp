@@ -11,6 +11,7 @@
 | `final.md`, `final.json` | **최종 장면 11개.** 고정한 커밋 `531cd01`에서 한 번 | T63, T64, T69, T74, T79 |
 | `route_a.py`, `route_a.txt` | 길 A: 혼자 부른 소리를 0.7.5.2와 견줌 | T79, T80 |
 | `roundtrip.py`, `roundtrip.txt` | 구버전 아홉 판에서 저장하고 돌아오기 | T76 |
+| `protect.py`, `protect.txt` | 실제 모델의 초안을 사용자 편집이 든 성부에 넣어 승인 없이 바뀐 것을 셈. 평가 뒤에 더함 | T67 |
 | `real.py`, `real_vocal.md` | 실제 녹음의 등록 예시와 명령. **미검증** | T79 |
 | `windows.md`, `device_linux.txt`, `device_wine.txt` | 실기기 절차, 이 환경에서 돌린 결과 | T80 |
 | `same.txt` | 기본 분리의 소리 표본·열쇠·F0를 0.7.5.2와 비교 | T80 |
