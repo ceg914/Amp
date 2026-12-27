@@ -82,6 +82,13 @@ def original(state: LyricsState) -> str:
     return "\n".join(out)
 
 
+def by_line(state: LyricsState) -> list[str]:
+    """줄마다의 원문. 줄 수가 맞지 않으면 분석용 글자를 쓴다."""
+    now, got = [ln.text for ln in state.text.lines], original(state)
+    src = _lines(got)
+    return [got[at[0][0]: at[-1][1]] if at else "" for _ln, at in src] if [ln for ln, _ in src] == now else now
+
+
 def _in_line(line) -> dict[str, tuple[int, int]]:
     """음절 id → 줄 글자 안의 [시작, 끝). 음절이 단어 글자에 그대로 들어 있지 않으면 그 단어 전체."""
     out, pos = {}, 0

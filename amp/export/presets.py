@@ -19,13 +19,14 @@ from amp.core.errors import ProjectFormatError
 from amp.core.fileio import atomic_write_bytes
 from amp.core.ids import new_id
 from amp.export import harmony_export as X
+from amp.export import sung
 from amp.export import synth_prep as SP
 from amp.export.synth_prep import GUIDED, STRICT, SynthPrep
 from amp.project import schema
 
 SINGLE, HARMONY = "single", "harmony"  # 메인 보컬 창 / 화음 성부 창
 SINGLE_FORMATS = ("ustx", "ufdata", "midi", "musicxml", "json", "csv", "lrc")
-HARMONY_FORMATS = tuple(X.LABELS)
+HARMONY_FORMATS = (*X.LABELS, *X.LYRIC_LABELS)
 CSV_TABLES = tuple(X.CSV_TABLES)
 
 ORIGINAL_FIDELITY, NATURAL, CLEAN, VOX, OPENUTAU, LEGACY_PRESET = "original", "natural", "clean", "vox_factory", "openutau", "legacy"
@@ -50,6 +51,7 @@ class Settings:
     extend_ufdata: str = "-"
     extend_midi: str = ""
     lrc_words: bool = False
+    sing_as: str = "text"  # 음표에 적는 가사: text / reading (v0.7.6)
     source: str = "user"  # 메인 보컬: user / auto / reference
     timeline: str = "original"  # 화음 성부: original / region
     csv_tables: tuple[str, ...] = CSV_TABLES
@@ -59,12 +61,12 @@ class Settings:
 
 # 프리셋이 정하는 항목. 조옮김·음표 출처·고른 성부는 곡마다 다르므로 넣지 않는다
 PRESET_FIELDS = ("fmt", "formats", "combined", "individual", "prep", "synth", "lyrics", "pitch", "vibrato", "encoding", "extend_ufdata", "extend_midi",
-                 "lrc_words", "timeline", "csv_tables")
+                 "lrc_words", "sing_as", "timeline", "csv_tables")
 
-_CHOICES = {"fmt": SINGLE_FORMATS, "pitch": ("none", "simple", "detailed"), "vibrato": ("none", "params"), "encoding": ("utf-8", "cp949"),
+_CHOICES = {"fmt": SINGLE_FORMATS, "sing_as": tuple(sung.LABELS), "pitch": ("none", "simple", "detailed"), "vibrato": ("none", "params"), "encoding": ("utf-8", "cp949"),
             "extend_ufdata": ("-", "+", ""), "extend_midi": ("-", "+", ""), "source": ("user", "auto", "reference"), "timeline": tuple(X.TIMELINE_LABELS),
             "guide_mode": tuple(VG.MODES), "timbre": tuple(VG.TIMBRES)}
-_MANY = {"formats": HARMONY_FORMATS, "csv_tables": CSV_TABLES}
+_MANY = {"formats": HARMONY_FORMATS, "csv_tables": (*CSV_TABLES, *X.CSV_EXTRA)}
 _SYNTH_CHOICES = {"method": tuple(SP.METHOD_LABELS), "edit_level": tuple(SP.LEVEL_LABELS), "link": tuple(SP.LINK_LABELS),
                   "grid_beats": tuple(v for v, _l in SP.GRID_CHOICES)}
 _SYNTH_MAX = {"min_note_s": 0.3, "legato_gap_s": 1.0, "other_gap_s": 1.0, "flex_extend_s": 0.5}

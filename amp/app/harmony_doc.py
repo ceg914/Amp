@@ -74,6 +74,9 @@ class VoiceDocument(ProjectDocument):
         self._check()
         return super().push_lyrics(new, text)
 
+    def shared_dictionary(self) -> tuple:
+        return self.ctl.w.doc.lyrics.pron_dictionary
+
     def paste_notes(self, notes: list[Note]) -> None:
         if notes:
             self._push([], notes, f"음표 {len(notes)}개 붙여넣기")

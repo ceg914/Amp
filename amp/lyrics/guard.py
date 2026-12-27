@@ -101,8 +101,12 @@ def broken(old: LyricsState, new: LyricsState) -> list[str]:
     for sid in old.guard.locks:
         if sid not in old.text.index:
             continue
-        if sid not in new.text.index or (sid in new.guard.locks and _held(old, sid) != _held(new, sid)):
+        if sid not in new.text.index:
             out.append(sid)
+        elif sid in new.guard.locks:
+            a, b = _held(old, sid), _held(new, sid)
+            if a[:-1] != b[:-1] or a[-1] != b[-1] and not (a[-1] is None and not b[-1][2]):  # 없던 자동 발음이 생기는 것은 바뀐 것이 아니다
+                out.append(sid)
     return out
 
 

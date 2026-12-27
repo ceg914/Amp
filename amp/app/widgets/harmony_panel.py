@@ -8,7 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
-                               QHeaderView, QLabel, QPlainTextEdit, QPushButton, QScrollArea, QSlider, QSpinBox, QTableWidget, QTableWidgetItem,
+                               QHeaderView, QLabel, QMenu, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QTableWidget, QTableWidgetItem,
                                QToolButton, QVBoxLayout, QWidget)
 
 from amp.app import theme
@@ -19,7 +19,7 @@ from amp.engine.harmony import cautions as CA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony.analysis import HarmonySettings
 from amp.engine.harmony.m0tet import DEVICES
-from amp.lyrics import raw
+from amp.lyrics import guard, pronunciation, raw
 
 SENSITIVITY = {"low": "낮음 (약한 성부를 덜 찾음)", "normal": "보통", "high": "높음 (약한 성부도 찾음, 잘못 찾는 음이 늘 수 있음)"}
 STRENGTH = {"weak": "약함 (자주 끊음)", "normal": "보통", "strong": "강함 (빈틈을 넘어 잇기)"}
@@ -639,49 +639,98 @@ def editor_text(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\u2028", "\n").replace("\u2029", "\n").replace("\xa0", " ")
 
 
+PAGE_ACTIONS = (  # (열쇠, 글, 설명). 열쇠는 가사 레인의 메뉴와 같은 명령이다
+    ("link_sequential", "선택 음절 연결", "고른 음절을 피아노 롤에서 고른 음표에 잇습니다. 음절이 하나면 고른 음표 모두에, 여럿이면 앞에서부터 하나씩 잇습니다"),
+    ("unlink", "연결 해제", "고른 음절의 음표 연결을 지웁니다. 글자와 시각은 그대로입니다"),
+    ("mel_set", "멜리스마로 묶기", "음절 하나를 고른 음표 여러 개에 이어 한 음절로 늘여 부른 것으로 정합니다. 글자를 되풀이하지 않습니다"),
+    ("split_at", "재발음 위치에서 나누기", "고른 음절이 앞 음절의 음표 중간에서 시작하면 그 자리에서 음표를 나눕니다"),
+    ("pron", "발음 고치기…", "고른 음절의 소리를 직접 적습니다. 원문은 그대로입니다"),
+    ("pron_confirm", "발음 고정", "지금 발음을 그대로 정합니다. 다시 계산해도 바뀌지 않습니다"),
+    ("confirm", "연결 확정", "자동으로 이은 음표가 맞다고 정합니다"),
+    ("times_from_notes", "음표 시간 가져오기", "이은 음표의 시작과 끝을 음절 시각으로 씁니다"),
+    ("lock", "잠금", "글자·시각·발음·연결을 모두 잠급니다. 풀기 전에는 어떤 명령으로도 바뀌지 않습니다"),
+    ("loop", "이 자리 반복", "고른 음절의 자리를 반복해서 듣습니다"))
+
+
 class LyricsPage(QWidget):
     applyRequested = Signal(str)
     copyRequested = Signal()
+    copyVoiceRequested = Signal()
     actionRequested = Signal(str)
     syllablesSelected = Signal(list)
     pronunciationRequested = Signal(str)
+    waveToggled = Signal(bool)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 10, 10, 10)
+        page, lay = _page()
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(page)
         self.title = QLabel("성부를 고르세요")
         self.title.setObjectName("panelTitle")
         lay.addWidget(self.title)
-        lay.addWidget(hint("성부마다 가사가 따로입니다. 겹친 노래에서 성부별 가사를 자동으로 인식하지 않으므로 직접 넣거나 메인 가사를 복사하세요."))
+        lay.addWidget(hint("성부마다 가사가 따로입니다. 직접 넣거나 복사하고, 소리에서 인식하려면 '가사 인식' 쪽을 쓰세요."))
         self.text = QPlainTextEdit()
         self.text.setPlaceholderText("이 성부의 가사")
-        self.text.setMaximumHeight(130)
+        self.text.setFixedHeight(110)
         lay.addWidget(self.text)
-        r = QHBoxLayout()
         self.apply = button("적용", primary=True)
+        lay.addWidget(self.apply)
+        r = QHBoxLayout()
         self.copy_main = button("메인 가사에서 복사…", "이 구간에 걸친 메인 가사를 이 성부로 복사합니다. 복사한 뒤에는 서로 영향을 주지 않습니다")
-        r.addWidget(self.apply)
+        self.copy_voice = button("다른 성부에서 복사…", "다른 성부의 가사를 이 성부로 복사합니다. 처음에는 원문만 복사하도록 되어 있습니다")
         r.addWidget(self.copy_main)
+        r.addWidget(self.copy_voice)
         lay.addLayout(r)
-        self.syllables = table(("음절", "시작", "끝", "음표", "발음"), stretch=4)
+        r = QHBoxLayout()
+        self.only_check = QCheckBox("확인할 음절만")
+        self.only_check.setToolTip("시각·음표·발음이 비었거나 다시 봐야 하는 음절만 보입니다. 잠근 음절은 빼고 셉니다")
+        self.show_wave = QCheckBox("위 파형에 이 성부의 소리")
+        self.show_wave.setToolTip("이 쪽을 여는 동안 맨 위 파형을 이 성부에 이은 분리 파형으로 보여 줍니다. 재생하는 소리는 바꾸지 않습니다")
+        self.show_wave.setChecked(True)
+        r.addWidget(self.only_check)
+        r.addWidget(self.show_wave)
+        lay.addLayout(r)
+        self.syllables = table(("음절", "시작", "끝", "음표", "발음", "상태"), stretch=4)
         self.syllables.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.syllables.setMinimumHeight(180)
+        self.syllables.setToolTip("상태: ○ 자동  ◇ 고침  ◆ 직접 입력  ● 확정  ■ 잠금  ! 확인할 것이 있음")
         lay.addWidget(self.syllables, 1)
+        self.detail = hint("")
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(self.detail)
         g = QGridLayout()
         self.buttons = {}
-        for i, (key, text, tip) in enumerate((
-                ("link_sequential", "고른 음표에 순서대로 잇기", "고른 음절과 피아노 롤에서 고른 음표를 앞에서부터 하나씩 잇습니다"),
-                ("link_replace", "고른 음표로 바꾸기", "음절 하나를 음표 여러 개에 이으면 멜리스마가 됩니다"),
-                ("confirm", "연결 확정", ""), ("unlink", "연결 지우기", ""), ("times_from_notes", "음표 시간 가져오기", ""), ("pron", "발음 고치기…", ""))):
+        for i, (key, text, tip) in enumerate(PAGE_ACTIONS):
             b = self.buttons[key] = button(text, tip)
-            b.clicked.connect(lambda _c=False, k=key: self.actionRequested.emit(k))
+            b.clicked.connect(lambda _c=False, k=key: self.actionRequested.emit("link" if k == "link_sequential" else k))
             g.addWidget(b, i // 2, i % 2)
         lay.addLayout(g)
+        self.pron_menu = QMenu(self)
+        self.more = QToolButton()
+        self.more.setText("발음 후보·언어·사전 ▾")
+        self.more.setToolTip("다르게 읽을 수 있는 소리, 말의 언어, 다시 계산과 발음 사전")
+        self.more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.more.setMenu(self.pron_menu)
+        self.more.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        lay.addWidget(self.more)
+        self.dict_note = warn_label()
+        lay.addWidget(self.dict_note)
         self.apply.clicked.connect(lambda: self.applyRequested.emit(self.text.toPlainText()))
         self.copy_main.clicked.connect(self.copyRequested.emit)
-        self.syllables.itemSelectionChanged.connect(lambda: self.syllablesSelected.emit(self.selected()))
+        self.copy_voice.clicked.connect(self.copyVoiceRequested.emit)
+        self.show_wave.toggled.connect(self.waveToggled.emit)
+        self.only_check.toggled.connect(lambda _on: self._filter())
+        self.syllables.itemSelectionChanged.connect(self._on_selected)
         self.syllables.cellDoubleClicked.connect(lambda _r, _c: self.actionRequested.emit("pron"))
         self._shown_text = ""
+        self._why: dict[str, list[str]] = {}
+        self._lyrics = None
+
+    def _on_selected(self) -> None:
+        self._show_detail()
+        self.syllablesSelected.emit(self.selected())
 
     def selected(self) -> list[str]:
         rows = sorted({i.row() for i in self.syllables.selectedIndexes()})
@@ -698,12 +747,39 @@ class LyricsPage(QWidget):
                 t.selectRow(r)
         t.setSelectionMode(mode)
         t.blockSignals(False)
+        self._show_detail()
 
-    def set_lyrics(self, name: str, lyrics, keep_editor: bool) -> None:
-        """keep_editor: 적용하지 않은 글이 편집기에 있으면 그대로 둔다."""
-        from amp.lyrics.pronunciation import marked_text
+    def _filter(self) -> None:
+        for r in range(self.syllables.rowCount()):
+            sid = self.syllables.item(r, 0).data(Qt.ItemDataRole.UserRole)
+            self.syllables.setRowHidden(r, self.only_check.isChecked() and sid not in self._why)
 
+    def _show_detail(self) -> None:
+        """고른 음절 하나의 원문·발음·까닭. 여럿이면 수만 적는다."""
+        ids, ly = [i for i in self.selected() if self._lyrics is not None and i in self._lyrics.text.index], self._lyrics
+        locked = bool(ids) and all(i in ly.guard.locks for i in ids)
+        self.buttons["lock"].setText("잠금 풀기" if locked else "잠금")
+        if len(ids) != 1:
+            self.detail.setText(f"음절 {len(ids)}개를 골랐습니다." if ids else "")
+            return
+        sid, e = ids[0], ly.pronunciation.get(ids[0])
+        span, src = raw.spans(ly).get(sid), raw.original(ly)
+        typed = src[span[0]:span[1]] if span is not None else ""
+        text = ly.text.syllable(sid).text
+        lines = [f"원문 '{typed or text}'" + (f" (분석용 '{text}')" if typed and typed != text else "") + f" · {guard.LABELS[guard.state_of(ly, sid)]}"]
+        if e is not None:
+            lang = pronunciation.LANG_NAMES.get(e.language, "")
+            lines.append(f"발음 [{e.text or '비어 있음'}]" + (f" /{e.ipa}/" if e.ipa else "") + (f" · {lang}" if lang else "") + (" · 직접 정함" if e.user_edited else f" · {', '.join(e.rules)}" if e.rules else ""))
+            if e.user_edited and e.auto_text and e.auto_text != e.text:
+                lines.append(f"자동 발음은 [{e.auto_text}]")
+            lines += list(e.notes)
+        lines += ["확인: " + x for x in self._why.get(sid, ())]
+        self.detail.setText("\n".join(lines))
+
+    def set_lyrics(self, name: str, lyrics, keep_editor: bool, why: dict[str, list[str]] | None = None) -> None:
+        """keep_editor: 적용하지 않은 글이 편집기에 있으면 그대로 둔다. why: 음절 id → 확인할 까닭."""
         self.title.setText(f"{name} 가사")
+        self._why, self._lyrics = why or {}, lyrics
         text = editor_text(raw.original(lyrics))
         if not (keep_editor and self.text.toPlainText() != self._shown_text):
             self.text.setPlainText(text)
@@ -713,9 +789,15 @@ class LyricsPage(QWidget):
             t = lyrics.alignment.timing(s.id)
             links = lyrics.alignment.links.get(s.id, ())
             mark = "✓" if links and all(lk.confirmed for lk in links) else ""
+            state = guard.MARKS[guard.state_of(lyrics, s.id)]
             rows.append((s.text, fmt_time(t.start) if t.aligned else "—", fmt_time(t.end) if t.aligned else "—",
-                         f"{len(links)}개 {mark}".strip() if links else "—", marked_text(lyrics.pronunciation.get(s.id))))
+                         f"{len(links)}개 {mark}".strip() if links else "—", pronunciation.marked_text(lyrics.pronunciation.get(s.id)), state + (" !" if s.id in self._why else "")))
             data.append(s.id)
         keep = self.selected()
         fill(self.syllables, rows, data)
+        for r, sid in enumerate(data):
+            it = self.syllables.item(r, 5)
+            it.setToolTip("\n".join([guard.LABELS[guard.state_of(lyrics, sid)], *guard.touched(lyrics, sid), *("확인: " + x for x in self._why.get(sid, ()))]))
+        self.only_check.setText(f"확인할 음절만 ({len(self._why)})")
+        self._filter()
         self.select(keep)

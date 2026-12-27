@@ -293,7 +293,27 @@ def build_from_checkpoint(ckpt: dict, name: str, device: str):
     return model
 
 
-def load_model(name: str, device: str, download_root: str):
+def local_checkpoint(name: str, root: str) -> str:
+    """내려받지 않고 쓸 수 있는 가중치 파일. 없으면 model_missing, 내용이 공식 해시와 다르면 model_damaged.
+    whisper의 내려받기 함수는 해시가 다르면 알리지 않고 다시 받으므로 여기서 먼저 본다."""
+    import hashlib
+
+    import whisper
+
+    url = whisper._MODELS[name]  # noqa: SLF001
+    path = os.path.join(root, os.path.basename(url))
+    if not os.path.isfile(path):
+        raise AsrError("model_missing", f"인식 모델({name})이 이 컴퓨터에 없습니다. 내려받지 않았습니다. '모델 관리'에서 상태를 보세요.")
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 22):
+            h.update(chunk)
+    if h.hexdigest() != url.split("/")[-2]:
+        raise AsrError("model_damaged", f"인식 모델({name}) 파일이 공식 파일과 다릅니다. 받다가 끊겼거나 바뀌었을 수 있습니다. 파일은 그대로 두었습니다: {os.path.basename(path)}")
+    return path
+
+
+def load_model(name: str, device: str, download_root: str, allow_download: bool = True):
     """whisper.load_model 대신 쓴다.
 
     - 원래 함수는 16비트 체크포인트를 GPU에 둔 채 32비트 모델을 GPU로 하나 더 옮겨 large-v3에서 순간 약 9.3GB가 필요했다
@@ -305,7 +325,7 @@ def load_model(name: str, device: str, download_root: str):
     import whisper
     from whisper.model import ModelDimensions, Whisper
 
-    path = whisper._download(whisper._MODELS[name], download_root, False)  # noqa: SLF001 - 공개 함수가 없다
+    path = whisper._download(whisper._MODELS[name], download_root, False) if allow_download else local_checkpoint(name, download_root)  # noqa: SLF001 - 공개 함수가 없다
     try:
         ckpt = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
         model = build_from_checkpoint(ckpt, name, device)
@@ -368,7 +388,8 @@ class _Progress:
 
 
 def transcribe(y16: np.ndarray, *, model_name: str, language: str, device: str, download_root: str,
-               report: Callable[[float, str], None], options: dict | None = None) -> dict:
+               report: Callable[[float, str], None], options: dict | None = None, allow_download: bool = True) -> dict:
+    """allow_download=False: 모델이 없거나 깨졌으면 받지 않고 model_missing·model_damaged로 멈춘다 (v0.7.6 성부 가사)."""
     import threading
 
     try:
@@ -389,7 +410,7 @@ def transcribe(y16: np.ndarray, *, model_name: str, language: str, device: str, 
     threading.Thread(target=heartbeat, daemon=True).start()
     try:
         return _transcribe(y16, prog, torch, whisper, choose_device, model_name=model_name, language=language,
-                           device=device, download_root=download_root, options=options)
+                           device=device, download_root=download_root, options=options, allow_download=allow_download)
     finally:
         stop.set()
 
@@ -406,7 +427,7 @@ def _cuda(torch, fn: str, *args, default=None):
         return default
 
 
-def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, language, device, download_root, options):
+def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, language, device, download_root, options, allow_download=True):
     """모델 고르기 → 불러오기 → 언어 감지 → 인식 → 빈 구간 다시 듣기. 단계별 시간·메모리를 stats에 남긴다.
 
     GPU 메모리가 모자랄 때: 사용자가 large-v3·medium을 직접 골랐으면 CPU로 넘기지 않고 멈춘다(수십 분 걸려 멈춘 듯 보임).
@@ -427,7 +448,13 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
             stats["gpu_free_before_bytes"], stats["gpu_total_bytes"] = int(info[0]), int(info[1])
     stats["torch"] = getattr(torch, "__version__", "")
     stats["cuda"] = getattr(getattr(torch, "version", None), "cuda", None)
-    os.makedirs(download_root, exist_ok=True)
+    if allow_download:
+        os.makedirs(download_root, exist_ok=True)
+    elif auto and not model_downloaded(name, download_root):  # 자동이면 이미 있는 모델을 쓴다
+        have = next((m for m in ("turbo", "large-v3") if model_downloaded(m, download_root)), None)
+        if have:
+            name = have
+            notes.append(f"이 컴퓨터에 있는 {have} 모델로 인식합니다.")
     if actual == "cuda" and free is not None and free < GPU_NEED_GB.get(name, 0) * 2**30:
         if auto and name == "large-v3" and free >= GPU_NEED_GB["turbo"] * 2**30:
             name = "turbo"
@@ -442,7 +469,7 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
 
     while True:
         try:
-            out = _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats)
+            out = _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download)
             break
         except Exception as e:  # noqa: BLE001
             if not (actual == "cuda" and is_oom(e)):
@@ -468,10 +495,41 @@ def _transcribe(y16, report, torch, whisper, choose_device, *, model_name, langu
             "gaps": [list(g) for g in gaps], "options": {k: v for k, v in opts.items()}, "stats": stats}
 
 
-def _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats):
+def _encode_once(model, stats: dict) -> None:
+    """같은 30초 창은 인코더를 한 번만 돌린다 (v0.7.6).
+
+    Whisper는 확신이 낮으면 온도를 올려 다시 디코딩할 때마다(최대 6번) 같은 창을 처음부터 인코딩한다. CPU에서는 시간 대부분이 인코더다.
+    입력과 계산 방식이 모두 같을 때만 앞의 출력을 다시 쓰므로 결과는 비트까지 같다. 단어 시각을 잴 때 Whisper는 SDPA를 끄는데,
+    그러면 인코더 출력도 끝자리가 달라지므로 그때는 따로 계산한다."""
+    import torch
+
+    enc = getattr(model, "encoder", None)
+    if enc is None or not hasattr(enc, "forward"):
+        return
+    try:
+        from whisper.model import MultiHeadAttention as Attention
+    except ImportError:
+        Attention = None
+    forward, last = enc.forward, {}
+    stats.setdefault("encoder_calls", 0)
+
+    def once(x):
+        way = getattr(Attention, "use_sdpa", None)
+        old = last.get(way)
+        if old is not None and old[0].shape == x.shape and old[0].dtype == x.dtype and torch.equal(old[0], x):
+            return old[1]
+        stats["encoder_calls"] += 1
+        out = forward(x)
+        last[way] = (x.detach().clone(), out)
+        return out
+
+    enc.forward = once
+
+
+def _run_model(y16, report, torch, whisper, name, actual, language, download_root, options, stats, allow_download=True):
     import time
 
-    if not model_downloaded(name, download_root):
+    if allow_download and not model_downloaded(name, download_root):
         report(0.0, f"인식 모델({name}) 내려받는 중")
     restore = _patch_progress(lambda f, m: report(0.02 + 0.13 * f, m),
                               lambda n, t: f"인식 모델({name}) 내려받는 중 {n / 2**20:.0f}/{t / 2**20:.0f}MB")
@@ -482,7 +540,7 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
             _cuda(torch, "reset_peak_memory_stats")
         t0 = time.monotonic()
         try:
-            model = load_model(name, actual, download_root)
+            model = load_model(name, actual, download_root, **({} if allow_download else {"allow_download": False}))
         except Exception as e:  # noqa: BLE001
             if isinstance(e, (OSError, RuntimeError)) and not is_oom(e) and not model_downloaded(name, download_root):
                 raise AsrError("model_download", f"인식 모델({name})을 내려받지 못했습니다: {e}") from e
@@ -522,6 +580,7 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
             return decode(*a, **k)
 
         model.decode = counted
+    _encode_once(model, stats)
 
     def run(m, fp16: bool, clip=None, override: dict | None = None, span=(0.18, 0.85), label="가사 인식 중"):
         a, b = span

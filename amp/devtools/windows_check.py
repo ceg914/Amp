@@ -5,6 +5,7 @@
     python scripts/windows_check.py --run      # 기능 점검: 피치·비브라토·호흡·교차 검증·화음 분석·화음 내보내기·호흡 보호·프리셋·비브라토 내보내기·저장·재생을 합성 소리로 실제로 돌림
     python scripts/windows_check.py --run --m0tet "D:\\모델\\linear"   # 받아 둔 M0TET으로 실제 추론도 한 번
     python scripts/windows_check.py --m0tet-check   # M0TET 실기기 점검: CPU·CUDA 10·30·60초, 메모리, 경계·취소·손상·메모리 부족 (m0tet_check.py)
+    python scripts/windows_check.py --lyrics-check   # 성부별 가사 실기기 점검: 인식·시간 맞추기의 시간·메모리, 취소, 모델 없음 (voice_lyrics_check.py, v0.7.6)
     python scripts/windows_check.py --separation-check   # 성부 음원 분리 실기기 점검: 위와 같고, 연속 실행, WAV 다시 읽기, 30초 경계의 두 이음 방식까지 (voice_sep_check.py, v0.7.5.1)
     python scripts/windows_check.py --run --separate --project "D:\\노래\\프로젝트"   # 로컬 RoFormer 분리, 프로젝트 복사본 열기
 
@@ -159,6 +160,10 @@ def text_report(rep: dict) -> str:
         from amp.devtools.voice_sep_check import text as separation_text
 
         lines += [separation_text(rep["separation_check"]), ""]
+    if rep.get("lyrics_check"):
+        from amp.devtools.voice_lyrics_check import text as lyrics_text
+
+        lines += [lyrics_text(rep["lyrics_check"]), ""]
     pr = rep.get("torch_probe") or {}
     if pr:
         if pr.get("cuda_available"):
@@ -203,9 +208,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--m0tet", default=None, help="받아 둔 M0TET linear 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
     ap.add_argument("--m0tet-check", action="store_true", help="M0TET 실기기 점검 (시간·메모리·경계·취소·오류). 몇 분 걸림")
     ap.add_argument("--separation-check", action="store_true", help="성부 음원 분리 실기기 점검 (시간·메모리·경계·연속 실행·취소·오류). 몇 분 걸림")
+    ap.add_argument("--lyrics-check", action="store_true", help="성부별 가사 실기기 점검 (인식·시간 맞추기의 시간·메모리, 취소, 모델 없음). 몇 분 걸림")
+    ap.add_argument("--lyrics-models", default="", help="whisper와 mms 폴더가 든 곳 (쓰지 않으면 앱이 받아 둔 곳). 내려받지 않음")
+    ap.add_argument("--whisper-model", default="turbo", help="--lyrics-check에서 쓸 Whisper 모델 (받아 둔 것만)")
     ap.add_argument("--vespa-transcriber", default=None, help="받아 둔 PQ-STFT 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
     ap.add_argument("--vespa-head", default=None, help="받아 둔 분리 헤드 폴더 (쓰지 않으면 모델 관리에서 고른 폴더). 내려받지 않음")
-    ap.add_argument("--seconds", type=int, nargs="+", default=None, help="잴 구간 길이. 쓰지 않으면 --m0tet-check는 10 30 60, --separation-check는 10 30 60 120")
+    ap.add_argument("--seconds", type=int, nargs="+", default=None, help="잴 구간 길이. 쓰지 않으면 --m0tet-check는 10 30 60, --separation-check는 10 30 60 120, --lyrics-check는 10 30 60")
     ap.add_argument("--repeat", type=int, default=3, help="--m0tet-check·--separation-check의 반복 횟수 (3 이상 권함)")
     ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
@@ -224,6 +232,10 @@ def main(argv: list[str] | None = None) -> int:
         from amp.devtools import voice_sep_check as VC
 
         rep["separation_check"] = VC.run_all(vespa["transcriber"], vespa["head"], ns.device, ns.seconds or VC.SECONDS, ns.repeat, _stored_m0tet_dir() if ns.m0tet is None else ns.m0tet, _stored_model_files())
+    if ns.lyrics_check:
+        from amp.devtools import voice_lyrics_check as LC
+
+        rep["lyrics_check"] = LC.run_all(ns.lyrics_models, ns.device, ns.seconds or LC.SECONDS, ns.repeat, ns.whisper_model)
     from amp.devtools.m0tet_check import scrub
 
     rep = scrub(rep)
@@ -236,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     (out / f"sonatlas_windows_check_{stamp}.txt").write_text(text, encoding="utf-8-sig")
     print(text)
     print(f"결과 파일: {out / f'sonatlas_windows_check_{stamp}.txt'}")
-    deep = [rep[k] for k in ("m0tet_check", "separation_check") if rep.get(k)]
+    deep = [rep[k] for k in ("m0tet_check", "separation_check", "lyrics_check") if rep.get(k)]
     bad = [r for r in [*(rep.get("features") or []), *(c for d in deep for c in d["checks"])] if r["status"] == "실패"]
     return 1 if bad or any(r.get("error") for d in deep for r in d["rows"]) else 0
 

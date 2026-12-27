@@ -23,6 +23,8 @@ from amp.app.harmony_dialogs import ApplyDialog, LinkSwapDialog, MergeDialog, Sw
 from amp.app.harmony_doc import RegionCommand, VoiceDocument, carry_over
 from amp.app.harmony_guide import HarmonyGuide
 from amp.app.separation_controller import SeparationController
+from amp.app.voice_lyrics_controller import VoiceLyricsController
+from amp.app.voice_text_controller import VoiceTextController
 from amp.app.pianoroll.voices import Ghost, ReadOnlyView, SideView, VoiceView, curve_layer
 from amp.app.widgets import shrinkable_combos
 from amp.app.widgets.harmony_panel import END_DIFF, NEXT_DIFF, PREV_DIFF, AnalyzePage, IntervalPage, LyricsPage, VoiceList, VoicesPage, editor_text, fill, fmt_time, set_warning
@@ -145,6 +147,11 @@ class HarmonyController(QObject):
             self.tabs.addTab(page, name)
         self.sep = SeparationController(self)  # v0.7.5: 성부 음원 분리
         self.tabs.addTab(self.sep.page, "음원 분리")
+        self.voice_lyrics = VoiceLyricsController(self)  # v0.7.6: 성부별 가사 인식·정렬과 초안
+        self.tabs.insertTab(self.tabs.indexOf(self.lyrics_page) + 1, self.voice_lyrics.page, "가사 인식")
+        self.voice_text = VoiceTextController(self)  # v0.7.6: '성부 가사' 쪽의 연결·발음·사전·복사
+        self.tabs.currentChanged.connect(lambda _i: self._refresh_voice_lyrics())
+        self.w.right_tabs.currentChanged.connect(lambda _i: self.voice_text.sync_wave())
         shrinkable_combos(self.tabs)  # A/B 비교 항목이 길면 창 전체가 1700px 넘게 벌어졌다 (v0.7.4.5까지)
         self.voice_list = VoiceList()
         self.w.tracks.add_section(self.voice_list)
@@ -349,6 +356,7 @@ class HarmonyController(QObject):
             self.voice_id = r.voices[0].voice_id if r.voices else ""
             self._attach_tab()
         self.sep.refresh()
+        self.voice_lyrics.reload()
         if self.sep.items:
             self._attach_tab()
         self.refresh()
@@ -1325,9 +1333,16 @@ class HarmonyController(QObject):
         self._refresh_intervals()
         self._refresh_lyrics()
         self.sep.notes_changed()
+        self._refresh_voice_lyrics()
         self.w.review.set_harmony_items(HREV.items(self.state))
         self._refresh_links()
         self.guide.schedule()
+
+    def _refresh_voice_lyrics(self) -> None:
+        """'가사 인식' 쪽이 보일 때만 새로 그린다. 안 보이면 그 쪽을 열 때 한다."""
+        if self.tabs.currentWidget() is self.voice_lyrics.page:
+            self.voice_lyrics.refresh()
+        self.voice_text.sync_wave()
 
     def update_actions(self, has_audio: bool, is_open: bool, busy: bool) -> None:
         p, r = self.analyze_page, self.current()
@@ -1343,6 +1358,7 @@ class HarmonyController(QObject):
         self.act_separate.setEnabled(is_open)
         self.act_export_separated.setEnabled(is_open and self.sep.sep is not None)
         self.sep.update_actions(has_audio, is_open, busy)
+        self.voice_lyrics.update_actions(busy)
         self.voices_page.setEnabled(r is not None)
         self.interval_page.setEnabled(r is not None and bool(r.voices))
         self.lyrics_page.setEnabled(self.doc is not None)
@@ -1760,13 +1776,7 @@ class HarmonyController(QObject):
         row.view.roll.set_vocal_groups(d.groups)
 
     def _refresh_lyrics(self) -> None:
-        d, r = self.doc, self.current()
-        if d is None or r is None:
-            self.lyrics_page.title.setText("성부를 고르세요")
-            return
-        same = getattr(self, "_lyrics_shown", None) == self.voice_id
-        self._lyrics_shown = self.voice_id
-        self.lyrics_page.set_lyrics(r.voice(self.voice_id).name, d.lyrics, keep_editor=same)
+        self.voice_text.refresh()
 
     def apply_lyrics(self, text: str) -> bool:
         d = self.doc
@@ -1814,7 +1824,7 @@ class HarmonyController(QObject):
             text, ok = QInputDialog.getText(self.w, "발음 고치기", f"'{d.lyrics.text.syllable(ids[0]).text}'의 발음:", text=e.text if e is not None else "")
             if ok:
                 self.set_pronunciation(ids[0], text)
-        else:
+        elif not self.voice_text.action(kind, ids):
             try:
                 if not SA.link_action(d, self.selected(), kind, ids, self.w, self.error):
                     SA.vocal_action(d, getattr(d, "groups", {}), self.selected_ids(), kind, ids, self.error, self.w.statusBar())
@@ -2073,6 +2083,7 @@ class HarmonyController(QObject):
 
     def project_closed(self) -> None:
         self.sep.project_closed()
+        self.voice_lyrics.project_closed()
         self.voices_page.guide.setChecked(False)
         self.guide.clear()
 

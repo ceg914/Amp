@@ -9,7 +9,7 @@ from itertools import pairwise
 from amp.core.editing import MIN_NOTE_DURATION
 from amp.core.ids import new_id
 from amp.core.model import Note
-from amp.lyrics.model import LyricsState
+from amp.lyrics.model import LyricsState, NoteLink
 
 MIN_PIECE_S = 0.04  # 음절 시각으로 나눌 때 조각의 최소 길이. 이보다 짧아지면 그 시각을 쓰지 않는다
 
@@ -121,3 +121,24 @@ def plan(notes: Iterable[Note], targets: Iterable[str], lyrics: LyricsState, equ
            for sid, d in al.melisma.items() if gone & set(d.note_ids)}
     new = replace(lyrics, alignment=al.with_links(links).with_melisma(mel)).with_history("음절마다 음표 나누기", f"음표 {len(removed)}개 → {len(added)}개")
     return SplitPlan(tuple(removed), tuple(added), new, eq, tuple(skipped))
+
+
+def at_syllables(notes: Iterable[Note], sids: Iterable[str], lyrics: LyricsState) -> SplitPlan:
+    """고른 음절이 앞 음절의 음표 중간에서 시작하면 그 자리에서 음표를 나누고 뒤 조각에 잇는다 (v0.7.6 '재발음 위치에서 나누기').
+
+    사용자가 고른 음절에만 쓴다. 음절 시각은 바꾸지 않는다. 시작 자리에 음표가 없거나 그 음표에 앞 음절이 없으면 나누지 않는다."""
+    notes, skipped, targets = list(notes), [], []
+    order, chosen = lyrics.text.order, sorted({s for s in sids if s in lyrics.text.order}, key=lyrics.text.order.get)
+    for sid in chosen:
+        t = lyrics.alignment.timing(sid).start
+        n = next((x for x in notes if t is not None and x.start + 1e-9 < t < x.end), None)
+        on = [i for i in order if n is not None and i != sid and n.id in lyrics.alignment.linked_notes(i) and order[i] < order[sid]]
+        if n is None or not on:
+            skipped.append((sid, NO_TIME if n is None else NO_SYLLABLE))
+            continue
+        links = lyrics.alignment.links.get(sid, ())
+        if n.id not in {lk.note_id for lk in links}:
+            lyrics = replace(lyrics, alignment=lyrics.alignment.with_links({sid: (NoteLink(n.id, None, "user", True), *links)}))
+        targets.append(n.id)
+    p = plan(notes, targets, lyrics) if targets else SplitPlan(lyrics=lyrics)
+    return replace(p, skipped=(*p.skipped, *skipped))

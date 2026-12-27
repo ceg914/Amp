@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from amp.export import sung
 from amp.export.common import ExportNote, ExportOptions
 
 UNLINKED, NO_NOTE, DEAD, OUTSIDE, UNTIMED, ENCODING = "unlinked", "no_note", "dead", "outside", "untimed", "encoding"
@@ -102,6 +103,7 @@ def check(lyrics, notes: Sequence[ExportNote], known: Iterable[str], fmt: str, o
 def for_project(project, notes: Sequence[ExportNote], fmt: str, options: ExportOptions) -> list[Issue]:
     """단일 보컬."""
     known = [n.id for n in (project.analysis.notes if options.source == "auto" and project.analysis is not None else project.score.notes())]
+    project, notes, _i, _s = sung.apply(project, notes, options, fmt)  # 파일에 적힐 글자로 인코딩을 점검한다
     return check(project.lyrics, notes, known, fmt, options, span=options.range)
 
 
@@ -115,7 +117,8 @@ def for_voices(prepared, fmt: str, voices=None) -> list[Issue]:
     limited = o.span is not None or o.timeline == REGION
     span = (prepared.span[0] - prepared.axis.offset, prepared.span[1] - prepared.axis.offset) if limited else None
     for v in voices or prepared.voices:
-        out += check(v.project.lyrics, v.notes, [n.id for n in v.voice.notes], fmt, o.base(), v.voice.name, span)
+        project, notes, _i, _s = sung.apply(v.project, v.notes, o.base(), fmt)
+        out += check(project.lyrics, notes, [n.id for n in v.voice.notes], fmt, o.base(), v.voice.name, span)
     return out
 
 

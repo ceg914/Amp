@@ -295,6 +295,23 @@ def align(logp: np.ndarray, units: list[Unit], *, dt: float, star: int, blank: i
     return results, warnings, sorted(released)
 
 
+def align_windows(logp: np.ndarray, units: list[Unit], windows, *, dt: float, star: int, blank: int = 0,
+                  active: np.ndarray | None = None) -> tuple[list[UnitResult], list[str]]:
+    """묶음마다 정해 준 때 안에서만 정렬한다 (v0.7.6). windows: [(첫 음절, 끝 음절(미포함), 시작 초, 끝 초)].
+
+    되풀이한 가사가 다른 절로 옮겨 가지 않게 한다. 한 묶음이 실패해도 나머지는 정렬한다. 프레임 번호로 자르므로 시각을 다시 바꾸지 않는다."""
+    out: list[UnitResult] = []
+    warnings: list[str] = []
+    for a, b, t0, t1 in windows:
+        f0 = max(0, int(np.floor(t0 / dt + 1e-9)))
+        f1 = min(len(logp), int(np.ceil(t1 / dt - 1e-9)))
+        got, more, _released = align(logp[f0:f1], units[a:b], dt=dt, star=star, blank=blank, active=active[f0:f1] if active is not None else None) if f1 - f0 >= 2 else ([], ["묶음의 때가 너무 짧습니다."], [])
+        s = f0 * dt
+        out += [UnitResult(r.syllable_id, r.start + s, r.end + s, r.confidence, r.start_source, r.end_source, r.detected_end + s) for r in got]
+        warnings += more
+    return out, warnings
+
+
 def activity_mask(rms_db: np.ndarray, floor_db: float = 35.0, dilate_frames: int = 8) -> np.ndarray:
     """보컬 활동 프레임: 상위 5% 크기보다 floor_db 이상 작지 않은 곳 (앞뒤로 dilate_frames 넓힘)."""
     x = np.asarray(rms_db, dtype=np.float64)

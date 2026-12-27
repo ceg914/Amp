@@ -148,7 +148,7 @@ def _lost(o: Sequence, f: Sequence, default_lyric: str) -> list[Change]:
     """원래 가사 가운데 파일에 없는 글자를 음표별로.
 
     순서를 지키면서 시각이 가까운 글자끼리 가장 많이 짝짓고, 짝이 없는 글자를 빠진 것으로 본다 (같은 가사가 되풀이돼도 자리를 헷갈리지 않는다)."""
-    src = [(c, i) for i, n in enumerate(o) if n.lyric and n.lyric != default_lyric for c in n.lyric]
+    src = [(c, i) for i, n in enumerate(o) if (t := plain_lyric(n.lyric or "")) != default_lyric for c in t]
     dst = [(c, x[0]) for x in f if (t := plain_lyric(x[3])) != default_lyric for c in t]
     if [c for c, _i in src] == [c for c, _t in dst]:
         return []
@@ -251,7 +251,7 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
                 t = plain_lyric(ly)
                 got[owner[j]] = got.get(owner[j], "") + ("" if t == default_lyric else t)
         for i, n in enumerate(o):
-            want = n.lyric or ""
+            want = plain_lyric(n.lyric or "")  # '+'(같은 단어의 다음 음절)처럼 이어 부르는 표기는 글자가 아니다
             if want == default_lyric:
                 want = ""
             if got.get(i, "") != want or (len(parts[i]) > 1 and want):

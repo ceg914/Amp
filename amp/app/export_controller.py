@@ -37,12 +37,14 @@ from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
+from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.core import protect as PT
 from amp.export import guard as G
 from amp.export import presets as P
 from amp.export import single as S
+from amp.export import sung
 from amp.export import ustx as U
 from amp.export import vibrato as VB
 from amp.export.common import ExportOptions, note_range, range_text
@@ -205,6 +207,8 @@ class DataExportDialog(QDialog):
         box, form = section("6 · 가사와 음절")
         self.lyric_form = form
         form.addRow(self.lyrics)
+        self.sing_as = SingAs()
+        form.addRow("음표에 적는 가사", self.sing_as)
         form.addRow(self.prep.syllable_box)
         form.addRow("MIDI 가사 인코딩", self.midi_encoding)
         form.addRow("이어 부르는 음표 가사", self.extend_lyric)
@@ -259,7 +263,7 @@ class DataExportDialog(QDialog):
         self._watch.setInterval(400)
         self._watch.timeout.connect(self._check_project)
         self._watch.start()
-        for c in (self.format, self.source, self.range, self.pitch, self.midi_encoding, self.extend_lyric):
+        for c in (self.format, self.source, self.range, self.pitch, self.midi_encoding, self.extend_lyric, self.sing_as):
             c.currentIndexChanged.connect(self._changed)
         for c in (self.lyrics, self.lrc_words):
             c.toggled.connect(self._changed)
@@ -297,7 +301,7 @@ class DataExportDialog(QDialog):
         self.transpose.setEnabled(k in SYNTH_FORMATS)
         self.midi_encoding.setEnabled(k == "midi")
         self.extend_lyric.setEnabled(k in EXTEND_DEFAULT)
-        for c, on in ((self.midi_encoding, k == "midi"), (self.extend_lyric, k in EXTEND_DEFAULT), (self.lrc_words, k == "lrc")):
+        for c, on in ((self.midi_encoding, k == "midi"), (self.extend_lyric, k in EXTEND_DEFAULT), (self.lrc_words, k == "lrc"), (self.sing_as, k in sung.FORMATS)):
             self.lyric_form.setRowVisible(c, on)  # 이 형식에서 쓰지 않는 설정은 보이지 않는다
         if k in EXTEND_DEFAULT and k != self._last_format:
             self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
@@ -349,7 +353,7 @@ class DataExportDialog(QDialog):
             vibrato=self.vibrato.value() if k in VIBRATO_FORMATS else "none", vibratos=self.ctl.vibratos() if self.ctl is not None else (),
             extend_lyric=self._extend_choice["ufdata"] if k != "ufdata" else self.extend_lyric.currentData(),
             midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
-            synth=self.synth_prep(), trim_overlaps=self._trim)
+            synth=self.synth_prep(), sing_as=self.sing_as.currentData(), trim_overlaps=self._trim)
 
     def settings(self) -> P.Settings:
         """창의 지금 값. 저장 위치와 구간은 넣지 않는다 (그때그때 다르다)."""
@@ -358,7 +362,7 @@ class DataExportDialog(QDialog):
         return P.replace(self._base, preset=self.presets.current if self.presets is not None else P.LEGACY_PRESET, fmt=k, prep=self.prep.isChecked(),
                          synth=self.prep.options(), lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(),
                          encoding=self.midi_encoding.currentData(), extend_ufdata=ext["ufdata"], extend_midi=ext["midi"], lrc_words=self.lrc_words.isChecked(),
-                         source=self.source.currentData())
+                         source=self.source.currentData(), sing_as=self.sing_as.currentData())
 
     _base = P.program_default(P.SINGLE)  # 이 창이 쓰지 않는 항목(화음 성부 형식 등)은 불러온 값 그대로 둔다
 
@@ -367,7 +371,7 @@ class DataExportDialog(QDialog):
         try:
             self._extend_choice = {"ufdata": s.extend_ufdata, "midi": s.extend_midi}
             self._last_format = None
-            for c, v in ((self.format, s.fmt), (self.pitch, s.pitch), (self.midi_encoding, s.encoding), (self.source, s.source)):
+            for c, v in ((self.format, s.fmt), (self.pitch, s.pitch), (self.midi_encoding, s.encoding), (self.source, s.source), (self.sing_as, s.sing_as)):
                 if (i := c.findData(v)) >= 0:
                     c.setCurrentIndex(i)
             self.prep.setChecked(s.prep)

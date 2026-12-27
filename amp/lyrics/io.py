@@ -210,7 +210,8 @@ def guard_to_dict(state: LyricsState) -> dict:
     g, words = state.guard, {w.id for ln in state.text.lines for w in ln.words}
     return {"raw": g.raw, "locks": [s.id for s in state.text.syllables if s.id in g.locks],
             "removed": [{"text": r.text, "start": _num(r.start), "end": _num(r.end), "draft": r.draft, "time": r.time} for r in g.removed],
-            "languages": {k: v for k, v in g.langs.items() if k in words}, "drafts": list(g.applied)}
+            "languages": {k: v for k, v in g.langs.items() if k in words}, "drafts": list(g.applied),
+            **({"common_dictionary": [pron_dict_entry(e) for e in g.common]} if g.common else {})}
 
 
 def _known(g: LyricGuard, text: LyricsText) -> LyricGuard:
@@ -232,13 +233,18 @@ def guard_from_dict(d, warnings: list[str]) -> LyricGuard:
             warnings.append(f"지운 가사 기록 하나를 읽지 못했습니다: {e}")
     langs = d.get("languages") if isinstance(d.get("languages"), dict) else {}
     return LyricGuard(str(d.get("raw") or ""), frozenset(str(x) for x in d.get("locks") or ()), tuple(removed), {str(k): str(v) for k, v in langs.items()},
-                      tuple(str(x) for x in d.get("drafts") or ()))
+                      tuple(str(x) for x in d.get("drafts") or ()), pron_dictionary_from_dict({"entries": d.get("common_dictionary")}, warnings))
+
+
+def pron_dict_entry(e: PronDictEntry) -> dict:
+    """출처와 이전 독음은 있을 때만 적는다 (이전 버전이 만든 사전 파일과 같은 모양)."""
+    return {"key": e.key, "text": e.text, "ipa": e.ipa, "language": e.language, "scope": e.scope, "note": e.note,
+            **({"source": e.source} if e.source else {}), **({"before": e.before} if e.before else {})}
 
 
 def pron_dictionary_to_dict(entries) -> dict:
     return {"note": "이 프로젝트에서만 쓰는 사용자 발음 사전입니다. 가사 글자에서 정한 발음이며 실제 부른 발음을 들은 값이 아닙니다.",
-            "entries": [{"key": e.key, "text": e.text, "ipa": e.ipa, "language": e.language, "scope": e.scope,
-                         "note": e.note} for e in entries]}
+            "entries": [pron_dict_entry(e) for e in entries]}
 
 
 def pron_dictionary_from_dict(d, warnings: list[str]) -> tuple[PronDictEntry, ...]:
@@ -246,7 +252,7 @@ def pron_dictionary_from_dict(d, warnings: list[str]) -> tuple[PronDictEntry, ..
     for x in (d or {}).get("entries") or () if isinstance(d, dict) else ():
         try:
             e = PronDictEntry(str(x["key"]), str(x["text"]), str(x.get("ipa", "")), str(x.get("language", "")),
-                              str(x.get("scope", "word")), str(x.get("note", "")))
+                              str(x.get("scope", "word")), str(x.get("note", "")), str(x.get("source") or ""), str(x.get("before") or ""))
         except (KeyError, TypeError, AttributeError) as err:
             warnings.append(f"발음 사전 항목 하나를 읽지 못했습니다: {err}")
             continue

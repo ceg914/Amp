@@ -466,7 +466,7 @@ def cmd_asr(args: dict) -> dict:
         opts["gap_fill"] = False
     result = asr.transcribe(y_in, model_name=args.get("model", "auto"), language=args.get("language", "auto"),
                             device=args.get("device", "auto"), download_root=args["download_root"], report=_progress,
-                            options=opts or None)
+                            options=opts or None, **({} if args.get("allow_download", True) else {"allow_download": False}))
     if region:
         result["segments"] = asr.shift_segments(result["segments"], offset, float(region[0]), float(region[1]))
         result["region"] = [float(region[0]), float(region[1])]
@@ -497,6 +497,12 @@ def cmd_emissions(args: dict) -> dict:
     model_dir = args["model_dir"]
     actual, note = choose_device(args.get("device", "auto"))  # torch가 없으면 ImportError → 내려받기 전에 멈춘다
     if not mms.is_downloaded(model_dir):
+        if not args.get("allow_download", True):  # v0.7.6 성부 가사: 물어보지 않고 받지 않는다
+            from amp.lyrics.asr import AsrError
+
+            if os.path.exists(mms.model_path(model_dir)):
+                raise AsrError("model_damaged", "가사 정렬 모델(MMS_FA) 파일의 크기가 공식 파일과 다릅니다. 받다가 끊겼을 수 있습니다. 파일은 그대로 두었습니다.")
+            raise AsrError("model_missing", "가사 정렬 모델(MMS_FA)이 이 컴퓨터에 없습니다. 내려받지 않았습니다. '모델 관리'에서 상태를 보세요.")
         mms.download(model_dir, lambda f, m: _progress(0.02 + 0.3 * f, m))
     import time
 
@@ -547,8 +553,11 @@ def cmd_ctc_align(args: dict) -> dict:
     anchors = {int(i): (float(a), float(b)) for i, a, b in args.get("anchors") or ()}
     soft = {int(i) for i in args.get("soft_anchors") or ()}
     _progress(0.1, f"음절 {len(units)}개 정렬 중")
-    results, warnings, released = ctc.align(logp, units, dt=dt, star=mms.STAR, blank=mms.BLANK, anchors=anchors,
-                                            active=act, soft=soft)
+    if args.get("windows"):  # v0.7.6: 묶음마다 정해 준 때 안에서만 찾는다 [[첫 음절, 끝 음절(미포함), 시작 초, 끝 초], …]
+        (results, warnings), released = ctc.align_windows(logp, units, args["windows"], dt=dt, star=mms.STAR, blank=mms.BLANK, active=act), []
+    else:
+        results, warnings, released = ctc.align(logp, units, dt=dt, star=mms.STAR, blank=mms.BLANK, anchors=anchors,
+                                                active=act, soft=soft)
     _progress(1.0, "정렬 완료")
     return {"results": [{"id": r.syllable_id, "start": r.start, "end": r.end, "confidence": r.confidence,
                          "start_source": r.start_source, "end_source": r.end_source, "detected_end": r.detected_end}

@@ -31,6 +31,7 @@ class WaveformView(QWidget):
         self._cache_key: tuple | None = None
         self._color = theme.WAVE
         self._label = ""
+        self._voice: tuple | None = None  # v0.7.6: 트랙 대신 보일 성부 파형 (WaveformPeaks, 첫 샘플의 시각, 색, 이름)
         self.region: tuple[float, float] | None = None
         self.guides: list = []
         self._press_x: float | None = None
@@ -49,6 +50,17 @@ class WaveformView(QWidget):
         self._cache_key = None
         self.update()
 
+    @property
+    def shows_voice(self) -> bool:
+        return self._voice is not None
+
+    def set_voice(self, peaks: WaveformPeaks | None, start: float = 0.0, color=None, label: str = "") -> None:
+        """성부 하나의 분리 파형을 같은 시간축에 보인다. None이면 트랙 파형으로 돌아간다."""
+        new = None if peaks is None else (peaks, start, color, label)
+        if new != self._voice:
+            self._voice, self._cache_key = new, None
+            self.update()
+
     def set_region(self, region) -> None:
         self.region = tuple(region) if region else None
         self.update()
@@ -64,7 +76,8 @@ class WaveformView(QWidget):
     def _render(self) -> QPixmap:
         dpr = self.devicePixelRatioF()
         w, h = self.width(), self.height()
-        key = (w, h, dpr, self.timeline.px_per_sec, self.timeline.scroll_x, id(self._peaks), self._color.name(), self._label)
+        peaks, start, color, label = self._voice or (self._peaks, 0.0, self._color, self._label)
+        key = (w, h, dpr, self.timeline.px_per_sec, self.timeline.scroll_x, id(peaks), start, color.name(), label)
         if self._cache is not None and self._cache_key == key:
             return self._cache
         pm = QPixmap(int(w * dpr), int(h * dpr))
@@ -74,24 +87,24 @@ class WaveformView(QWidget):
         mid = h / 2
         p.setPen(QPen(theme.GRID_BEAT, 1))
         p.drawLine(QLineF(0, mid, w, mid))
-        if self._peaks is not None and w > 0:
+        if peaks is not None and w > 0:
             cols = int(w * dpr)
             t0 = self.timeline.x_to_time(0)
             t1 = self.timeline.x_to_time(w)
-            mins, maxs = self._peaks.columns(t0, t1, cols)
+            mins, maxs = peaks.columns(t0 - start, t1 - start, cols)
             valid = np.flatnonzero(~np.isnan(mins))
             if valid.size:
                 xs = valid / dpr
                 y_top = mid - maxs[valid] * (mid - 2)
                 y_bot = mid - mins[valid] * (mid - 2)
-                p.setPen(QPen(self._color, 1.0 / dpr))
+                p.setPen(QPen(color, 1.0 / dpr))
                 p.drawLines([QLineF(x, a, x, b + 0.5) for x, a, b in zip(xs.tolist(), y_top.tolist(), y_bot.tolist())])
         else:
             p.setPen(theme.TEXT_DIM)
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "오디오 파일을 열면 파형이 표시됩니다 (Ctrl+O)")
-        if self._label and self._peaks is not None:
-            p.setPen(self._color)
-            p.drawText(8, 16, self._label)
+        if label and peaks is not None:
+            p.setPen(color)
+            p.drawText(8, 16, label)
         p.end()
         self._cache, self._cache_key = pm, key
         return pm

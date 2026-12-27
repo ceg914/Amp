@@ -8,6 +8,9 @@
 - 일본어 한자 (v0.7.0): fugashi+UniDic이 설치되어 있고 앱이 ``enable_kanji``를 부른 경우에만 줄 문맥으로 읽기 (``kanji``).
 - 사용자 발음 사전 (v0.7.0, ``dictionary``): 프로젝트마다 따로(``LyricsState.pron_dictionary``). 자동 발음을 만들 때 단어·음절 항목을
   먼저 쓴다. 음절에서 직접 고친 발음이 더 우선이다.
+- 사용자 공통 사전 (v0.7.6, ``common``): 모든 프로젝트에 쓰는 사전. 가사마다 쓴 항목을 함께 저장해(``guard.common``) 공통 사전이 바뀌어도
+  '발음 다시 계산'을 하기 전에는 발음이 달라지지 않는다. 순서: 음절에서 직접 정한 발음 → 프로젝트 사전 → 공통 사전 → 변환기
+- 말의 언어를 따로 정하면(``guard.langs``, v0.7.6) 그 언어의 변환기만 쓴다
 - 사용자가 고친 발음(``user_edited``)은 다시 만들 때 덮어쓰지 않는다. 원문이나 문맥이 바뀌면 ``stale`` (재검토 필요)만 붙인다.
 - 자동 생성 결과는 ``CONVERTER``·``VERSION`` 을 남긴다. 규칙이 바뀌어 버전이 오르면 자동 생성 결과만 다시 만든다.
 """
@@ -202,24 +205,39 @@ def _dict_of(entries):
     return entries if isinstance(entries, PronDictionary) else PronDictionary.of(entries)
 
 
-def generate(text: LyricsText, dictionary=None) -> dict[str, PronEntry]:
+LANG_NAMES = {"ko": "한국어", "ja": "일본어", "en": "영어"}
+
+
+def generate(text: LyricsText, dictionary=None, common=None, langs=None) -> dict[str, PronEntry]:
     """모든 음절의 자동 발음. 같은 변환기를 쓰는 음절이 이어지는 구간마다 문맥을 보고 변환한다.
-    dictionary(사용자 발음 사전 항목들)가 있으면 변환 결과보다 먼저 쓴다."""
+    dictionary(프로젝트 발음 사전 항목들)와 common(공통 사전 항목들)이 있으면 변환 결과보다 먼저 쓴다. langs: 단어 id → 사용자가 정한 언어."""
     out: dict[str, PronEntry] = {}
-    d = _dict_of(dictionary)
+    d, cd = _dict_of(dictionary), _dict_of(common)
     for line in text.lines:
         flat = _line_units(line)
         i = 0
+        chosen = {s.id: langs[w.id] for w in line.words if w.id in langs for s in w.syllables} if langs else {}
+
+        def adapter_of(s):
+            a = _adapter_for(s.kind)
+            return None if a is not None and s.id in chosen and a.language != chosen[s.id] else a
+
         while i < len(flat):
             s = flat[i][0]
-            adapter = _adapter_for(s.kind)
+            adapter = adapter_of(s)
+            if adapter is None and s.id in chosen and _adapter_for(s.kind) is not None:
+                name = LANG_NAMES.get(chosen[s.id], chosen[s.id])
+                note = f"이 말의 언어를 {name}로 정했습니다. 이 글자를 {name}로 읽는 규칙이 없어 후보에서 고르거나 직접 적어야 합니다."
+                out[s.id] = _entry(s.id, s.text, AdapterResult("", "", chosen[s.id], "unavailable", (), (note,)), adapter_name="")
+                i += 1
+                continue
             if adapter is None:
                 lang, note = _UNAVAILABLE.get(s.kind, ("", N_OTHER))
                 out[s.id] = _entry(s.id, s.text, AdapterResult("", "", lang, "unavailable", (), (note,)), adapter_name="")
                 i += 1
                 continue
             j = i
-            while j < len(flat) and _adapter_for(flat[j][0].kind) is adapter:
+            while j < len(flat) and adapter_of(flat[j][0]) is adapter:
                 j += 1
             run = flat[i:j]
             units = [(u[0].text, u[0].reading, u[1], u[2] or k == len(run) - 1) for k, u in enumerate(run)]
@@ -227,21 +245,26 @@ def generate(text: LyricsText, dictionary=None) -> dict[str, PronEntry]:
             for (syl, _w, _b), r in zip(run, results):
                 out[syl.id] = _entry(syl.id, syl.text, r, adapter.name)
             i = j
-        if d is not None:
-            _apply_dictionary(line, out, d)
+        for layer, rule in ((cd, RULE_COMMON), (d, RULE_PROJECT)):  # 뒤에 쓴 프로젝트 사전이 이긴다
+            if layer is not None:
+                _apply_dictionary(line, out, layer, rule, chosen)
     _fill_ipa(text, out, auto=True)
     return out
 
 
-def _apply_dictionary(line: LyricLine, out: dict[str, PronEntry], d) -> None:
+RULE_PROJECT, RULE_COMMON = "사용자 사전", "사용자 공통 사전"
+
+
+def _apply_dictionary(line: LyricLine, out: dict[str, PronEntry], d, rule: str = RULE_PROJECT, chosen=None) -> None:
     """사용자 사전: 단어 항목(음절 수가 맞을 때만 나눠 넣음) → 음절 항목 순서로 자동 발음을 바꾼다."""
     from amp.lyrics.pronunciation.dictionary import split_units
 
     model = f"{CONVERTER}/user-dictionary"
+    fits = lambda x, sy: x is not None and (not x.language or not chosen or chosen.get(sy.id, x.language) == x.language)  # noqa: E731
     for w in line.words:
         sylls = list(w.syllables)
         e = d.word(w.text) or d.word(w.text.strip(string.punctuation + "…·“”‘’"))
-        if e is not None:
+        if sylls and fits(e, sylls[0]):
             parts = split_units(e.text)
             ipas = e.ipa.split(".") if e.ipa else []
             if len(parts) == len(sylls):
@@ -250,19 +273,19 @@ def _apply_dictionary(line: LyricLine, out: dict[str, PronEntry], d) -> None:
                     ipa = ipas[k] if len(ipas) == len(sylls) else ""
                     lang = e.language or old.language
                     out[sy.id] = PronEntry(sy.id, sy.text, parts[k], ipa, lang, "generated", "valid", False, model,
-                                           VERSION, ("사용자 사전",), (), False, parts[k], ipa, False)
+                                           VERSION, (rule,), (), False, parts[k], ipa, False)
                 continue
             for sy in sylls:
                 old = out[sy.id]
-                out[sy.id] = replace(old, notes=old.notes + (f"사용자 사전 '{w.text}'의 음절 수({len(parts)})가 가사 음절 수"
+                out[sy.id] = replace(old, notes=old.notes + (f"{rule} '{w.text}'의 음절 수({len(parts)})가 가사 음절 수"
                                                              f"({len(sylls)})와 달라 적용하지 않았습니다.",))
         for sy in sylls:
             se = d.syllable(sy.text)
-            if se is not None:
+            if fits(se, sy):
                 old = out[sy.id]
                 lang = se.language or old.language
                 out[sy.id] = PronEntry(sy.id, sy.text, se.text, se.ipa, lang, "generated", "valid", False, model, VERSION,
-                                       ("사용자 사전",), (), False, se.text, se.ipa, False)
+                                       (rule,), (), False, se.text, se.ipa, False)
 
 
 def _entry(sid: str, original: str, r: AdapterResult, adapter_name: str) -> PronEntry:
@@ -312,10 +335,14 @@ def _fill_ipa(text: LyricsText, entries: dict[str, PronEntry], auto: bool) -> No
                 entries[sid] = replace(e, ipa=ipa)
 
 
+def _generated(state: LyricsState) -> dict[str, PronEntry]:
+    return generate(state.text, state.pron_dictionary, state.guard.common, state.guard.langs)
+
+
 def sync(state: LyricsState) -> LyricsState:
     """텍스트에 맞춰 발음을 맞춘다. 자동 생성 항목은 새로 만들고, 사용자 항목은 값을 지키며 원문·문맥이 바뀌었으면 재검토 표시."""
     text = state.text
-    gen = generate(text, state.pron_dictionary)
+    gen = _generated(state)
     old = state.pronunciation
     out: dict[str, PronEntry] = {}
     for s in text.syllables:
@@ -368,7 +395,7 @@ def set_user(state: LyricsState, sid: str, value: str, ipa: str | None = None) -
     if sid not in state.text.index:
         raise KeyError(sid)
     syl = state.text.syllable(sid)
-    base = state.pronunciation.get(sid) or generate(state.text, state.pron_dictionary)[sid]
+    base = state.pronunciation.get(sid) or _generated(state)[sid]
     value = value.strip()
     notes: tuple[str, ...] = ()
     lang = base.language
@@ -443,6 +470,84 @@ def set_dictionary(state: LyricsState, entries, action: str = "발음 사전 수
             changed += 1
     new = replace(new, pronunciation=new_p)
     return new.with_history(action, detail), changed, kept
+
+
+@dataclass(frozen=True)
+class Change:
+    """자동 발음 하나가 이렇게 바뀐다."""
+
+    sid: str
+    text: str
+    word: str
+    before: str
+    after: str
+    why: str = ""
+
+
+@dataclass(frozen=True)
+class Plan:
+    """발음 다시 계산의 미리보기 (v0.7.6). state를 그대로 넣으면 된다."""
+
+    state: LyricsState
+    changes: tuple[Change, ...]
+    kept: int  # 직접 정했거나 잠가서 그대로 둔 발음
+
+
+def plan(state: LyricsState, *, project=None, common=None, ids: Iterable[str] | None = None, action: str = "발음 다시 계산") -> Plan:
+    """사전을 바꾸거나 지금 규칙으로 다시 계산하면 달라질 자동 발음. 모델은 쓰지 않는다. ids를 주면 그 음절만 바꾼다 (사전은 그대로 둘 때).
+
+    project·common: 새 프로젝트 사전·공통 사전 항목 전체 (None이면 지금 것). 공통 사전은 이 가사에 나오는 항목만 가사에 남긴다."""
+    from amp.lyrics import guard as GD
+
+    new = state
+    if project is not None:
+        new = replace(new, pron_dictionary=tuple(project))
+    if common is not None:
+        new = GD.with_guard(new, common=used(state.text, common))
+    pool = set(state.text.order) if ids is None else {i for i in ids if i in state.text.index}
+    entries = {k: v for k, v in state.pronunciation.items() if v.user_edited or k in state.guard.locks or k not in pool}
+    gen = sync(replace(new, pronunciation=entries))
+    if ids is not None:  # 고르지 않은 자동 발음은 옛 값을 그대로
+        gen = replace(gen, pronunciation={k: v if k in pool or v.user_edited else state.pronunciation.get(k, v) for k, v in gen.pronunciation.items()})
+    word_of = {s.id: w.text for ln in state.text.lines for w in ln.words for s in w.syllables}
+    out, final = [], dict(gen.pronunciation)
+    for s in state.text.syllables:
+        a, b = state.pronunciation.get(s.id), final[s.id]
+        if b.user_edited:
+            if a is not None and not a.stale and b.stale and b.original_text == a.original_text and b.auto_text == b.text:
+                final[s.id] = replace(b, stale=False)  # 사전에 넣은 값이 직접 정한 발음과 같으면 재검토로 돌리지 않는다
+        elif a is None or (a.text, a.ipa) != (b.text, b.ipa):
+            out.append(Change(s.id, s.text, word_of[s.id], a.text if a is not None else "", b.text, ", ".join(b.rules)))
+    kept = sum(1 for i in pool if final[i].user_edited or i in state.guard.locks)
+    same = (new.pron_dictionary, new.guard, final) == (state.pron_dictionary, state.guard, dict(state.pronunciation))
+    result = state if same else replace(gen, pronunciation=final).with_history(action, f"{len(out)}개")
+    return Plan(result, tuple(out), kept)
+
+
+def used(text: LyricsText, entries) -> tuple:
+    """이 가사에 나오는 사전 항목만."""
+    words = {k for ln in text.lines for w in ln.words for k in (w.text, w.text.strip(string.punctuation + "…·“”‘’"))}
+    sylls = {s.text for s in text.syllables}
+    return tuple(e for e in entries if e.key in (words if e.scope == "word" else sylls))
+
+
+def set_language(state: LyricsState, ids: Iterable[str], lang: str) -> LyricsState:
+    """고른 음절이 든 말의 언어를 정한다 (""이면 글자에 따라 자동). 원문·시각·연결은 그대로다. 직접 정한 발음도 바꾸지 않는다."""
+    from amp.lyrics import guard as GD
+
+    ids = set(ids)
+    langs = dict(state.guard.langs)
+    for ln in state.text.lines:
+        for w in ln.words:
+            if any(s.id in ids for s in w.syllables):
+                langs.pop(w.id, None)
+                if lang:
+                    langs[w.id] = lang
+    if langs == dict(state.guard.langs):
+        return state
+    new = sync(GD.with_guard(state, langs=langs))
+    GD.check(state, new)
+    return new.with_history("말의 언어", LANG_NAMES.get(lang, "자동"))
 
 
 def summary(state: LyricsState) -> dict[str, int]:

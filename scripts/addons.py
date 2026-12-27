@@ -124,7 +124,7 @@ def pause(text: str) -> None:
         pass
 
 
-CHECKS = {"g": (), "t": ("--run",), "ts": ("--run", "--separate"), "m": ("--m0tet-check",), "v": ("--separation-check",)}  # 점검 도구 (결과 파일 위치는 도구가 알려 준다)
+CHECKS = {"g": (), "t": ("--run",), "ts": ("--run", "--separate"), "m": ("--m0tet-check",), "v": ("--separation-check",), "k": ("--lyrics-check",)}  # 점검 도구 (결과 파일 위치는 도구가 알려 준다)
 
 
 def menu() -> int:
@@ -134,7 +134,8 @@ def menu() -> int:
             print(f"  {i}. {a.name} [{'설치됨' if installed(a) else '없음'}]  {a.about}")
         print("  g. GPU 점검   t. 기능 점검(합성 소리로 피치·비브라토·호흡·저장·재생)   ts. 분리까지")
         print("  m. M0TET 점검(모델 관리에서 고른 폴더로 CPU·GPU 시간, 메모리, 취소, 오류 처리. 몇 분 걸림)")
-        print("  v. 성부 음원 분리 점검(모델 관리에서 고른 두 폴더로 시간, 메모리, 연속 실행, 취소, WAV 다시 읽기. 몇 분 걸림)   0. 끝내기")
+        print("  v. 성부 음원 분리 점검(모델 관리에서 고른 두 폴더로 시간, 메모리, 연속 실행, 취소, WAV 다시 읽기. 몇 분 걸림)")
+        print("  k. 성부별 가사 점검(받아 둔 Whisper·MMS_FA로 인식·시간 맞추기의 시간, 메모리, 취소. 내려받지 않음. 몇 분 걸림)   0. 끝내기")
         print("번호를 입력하세요. 여러 개는 띄어 씁니다(예: 1 2). GPU 자동 감지가 틀리면 1 cu126처럼 직접 고릅니다"
               f"({'·'.join(BUILDS)}).")
         try:

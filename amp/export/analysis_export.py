@@ -15,7 +15,7 @@ import csv
 import io
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -191,8 +191,10 @@ def to_json(src: Sources) -> dict:
     if src.pitch_curve is not None:
         out["pitch"] = {"frame_rate": src.pitch_curve.frame_rate, "frames": pitch_rows(src)}
     if src.lyrics is not None and not src.lyrics.text.is_empty:
+        from amp.lyrics.io import pron_dict_entry
+
         out["lyrics"] = {"syllables": syllable_rows(src),
-                         "pron_dictionary": [asdict(e) for e in src.lyrics.pron_dictionary]}
+                         "pron_dictionary": [pron_dict_entry(e) for e in src.lyrics.pron_dictionary]}
     if src.notes:
         out["notes"] = [{"id": n.id, "start_s": _f(n.start), "end_s": _f(n.end), "pitch": n.pitch,
                          "vibrato_rate_hz": _f(n.vibrato.rate_hz) if n.vibrato else None,

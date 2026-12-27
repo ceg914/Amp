@@ -440,3 +440,65 @@ def test_closing_the_window_while_saving(qtbot, win, monkeypatch, tmp_path, fail
     p = P.load_project(saved)
     assert p.single.preset == "vox_factory" and p.harmony.preset == "natural" and not errors
     assert (tmp_path / "a.ufdata").exists() and any((tmp_path / "harmony").rglob("manifest.json"))
+
+
+def flower(notes):
+    """'꽃이' [꼬치]: 원문과 발음이 다른 말을 음표 둘에 이은 가사."""
+    from amp.lyrics import linking, ops
+    from amp.lyrics.model import LyricsState
+
+    st = LyricsState(text=ops.make_text("꽃이"))
+    a, b = st.text.syllables
+    st = ops.set_times(st, {a.id: (notes[0].start, notes[0].end), b.id: (notes[1].start, notes[1].end)})
+    return linking.set_links(linking.set_links(st, a.id, [notes[0].id]), b.id, [notes[1].id])
+
+
+def sung_notes(data):
+    return [n["lyric"] for n in yaml.safe_load(data)["voice_parts"][0]["notes"]]
+
+
+def test_sing_as_in_the_single_dialog(qtbot, win, make_window):
+    w = win
+    w.doc.push_lyrics(flower(w.doc.score.notes()), "가사")
+    before = w.doc.lyrics
+    d = opened(qtbot, w)
+    assert d.sing_as.currentData() == "text" and sung_notes(d.files[0].data)[:2] == ["꽃", "이"]  # 기본은 원문
+    d.sing_as.setCurrentIndex(d.sing_as.findData("reading"))
+    assert sung_notes(ready(qtbot, d)[0].data)[:2] == ["꼬", "치"] and w.doc.lyrics is before
+    for k, on in (("midi", True), ("ufdata", True), ("musicxml", True), ("json", False), ("csv", False), ("lrc", False)):
+        fmt(d, k)
+        ready(qtbot, d)
+        assert d.lyric_form.isRowVisible(d.sing_as) is on, k  # 쓰지 않는 형식에서는 보이지 않는다
+    assert d.settings().sing_as == "reading"
+    d.set_settings(P.program_default(P.SINGLE))
+    assert d.sing_as.currentData() == "text"
+
+
+def test_sing_as_lrc_and_syllable_table_in_the_harmony_dialog(qtbot, win):
+    h = win.harmony
+    h.add_region(result())
+    h.select_voice(h.current().voices[0].voice_id)
+    h.doc.push_lyrics(flower(h.doc.score.notes()), "가사")
+    before = h.doc.lyrics
+    h.export_dialog()
+    d = h.export_dlg
+    files = ready(qtbot, d)
+    assert not d.formats["lrc"].isChecked() and not d.tables["syllables"].isChecked() and not any(f.path.endswith(".lrc") for f in files)
+    for k, c in d.formats.items():
+        c.setChecked(k in ("ustx", "lrc", "csv"))
+    d.tables["syllables"].setChecked(True)
+    d.lrc_words.setChecked(True)
+    d.sing_as.setCurrentIndex(d.sing_as.findData("reading"))
+    ready(qtbot, d)
+    qtbot.waitUntil(lambda: d.files is not None and any(f.path.endswith(".lrc") for f in d.files), timeout=20_000)
+    lrc = next(f for f in d.files if f.path.endswith(".lrc")).data.decode("utf-8")
+    assert "꽃" in lrc and "<" in lrc and "꼬" not in lrc  # LRC는 읽는 가사라 원문 그대로다
+    rows = next(f for f in d.files if "음절" in f.path or "syllables" in f.path).data.decode("utf-8-sig")
+    assert "꽃" in rows and "꼬" in rows
+    assert any(b"\xea\xbc\xac" in f.data for f in d.files if f.fmt == "ustx") and h.doc.lyrics is before
+    d.formats["ustx"].setChecked(False)
+    assert not d.sing_as.isEnabled()
+    kept = d.settings()
+    assert (kept.sing_as, kept.lrc_words) == ("reading", True) and "syllables" in kept.csv_tables
+    d.set_settings(P.program_default(P.HARMONY))
+    assert d.sing_as.currentData() == "text" and not d.lrc_words.isChecked() and not d.tables["syllables"].isChecked()

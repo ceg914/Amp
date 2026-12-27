@@ -75,7 +75,8 @@ def load_fonts() -> dict[str, str]:
 
 
 def mono_font(px: int = T.SIZE_MONO, weight: QFont.Weight = QFont.Weight.Medium) -> QFont:
-    f = QFont(load_fonts()["mono"])
+    fam = load_fonts()
+    f = QFont([fam["mono"], fam["ui"]])  # JetBrains Mono에 없는 IPA·한글 글자는 Pretendard로 그린다 (v0.7.6)
     f.setPixelSize(px)
     f.setWeight(weight)
     return f

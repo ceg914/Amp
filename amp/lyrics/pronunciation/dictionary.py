@@ -2,7 +2,7 @@
 
 - 사전은 프로젝트마다 따로 둔다: ``LyricsState.pron_dictionary`` (lyrics.json에 저장). 다른 프로젝트에 섞이지 않고,
   항목을 넣거나 빼는 일도 가사 편집과 같은 실행 취소 기록에 들어간다
-- 다른 프로젝트와 나누려면 사전 파일(JSON)로 내보내고 가져온다(``load``·``save``). 프로그램 전체에 자동으로 적용되는 사전은 없다
+- 다른 프로젝트와 나누려면 사전 파일(JSON)로 내보내고 가져온다(``load``·``save``). 모든 프로젝트에 쓰는 사용자 공통 사전은 ``common``에 있다
 - 자동 발음을 만들 때만 적용한다. 사용자가 음절에서 직접 고친 발음(user_edited)은 사전보다 우선이며 바꾸지 않는다
 - 단어 항목은 발음 표기의 음절 수(한글 글자 수·가나 박 수·'.' 구분)가 가사 음절 수와 같을 때만 음절마다 나눠 넣는다
   (다르면 적용하지 않고 그 이유를 남긴다). 음절 항목은 그 음절에 그대로 넣는다
@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from amp.lyrics.model import PronDictEntry
@@ -38,7 +38,9 @@ class PronDictionary:
 
     def add(self, e: PronDictEntry) -> "PronDictionary":
         out = PronDictionary(dict(self.entries))
-        out.entries.pop((e.scope, e.key), None)  # 같은 키는 새 값으로 (순서는 맨 뒤)
+        old = out.entries.pop((e.scope, e.key), None)  # 같은 키는 새 값으로 (순서는 맨 뒤)
+        if old is not None and not e.before:
+            e = replace(e, before=old.text if old.text != e.text else old.before)  # 이전 독음으로 되돌릴 수 있게
         out.entries[(e.scope, e.key)] = e
         return out
 
@@ -70,10 +72,11 @@ class PronDictionary:
         return len(self.entries)
 
     def to_json(self) -> dict:
+        from amp.lyrics.io import pron_dict_entry
+
         return {"schema": SCHEMA, "schema_version": SCHEMA_VERSION,
                 "note": "SONATLAS 사용자 발음 사전. 가사 글자에서 정한 발음이며 실제 부른 발음이 아닙니다.",
-                "entries": [{"key": e.key, "text": e.text, "ipa": e.ipa, "language": e.language, "scope": e.scope,
-                             "note": e.note} for e in self.entries.values()]}
+                "entries": [pron_dict_entry(e) for e in self.entries.values()]}
 
 
 def split_units(text: str) -> list[str]:
@@ -110,17 +113,24 @@ def entry_for_word(word_text: str, entries) -> tuple[PronDictEntry | None, str]:
 def load(path: str | Path) -> PronDictionary:
     """사전 파일을 읽는다. 없거나 형식이 다르면 빈 사전 (예외를 내지 않음)."""
     try:
-        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        return read(path)
     except (OSError, ValueError):
         return PronDictionary()
-    if not isinstance(d, dict) or d.get("schema") != SCHEMA:
-        return PronDictionary()
+
+
+def read(path: str | Path) -> PronDictionary:
+    """사전 파일을 읽는다. 없으면 FileNotFoundError, 형식이 다르면 ValueError. 읽을 수 없는 항목은 건너뛴다."""
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(d, dict) or d.get("schema") != SCHEMA or not isinstance(d.get("entries", []), list):
+        raise ValueError("SONATLAS 발음 사전 파일이 아닙니다.")
+    if int(d.get("schema_version") or 1) > SCHEMA_VERSION:
+        raise ValueError("더 새로운 버전에서 만든 발음 사전입니다.")
     out = PronDictionary()
     for x in d.get("entries") or []:
         try:
             e = PronDictEntry(str(x["key"]), str(x["text"]), str(x.get("ipa", "")), str(x.get("language", "")),
-                              str(x.get("scope", "word")), str(x.get("note", "")))
-        except (KeyError, TypeError):
+                              str(x.get("scope", "word")), str(x.get("note", "")), str(x.get("source") or ""), str(x.get("before") or ""))
+        except (KeyError, TypeError, AttributeError):
             continue
         if e.key and e.scope in SCOPES:
             out.entries[(e.scope, e.key)] = e

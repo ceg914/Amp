@@ -21,6 +21,7 @@ import numpy as np
 import yaml
 
 from amp.export import guard as G
+from amp.export import sung
 from amp.export import vibrato as VB
 from amp.export.common import (
     EXTEND,
@@ -136,6 +137,13 @@ def build(project, options: ExportOptions, name: str = "SONATLAS", picked=None) 
         if options.lyrics and n.lyric:
             lyric = n.lyric
             rep.lyrics += 1
+            if lyric == sung.NEXT and prev_note is not None and prev_end_tick < pos:  # 같은 단어의 다음 음절도 앞 음표와 붙어야 이어진다
+                if pos - prev_end_tick <= 1 or not guided and n.start - tm.seconds(prev_end_tick) <= GAP_CLOSE_S:
+                    prev_note["duration"] = pos - prev_note["position"]
+                    rep.gaps_closed += 1
+                    prev_end_tick = pos
+                else:
+                    rep.warnings.append(f"{n.start:.2f}초 음표: 앞 음표와 떨어져 있어 OpenUtau가 같은 단어로 잇지 못할 수 있습니다. 음표를 붙이거나 가사를 직접 적으세요.")
         elif options.lyrics and n.extend and prev_note is not None:
             gap_s = n.start - (tm.seconds(prev_end_tick) if prev_end_tick >= 0 else n.start)
             if prev_end_tick < pos and (pos - prev_end_tick <= 1 if guided else gap_s <= GAP_CLOSE_S):
@@ -218,8 +226,11 @@ def dumps(doc: dict) -> str:
 
 
 def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
-    picked = pick_notes(project, options)
+    notes, warnings = pick_notes(project, options)
+    project, notes, info, said = sung.apply(project, notes, options, "ustx")
+    picked = notes, [*warnings, *said]
     doc, rep = build(project, options, name, picked)
+    rep.info += info
     data = dumps(doc).encode("utf-8")
     tm = tick_map(project, options)
     synth = options.synth if options.synth is not None and options.synth.guided else None

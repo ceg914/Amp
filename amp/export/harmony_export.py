@@ -38,7 +38,7 @@ from amp.engine.harmony.analysis import REASONS, VOICING_SCORE
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
 from amp.export import guard as G
-from amp.export import ufdata, ustx
+from amp.export import sung, ufdata, ustx
 from amp.export import vibrato as VB
 from amp.export.common import BeatTickMap, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
 from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_ufdata, read_ustx, write_file  # noqa: F401 - 화면·시험이 여기서 가져다 쓴다
@@ -52,6 +52,8 @@ EDITED = "edited"
 EXT = {"midi": ".mid", "ustx": ".ustx", "ufdata": ".ufdata", "musicxml": ".musicxml", "json": ".json", "csv": ".csv", "wav": ".wav"}
 LABELS = {"midi": "MIDI", "ustx": "USTX (OpenUtau)", "ufdata": "UFData (UtaFormatix)", "musicxml": "MusicXML", "json": "JSON", "csv": "CSV", "wav": "WAV (합성 가이드)"}
 CSV_TABLES = {"notes": "음표", "pitch": "프레임별 피치", "activity": "활동 구간", "intervals": "음정 간격", "vibrato": "비브라토", "review": "검토 필요 구간"}
+LYRIC_LABELS = {"lrc": "LRC (성부 가사)"}  # 가사만 담는 형식. 한 파일에 한 성부라 언제나 성부마다 따로 만든다 (v0.7.6)
+CSV_EXTRA = {"syllables": "음절과 발음"}  # 고를 때만 넣는 표 (v0.7.6). 이전 설정으로 내보내면 파일 목록이 그대로다
 MIDI_CHANNELS = tuple(c for c in range(16) if c != 9)  # 10번 채널은 타악기
 SCHEMA, SCHEMA_VERSION = "sonatlas.harmony_export", 1
 IDENTITY_NOTE = "성부 번호와 이름은 표시용입니다. 실제 가수가 몇 명인지, 누구인지, 다른 구간의 같은 번호 성부와 같은 사람인지는 판정하지 않았습니다."
@@ -71,6 +73,8 @@ class HarmonyExportOptions:
     midi_lyric_encoding: str = "utf-8"
     extend_lyric: str = "-"
     midi_extend_lyric: str = ""
+    sing_as: str = sung.TEXT  # 음표에 적는 가사: 원문 / 발음대로
+    lrc_words: bool = False  # LRC에 음절 시각도 적는다
     synth: SynthPrep | None = None
     vibrato: str = "none"  # none / params. 성부마다 자기 피치 곡선에서 잰 것만 쓴다
     csv_tables: tuple[str, ...] = tuple(CSV_TABLES)
@@ -82,7 +86,7 @@ class HarmonyExportOptions:
     def base(self) -> ExportOptions:
         return ExportOptions(lyrics=self.lyrics, pitch=self.pitch, csv_bom=self.csv_bom, transpose=self.transpose,
                              midi_lyric_encoding=self.midi_lyric_encoding, extend_lyric=self.extend_lyric,
-                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth, vibrato=self.vibrato)
+                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth, vibrato=self.vibrato, sing_as=self.sing_as, lrc_words=self.lrc_words)
 
 
 @dataclass(frozen=True)
@@ -608,7 +612,30 @@ def _csv_tables(p: Prepared, voices) -> list[tuple[str, bytes, ExportReport, tup
                               [[fmt(x["start"] - off), fmt(x["end"] - off), fmt(x["start"]), " / ".join(names[i] for i in x["voice_ids"] if i in names),
                                 x["kind"], ST.STATE_LABELS[x["state"]], " / ".join(x["reasons"]), x["note_id"] or ""] for x in review_items(p, set(names))], bom)
         out.append((table, data, rep, tracks))
+    if "syllables" in p.options.csv_tables and p.options.lyrics:
+        out.append(("syllables", *_syllable_table(p, voices, bom, fmt), ()))
+    elif p.options.lyrics and any(e.user_edited for v in voices for e in v.voice.lyrics.pronunciation.values()) and out:
+        out[0][2].omitted.append(f"음절별 시각과 발음 (CSV 표에서 '{CSV_EXTRA['syllables']}'을 켜면 들어갑니다)")
     return out
+
+
+def _syllable_table(p: Prepared, voices, bom: bool, fmt) -> tuple[bytes, ExportReport]:
+    """원문·시각·발음·연결을 음절마다 한 줄. 시각이 없는 음절도 빈칸으로 남긴다."""
+    rep = _report(p, "csv", voices)
+    rep.format = f"CSV · {CSV_EXTRA['syllables']}"
+    rows = []
+    for v in voices:
+        ly = v.voice.lyrics
+        for x in _syllables(p, v):
+            e = ly.pronunciation.get(x["id"])
+            a, b = x["start"], x["end"]
+            rows.append([v.voice.voice_id, v.voice.name, x["id"], ly.text.index[x["id"]][0] + 1, x["text"], fmt(a), fmt(b),
+                         fmt(None if a is None else a + p.axis.offset), "" if e is None else e.text, "" if e is None else e.ipa, "" if e is None else e.language,
+                         "" if e is None else e.status, "" if e is None else ("user" if e.user_edited else e.source), int(x["id"] in ly.guard.locks), " ".join(x["notes"])])
+    rep.lyrics = len(rows)
+    rep.info.append("발음은 가사 글자에서 추정했거나 직접 정한 값입니다. 부른 소리를 들은 결과가 아닙니다.")
+    head = ["voice_id", "voice", "syllable_id", "line", "text", "start_s", "end_s", "song_start_s", "pronunciation", "ipa", "language", "pron_status", "pron_source", "locked", "note_ids"]
+    return _csv_bytes(head, rows, bom), rep
 
 
 # --- WAV -----------------------------------------------------------------------------------
@@ -642,9 +669,14 @@ COMBINED_NAMES = {"midi": "multitrack", "ustx": "multitrack", "ufdata": "multitr
 
 def build(p: Prepared, fmt: str, voices: tuple[VoiceOut, ...] | None = None, stem: str | None = None) -> list[OutFile]:
     """한 형식의 파일. voices를 비우면 모든 성부를 한 파일(다중 트랙)로 만든다. CSV는 표마다 파일이 하나씩 나온다."""
-    if fmt not in EXT:
+    if fmt not in EXT and fmt not in LYRIC_LABELS:
         raise ValueError(f"알 수 없는 형식: {fmt}")
     vs = p.voices if voices is None else voices
+    if fmt == "lrc":
+        return [f for v in vs if _timed(p, v) and (f := _lrc(p, v, stem)).report.lyrics]
+    said: list[str] = []
+    if fmt in sung.FORMATS:
+        vs, said = _sung(p, vs, fmt)
     stem = stem or (COMBINED_NAMES[fmt] if voices is None or len(vs) > 1 else vs[0].folder)
     ids = tuple(v.voice.voice_id for v in vs)
     if fmt == "csv":
@@ -657,13 +689,39 @@ def build(p: Prepared, fmt: str, voices: tuple[VoiceOut, ...] | None = None, ste
         k = len(MIDI_CHANNELS)
         for n, i in enumerate(range(0, len(vs), k), 1):
             d, r, tr, ck = _midi(p, vs[i:i + k])
+            r.info += said
             r.warnings.append(f"MIDI 채널이 모자라 성부 {len(vs)}개를 파일 여러 개로 나눴습니다 ({n}번째).")
             out.append(_checked(p, OutFile(f"{stem}{'' if n == 1 else f'_{n}'}.mid", fmt, d, r, tr, ids[i:i + k]), vs[i:i + k], ck))
         return out
     d, r, tr, ck = _BUILD[fmt](p, vs)
+    r.info += said
     if fmt != "json":
         r.info.append(COMPAT_NOTE)
     return [_checked(p, OutFile(stem + EXT[fmt], fmt, d, r, tr, ids), vs, ck)]
+
+
+def _sung(p: Prepared, voices, fmt: str) -> tuple[tuple[VoiceOut, ...], list[str]]:
+    """음표에 적을 글자만 바꾼 사본 (가사 표기 '발음대로'). 원문 그대로면 받은 성부를 그대로 돌려준다."""
+    out, info = [], []
+    for v in voices:
+        project, notes, lines, said = sung.apply(v.project, v.notes, p.options.base(), fmt)
+        info += [f"{v.voice.name}: {x}" for x in lines]
+        out.append(replace(v, project=project, notes=tuple(notes), warnings=(*v.warnings, *(f"{v.voice.name}: {x}" for x in said))) if lines or said else v)
+    return tuple(out), info
+
+
+def _timed(p: Prepared, v: VoiceOut) -> bool:
+    return p.options.lyrics and any(t.start is not None for t in v.project.lyrics.alignment.timings.values())
+
+
+def _lrc(p: Prepared, v: VoiceOut, stem: str | None) -> OutFile:
+    """성부 하나의 가사. 시각은 다른 형식과 같은 출력 시각이고, 고른 구간 밖의 줄은 넣지 않는다."""
+    span = None if p.options.span is None else (p.span[0] - p.axis.offset, p.span[1] - p.axis.offset)
+    f = F.build_lrc(v.project, replace(p.options.base(), range=span), f"{p.title} - {v.voice.name}")
+    f.report.warnings = [f"{v.voice.name}: {w}" for w in f.report.warnings]
+    f.report.info.append(f"시간축: {TIMELINE_LABELS[p.options.timeline]}")
+    f.report.omitted.append("발음 표기·IPA")
+    return replace(f, path=f"{stem or v.folder}.lrc", voices=(v.voice.voice_id,))
 
 
 def _checked(p: Prepared, f: OutFile, voices, ck: _Check | None) -> OutFile:
@@ -677,14 +735,16 @@ def _checked(p: Prepared, f: OutFile, voices, ck: _Check | None) -> OutFile:
 def build_package(p: Prepared, formats, combined: bool = True, individual: bool = True, progress=None, is_cancelled=None) -> list[OutFile]:
     """여러 형식을 한 번에. 다중 트랙 파일은 맨 위에, 성부별 파일은 성부 폴더에. 마지막은 목록 파일(manifest.json)."""
     report = progress or (lambda f, m: None)
-    jobs = [(f, None) for f in formats if combined] + [(f, v) for v in p.voices for f in formats if individual]
+    jobs = [(f, None) for f in formats if combined and f not in LYRIC_LABELS] + [(f, v) for v in p.voices for f in formats if individual or f in LYRIC_LABELS]
     files: list[OutFile] = []
     for i, (fmt, v) in enumerate(jobs):
         if is_cancelled and is_cancelled():
             raise AnalysisCancelled("내보내기를 취소했습니다.")
-        report(i / max(1, len(jobs)), f"{LABELS[fmt]} 만드는 중" + (f" ({v.voice.name})" if v else ""))
+        report(i / max(1, len(jobs)), f"{(LABELS | LYRIC_LABELS)[fmt]} 만드는 중" + (f" ({v.voice.name})" if v else ""))
         got = build(p, fmt, None if v is None else (v,))
         files += [replace(x, path=f"{v.folder}/{x.path}") for x in got] if v is not None else got
+    if not files:
+        raise ValueError("시각이 있는 가사가 없어 LRC를 만들 수 없습니다. 가사 시간을 맞추거나 음표에서 시간을 가져오세요.")
     files.append(OutFile("manifest.json", "json", _manifest(p, files), ExportReport("목록")))
     report(1.0, f"파일 {len(files)}개")
     return files

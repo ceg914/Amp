@@ -52,6 +52,7 @@ class LyricsRequest:
     no_vocal_ranges: tuple = ()
     use_cache: bool = True
     numba_cache_dir: str | None = None
+    allow_download: bool = True  # False: 모델이 없거나 깨졌으면 받지 않고 멈춘다 (v0.7.6 성부 가사)
 
 
 @dataclass
@@ -66,6 +67,11 @@ class AlignOutput:
     results: list = field(default_factory=list)
     targets: set = field(default_factory=set)
     settings: dict = field(default_factory=dict)
+
+
+def _local(req: LyricsRequest) -> dict:
+    """내려받지 말라는 표시. 메인 보컬의 요청에는 붙이지 않는다 (작업 인자가 예전과 같다)."""
+    return {} if req.allow_download else {"allow_download": False}
 
 
 def _now() -> str:
@@ -116,7 +122,7 @@ class LyricsEngine:
         def compute(out: Path) -> None:
             self._call("asr", {"input": req.vocals_path, "out_dir": str(out), "model": req.model,
                                "language": req.language, "device": req.device, "download_root": req.whisper_root,
-                               "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges]}, progress, token, req)
+                               "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **_local(req)}, progress, token, req)
 
         def check(d: Path) -> None:
             json.loads((d / "asr.json").read_text(encoding="utf-8"))["segments"]
@@ -156,7 +162,7 @@ class LyricsEngine:
 
         def compute(out: Path) -> None:
             self._call("emissions", {"input": req.vocals_path, "out_dir": str(out), "device": req.device,
-                                     "model_dir": req.mms_root}, progress, token, req)
+                                     "model_dir": req.mms_root, **_local(req)}, progress, token, req)
 
         def check(d: Path) -> None:
             import numpy as np
@@ -196,6 +202,24 @@ class LyricsEngine:
         if info.get("note"):
             warnings.append(info["note"])
         return AlignOutput(new, aligned, failed, warnings, reused, model, results, targets, settings)
+
+
+    def align_windows(self, req: LyricsRequest, state: LyricsState, windows: list[tuple[list[str], float, float]],
+                      progress: ProgressFn, token: CancelToken) -> AlignOutput:
+        """줄마다 정해 준 때 안에서만 찾는다 (v0.7.6 인식 초안). 모델 계산은 한 번이다. windows: [(음절 id, 시작, 끝)] (입력 파형의 시각)."""
+        em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token)
+        by_id = {s.id: s for s in state.text.syllables}
+        units, spans = [], []
+        for k, (ids, a, b) in enumerate(windows):
+            spans.append([len(units), len(units) + len(ids), a, b])
+            units += [{"id": i, "reading": by_id[i].reading, "line": k} for i in ids]
+        out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": [], "soft_anchors": [], "no_vocal_ranges": [], "windows": spans},
+                         lambda f, m: progress(0.9 + 0.1 * f, m), token, req)
+        model = {"name": info.get("model", "MMS_FA"), "license": info.get("license", ""), "device": info.get("device", ""), "note": info.get("note", ""), "created": _now(),
+                 "emissions_reused": reused, **({"stats": info["stats"]} if isinstance(info.get("stats"), dict) else {})}
+        results, targets = out.get("results") or [], {u["id"] for u in units}
+        ok = [r["id"] for r in results]
+        return AlignOutput(state, ok, [i for i in targets if i not in set(ok)], list(out.get("warnings") or []), reused, model, results, targets, {"mode": "lines"})
 
 
 # --- 순수 함수 (테스트 대상) -----------------------------------------------------

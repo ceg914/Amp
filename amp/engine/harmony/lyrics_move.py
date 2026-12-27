@@ -2,7 +2,8 @@
 
 - 옮기기: 어절(LyricWord) 단위. 한 어절에 연결된 음표가 모두 옮겨질 때만 가사도 함께 옮긴다. 일부 음표만 옮기면 어절은 그대로 남고
   옮긴 음표와의 연결만 끊는다 (글자를 잘라 두 성부에 나눠 갖지 않게)
-- 복사: 메인 가사를 성부로 가져올 때만 쓴다. 음절 id를 새로 만들고 메인 음표와의 연결은 버린다. 자동으로 실행하지 않는다
+- 메인 가사 복사: 음절 id를 새로 만들고 메인 음표와의 연결은 버린다. 자동으로 실행하지 않는다
+- 성부 사이 복사 (v0.7.6, ``copy_voice``): 기본은 원문만. 시각은 같은 구간(같은 시간축)에서 사용자가 고를 때만. 연결·잠금은 가져오지 않는다
 """
 
 from __future__ import annotations
@@ -12,6 +13,8 @@ from typing import Iterable
 
 from amp.core.ids import new_id
 from amp.lyrics import guard as GD
+from amp.lyrics import pronunciation as P
+from amp.lyrics import raw as RAW
 from amp.lyrics.model import Alignment, LyricGuard, LyricLine, LyricsState, SyllableTiming
 
 
@@ -121,3 +124,51 @@ def copy_range(main: LyricsState, start: float, end: float) -> LyricsState:
     text = replace(main.text, lines=tuple(lines))
     out = LyricsState(text, Alignment(timings=timings), None, (), prons, main.pron_dictionary)
     return out.with_history("메인 가사에서 복사", f"{start:.2f}~{end:.2f}초") if lines else LyricsState()
+
+
+# --- 성부 사이 복사 (v0.7.6) -----------------------------------------------------------------
+
+
+def copy_voice(src: LyricsState, dst: LyricsState, *, times: bool = False, pron: bool = False, append: bool = False) -> LyricsState:
+    """src의 가사를 dst에 복사한 새 상태. src와 dst의 다른 성부는 바꾸지 않고, 음절·단어·줄 id를 나눠 갖지 않는다.
+
+    times: 시각도 가져온다 (같은 시간축일 때만 부른다). pron: 직접 정한 발음도 가져온다. append: 있던 가사 뒤에 더한다 (아니면 바꾼다).
+    잠근 음절이 바뀌면 막는다."""
+    if src.text.is_empty:
+        return dst
+    if times:
+        lines, timings, pair = [], {}, {}
+        for ln in src.text.lines:
+            words = []
+            for w in ln.words:
+                syls = tuple(replace(s, id=new_id()) for s in w.syllables)
+                for old, s in zip(w.syllables, syls, strict=True):
+                    pair[old.id] = s.id
+                    if (t := src.alignment.timing(old.id)).aligned:
+                        timings[s.id] = replace(t, user_edited=False)
+                words.append(replace(w, id=new_id(), syllables=syls))
+            lines.append(replace(ln, id=new_id(), words=tuple(words), origin="manual"))
+        raws = dict(zip((ln.id for ln in lines), RAW.by_line(src), strict=True))
+        got = LyricsState(replace(src.text, lines=tuple(lines)), Alignment(timings=timings))
+        if append:
+            raws.update(zip((ln.id for ln in dst.text.lines), RAW.by_line(dst), strict=True))
+            new = put(dst, got)
+        else:
+            new = replace(dst, text=got.text, alignment=got.alignment, pronunciation={})
+            new = GD.tidy(GD.remember(new, GD.deleted(dst, new)))
+        text = "\n".join(raws[ln.id] for ln in new.text.lines)
+        new = GD.with_guard(new, raw="" if text == new.text.text else text)
+        GD.check(dst, new)
+    else:
+        head = RAW.original(dst) + "\n" if append and not dst.text.is_empty else ""
+        new, pair = GD.set_text(dst, head + RAW.original(src)), {}
+        for a, b in zip(src.text.lines, new.text.lines[len(new.text.lines) - len(src.text.lines):], strict=True):
+            if [s.text for s in a.syllables] == [s.text for s in b.syllables]:  # 손으로 음절을 나눈 줄은 짝이 맞지 않는다
+                pair.update(zip((s.id for s in a.syllables), (s.id for s in b.syllables), strict=True))
+    new = P.sync(new)
+    if pron:
+        hand = {pair[i]: replace(e, syllable_id=pair[i], stale=False) for i, e in src.pronunciation.items() if e.user_edited and i in pair}
+        hand = {i: e for i, e in hand.items() if not ((now := new.pronunciation.get(i)) is not None and now.user_edited)}  # 있던 직접 정한 발음이 먼저다
+        new = P.sync(replace(new, pronunciation={**new.pronunciation, **hand}))
+        GD.check(dst, new)
+    return new.with_history("다른 성부에서 복사", f"{len(src.text.lines)}줄" + (", 시각 포함" if times else ", 원문만"))

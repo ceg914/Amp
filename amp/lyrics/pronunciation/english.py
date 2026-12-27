@@ -143,28 +143,40 @@ class EnglishAdapter:
             groups.setdefault(u[2], []).append(i)
         for _w, idx in groups.items():
             word = "".join(units[i][0] for i in idx)
-            key = re.sub(r"[^a-z']", "", word.lower())
-            prons = self.words.get(key) or self.words.get(key.strip("'"))
+            prons = self.lookup(word)
             if not prons:
                 for i in idx:
                     out[i] = AdapterResult("", "", "en", "unavailable", (), (f"영어 발음 사전에 없는 단어입니다: {word}",))
                 continue
-            phones = prons[0].split()
-            notes = (f"사전에 다른 발음 {len(prons) - 1}개가 더 있습니다.",) if len(prons) > 1 else ()
-            sylls = syllabify(phones)
-            mono = len(sylls) == 1  # 한 음절 낱말은 강세 표시를 붙이지 않는다
-            if len(sylls) == len(idx):
-                for i, sy in zip(idx, sylls):
-                    ipa = ipa_of(sy, mark_stress=not mono)
-                    out[i] = AdapterResult(ipa.lstrip("ˈˌ"), ipa, "en", "valid", ("CMUdict", "최대 두음 음절 나눔"), notes)
-            elif len(idx) == 1:  # 가사 한 음절에 사전 여러 음절 (fire, our): 한 음절로 부른다고 보고 이어 적는다
-                ipa = "".join(ipa_of(sy, mark_stress=False) for sy in sylls)
-                note = (f"사전은 {len(sylls)}음절이지만 가사가 한 음절이라 이어 적었습니다.",)
-                out[idx[0]] = AdapterResult(ipa, ipa, "en", "valid", ("CMUdict",), notes + note)
-            else:
-                whole = ".".join(ipa_of(sy) for sy in sylls)
-                note = (f"사전 음절 수({len(sylls)})와 가사 음절 수({len(idx)})가 달라 첫 음절에 단어 발음을 적었습니다.",)
-                for k, i in enumerate(idx):
-                    out[i] = AdapterResult(whole.replace("ˈ", "").replace("ˌ", "") if k == 0 else "", whole if k == 0 else "",
-                                           "en", "uncertain", ("CMUdict",), notes + note)
+            for i, r in zip(idx, self.spread(prons[0], len(idx), len(prons) - 1)):
+                out[i] = r
         return out
+
+    def spread(self, pron: str, count: int, others: int = 0) -> list:
+        """사전 발음 하나를 가사 음절 count개에 나눈 결과."""
+        from amp.lyrics.pronunciation import AdapterResult
+
+        out = []
+        notes = (f"사전에 다른 발음 {others}개가 더 있습니다.",) if others else ()
+        sylls = syllabify(pron.split())
+        mono = len(sylls) == 1  # 한 음절 낱말은 강세 표시를 붙이지 않는다
+        if len(sylls) == count:
+            for sy in sylls:
+                ipa = ipa_of(sy, mark_stress=not mono)
+                out.append(AdapterResult(ipa.lstrip("ˈˌ"), ipa, "en", "valid", ("CMUdict", "최대 두음 음절 나눔"), notes))
+        elif count == 1:  # 가사 한 음절에 사전 여러 음절 (fire, our): 한 음절로 부른다고 보고 이어 적는다
+            ipa = "".join(ipa_of(sy, mark_stress=False) for sy in sylls)
+            note = (f"사전은 {len(sylls)}음절이지만 가사가 한 음절이라 이어 적었습니다.",)
+            out.append(AdapterResult(ipa, ipa, "en", "valid", ("CMUdict",), notes + note))
+        else:
+            whole = ".".join(ipa_of(sy) for sy in sylls)
+            note = (f"사전 음절 수({len(sylls)})와 가사 음절 수({count})가 달라 첫 음절에 단어 발음을 적었습니다.",)
+            for k in range(count):
+                out.append(AdapterResult(whole.replace("ˈ", "").replace("ˌ", "") if k == 0 else "", whole if k == 0 else "",
+                                         "en", "uncertain", ("CMUdict",), notes + note))
+        return out
+
+    def lookup(self, word: str) -> tuple[str, ...]:
+        """낱말의 사전 발음들. 둥근 작은따옴표(don’t)도 같은 낱말로 본다."""
+        key = re.sub(r"[^a-z']", "", word.lower().replace("’", "'"))
+        return self.words.get(key) or self.words.get(key.strip("'")) or ()

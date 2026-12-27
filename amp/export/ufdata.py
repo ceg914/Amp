@@ -30,6 +30,7 @@ from amp.export.common import (
     tempo_points,
 )
 from amp.export import guard as G
+from amp.export import sung
 from amp.export.files import OutFile, compared, read_ufdata, write_unchecked
 
 FORMAT_VERSION = 1
@@ -148,8 +149,11 @@ def dumps(doc: dict) -> str:
 
 
 def build_file(project, options: ExportOptions, name: str = "SONATLAS") -> OutFile:
-    picked = pick_notes(project, options)
+    notes, warnings = pick_notes(project, options)
+    project, notes, info, said = sung.apply(project, notes, options, "ufdata")
+    picked = notes, [*warnings, *said]
     doc, rep = build(project, options, name, picked)
+    rep.info += info
     data = dumps(doc).encode("utf-8")
     tm = tick_map(project, options)
     return compared(OutFile("", "ufdata", data, rep, read_ufdata(data, tm)), [picked[0]], [project], [rep.log], options.synth, tm, ids=[rep.final_ids],

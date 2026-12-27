@@ -158,9 +158,10 @@ class SeparationController(QObject):
     # --- 대응 ------------------------------------------------------------------------------
 
     def _map(self) -> dict | None:
-        r, s = self.region, self.sep
-        if r is None:
-            return None
+        return self.map_of(self.sep, self.region) if self.region is not None else None
+
+    def map_of(self, s: SS.Separation, r: ST.HarmonyRegion) -> dict:
+        """분리 결과 s와 구간 r의 대응. 고른 결과가 아니어도 된다 (v0.7.6: 성부 가사가 함께 쓴다)."""
         maps = self._maps.get(s.folder.name)  # 보정본은 원본과 대응을 함께 쓴다
         if maps is None:
             maps = self._maps[s.folder.name] = SS.read_map(s)
@@ -168,13 +169,13 @@ class SeparationController(QObject):
         if m is None or (m["auto"] and any(r.index(v) < 0 for v in m["voices"].values())):  # 처음 보거나, 자동으로 이은 성부가 없어졌다
             f = r.matrix()
             m = {"voices": SP.suggest(s, [(v.voice_id, r.start_frame, f[i]) for i, v in enumerate(r.voices)]) if self.f0(s) is not None else {}, "auto": True}
-            self._store_map(r.region_id, m)
+            self._store_map(s, r.region_id, m)
         return m
 
-    def _store_map(self, rid: str, m: dict) -> None:
-        self._maps[self.sep.folder.name][rid] = m
+    def _store_map(self, s: SS.Separation, rid: str, m: dict) -> None:
+        self._maps.setdefault(s.folder.name, {})[rid] = m
         try:
-            SS.write_map(self.sep, rid, m["voices"], m["auto"])
+            SS.write_map(s, rid, m["voices"], m["auto"])
         except AmpError as e:
             self.ctl.error(f"슬롯과 성부의 대응을 저장하지 못했습니다: {e}")
 
@@ -190,7 +191,7 @@ class SeparationController(QObject):
         voices = {s: v for s, v in self.mapping().items() if s != slot and v != vid}  # 한 성부에는 슬롯 하나만
         if vid:
             voices[slot] = vid
-        self._store_map(r.region_id, {"voices": voices, "auto": False})
+        self._store_map(self.sep, r.region_id, {"voices": voices, "auto": False})
         self.refresh()
         self.ctl.fill_sides()
         if self.export_dlg is not None:

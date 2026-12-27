@@ -1102,6 +1102,10 @@ class MainWindow(QMainWindow):
                 self._mute_snapshots.pop(group, None)
         self.tracks.set_overlap_notice(overlap_notice(self.tracks.group_rows("all"), self.player.track_state))
 
+    def sync_wave_label(self) -> None:
+        """맨 위 파형의 왼쪽 이름. 화음 성부의 분리 파형을 보이는 동안은 트랙 이름을 쓰지 않는다 (v0.7.6)."""
+        self.wave_label.setText("성부 (분리)" if self.waveform.shows_voice else ROW_HINTS[self.tracks.selected_track])
+
     def _show_track_waveform(self, name: str) -> None:
         self.tracks.select(name)
         inst = name in INSTRUMENT_LABELS  # v0.6.6 악기 트랙: 파형·소리는 악기 소리 컨트롤러가 불러 둔다
@@ -1110,7 +1114,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtGui import QColor
 
         self.waveform.set_peaks(peaks, QColor(T.TRACK_COLORS[name]), f"{ROW_LABELS[name]}" if peaks else "")
-        self.wave_label.setText(ROW_HINTS[name])
+        self.sync_wave_label()
         self.spectrogram.set_source(ROW_LABELS[name], audio)  # 파형과 같은 트랙
 
     def reveal_track(self, name: str) -> None:
@@ -1775,10 +1779,15 @@ class MainWindow(QMainWindow):
 
     def _setup_pronunciation(self) -> None:
         """v0.7.0: 설치된 발음 자료로 영어(CMUdict)·일본어 한자(MeCab+UniDic) 변환기를 켠다.
-        사용자 발음 사전은 프로젝트마다 lyrics.json에 있다. 가벼운 모드에서는 켜지 않는다."""
+        프로젝트 발음 사전은 lyrics.json에, 공통 사전은 앱 설정 폴더에 있다. 가벼운 모드에서는 변환기를 켜지 않는다."""
         from amp.lyrics import pronunciation as pron
         from amp.lyrics.pronunciation import english as pron_en
 
+        from amp.app.session import app_data_dir
+        from amp.lyrics.pronunciation import common as pron_common
+
+        if problem := pron_common.use(app_data_dir("dictionary", pron_common.FILE)):  # v0.7.6: 사용자 공통 발음 사전
+            self._show_status_error(problem)
         if self.lite:
             return
         try:

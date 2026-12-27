@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import replace
 
 from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction, QActionGroup
 
 from amp.app import syllable_actions as SA
+from amp.core.errors import AmpError, EditError
 from amp.lyrics import pronunciation, vocal
+from amp.lyrics.pronunciation import common
 
 log = logging.getLogger(__name__)
 
@@ -71,7 +74,7 @@ class VocalDetailController(QObject):
         self.act_lengths.toggled.connect(self.set_show_lengths)
         self.act_regen_all = QAction("발음 전체 다시 생성 (자동 발음만)", self)
         self.act_regen_all.triggered.connect(lambda: self.on_action("pron_regen_all", []))
-        self.act_dictionary = QAction("발음 사전… (이 프로젝트)", self)
+        self.act_dictionary = QAction("발음 사전…", self)
         self.act_dictionary.triggered.connect(self.edit_dictionary)
 
     def build_menu(self, view_menu, lyrics_menu=None) -> None:
@@ -175,7 +178,7 @@ class VocalDetailController(QObject):
         if entry is None:
             self.w._show_status_error(why)
             return
-        d = D.PronDictionary.of(st.pron_dictionary).add(entry)
+        d = D.PronDictionary.of(st.pron_dictionary).add(replace(entry, source="음절에서 고친 발음"))
         new, n, kept = pronunciation.set_dictionary(st, d.as_tuple(), "발음 사전에 추가", f"{word.text} → [{entry.text}]")
         if new is st:
             self.w.statusBar().showMessage(f"'{word.text}'는 이미 같은 발음으로 사전에 있습니다.", 5000)
@@ -194,18 +197,58 @@ class VocalDetailController(QObject):
             start = str(self.w.session.folder.root) if self.w.session.folder is not None else ""
         except AttributeError:
             pass
-        dlg = PronDictionaryDialog(st.pron_dictionary, self.w, start)
+        dlg = PronDictionaryDialog(st.pron_dictionary, self.w, start, common=common.entries(), preview=self.preview_text, problem=common.problem)
         if dlg.exec() != PronDictionaryDialog.DialogCode.Accepted:
             return
-        self.apply_dictionary(dlg.entries())
+        self.apply_dictionary(dlg.entries(), dlg.common_entries())
 
-    def apply_dictionary(self, entries) -> bool:
-        st = self.doc.lyrics
-        new, n, kept = pronunciation.set_dictionary(st, entries, "발음 사전 수정", f"{len(tuple(entries))}개")
-        if new is st or not self._push(new, "발음 사전 수정"):
+    def _voice(self):
+        """지금 편집하는 화음 성부 문서. 메인 보컬을 보고 있으면 None."""
+        h = getattr(self.w, "harmony", None)
+        return h.doc if h is not None and h.active else None
+
+    def preview_text(self, entries, common_entries) -> str:
+        """v0.7.6: 이 사전으로 바꾸면 달라질 자동 발음. 사전을 저장하거나 가사를 바꾸지 않는다."""
+        lines = []
+        for name, doc in (("메인 가사", self.doc), ("지금 성부", self._voice())):
+            if doc is None or doc.lyrics.is_empty:
+                continue
+            p = pronunciation.plan(doc.lyrics, project=entries if doc is self.doc else pronunciation.used(doc.lyrics.text, entries), common=common_entries)
+            some = ", ".join(dict.fromkeys(f"{c.word}: {c.before or '—'}→{c.after or '—'}" for c in p.changes[:40]))
+            lines.append(f"{name}: 자동 발음 {len(p.changes)}개가 바뀝니다" + (f" ({some[:160]}{'…' if len(some) > 160 else ''})" if some else "") + f". 직접 정하거나 잠근 발음 {p.kept}개는 그대로입니다.")
+        return "\n".join(lines) or "발음이 바뀔 가사가 아직 없습니다."
+
+    def apply_dictionary(self, entries, common_entries=None) -> bool:
+        """프로젝트 사전(과 공통 사전)을 바꾸고 메인 가사와 지금 성부의 자동 발음에 쓴다. 다른 성부는 '다시 계산…'에서 미리 보고 바꾼다."""
+        st, entries, saved = self.doc.lyrics, tuple(entries), False
+        if common_entries is not None and tuple(common_entries) != common.entries():
+            try:
+                common.save(common_entries)
+                saved = True
+            except (AmpError, OSError, ValueError) as e:
+                self.w._show_status_error(f"공통 사전을 저장하지 못해 아무것도 바꾸지 않았습니다: {e}")
+                return False
+        if common_entries is None:
+            new, n, kept = pronunciation.set_dictionary(st, entries, "발음 사전 수정", f"{len(entries)}개")
+        else:
+            p = pronunciation.plan(st, project=entries, common=common.entries(), action="발음 사전 수정")
+            new, n, kept = p.state, len(p.changes), p.kept
+        done = new is not st and self._push(new, "발음 사전 수정")
+        voice, more = self._voice(), ""
+        if voice is not None and not voice.lyrics.is_empty:
+            p = pronunciation.plan(voice.lyrics, project=pronunciation.used(voice.lyrics.text, entries), common=common.entries(), action="발음 사전 수정")
+            if p.state is not voice.lyrics:
+                try:
+                    done = voice.push_lyrics(p.state, "발음 사전 수정") or done
+                    more = f" 지금 성부는 {len(p.changes)}개가 바뀌었습니다."
+                except EditError as e:
+                    more = f" 지금 성부에는 쓰지 못했습니다: {e}"
+        if not done and not saved:
             return False
-        self.w.statusBar().showMessage(f"발음 사전 {len(new.pron_dictionary)}개를 적용했습니다. 자동 발음 {n}개가 바뀌었고 "
-                                       f"직접 고친 발음 {kept}개는 그대로 두었습니다.", 8000)
+        self.w.statusBar().showMessage((f"공통 사전 {len(common.entries())}개를 저장했습니다. " if saved else "")
+                                       + f"발음 사전 {len(entries)}개를 적용했습니다. 자동 발음 {n}개가 바뀌었고 직접 고친 발음 {kept}개는 그대로 두었습니다." + more, 8000)
+        if getattr(self.w, "harmony", None) is not None:
+            self.w.harmony.voice_text.refresh()
         return True
 
     def on_action(self, kind: str, ids: list) -> None:
@@ -217,6 +260,8 @@ class VocalDetailController(QObject):
             return
         if kind == "pron_regen_all":
             new, n, kept = pronunciation.regenerate(st)
+            if common.outdated(st):  # 공통 사전이 바뀌었으면 다시 만들 때 함께 쓴다 (v0.7.6)
+                new = pronunciation.plan(st, common=common.entries(), action="발음 다시 생성").state
             self._push(new, "발음 다시 생성")
             status.showMessage(f"자동 발음 {n}개를 다시 만들었습니다. 직접 고치거나 확정한 발음 {kept}개는 그대로 두었습니다.", 8000)
             return

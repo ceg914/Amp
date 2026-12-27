@@ -667,6 +667,18 @@ class ProjectSession(QObject):
         self._track_analysis(handle)
         return handle
 
+    def run_voice_lyrics(self, jobs: list, out: list, wanted=lambda job: "") -> TaskHandle | None:
+        """v0.7.6: 성부별 가사 작업을 차례로 돌려 끝나는 대로 초안을 보관한다. 작업본은 바꾸지 않는다. 결과는 out에 쌓인다 (취소해도 끝난 것은 남는다)."""
+        if self.busy or self.folder is None:
+            return None
+        from amp.engine.harmony import voice_jobs as VJ
+
+        folder = self.folder
+        handle = self._submit("성부 가사 작업", lambda progress, token: VJ.run(jobs, folder.paths.harmony, out, progress, token,
+                                                                              lambda job: wanted(job) if self.folder is folder else "그사이 다른 프로젝트를 열었습니다"))
+        self._track_analysis(handle)
+        return handle
+
     def run_links(self, result) -> TaskHandle | None:
         """v0.7.4.5: 이미 있는 화음 결과의 성부 연결만 검사한다. 다시 분석하지 않고, 음표도 바꾸지 않는다. 연결 검사를 붙인 결과를 돌려준다."""
         if self.busy:

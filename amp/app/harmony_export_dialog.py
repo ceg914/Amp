@@ -16,6 +16,7 @@ from amp.app import theme
 from amp.app.export_controller import EXTEND_CHOICES
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
+from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
 from amp.app.widgets.preset_bar import PresetBar
@@ -26,6 +27,7 @@ from amp.core import protect as PT
 from amp.export import guard as G
 from amp.export import harmony_export as X
 from amp.export import lyric_check as LC
+from amp.export import sung
 from amp.export import presets as P
 from amp.export import ustx as U
 
@@ -94,7 +96,7 @@ class HarmonyExportDialog(QDialog):
         box = QGroupBox("1 · 파일 형식")
         g = QGridLayout(box)
         self.formats = {}
-        for i, (k, label) in enumerate(X.LABELS.items()):
+        for i, (k, label) in enumerate((X.LABELS | X.LYRIC_LABELS).items()):
             c = self.formats[k] = QCheckBox(label)
             c.setChecked(k in DEFAULT_FORMATS)
             c.toggled.connect(self._changed)
@@ -168,9 +170,9 @@ class HarmonyExportDialog(QDialog):
             self.extend.addItem(label, k)
         self.tables = {}
         tg = QGridLayout()
-        for i, (k, label) in enumerate(X.CSV_TABLES.items()):
+        for i, (k, label) in enumerate((X.CSV_TABLES | X.CSV_EXTRA).items()):
             c = self.tables[k] = QCheckBox(label)
-            c.setChecked(True)
+            c.setChecked(k in X.CSV_TABLES)
             c.toggled.connect(self._changed)
             tg.addWidget(c, i // 3, i % 3)
         self.timbre, self.guide_mode = QComboBox(), QComboBox()
@@ -181,9 +183,16 @@ class HarmonyExportDialog(QDialog):
         box = QGroupBox("6 · 가사와 음절")
         f = QFormLayout(box)
         f.addRow(self.lyrics)
+        self.sing_as = SingAs()
+        self.sing_as.currentIndexChanged.connect(self._changed)
+        f.addRow("음표에 적는 가사", self.sing_as)
         f.addRow(self.prep.syllable_box)
         f.addRow("MIDI 가사 인코딩", self.encoding)
         f.addRow("이어 부르는 음표", self.extend)
+        self.lrc_words = QCheckBox("LRC에 음절 시각도 적기")
+        self.lrc_words.toggled.connect(self._changed)
+        f.addRow(self.lrc_words)
+        self.lyric_form = f
         lay.addWidget(box)
         box = QGroupBox("7 · 피치 표현")
         f = self.expression_form = QFormLayout(box)
@@ -285,7 +294,7 @@ class HarmonyExportDialog(QDialog):
             span=(self.start.value(), self.end.value()) if self.span_on.isChecked() else None, lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(),
             vibrato=self.vibrato.value(), transpose=self.transpose.value(), midi_lyric_encoding=self.encoding.currentData(), extend_lyric=ext, midi_extend_lyric=ext, synth=prep,
             csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(), timbre=self.timbre.currentData(),
-            sample_rate=audio.sample_rate if audio is not None else 44100)
+            sample_rate=audio.sample_rate if audio is not None else 44100, sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked())
 
     def settings(self) -> P.Settings:
         ext = self.extend.currentData()
@@ -294,7 +303,7 @@ class HarmonyExportDialog(QDialog):
                          lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(), encoding=self.encoding.currentData(),
                          extend_ufdata=ext, extend_midi=ext, timeline=next(k for k, b in self.timeline.items() if b.isChecked()),
                          csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(),
-                         timbre=self.timbre.currentData())
+                         timbre=self.timbre.currentData(), sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked())
 
     def set_settings(self, s: P.Settings) -> None:
         self._base, self._putting = s, True
@@ -306,7 +315,7 @@ class HarmonyExportDialog(QDialog):
             self.combined.setChecked(s.combined)
             self.individual.setChecked(s.individual)
             # 이 창에는 표기가 하나뿐이다: UFData를 쓰지 않으면 MIDI 값을 따른다
-            for c, v in ((self.pitch, s.pitch), (self.encoding, s.encoding), (self.guide_mode, s.guide_mode), (self.timbre, s.timbre),
+            for c, v in ((self.pitch, s.pitch), (self.encoding, s.encoding), (self.guide_mode, s.guide_mode), (self.timbre, s.timbre), (self.sing_as, s.sing_as),
                          (self.extend, s.extend_ufdata if "ufdata" in s.formats or s.extend_midi == "" else s.extend_midi)):
                 if (i := c.findData(v)) >= 0:
                     c.setCurrentIndex(i)
@@ -314,6 +323,7 @@ class HarmonyExportDialog(QDialog):
             self.prep.setChecked(s.prep)
             self.prep.set_options(s.synth)
             self.lyrics.setChecked(s.lyrics)
+            self.lrc_words.setChecked(s.lrc_words)
             self.transpose.setValue(s.transpose)
             self.vibrato.set_value(s.vibrato)
         finally:
@@ -344,6 +354,8 @@ class HarmonyExportDialog(QDialog):
         self.voices.setEnabled(edited)  # 자동 결과의 성부는 작업본 성부와 다를 수 있어 전부 내보낸다
         self.only_active.setEnabled(edited)
         self.prep.setEnabled(any(self.formats[k].isChecked() for k in self.prep.formats()))
+        self.sing_as.setEnabled(self.lyrics.isChecked() and any(self.formats[k].isChecked() for k in sung.FORMATS))
+        self.lyric_form.setRowVisible(self.lrc_words, self.formats["lrc"].isChecked())
         self.more.setVisible(any(self.formats[k].isChecked() for k in ("csv", "wav")))
         self.vibrato.show_for([k for k, c in self.formats.items() if c.isChecked()], self.pitch.currentData() != "none",
                               "성부마다 자기 피치 궤적에서 잽니다. 섞인 보컬의 분석값은 쓰지 않습니다.")
@@ -409,10 +421,14 @@ class HarmonyExportDialog(QDialog):
     def _ready(self, prepared: X.Prepared, files: list[X.OutFile], issues: dict) -> None:
         self._handle = None
         self._prepared, self.files, self.issues = prepared, files, issues
-        fill(self.table, [(f.path, X.LABELS[f.fmt] if f.path != "manifest.json" else "목록", f.report.notes or "—", f"{len(f.data) / 1024:.1f} KB") for f in files],
+        fill(self.table, [(f.path, (X.LABELS | X.LYRIC_LABELS)[f.fmt] if f.path != "manifest.json" else "목록", f.report.notes or "—", f"{len(f.data) / 1024:.1f} KB") for f in files],
              list(range(len(files))))
         self.table.selectRow(0)
         skipped = f" · 음표가 없어 뺀 성부: {', '.join(prepared.skipped)}" if prepared.skipped else ""
+        if self.formats["lrc"].isChecked():
+            made = {x for f in files if f.fmt == "lrc" for x in f.voices}
+            no = [v.voice.name for v in prepared.voices if v.voice.voice_id not in made and not v.voice.lyrics.text.is_empty]
+            skipped += f" · 가사에 시각이 없어 LRC를 만들지 않은 성부: {', '.join(no)}" if no and self.lyrics.isChecked() else ""
         lost = sum(1 for i in self._issues() if i.lost)
         left = len(G.pending(files))
         self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else "") + (f" · 저장 전에 확인할 충돌 {left}곳" if left else ""))
@@ -560,11 +576,12 @@ class HarmonyExportDialog(QDialog):
         f = self.files[i]
         base = self.w.session.folder.paths.exports
         base.mkdir(parents=True, exist_ok=True)
-        path, _ = QFileDialog.getSaveFileName(self, "파일 저장", os.path.join(str(base), os.path.basename(f.path)), f"{X.LABELS[f.fmt]} (*{X.EXT[f.fmt]})")
+        ext = X.EXT.get(f.fmt, f".{f.fmt}")
+        path, _ = QFileDialog.getSaveFileName(self, "파일 저장", os.path.join(str(base), os.path.basename(f.path)), f"{(X.LABELS | X.LYRIC_LABELS)[f.fmt]} (*{ext})")
         if not path:
             return
-        if not path.lower().endswith(X.EXT[f.fmt]):
-            path += X.EXT[f.fmt]
+        if not path.lower().endswith(ext):
+            path += ext
         try:
             X.write_file(f, path, self._consent)
         except Exception as e:  # noqa: BLE001 - 저장 실패(권한·공간)를 창에 보여 준다

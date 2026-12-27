@@ -302,6 +302,8 @@ class PronDictEntry:
     language: str = ""
     scope: str = "word"  # word / syllable
     note: str = ""
+    source: str = field(default="", compare=False)  # 어디서 온 항목인가: 직접 입력, 음절에서 고친 발음, 가져온 파일 이름 (v0.7.6. 모르면 빈 값). 같은 항목인지는 내용으로만 본다
+    before: str = ""  # 바꾸기 전 독음 (v0.7.6)
 
 
 @dataclass(frozen=True)
@@ -324,9 +326,10 @@ class LyricGuard:
     removed: tuple[Removed, ...] = ()  # 다시 인식해도 되살리지 않을 것
     langs: Mapping[str, str] = field(default_factory=dict)  # 단어 id → 언어 (가사 전체 언어와 다르게 정한 것만)
     applied: tuple[str, ...] = ()  # 반영한 초안 id
+    common: tuple[PronDictEntry, ...] = ()  # 이 가사에 쓴 사용자 공통 사전 항목. 공통 사전이 바뀌어도 다시 계산하기 전에는 이 값을 쓴다
 
     def __bool__(self) -> bool:
-        return bool(self.raw or self.locks or self.removed or self.langs or self.applied)
+        return bool(self.raw or self.locks or self.removed or self.langs or self.applied or self.common)
 
 
 @dataclass(frozen=True)

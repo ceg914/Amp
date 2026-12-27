@@ -18,6 +18,7 @@ from amp.core.model import AnalysisResult, AudioRef, Note, Project, Score
 from amp.core.tempo import TempoMap
 from amp.lyrics import guard, linking, pronunciation
 from amp.lyrics.model import LyricsState
+from amp.lyrics.pronunciation import common
 
 
 def _adopt_sample_lyrics(current: LyricsState, result: AnalysisResult) -> LyricsState:
@@ -359,13 +360,17 @@ class ProjectDocument(QObject):
         if new is not old:
             guard.check(old, new)  # 잠근 음절은 어느 명령으로도 바뀌지 않는다 (v0.7.6)
         if new is not old and new.text != old.text:
-            new = pronunciation.sync(guard.tidy(new))
+            new = pronunciation.sync(common.adopt(old, guard.tidy(new), self.shared_dictionary()))
         if new is old or (new.text == old.text and new.alignment == old.alignment and new.recognition == old.recognition
                           and new.pronunciation == old.pronunciation and new.pron_dictionary == old.pron_dictionary
                           and new.guard == old.guard):
             return False
         self.undo_stack.push(SetLyricsCommand(self, old, new, text))
         return True
+
+    def shared_dictionary(self) -> tuple:
+        """새 낱말에 쓸 프로젝트 발음 사전. 메인 가사는 사전을 직접 갖고 있어 비운다 (v0.7.6)."""
+        return ()
 
     def _apply_tempo(self, tempo: TempoMap) -> None:
         self.score.tempo = tempo
@@ -436,6 +441,15 @@ class ProjectDocument(QObject):
         plan = split.plan(self.score.notes(), ids, self.lyrics, equal)
         if plan.removed:
             self._push(list(plan.removed), list(plan.added), f"음절마다 나누기: 음표 {len(plan.removed)}개", plan.lyrics)
+        return plan
+
+    def split_at_syllables(self, sids: Iterable[str]):
+        """v0.7.6: 고른 음절의 시작 시각에서 앞 음절의 음표를 나누고 뒤 조각에 잇는다. 계획(SplitPlan)을 돌려준다."""
+        from amp.lyrics import split
+
+        plan = split.at_syllables(self.score.notes(), sids, self.lyrics)
+        if plan.removed:
+            self._push(list(plan.removed), list(plan.added), f"재발음 위치에서 나누기: 음표 {len(plan.removed)}개", plan.lyrics)
         return plan
 
     def merge_notes(self, ids: Iterable[str]) -> str:

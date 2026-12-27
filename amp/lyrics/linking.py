@@ -342,3 +342,30 @@ def relation_kind(state: LyricsState, sid: str) -> str:
     if shared:
         return "N:M"
     return "1:1" if sum(1 for lk in links if lk.role != "approach") == 1 else "1:N"
+
+
+FAR_S = 0.3  # 음절 시각에서 이만큼 넘게 떨어진 음표에 이으려 하면 먼저 묻는다
+
+
+def far(state: LyricsState, pairs: Iterable[tuple[str, Sequence[Note]]], notes_by_id: dict[str, Note], span: tuple[float, float] | None = None) -> list[str]:
+    """이으려는 (음절, 음표들)이 음절의 범위를 넘는 까닭 (v0.7.6). 비어 있으면 그냥 이어도 된다. 상태는 바꾸지 않는다."""
+    pairs = [(sid, sorted(ns, key=lambda n: n.start)) for sid, ns in pairs if ns]
+    order, moving, out = [s.id for s in state.text.syllables], {sid for sid, _n in pairs}, []
+    first = lambda sid: min((notes_by_id[i].start for i in state.alignment.linked_notes(sid) if i in notes_by_id), default=None)  # noqa: E731
+    for sid, ns in pairs:
+        name, t = f"'{state.text.syllable(sid).text}'", state.alignment.timing(sid)
+        a = ns[0].start
+        if t.aligned and max(0.0, ns[0].start - t.end, t.start - ns[0].end) > FAR_S:
+            out.append(f"{name}: 음절 시각({t.start:.2f}~{t.end:.2f}초)에서 {max(ns[0].start - t.end, t.start - ns[0].end):.2f}초 떨어진 음표입니다")
+        elif t.aligned and any(max(0.0, n.start - t.end, t.start - n.end) > FAR_S for n in ns):
+            out.append(f"{name}: 고른 음표 가운데 일부가 음절 시각({t.start:.2f}~{t.end:.2f}초)에서 {FAR_S}초 넘게 떨어져 있습니다")
+        if span is not None and (a < span[0] - 1e-6 or a >= span[1]):
+            out.append(f"{name}: 고른 구간({span[0]:.2f}~{span[1]:.2f}초) 밖의 음표입니다")
+        k = order.index(sid)
+        before = next((x for i in reversed(order[:k]) if i not in moving and (x := first(i)) is not None), None)
+        after = next((x for i in order[k + 1:] if i not in moving and (x := first(i)) is not None), None)
+        if before is not None and a < before - 1e-6:
+            out.append(f"{name}: 앞 음절의 음표보다 먼저 나오는 음표입니다")
+        if after is not None and a > after + 1e-6:
+            out.append(f"{name}: 다음 음절의 음표보다 뒤에 나오는 음표입니다")
+    return out

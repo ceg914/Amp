@@ -24,6 +24,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from amp.export import guard as G
+from amp.export import sung
 from amp.export import vibrato as VB
 from amp.export.common import (
     BeatTickMap,
@@ -70,6 +71,8 @@ def build_midi(project, options: ExportOptions) -> OutFile:
     from amp.export.synth_prep import for_export
 
     picked, warnings = pick_notes(project, options)
+    project, picked, info, said = sung.apply(project, picked, options, "midi")
+    warnings = [*warnings, *said]
     _pts, bpb, unit = tempo_points(project)
     log: list = []
     notes, tm, prep_lines = for_export(project, picked, options, warnings, log)
@@ -83,7 +86,7 @@ def build_midi(project, options: ExportOptions) -> OutFile:
         if cut:
             warnings = [*warnings, f"동의한 대로 같은 음이 겹친 {cut}곳에서 앞 음표를 줄였습니다."]
     rep = ExportReport("MIDI", notes=len(notes), warnings=list(warnings), source=options.source, range=options.range, log=log)
-    rep.info += prep_lines
+    rep.info += [*prep_lines, *info]
     curve = project.analysis.pitch_curve if project.analysis is not None else None
     bend = options.pitch != "none" and curve is not None and options.source != "reference"
     enc = lyric_encoding(options)
@@ -365,7 +368,8 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     from amp.export.synth_prep import for_plain
 
     picked, warnings = pick_notes(project, options)
-    rep = ExportReport("MusicXML", warnings=list(warnings), source=options.source, range=options.range)
+    project, picked, info, said = sung.apply(project, picked, options, "musicxml")
+    rep = ExportReport("MusicXML", warnings=[*warnings, *said], info=info, source=options.source, range=options.range)
     notes, prep_lines = for_plain(project, picked, options, rep.warnings, rep.log)
     rep.notes = len(notes)
     rep.info += prep_lines
