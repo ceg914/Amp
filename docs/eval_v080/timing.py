@@ -3,6 +3,7 @@
     PYTHONPATH=<저장소>:<저장소>/docs/eval_v076 python docs/eval_v080/timing.py make <작업폴더> --old <v0.7.6 평가 폴더>
     PYTHONPATH=<저장소> python docs/eval_v080/timing.py run <작업폴더> --models <모델 폴더> --out base.json [--only lowconf] [--jobs 2] [--limit] [--cancel 8]
         [--recognizer qwen3-asr-0.6b --rec-path <폴더> --rec-python <파이썬>]
+    python docs/eval_v080/timing.py show base.json new.json …        표로 낸다
 
 run은 저장소를 고르지 않는다. PYTHONPATH가 가리키는 판의 코드를 잰다. --limit은 v0.7.6.1부터 있는 시간 한도를 켠다.
 --cancel은 인식이 시작되고 그만큼(초) 지난 뒤 취소해서, 작업이 돌아올 때까지와 프로세스가 사라질 때까지를 잰다."""
@@ -125,7 +126,36 @@ def run(a) -> None:
                                  "limit": a.limit, "recognizer": a.recognizer, "rows": [{**r, "peak_rss_mb": (r.get("stats") or {}).get("peak_rss_mb")} for r in rows]}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+KINDS = {"normal": "정상 (합성 원음)", "silence": "무음 40초", "lowconf": "낮은 신뢰도 (분리 파형)", "repeat": "같은 줄 9번", "hum": "허밍", "long": "긴 음원"}
+
+
+def show(files: list[Path]) -> None:
+    """run이 적은 파일들을 표로 낸다. 인식한 글은 내지 않는다."""
+    for f in files:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        print(f"\n**{f.stem}** · {d['version']} · 동시에 {d['jobs']}개 · 한도 {'있음' if d['limit'] else '없음'}{' · ' + d['recognizer'] if d.get('recognizer') else ''}\n")
+        if any("cancel_returns_s" in r for r in d["rows"]):
+            print("| 입력 | 취소를 누르고 화면으로 돌아오기까지 | 프로세스가 사라지기까지 | 남은 프로세스 |\n|---|---:|---:|---:|")
+            for r in d["rows"]:
+                print(f"| {KINDS[r['input']]} | {r.get('cancel_returns_s')}초 | {r.get('worker_gone_s')}초 | {r.get('workers_left')} |")
+            continue
+        print("| 입력 | 소리 | 걸린 시간 | RTF | 모델 불러오기 | 추론 | 다시 디코딩 | 제자리 창 | 처리하지 못한 구간 | 최대 메모리 |\n|---|---:|---:|---:|---:|---:|---:|---:|---|---:|")
+        for r in d["rows"]:
+            if "error" in r:
+                print(f"| {KINDS[r['input']]} | | {r['wall_s']}초 | | | | | | {r['error']} | |")
+                continue
+            b = r.get("budget") or {}
+            left = ", ".join(f"{x['start']:.1f}~{x['end']:.1f}초" if isinstance(x, dict) else f"{x[0]:.1f}~{x[1]:.1f}초" for x in b.get("unfinished") or ()) or "없음"
+            again, peak = b.get("retries_done", r["retries"]), r["peak_rss_mb"] or r["stats"]["peak_rss_mb"]
+            print(f"| {KINDS[r['input']]} | {r['audio_s']:.1f}초 | {r['wall_s']}초 | {r['rtf']} | {r['load_s']}초 | {r['transcribe_s']}초 | {again} | {r['slow_steps']} | {left} | {peak:.0f}MB |")
+
+
 def main() -> int:
+    import sys
+
+    if sys.argv[1:2] == ["show"]:
+        show([Path(x) for x in sys.argv[2:]])
+        return 0
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=["make", "run"])
     p.add_argument("work", type=Path)
