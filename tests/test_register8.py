@@ -104,3 +104,11 @@ def test_uncertain_truth_is_left_out_and_counted(R, reg, tmp_path):
     t = score8.summary(o)["time"]
     assert t["B · ko · start"]["n"] == 3 and t["B · ko · end"]["n"] == 2
     assert "긴모음" in R.report(o) and "줄 1개, 음절 2개" in R.report(o)
+
+
+def test_run_step_uses_the_new_evaluator_after_the_old_reader(R):
+    """검사가 v0.7.6의 도구를 부르고 나면 그 폴더가 찾는 길의 맨 앞에 온다. 그 뒤에도 v0.8.0의 채점기를 써야 한다."""
+    R.base()
+    sys.path.insert(0, str(HERE.parent / "eval_v076"))
+    got = R.runner()
+    assert Path(got.__file__).parent == HERE and got.OLD.NEW is got

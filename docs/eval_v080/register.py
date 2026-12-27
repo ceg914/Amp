@@ -46,6 +46,14 @@ def base():
     return m
 
 
+def runner():
+    """v0.8.0의 evaluate.py. base()가 부르는 v0.7.6의 도구가 자기 폴더를 찾는 길의 맨 앞에 넣으므로, 이 폴더를 다시 앞에 두고 부른다."""
+    sys.path.insert(0, str(HERE))
+    from evaluate import NEW
+
+    return NEW
+
+
 def init(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     if (folder / "songs.json").exists():
@@ -210,8 +218,7 @@ def main() -> int:
         return int(bad)
     if not any(s["split"] == a.split for s in reg["songs"]):
         raise SystemExit(f"{a.split}으로 등록한 곡이 없습니다.")
-    from evaluate import NEW as E  # v0.8.0의 evaluate.py. 자료 모듈을 바꿔 끼운다
-
+    E = runner()  # noqa: N806 - 자료 모듈을 바꿔 끼운다
     name = build(reg, root, a.work, a.split)
     ns = SimpleNamespace(work=a.work, split=name, scene=None, way=a.way, models=a.models, tag="", out=None, budget="default")
     E.OLD.separate(ns)
