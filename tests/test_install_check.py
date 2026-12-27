@@ -1,0 +1,53 @@
+"""설치 환경 점검 (install_check.py, T91). 모델이 필요한 항목은 여기서 돌리지 않는다. 실제 Windows의 결과가 아니다."""
+
+import json
+
+import pytest
+
+from amp.devtools import install_check as IC
+from amp.devtools import windows_check as W
+
+
+@pytest.fixture
+def none(monkeypatch):
+    monkeypatch.setattr("amp.lyrics.asr.model_downloaded", lambda *a: False)
+    monkeypatch.setattr("amp.lyrics.mms.is_downloaded", lambda *a: False)
+
+
+def test_without_models_the_rest_runs_and_the_missing_is_not_a_pass(none):
+    rep = IC.run_all(log=lambda *a: None)
+    by = {c["name"]: c for c in rep["checks"]}
+    assert by["한글·공백 경로의 프로젝트"]["status"] == IC.OK and by["디스크가 가득 찬 저장"]["status"] == IC.OK == by["다른 프로그램이 파일을 잡고 있는 저장"]["status"]
+    assert by["디스크가 가득 찬 저장"]["how"] == IC.MOCK
+    for n in ("손상된 모델 파일", "바깥 연결 없이 실행", "GPU 메모리 부족 뒤 다시 실행", "새로 설치"):
+        assert by[n]["status"] == IC.NOT_RUN, by[n]
+    t = IC.text(rep)
+    assert t.index("실제로 돌린 항목") < t.index("한글·공백") < t.index("모의로 일으킨 오류") < t.index("디스크가 가득 찬 저장")
+
+
+def test_snapshot_keeps_no_names_and_finds_what_changed(tmp_path):
+    models, proj = tmp_path / "models", tmp_path / "비밀 노래"
+    (models / "whisper").mkdir(parents=True)
+    (models / "whisper" / "a.pt").write_bytes(b"x" * 100)
+    (proj / "analysis").mkdir(parents=True)
+    (proj / "analysis" / "notes.json").write_text("가사", encoding="utf-8")
+    a = IC.snapshot([str(proj)], str(models), {"창/크기": "1", "모델 폴더": "D:/개인"})
+    assert not any(w in json.dumps(a, ensure_ascii=False) for w in ("비밀", "개인", "notes", "whisper", "가사", "창"))
+    assert IC.compare(a, IC.snapshot([str(proj)], str(models), {"창/크기": "2", "모델 폴더": "D:/개인", "새 설정": "1"}))[1]  # 값이 바뀌고 늘어난 것은 괜찮다
+    assert not IC.compare(a, IC.snapshot([str(proj)], str(models), {"창/크기": "1"}))[1]
+    (proj / "analysis" / "notes.json").write_text("다른 가사", encoding="utf-8")
+    lines, ok = IC.compare(a, IC.snapshot([str(proj)], str(models), {"창/크기": "1", "모델 폴더": "D:/개인"}))
+    assert not ok and "달라지거나 없어짐 1" in lines[-1]
+
+
+def test_tally_never_adds_mock_to_real():
+    rep = {"features": [{"status": "통과"}, {"status": "실패"}, {"status": "미실행"}], "lyrics_check": {"env": {"real_windows": False, "wine": True}, "rows": [{"device": "cpu"}, {"error": "x"}, {"not_run": "없음"}],
+           "checks": [{"name": "a", "how": IC.REAL, "status": IC.OK}, {"name": "b", "how": IC.MOCK, "status": IC.OK}, {"name": "c", "how": IC.MOCK, "status": IC.OK}, {"name": "d", "how": IC.REAL, "status": IC.NOT_RUN}]}}
+    t = W.tally(rep)
+    assert "Wine (실제 Windows 아님)" in t and "성부별 가사 | 1 / 0 / 1 | 2 / 0 | 1 / 1 / 1" in t and "기능 | 1 / 1 / 1 | - | -" in t and "M0TET | 미실행" in t
+
+
+def test_menu_offers_the_one_command(monkeypatch):
+    from scripts import addons
+
+    assert addons.CHECKS["d"] == ("--diagnose",)
