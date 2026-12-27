@@ -1,0 +1,28 @@
+{
+ "version": "0.8.0",
+ "code": {"base": "386ef0b", "rules_frozen": "e03f0cd", "evaluation_frozen": "@@", "build": "@@"},
+ "environment": {"os": "Linux x86_64 컨테이너", "cpu_cores": 4, "ram_gb": 16, "gpu": null, "python": "3.13.18", "torch": "2.16.0+cpu", "openai_whisper": "20250625", "qwen_env": "transformers 4.57.6, accelerate 1.12.0, qwen-asr 0.0.6", "espeak_ng": "1.51", "seed": "인식은 torch.manual_seed(0). 자료의 씨앗은 inputs.seeds의 파일에 있다"},
+ "models": {
+  "whisper-turbo": {"file": "large-v3-turbo.pt", "sha256": "aff26ae408abcba5fbf8813c21e62b0941638c5f6eebfb145be0c9839262a19a", "code_license": "MIT", "weight_license": "MIT", "use": "기본 인식"},
+  "MMS_FA": {"file": "mms_fa_ctc_alignment_mling_uroman.pt", "sha256": "20ef12963ab4924bef49ac4fc7f58ad5da2ee43b2c11bc8c853c9b90ecdbc680", "code_license": "BSD-2-Clause (torchaudio)", "weight_license": "CC BY-NC 4.0 (비상업용)", "use": "음절 시각"},
+  "qwen3-asr-0.6b": {"file": "model.safetensors", "sha256": "79d6cbd4c98c7bbffe9db2edac07f56cd6637d0d5944b27f6c2b8353840323ea", "code_license": "Apache-2.0", "weight_license": "Apache-2.0", "use": "선택(실험). 비교에만 씀"},
+  "VESPA-head": {"file": "model.safetensors", "sha256": "c1b072d17a844e51edc7e0d55f0f7493a5e6c3bc32634c3b8fb9b56865e91fc6", "weight_license": "CC BY-NC 4.0 (비상업용)", "use": "평가 장면의 분리"},
+  "M0TET-PQ-STFT": {"file": "model.safetensors", "sha256": "11146077de012b896a43271985dc4309cd9df83a52d54b881bcd1b8b4cf38399", "weight_license": "CC BY-NC 4.0 (비상업용)", "use": "평가 장면의 분리"}
+ },
+ "regression": {
+  "tests": null,
+  "exports": {"compared": 8372, "same": 8372, "against": "24b79cf"},
+  "default_separation_and_f0": null,
+  "main_vocal_path": null
+ },
+ "not_run": {
+  "real_windows": "컴퓨터가 없음. python scripts/windows_check.py --diagnose",
+  "cuda": "GPU가 없음. 같은 명령을 RTX 3070 Ti가 있는 컴퓨터에서",
+  "speaker_playback": "소리 장치가 없음",
+  "openutau_screen": "프로그램 화면을 띄울 장비가 없음. 읽기 코드만 확인. docs/eval_v080/external_apps.md의 순서",
+  "vox_factory_screen": "프로그램이 없음. docs/eval_v080/external_apps.md의 순서",
+  "separately_recorded_voices_B": "권한 있는 성부별 녹음이 없음. docs/eval_v080/register.py",
+  "fine_tuned_whisper": "한국어·일본어 노래로 학습했다고 밝힌 공개 모델을 찾지 못함. 작은 무작위 모델로 경로만 확인",
+  "phoneme_times_other_than_voicing_onset": "음소 정렬 모델을 넣지 않음. 자동으로 재지 않고 빈칸으로 둠"
+ }
+}

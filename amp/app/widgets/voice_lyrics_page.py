@@ -95,7 +95,7 @@ class VoiceLyricsPage(QWidget):
             self.retries.addItem(f"{k}번" + (" (기본)" if k == BG.DEFAULT.retries else " (0.7.6과 같음)" if k == BG.LIKE_076.retries else ""), k)
         self.retries.setCurrentIndex(self.retries.findData(BG.DEFAULT.retries))
         self.minutes.setToolTip("성부 하나의 인식에 쓸 가장 긴 시간. 다 쓰면 거기까지의 초안을 보관하고 듣지 못한 구간을 따로 적습니다. 자동은 첫 30초를 듣는 데 걸린 시간에 맞춥니다. 모델을 불러오는 시간은 넣지 않습니다")
-        self.retries.setToolTip("확신이 낮은 창을 다시 듣는 횟수. 늘리면 오래 걸리고, 말이 더 나온다고 맞는 것은 아닙니다")
+        self.retries.setToolTip("확신이 낮은 창을 다시 듣는 횟수. 같은 말만 되풀이한 시도는 세지 않습니다. 늘리면 오래 걸리고, 말이 더 나온다고 맞는 것은 아닙니다")
         f.addRow("최대 시간", self.minutes)
         f.addRow("창마다 다시 듣기", self.retries)
         v.addLayout(f)
