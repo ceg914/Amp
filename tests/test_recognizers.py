@@ -208,3 +208,13 @@ def test_windows_are_cut_at_rests_and_cover_every_sound():
     assert all(not on[round(e * 50) - 5: round(e * 50) + 5].any() for e in edges)  # 창의 끝은 모두 쉼 안이다
     long = np.ones(50 * 40, bool)
     assert phrase_clips(long) == [(0.0, 40.0)] and phrase_clips(np.zeros(100, bool)) == []
+
+
+def test_qwen_names_the_package_that_is_missing(monkeypatch):
+    """고른 환경에 패키지가 없으면 이름을 말하고 멈춘다. 앱의 환경에는 이 패키지들이 없다."""
+    from amp.lyrics import qwen_asr as Q
+
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    with pytest.raises(AsrError) as e:
+        Q.transcribe(np.zeros(16000, np.float32), path="없음", language="ko", device="cpu", report=lambda *a: None)
+    assert e.value.code == "missing_dependency" and "transformers 패키지가 없습니다" in str(e.value)
