@@ -30,5 +30,5 @@
 | T104 | 음소 시각 정확도 | `docs/eval_v080/phonemes.py` | 주석이 있는 실가창 | [phonemes.md](phonemes.md) | **부분**. 무성 첫 자음 뒤의 경계만 잼 (모든 음소 경계의 23%) |
 | T105 | 성부 누설·유니즌 반례 | `tests/test_lyric_leak.py` | 실제 Whisper의 초안과 파형 | [leaks.md](leaks.md) | **부분**. 정상 합창 오경보 0/64. 실제로 분리한 소리의 누설은 0/6 |
 | T106 | 성부 변경·늦은 결과 | `tests/test_lyric_leak.py`, `tests/ui/test_lyric_leak_ui.py`, `tests/ui/test_phone_ui.py` | 모의 초안 | [leaks.md](leaks.md) | 통과 |
-| T107 | 내보내기 회귀 | `scripts/export_compare.py` | 0.7.6의 코드와 견줌 | [export_compare.txt](export_compare.txt), [same.txt](same.txt), [route_a.txt](route_a.txt) | 통과. 내보내기 8,372건, 분리 파일 20개와 F0가 비트까지 같음. 메인 보컬 경로는 앱의 처음 설정에서 네 성부 모두 같음. 스레드를 2로 묶으면 한 성부의 확신 값이 소수 여섯째 자리부터 다름 |
+| T107 | 내보내기 회귀 | `scripts/export_compare.py` | 0.7.6의 코드와 견줌 | [export_compare.txt](export_compare.txt), [same.txt](same.txt), [route_a.txt](route_a.txt) | 통과. 내보내기 8,372건, 분리 파일 20개와 F0가 비트까지 같음. 메인 보컬 경로는 이 컨테이너의 처음 설정(4스레드)에서 네 성부 모두 같음. 스레드 수를 달리 묶으면 한 성부의 확신 값이 소수 여섯째 자리부터 다르고 글자와 시각은 같음 |
 | T108 | 최종 설치·복구 | `tests/test_install_check.py` | Wine 10의 설치본, 리눅스의 소스 묶음. **실제 Windows는 미실행** | [windows.md](windows.md) | @T108 |
