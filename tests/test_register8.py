@@ -112,3 +112,14 @@ def test_run_step_uses_the_new_evaluator_after_the_old_reader(R):
     sys.path.insert(0, str(HERE.parent / "eval_v076"))
     got = R.runner()
     assert Path(got.__file__).parent == HERE and got.OLD.NEW is got
+
+
+def test_run_step_reaches_the_evaluator_with_every_setting(R, tmp_path, monkeypatch):
+    """평가 도구가 읽는 칸이 등록 쪽에서 빠지면 실제 실행 도중에 멈춘다. 모델을 부르는 곳만 막고 끝까지 간다."""
+    E = R.runner()  # noqa: N806
+    ns, seen = R.options(E, tmp_path, "real_dev", ["C"], tmp_path / "m"), []
+    monkeypatch.setattr(E.OLD, "run", lambda a: seen.append((a.split, a.way, a.models, a.tag, a.scene)))
+    from amp.engine.harmony import voice_lyrics as VLY
+    monkeypatch.setattr(VLY, "risky", VLY.risky)  # run이 바꿔 끼우는 것을 되돌린다
+    E.run(ns)
+    assert seen == [("real_dev", ["C"], tmp_path / "m", "", None)]

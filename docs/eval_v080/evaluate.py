@@ -102,7 +102,7 @@ def run(a) -> None:
     OLD.run(a)
 
 
-def main() -> int:
+def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     p.add_argument("step", choices=["build", "separate", "run"])
     p.add_argument("work", type=Path)
@@ -116,7 +116,11 @@ def main() -> int:
     p.add_argument("--recognizer", default="")
     p.add_argument("--rec-path", type=Path)
     p.add_argument("--rec-python", default="")
-    a = p.parse_args()
+    return p
+
+
+def main() -> int:
+    a = parser().parse_args()
     if a.step != "build":
         names(a.work, a.split)
     {"build": build, "separate": lambda a: OLD.separate(a), "run": run}[a.step](a)

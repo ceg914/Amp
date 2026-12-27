@@ -16,7 +16,6 @@ import pickle
 import sys
 from collections import Counter
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -195,6 +194,13 @@ def report(o: dict) -> str:
     return "\n\n".join([*head, body])
 
 
+def options(E, work: Path, name: str, way: list[str] | None, models: Path | None):  # noqa: N803
+    """evaluate.py가 스스로 정한 처음 값에 이 등록의 것만 얹는다. 거기에 칸이 늘어도 빠지지 않는다."""
+    ns = E.parser().parse_args(["run", str(work)])
+    vars(ns).update(split=name, way=way, models=models, out=None)
+    return ns
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["init", "check", "run"])
@@ -220,7 +226,7 @@ def main() -> int:
         raise SystemExit(f"{a.split}으로 등록한 곡이 없습니다.")
     E = runner()  # noqa: N806 - 자료 모듈을 바꿔 끼운다
     name = build(reg, root, a.work, a.split)
-    ns = SimpleNamespace(work=a.work, split=name, scene=None, way=a.way, models=a.models, tag="", out=None, budget="default")
+    ns = options(E, a.work, name, a.way, a.models)
     E.OLD.separate(ns)
     E.run(ns)
     base().words_only(a.work / name)
