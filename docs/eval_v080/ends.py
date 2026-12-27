@@ -78,7 +78,7 @@ def main() -> int:
                                 got.setdefault((split, w, lang), []).append(row)
     rows, data = [], {}
     for key, xs in got.items():
-        e = np.abs(np.array([x for x in xs if x is not None]))
+        e = np.round(np.abs(np.array([x for x in xs if x is not None])), 6)  # 0.1초에 딱 걸린 값을 소수 오차로 빼지 않는다
         for name, c in (("시작", 0), ("끝", 2)):
             f = lambda j, e=e, n=len(xs): {"n": n, "found": len(e), "within50": int((e[:, j] <= 0.05).sum()), "within100": int((e[:, j] <= 0.1).sum()), "median_ms": round(1000 * float(np.median(e[:, j])), 1), "p90_ms": round(1000 * float(np.percentile(e[:, j], 90)), 1), "p95_ms": round(1000 * float(np.percentile(e[:, j], 95)), 1)}  # noqa: E731
             x, y = f(c), f(c + 1)

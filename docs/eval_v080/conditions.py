@@ -234,7 +234,7 @@ def show(a) -> None:
     import score8
 
     base = count(a, "base")
-    rows = []
+    rows, keep = [], []
     for c in a.cond or [c for c in COND if (a.work / c).is_dir()]:
         o = count(a, c)
         for key in sorted(base["rows"]):
@@ -248,8 +248,13 @@ def show(a) -> None:
             d = (f[pick].sum(1) - e[pick].sum(1)) / n[pick].sum(1)
             lo, hi = np.percentile(d, [2.5, 97.5]) * 100
             s = np.sum([y[k] for k in ks], 0)
+            keep.append({"split": a.split, "cond": c, "way": key[0], "lang": key[1], "lines": len(ks), "base_errors": int(e.sum()), "errors": int(f.sum()), "total": int(n.sum()), "sub_del_ins": s[:3].tolist(), "interval_pp": [round(float(lo), 1), round(float(hi), 1)],
+                         "words_where_no_lyrics": [base["loose"].get(key[0], 0), o["loose"].get(key[0], 0)]})
             rows.append([c, key[0], key[1], len(ks), f"{e.sum()} → {f.sum()} / {n.sum()}", f"{100 * (f.sum() - e.sum()) / max(1, e.sum()):+.1f}%", f"{lo:+.1f} ~ {hi:+.1f}%p", f"{s[0]}·{s[1]}·{s[2]}", f"{base['loose'].get(key[0], 0)} → {o['loose'].get(key[0], 0)}"])
     print(score8.table(["조건", "길", "언어", "줄", "틀린 수 (기준 → 조건 / 전체)", "변화", "95% 구간", "바뀜·빠짐·더함", "가사 없는 자리의 말"], rows))
+    if a.out:  # 자료마다 따로 부르고 같은 파일에 모은다
+        old = [r for r in json.loads(a.out.read_text(encoding="utf-8")) if r["split"] != a.split or r["lang"] not in (a.lang or [r["lang"]])] if a.out.exists() else []
+        a.out.write_text(json.dumps(old + keep, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def main() -> int:

@@ -22,7 +22,7 @@ JOB_HINTS = {DR.ASR: "Whisper로 새 초안을 만듭니다. 있는 가사는 �
 WHOLE, LOOP = "region", "loop"
 SPANS = {WHOLE: "화음 구간 전체", LOOP: "반복 구간"}
 TARGETS = {"all": "모든 음절", "changed": "시간이 없거나 바뀐 음절", "selected": "'성부 가사' 표에서 고른 음절",
-           "risk": "크게 어긋났을 구간만 짧게 잘라 다시"}
+           "risk": "크게 어긋났을 구간만 짧게 잘라 다시 (실험)"}
 READY, CHECK, NONE = "✓ 준비됨", "? 듣고 확인", "✕ 쓸 수 없음"
 MINUTES = {0: "자동", 3: "3분", 5: "5분", 10: "10분", 20: "20분", 30: "30분", 60: "60분"}  # 성부 하나의 인식 시간 (v0.7.6.1)
 CHECK_ROLE = Qt.ItemDataRole.CheckStateRole
@@ -79,6 +79,7 @@ class VoiceLyricsPage(QWidget):
         f.addRow("작업", self.job)
         f.addRow("분리 결과", self.source)
         f.addRow("범위", self.span)
+        self.target.setToolTip("시간 맞추기에서 새로 찾을 음절. '짧게 잘라 다시'는 개발에 쓰지 않은 자료에서 더 정확해지지 않았습니다. 들어 보고 고르세요")
         f.addRow("대상", self.target)
         f.addRow("언어", self.language)
         r = QHBoxLayout()
