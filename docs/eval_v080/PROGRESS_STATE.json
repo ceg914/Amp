@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "stages": {
+  "v0.7.6.1": {
+   "status": "진행 중",
+   "files": [
+    "docs/eval_v080/rules.md",
+    "docs/eval_v080/cases8.py",
+    "docs/eval_v080/real_pick.py",
+    "docs/eval_v080/timing.py"
+   ],
+   "next": "기준 시간 측정(timing.py run)이 끝나면 amp/lyrics/budget.py의 기본값을 정한다",
+   "head": "386ef0b"
+  }
+ },
+ "task": "SONATLAS v0.7.6.1 → v0.8.0 통합 구현",
+ "baseline": {
+  "build": "24b79cf",
+  "rules": "531cd01",
+  "results": "161baf2",
+  "docs_head": "386ef0b",
+  "v0.7.5.2_build": "e87c928",
+  "tests": {
+   "passed": 2077,
+   "skipped": 33,
+   "failed": 0
+  },
+  "exports_identical": 8372,
+  "C": {
+   "ko_cer": "360/343",
+   "ja_reading": "90/113",
+   "en_wer": "31/70",
+   "start_100ms": {
+    "ko": "289/343",
+    "ja": "66/83",
+    "en": "64/70"
+   },
+   "end_100ms": {
+    "ko": "257/343",
+    "ja": "54/83",
+    "en": "54/70"
+   },
+   "melisma": "19/23",
+   "restarts": {
+    "tp": 60,
+    "truth": 67,
+    "fp": 20
+   },
+   "false_words_draft": 17,
+   "false_words_default": 0
+  },
+  "T": {
+   "ko_cer": "243/343",
+   "false_words_default": 1
+  }
+ },
+ "earlier_open_items": {
+  "부분": [
+   "T05",
+   "T14",
+   "T16",
+   "T20",
+   "T22",
+   "T23",
+   "T35",
+   "T39",
+   "T46",
+   "T47",
+   "T48",
+   "T60",
+   "T64(1초 넘는 오차에 표시가 없던 장면)",
+   "T74",
+   "T77",
+   "T79",
+   "T80"
+  ],
+  "미달": [
+   "T41 (S3 후보, 앱에 없음)"
+  ],
+  "동작만 통과": [
+   "T69"
+  ]
+ },
+ "rules": [
+  "커밋은 로컬에만 남긴다. 원격, 태그를 바꾸지 않는다",
+  "가중치와 실가창 자료는 임시 폴더에만 둔다"
+ ],
+ "permissions": {
+  "2026-12-27": "사용자가 Qwen3-ASR-0.6B, Lem 가창 자료 검증분, GTSinger 일부(약 131MB)를 이 컨테이너의 임시 폴더로 받는 것을 허락함"
+ },
+ "environment": {
+  "os": "Linux 컨테이너, CPU 4코어, RAM 16GB, GPU 없음",
+  "python": "3.13.18"
+ },
+ "updated": "2026-12-27T06:48:17+00:00"
+}

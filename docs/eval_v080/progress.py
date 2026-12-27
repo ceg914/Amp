@@ -1,0 +1,74 @@
+"""진행 기록(PROGRESS_STATE.json)을 원자적으로 고친다. 쓰다가 멈춰도 앞의 기록이 남는다.
+
+    python docs/eval_v080/progress.py show
+    python docs/eval_v080/progress.py stage v0.7.6.1 '{"status": "진행 중", "next": "..."}'   그 단계의 칸을 덮어 쓴다 (주지 않은 칸은 그대로)
+    python docs/eval_v080/progress.py check        기록한 커밋이 지금 이력에 있는지, 적은 파일이 있는지 견준다"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+FILE = Path(__file__).with_name("PROGRESS_STATE.json")
+ROOT = FILE.parents[2]
+
+
+def load() -> dict:
+    return json.loads(FILE.read_text(encoding="utf-8")) if FILE.exists() else {"schema": 1, "stages": {}}
+
+
+def save(d: dict) -> None:
+    d["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    fd, tmp = tempfile.mkstemp(dir=FILE.parent, prefix=".progress-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, FILE)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def git(*a: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, check=False).stdout.strip()
+
+
+def check(d: dict) -> list[str]:
+    out = []
+    for name, s in d["stages"].items():
+        for c in s.get("commits", []):
+            if subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", c, "HEAD"], capture_output=True, check=False).returncode:
+                out.append(f"{name}: 커밋 {c}이(가) 지금 이력에 없습니다")
+        out += [f"{name}: {f} 파일이 없습니다" for f in s.get("files", []) if not (ROOT / f).exists()]
+    return out
+
+
+def main(argv: list[str]) -> int:
+    d = load()
+    if argv[:1] == ["stage"]:
+        s = d["stages"].setdefault(argv[1], {})
+        s.update(json.loads(argv[2]))
+        s["head"] = git("rev-parse", "--short", "HEAD")
+        save(d)
+    elif argv[:1] == ["set"]:
+        d.update(json.loads(argv[1]))
+        save(d)
+    elif argv[:1] == ["check"]:
+        bad = check(d)
+        print("\n".join(bad) or "기록과 지금 저장소가 맞습니다")
+        return bool(bad)
+    else:
+        print(json.dumps(d, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
