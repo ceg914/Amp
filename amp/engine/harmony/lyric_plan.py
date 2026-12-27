@@ -112,8 +112,11 @@ def spots(d: DR.Draft) -> list[tuple[float, float, str]]:
     return out
 
 
-def make(d: DR.Draft, region: ST.HarmonyRegion, voice_id: str = "") -> Plan:
-    """voice_id: 공통 초안을 넣을 성부. 성부 초안은 그 성부에만 넣는다."""
+BOTH, START, END = "both", "start", "end"  # 경계 검토에서 넣을 쪽
+
+
+def make(d: DR.Draft, region: ST.HarmonyRegion, voice_id: str = "", part: str = BOTH) -> Plan:
+    """voice_id: 공통 초안을 넣을 성부. 성부 초안은 그 성부에만 넣는다. part: 경계 검토의 제안 가운데 음절의 시작만, 끝만, 또는 둘 다."""
     vid = voice_id or d.voice_id
     if d.region_id != region.region_id:
         raise EditError("다른 화음 구간의 초안입니다.")
@@ -122,7 +125,7 @@ def make(d: DR.Draft, region: ST.HarmonyRegion, voice_id: str = "") -> Plan:
     if region.index(vid) < 0:
         raise EditError(f"초안을 만든 성부({d.voice_name})가 이 구간에 없습니다. 초안은 그대로 보관합니다.")
     v = region.voice(vid)
-    rows = {DR.ASR: _asr, DR.ALIGN: _times, DR.BOUNDS: _bounds}[d.kind](d, region, v)
+    rows = _bounds(d, region, v, part) if d.kind == DR.BOUNDS else {DR.ASR: _asr, DR.ALIGN: _times}[d.kind](d, region, v)
     if v.locked:
         rows = [replace(r, kind=BLOCKED, default=False, why=("잠근 성부입니다", *r.why)) if r.selectable else r for r in rows]
     return Plan(d, region.region_id, vid, fingerprint(v, region), tuple(rows))
@@ -257,11 +260,12 @@ def _times(d: DR.Draft, region: ST.HarmonyRegion, v: ST.Voice) -> list[Row]:
     return rows
 
 
-def _bounds(d: DR.Draft, region: ST.HarmonyRegion, v: ST.Voice) -> list[Row]:
+def _bounds(d: DR.Draft, region: ST.HarmonyRegion, v: ST.Voice, part: str = BOTH) -> list[Row]:
     """경계 검토는 제안만 한다. 처음부터 골라 두는 줄이 없다."""
     st, spans, rows = v.lyrics, _spans(region, v.voice_id), []
     notes = {n.id: n for n in v.notes}
     for it in d.items:
+        it = {**it, "new": [it["old" if part == END else "new"][0], it["old" if part == START else "new"][1]]}
         if list(it["new"]) != list(it["old"]):
             rows.append(_time_row(d, st, it, spans, (*it["conflict"], *it["why"]), False))
         for s in it["splits"]:
@@ -314,7 +318,7 @@ def apply(plan: Plan, region: ST.HarmonyRegion, keys: Iterable[str], link: bool 
             if it["id"] in times:
                 o, src = st.alignment.timing(it["id"]), d.lyrics.alignment.timing(it["id"])
                 a, b = times[it["id"]].new
-                upd[it["id"]] = SyllableTiming(a, b, src.confidence, src.start_source, src.end_source) if d.kind == DR.ALIGN else replace(o, start=a, end=b, start_source="boundary", end_source="boundary", user_edited=False, stale=False)
+                upd[it["id"]] = SyllableTiming(a, b, src.confidence, src.start_source, src.end_source) if d.kind == DR.ALIGN else replace(o, start=a, end=b, start_source=o.start_source if a == o.start else "boundary", end_source=o.end_source if b == o.end else "boundary", user_edited=False, stale=False)
         st = replace(st, alignment=st.alignment.with_timings(upd)) if upd else st
         _ordered(v.lyrics, st, set(upd))
         ids = set(upd)

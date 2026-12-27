@@ -227,6 +227,7 @@ def _join(runs: list[tuple[int, int]], gap: int) -> list[tuple[int, int]]:
 
 LEAD_S = 0.18  # 유성 시작 앞에서 자음을 찾는 거리
 TAIL_S = 0.25  # 유성 끝 뒤에서 받침·마찰음을 찾는 거리
+FADE_DB = 25.0  # 음이 이어져도 이 음절의 소리보다 이만큼 작아진 뒤로 다시 커지지 않으면 잔향이나 잦아드는 꼬리다 (v0.7.7)
 NEAR_S = 0.06  # 이만큼 안의 차이는 같은 것으로 본다
 
 
@@ -266,6 +267,9 @@ def bounds(ev: Evidence, rows: list[tuple[str, float, float]], breaths: list[tup
             i, j = k.start + int(v[0]), k.start + int(v[-1]) + 1
             i = _back(voiced, i, max(ev.idx(lo, lo + 0.01).start, i - int(LEAD_S * FR)))  # 유성이 음절 시작보다 먼저 났으면 거기서부터
             j = _forward(voiced, j, min(ev.idx(hi, hi + 0.01).start, j + int(TAIL_S * FR)))
+            if FADE_DB and (cut := _fade(ev.db, i, j)) < j:
+                why.append(f"소리가 {FADE_DB:.0f}dB 넘게 잦아든 끝의 {10 * (j - cut)}ms는 넣지 않았습니다")
+                j = cut
             vs, ve = ev.time(i), ev.time(j)
             i2 = _consonant(ev, i, max(ev.idx(lo, lo + 0.01).start, i - int(LEAD_S * FR)), -1)
             if i2 < i:
@@ -303,6 +307,13 @@ def _forward(m: np.ndarray, j: int, hi: int) -> int:
     return j
 
 
+def _fade(db: np.ndarray, i: int, j: int) -> int:
+    """유성 구간 [i, j)에서, 앞의 소리보다 FADE_DB 넘게 작아져 끝까지 되살아나지 않는 꼬리의 시작. 없으면 j."""
+    loud = np.maximum.accumulate(db[i:j])
+    keep = np.flatnonzero(db[i:j] > loud - FADE_DB)
+    return i + int(keep[-1]) + 1 if len(keep) else j
+
+
 def _consonant(ev: Evidence, i: int, stop: int, step: int) -> int:
     """유성 구간의 바깥으로 이어지는 무성 소리(자음)의 끝. 소리가 끊기거나, 유성이 다시 나오거나, 숨처럼 약하고 길면 멈춘다."""
     k, gap, last = i if step > 0 else i - 1, 0, i
@@ -323,7 +334,7 @@ def _consonant(ev: Evidence, i: int, stop: int, step: int) -> int:
 
 ONSET_S = 0.14  # 음표가 시작하고 이만큼은 첫 자음에서 모음으로 넘어가는 자리로 본다
 DIP_DB, DIP_CUT_DB = 7.0, 5.0  # 다시 소리 낸 것으로 볼 골의 깊이. 유성이 끊긴 자리는 얕아도 된다
-TAIL_S = 0.12  # 음표의 끝에서 이보다 가까운 골은 다음 음절의 첫 자음이거나 소리가 잦아드는 자리다 (v0.7.7)
+LATE_S = 0.12  # 음표의 끝에서 이보다 가까운 골은 다음 음절의 첫 자음이거나 소리가 잦아드는 자리다 (v0.7.7)
 SIDE_DB = 15.0  # 골의 양쪽 크기가 이보다 다르면 한쪽은 노래가 아니라 숨이나 잔향이다 (v0.7.7)
 
 
@@ -335,7 +346,7 @@ def restarts(ev: Evidence, a: float, b: float) -> list[tuple[float, str]]:
     first, k = ev.idx(a, b).start, ev.idx(a + ONSET_S, b - 0.06)
     if k.stop - k.start < 6:
         return []
-    db, last = np.convolve(ev.db, np.ones(3) / 3, mode="same"), ev.idx(a, b - TAIL_S).stop
+    db, last = np.convolve(ev.db, np.ones(3) / 3, mode="same"), ev.idx(a, b - LATE_S).stop
     out = []
     i = k.start
     while i < k.stop:

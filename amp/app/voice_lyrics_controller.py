@@ -78,6 +78,7 @@ class VoiceLyricsController(QObject):
         p.cancel.clicked.connect(lambda: self.handle is not None and self.handle.cancel())
         p.drafts.activated.connect(lambda _i: self.open_draft(p.drafts.currentData() or ""))
         p.into.activated.connect(lambda _i: self._make_plan())
+        p.part.activated.connect(lambda _i: self._make_plan())
         p.remove.clicked.connect(self.remove)
         p.compare.clicked.connect(self.compare)
         p.only_review.toggled.connect(lambda _on: self._show_rows())
@@ -497,12 +498,13 @@ class VoiceLyricsController(QObject):
         p, d, r = self.page, self.draft, self.ctl.current()
         self.plan, self.on, self.touched, self.leaks = None, set(), set(), {}
         p.into_row.setVisible(d is not None and d.common)
+        p.part.setVisible(d is not None and d.kind == DR.BOUNDS)
         if d is not None and d.common and not p.into.count():
             self._fill_into()
         text = ""
         if d is not None and r is not None:
             try:
-                self.plan = LP.make(d, r, p.into.currentData() if d.common else "")
+                self.plan = LP.make(d, r, p.into.currentData() if d.common else "", p.part.currentData())
                 self.on = set(self.plan.defaults)
             except EditError as e:
                 text = str(e)

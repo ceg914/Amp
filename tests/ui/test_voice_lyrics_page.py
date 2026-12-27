@@ -4,6 +4,7 @@
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -300,9 +301,17 @@ def test_t62_without_models_or_sound_typing_still_works(qtbot, win, monkeypatch,
     p.job.setCurrentIndex(p.job.findData(DR.BOUNDS))  # 경계 검토는 모델 없이 된다
     from amp.lyrics import linking
     h.doc.push_lyrics(linking.times_from_links(linking.link_sequential(h.doc.lyrics, [s.id for s in h.doc.lyrics.text.syllables][:3], h.doc.score.notes()), [s.id for s in h.doc.lyrics.text.syllables][:3], {n.id: n for n in h.doc.score.notes()}), "잇기")
+    st = h.doc.lyrics
+    h.doc.push_lyrics(replace(st, alignment=st.alignment.with_timings({i: replace(t, start=t.start + 0.05, end=t.end - 0.12) for i, t in st.alignment.timings.items() if t.aligned})), "짧게")
     c.run()
     settle(qtbot, win)
     assert c.items and c.items[0].kind == DR.BOUNDS
+    both = {r.key: r for r in c.plan.rows if r.kind == LP.TIME}  # 시작과 끝 가운데 한쪽만 넣을 수도 있다
+    assert both and not p.part.isHidden()
+    p.part.setCurrentIndex(p.part.findData(LP.END))
+    p.part.activated.emit(p.part.currentIndex())
+    ends = {r.key: r for r in c.plan.rows if r.kind == LP.TIME}
+    assert ends and all(r.new == (r.old[0], both[k].new[1]) for k, r in ends.items()) and not c.on
 
 
 def test_drafts_and_choices_come_back_after_reopen(qtbot, vl, make_window):

@@ -451,6 +451,23 @@ def test_t68_consonants_count_as_part_of_the_syllable():
     assert (b.voiced_start, b.voiced_end) == (pytest.approx(0.6, abs=0.02), pytest.approx(1.0, abs=0.02)) and len(b.why) == 2
 
 
+def test_t95_a_long_final_consonant_stays_and_a_fading_tail_does_not():
+    """끝의 갈래 (v0.7.7): 0.2초 마찰음은 음절에 넣고, F0가 이어져도 25dB 넘게 잦아든 꼬리(잔향)와 약한 숨은 넣지 않는다. 음표의 끝에서 자르지 않는다."""
+    y = lay(3 * SR, (0.5, tone(220, 0.5)), (1.0, noise(0.2, seed=1)))
+    b = VE.bounds(evidence_of(y, [(0.5, 1.0, 220)]), [("s", 0.5, 0.9)])[0]
+    assert b.end == pytest.approx(1.2, abs=0.03) and "받침이나 마찰음" in b.why[-1]
+    t = np.arange(SR) / SR
+    y = lay(3 * SR, (0.5, tone(220, 0.5)), (1.0, tone(220, 1.0) * 10 ** (-200 * t / 20)))  # 1초에 200dB씩, 0.125초에 25dB 작아진다
+    ev = evidence_of(y, [(0.5, 2.0, 220)])
+    b = VE.bounds(ev, [("s", 0.5, 1.0)])[0]
+    assert b.end == pytest.approx(1.13, abs=0.03) and any("잦아든" in w for w in b.why)
+    b = VE.bounds(ev, [("s", 0.5, 1.6)])[0]  # 정렬한 끝이 이미 꼬리 안에 있으면 앞으로 당긴다
+    assert b.end == pytest.approx(1.13, abs=0.03)
+    y = lay(3 * SR, (0.5, tone(220, 0.5)), (1.0, tone(220, 0.1) * 0.02), (1.1, tone(220, 0.3)))
+    b = VE.bounds(evidence_of(y, [(0.5, 1.4, 220)]), [("s", 0.5, 1.4)])[0]
+    assert b.end == pytest.approx(1.4, abs=0.03)  # 작아졌다가 다시 커지면 꼬리가 아니다
+
+
 def test_t68_never_crosses_a_neighbour_or_a_confirmed_breath():
     y = lay(3 * SR, (0.5, tone(220, 0.5)), (1.0, noise(0.2)), (1.2, tone(247, 0.5)))
     ev = evidence_of(y, [(0.5, 1.0, 220), (1.2, 1.7, 247)])
@@ -478,6 +495,22 @@ def test_t69_restart_is_a_candidate_and_the_note_is_split_only_when_chosen(regio
     assert len(new.notes) == len(v.notes) + 1 and len(new.lyrics.alignment.links[sid]) == 2 and new.lyrics.alignment.timing(sid) == st.alignment.timing(sid)
     held = r.with_voice(replace(r.voices[0], lyrics=GD.lock(st, [sid])))
     assert all(not x.selectable for x in LP.make(d, held).rows)
+
+
+def test_t95_start_and_end_are_taken_separately(region):
+    """경계 검토의 제안에서 끝만, 또는 시작만 넣는다. 넣지 않은 쪽의 시각과 출처는 그대로다 (v0.7.7)."""
+    v = region.voices[0]
+    st = GD.set_text(LyricsState(), "가나")
+    a, b = [s.id for s in st.text.syllables]
+    st = replace(st, alignment=st.alignment.with_timings({a: SyllableTiming(11.0, 11.3, 0.9, "model", "model"), b: SyllableTiming(11.5, 12.0, 0.9, "model", "model")}))
+    r = region.with_voice(replace(v, lyrics=st))
+    item = lambda i, t, old, new: {"id": i, "text": t, "old": old, "new": new, "why": [], "conflict": [], "splits": [], "notes": None}  # noqa: E731
+    d = DR.new(DR.BOUNDS, region_id=r.region_id, voice_id=v.voice_id, voice_name=v.name, start=10.0, end=14.0, input={}, axis={}, base=LP.fingerprint(r.voices[0], r), items=(item(a, "가", [11.0, 11.3], [10.9, 11.4]), item(b, "나", [11.5, 12.0], [11.5, 12.2])))
+    for part, want in ((LP.BOTH, (10.9, 11.4)), (LP.START, (10.9, 11.3)), (LP.END, (11.0, 11.4))):
+        plan = LP.make(d, r, part=part)
+        assert [x.new for x in plan.rows if x.key == a] == [want] and any(x.key == b for x in plan.rows) == (part != LP.START) and not plan.defaults
+        t = LP.apply(plan, r, [a]).voices[0].lyrics.alignment.timing(a)
+        assert (t.start, t.end) == want and (t.start_source == "boundary", t.end_source == "boundary") == (part != LP.END, part != LP.START)
 
 
 def test_t69_steady_vibrato_is_not_a_restart():
