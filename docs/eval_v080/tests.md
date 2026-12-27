@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | T81 | 재시도 한도 | `tests/test_lyrics_budget.py` | 실제 Whisper, 입력 여섯 가지 | [timing.md](timing.md) | 통과. 낮은 신뢰도 237 → 42초, 같은 줄 9번 195 → 42초, 다시 디코딩 71 → 8번과 48 → 10번 |
 | T82 | 멈춘 추론 중단 | `tests/test_lyrics_budget.py::test_a_hung_call_ends_even_while_progress_keeps_coming` | 모의(돌아오지 않는 호출). 실제 Whisper는 도는 도중에 끊음 | [timing.md](timing.md) | 통과 (모의). 실제 모델이 스스로 멈춘 경우는 만들지 못함 |
-| T83 | 취소 후 재실행 | `…::test_cancel_timeout_and_failure_are_told_apart_and_the_next_run_works` | 실제 Whisper | [timing.md](timing.md), [device_linux.txt](device_linux.txt) | @T83 |
+| T83 | 취소 후 재실행 | `…::test_cancel_timeout_and_failure_are_told_apart_and_the_next_run_works` | 실제 Whisper | [timing.md](timing.md), [device_linux.txt](device_linux.txt) | 통과. 둘째 성부에서 취소하면 첫 성부의 초안은 남고, 다시 실행하면 두 성부가 모두 끝남 |
 | T84 | 다중 성부 오류 격리 | `tests/test_voice_lyrics.py::test_t84_a_voice_that_hangs_or_breaks_does_not_touch_the_others` | 모의 | | 통과 (모의) |
 | T85 | 무가사 오인식 | `tests/test_line_check.py` | 실제 | [false_lyrics.md](false_lyrics.md) | **부분**. 표시는 되지만 실가창의 쉼에 붙은 말 11개 가운데 8개를 처음에 고름 |
 | T86 | 정상 반복 문구 보호 | `tests/test_line_check.py::test_a_phrase_that_was_really_sung_is_picked_and_an_invented_one_is_not`, `…::test_repeated_chorus_is_kept_unless_the_sound_disagrees` | 실제 | [false_lyrics.md](false_lyrics.md) | **부분**. 시험은 통과. 실제 자료의 초안에는 되살릴 문구가 없어 효과를 재지 못함 |
@@ -30,5 +30,5 @@
 | T104 | 음소 시각 정확도 | `docs/eval_v080/phonemes.py` | 주석이 있는 실가창 | [phonemes.md](phonemes.md) | **부분**. 무성 첫 자음 뒤의 경계만 잼 (모든 음소 경계의 23%) |
 | T105 | 성부 누설·유니즌 반례 | `tests/test_lyric_leak.py` | 실제 Whisper의 초안과 파형 | [leaks.md](leaks.md) | **부분**. 정상 합창 오경보 0/64. 실제로 분리한 소리의 누설은 0/6 |
 | T106 | 성부 변경·늦은 결과 | `tests/test_lyric_leak.py`, `tests/ui/test_lyric_leak_ui.py`, `tests/ui/test_phone_ui.py` | 모의 초안 | [leaks.md](leaks.md) | 통과 |
-| T107 | 내보내기 회귀 | `scripts/export_compare.py` | 0.7.6의 코드와 견줌 | [export_compare.txt](export_compare.txt), [same.txt](same.txt), [route_a.txt](route_a.txt) | @T107 |
+| T107 | 내보내기 회귀 | `scripts/export_compare.py` | 0.7.6의 코드와 견줌 | [export_compare.txt](export_compare.txt), [same.txt](same.txt), [route_a.txt](route_a.txt) | 통과. 내보내기 8,372건, 분리 파일 20개와 F0가 비트까지 같음. 메인 보컬 경로는 앱의 처음 설정에서 네 성부 모두 같음. 스레드를 2로 묶으면 한 성부의 확신 값이 소수 여섯째 자리부터 다름 |
 | T108 | 최종 설치·복구 | `tests/test_install_check.py` | Wine 10의 설치본, 리눅스의 소스 묶음. **실제 Windows는 미실행** | [windows.md](windows.md) | @T108 |
