@@ -9,7 +9,7 @@
 | 스피커 청취 | 미실행 | |
 | OpenUtau·VOX Factory에서 열기 | 미실행 | |
 | 리눅스 CPU | 실행 | `device_linux.txt` |
-| Wine 10, CPU | WINE_STATE | WINE_FILE |
+| Wine 10, CPU | 일부 실행. 실제 Windows가 아님 | `device_wine.txt`. Whisper는 불러오지 못하고 MMS_FA는 3221225477로 종료. oneDNN을 끈 시험 설치본에서만 시간 맞추기가 됨 |
 
 ## 한 번에 돌리기
 
