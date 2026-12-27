@@ -23,6 +23,7 @@ sys.path[:0] = [str(HERE.parents[1]), str(HERE), str(HERE.parent / "eval_v076")]
 EDGE, RIGHT = 0.3, 0.30
 LIMITS = (0.1, 0.25, 0.5, 1.0)
 WHOLE = 0.6
+MAIN = {"en": "WER 정규화", "ja": "CER 읽기", "ko": "CER 정규화"}
 DOUBT_S = 1.0  # 주석의 빈틈에서 이만큼 넘게 노래가 들리고 빈틈의 절반이 넘으면 그 조각의 시각 주석을 의심한다
 
 
@@ -96,7 +97,7 @@ def score(work: Path, split: str, tag: str = "", old: bool = False) -> dict:
     from score import near, words_of
 
     PR.enable_kanji()
-    lines, sounds, empty, drafts, secs = [], [], [], [], []
+    lines, sounds, empty, drafts, secs, voices = [], [], [], [], [], []
     unsure = {"lines": 0, "sounds": 0}
     for k, name, vs, res, C in _load(work, split, tag, old):
         said_of, marked, end = _said(C, split, work), _marks(work / split / f"{k:02d}"), len(vs[0].wave) / C.SR
@@ -130,10 +131,18 @@ def score(work: Path, split: str, tag: str = "", old: bool = False) -> dict:
                     sr = said_of.get(text) or (_reading(text) if lang == "ja" else "")
                     for m, r in S.text_rates(lang, text, hyp, sr, _reading(hyp) if lang == "ja" else "").items():
                         row.setdefault(part, {})[m] = [r.sub, r.gone, r.extra, r.total]
-                main = {"en": "WER 정규화", "ja": "CER 읽기", "ko": "CER 정규화"}[lang]
-                r = row["all"][main]
+                r = row["all"][MAIN[lang]]
                 row["cer"] = round(sum(r[:3]) / max(1, r[3]), 3)
                 lines.append(row)
+            if len(langs := {x[0] for x in v.lines}) == 1 and not any("불확실" in x for x in mark["lines"].values()):  # 성부 전체를 이어 견준다. 시각을 쓰지 않으므로 구절 시각만 내는 모델에도 공평하다
+                lang, m = *langs, MAIN[next(iter(langs))]
+                sep = "" if lang == "ja" else " "
+                sr = "".join(said_of.get(t) or _reading(t) for _l, t, _a, _b in v.lines) if lang == "ja" else ""
+                row = {"way": way, "scene": k, "voice": i, "lang": lang}
+                for part, hyp in (("all", sep.join(t.strip() for t, *_r in ws)), ("default", sep.join(t.strip() for t, _a, _b, ln in ws if ln in plan.defaults))):
+                    r = S.text_rates(lang, sep.join(x[1] for x in v.lines), hyp, sr, _reading(hyp) if lang == "ja" else "")[m]
+                    row[part] = [r.sub, r.gone, r.extra, r.total]
+                voices.append(row)
             for ln in asr.lyrics.text.lines:  # 초안의 줄마다: 맞는가, 처음에 골랐는가
                 its = [x for x in asr.items if x["word_id"] in {w.id for w in ln.words}]
                 if not its:
@@ -186,7 +195,7 @@ def score(work: Path, split: str, tag: str = "", old: bool = False) -> dict:
                 sounds += [row | {"way": w} for w in ways]
             sounds += [{"way": w, "scene": k, "voice": i, "q": None, "sung": round(sung, 2), "warn_s": round(length, 2)} for w in ways]
     del VLY
-    return {"split": split, "tag": tag, "lines": lines, "sounds": sounds, "empty": empty, "drafts": drafts, "secs": secs, "uncertain": unsure}
+    return {"split": split, "tag": tag, "lines": lines, "sounds": sounds, "empty": empty, "drafts": drafts, "secs": secs, "voices": voices, "uncertain": unsure}
 
 
 def _length(spans, inside) -> float:
@@ -220,6 +229,10 @@ def summary(o: dict) -> dict:
             s, d = np.sum([r["all"][m] for r in rs], 0).tolist(), np.sum([r["default"][m] for r in rs], 0).tolist()
             out["text"][f"{way} · {lang} · {m}"] = {"sub": s[0], "del": s[1], "ins": s[2], "total": s[3], "errors": sum(s[:3]), "errors_default": sum(d[:3])}
         out["text"][f"{way} · {lang} · 줄"] = {"lines": len(rs), "missed": sum(r["cer"] > RIGHT for r in rs)}
+    for way, lang in sorted({(r["way"], r["lang"]) for r in o.get("voices", ())}):
+        rs = [r for r in o["voices"] if (r["way"], r["lang"]) == (way, lang)]
+        a, d = np.sum([r["all"] for r in rs], 0).tolist(), np.sum([r["default"] for r in rs], 0).tolist()
+        out.setdefault("whole", {})[f"{way} · {lang}"] = {"voices": len(rs), "sub": a[0], "del": a[1], "ins": a[2], "total": a[3], "errors": sum(a[:3]), "errors_default": sum(d[:3])}
     for way in sorted({r["way"] for r in o["empty"]}):
         for what in sorted({r["what"] for r in o["empty"] if r["way"] == way}):
             rs = [r for r in o["empty"] if (r["way"], r["what"]) == (way, what)]
@@ -257,6 +270,7 @@ def show(o: dict) -> str:
     s = summary(o)
     parts = [f"### {o['split']}{o['tag']}",
              table(["길 · 언어 · 재는 것", "초안 전체", "바뀜·빠짐·더함", "처음에 고르는 줄만"], [[q, pct(x["errors"], x["total"]), f"{x['sub']}·{x['del']}·{x['ins']}", pct(x["errors_default"], x["total"])] for q, x in s["text"].items() if "total" in x]),
+             table(["성부 전체를 이어 셈 · 언어", "성부", "초안 전체", "바뀜·빠짐·더함", "처음에 고르는 줄만"], [[q, x["voices"], pct(x["errors"], x["total"]), f"{x['sub']}·{x['del']}·{x['ins']}", pct(x["errors_default"], x["total"])] for q, x in s.get("whole", {}).items()]),
              "맞는 줄이 없는 정답 줄 (누락): " + ", ".join(f"{q[:-4]} {pct(x['missed'], x['lines'])}" for q, x in s["text"].items() if "lines" in x),
              table(["길 · 가사 없는 자리", "초안의 말", "처음에 고르는 말", "시간(초)"], [[q, x["words"], x["default"], x["seconds"]] for q, x in s["empty"].items()]),
              table(["길", "초안의 줄", "맞는 줄", "그 가운데 빼 둔 줄", "틀린 줄", "그 가운데 처음에 고르는 줄"], [[q, x["lines"], x["right"], x["right_held"], x["wrong"], x["wrong_default"]] for q, x in s["drafts"].items()]),
@@ -266,12 +280,12 @@ def show(o: dict) -> str:
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
-MAIN = {"en": "WER 정규화", "ja": "CER 읽기", "ko": "CER 정규화"}
-
-
-def compare(a: dict, b: dict, way: str, lang: str, part: str = "all", rounds: int = 10000) -> dict | None:
-    """같은 줄의 오류 수를 짝지어 뺀 값(b − a)의 되뽑기 95% 구간. 줄 단위로 뽑는다."""
-    pick = lambda o: {(r["scene"], r["voice"], r["line"]): r[part][MAIN[lang]] for r in o["lines"] if (r["way"], r["lang"]) == (way, lang)}  # noqa: E731
+def compare(a: dict, b: dict, way: str, lang: str, part: str = "all", rounds: int = 10000, whole: bool = False) -> dict | None:
+    """같은 줄의 오류 수를 짝지어 뺀 값(b − a)의 되뽑기 95% 구간. 줄 단위로 뽑는다. whole이면 성부를 통째로 이어 센 것을 성부 단위로 뽑는다."""
+    if whole:
+        pick = lambda o: {(r["scene"], r["voice"]): r[part] for r in o["voices"] if (r["way"], r["lang"]) == (way, lang)}  # noqa: E731
+    else:
+        pick = lambda o: {(r["scene"], r["voice"], r["line"]): r[part][MAIN[lang]] for r in o["lines"] if (r["way"], r["lang"]) == (way, lang)}  # noqa: E731
     x, y = pick(a), pick(b)
     keys = sorted(set(x) & set(y))
     if not keys:
@@ -288,10 +302,10 @@ def main() -> int:
         a, b = (json.loads(Path(x).read_text(encoding="utf-8")) for x in sys.argv[2:4])
         rows = []
         for way, lang in sorted({(r["way"], r["lang"]) for r in a["lines"]}):
-            for part in ("all", "default"):
-                if c := compare(a, b, way, lang, part):
-                    rows.append([way, lang, {"all": "초안 전체", "default": "처음에 고르는 줄"}[part], c["lines"], f"{c['a']} → {c['b']} / {c['total']}", f"{c['change']:+.1f}%", f"{c['ci'][0]:+.1f} ~ {c['ci'][1]:+.1f}%p"])
-        print(table(["길", "언어", "무엇", "줄", "틀린 수 / 전체", "변화", "95% 구간"], rows))
+            for part, whole in (("all", False), ("default", False), ("all", True), ("default", True)):
+                if c := compare(a, b, way, lang, part, whole=whole):
+                    rows.append([way, lang, {"all": "초안 전체", "default": "처음에 고르는 줄"}[part] + (" (성부를 이어 셈)" if whole else ""), c["lines"], f"{c['a']} → {c['b']} / {c['total']}", f"{c['change']:+.1f}%", f"{c['ci'][0]:+.1f} ~ {c['ci'][1]:+.1f}%p"])
+        print(table(["길", "언어", "무엇", "줄이나 성부", "틀린 수 / 전체", "변화", "95% 구간"], rows))
         return 0
     p = argparse.ArgumentParser()
     p.add_argument("work", type=Path)
