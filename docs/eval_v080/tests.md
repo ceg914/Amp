@@ -4,14 +4,14 @@
 
 | 번호 | 항목 | 자동 시험 | 실제 실행 | 결과 | 판정 |
 |---|---|---|---|---|---|
-| T81 | 재시도 한도 | `tests/test_lyrics_budget.py` | 실제 Whisper, 입력 여섯 가지 | [timing.md](timing.md) | @T81 |
+| T81 | 재시도 한도 | `tests/test_lyrics_budget.py` | 실제 Whisper, 입력 여섯 가지 | [timing.md](timing.md) | 통과. 낮은 신뢰도 237 → 42초, 같은 줄 9번 195 → 42초, 다시 디코딩 71 → 8번과 48 → 10번 |
 | T82 | 멈춘 추론 중단 | `tests/test_lyrics_budget.py::test_a_hung_call_ends_even_while_progress_keeps_coming` | 모의(돌아오지 않는 호출). 실제 Whisper는 도는 도중에 끊음 | [timing.md](timing.md) | 통과 (모의). 실제 모델이 스스로 멈춘 경우는 만들지 못함 |
 | T83 | 취소 후 재실행 | `…::test_cancel_timeout_and_failure_are_told_apart_and_the_next_run_works` | 실제 Whisper | [timing.md](timing.md), [device_linux.txt](device_linux.txt) | @T83 |
 | T84 | 다중 성부 오류 격리 | `tests/test_voice_lyrics.py::test_t84_a_voice_that_hangs_or_breaks_does_not_touch_the_others` | 모의 | | 통과 (모의) |
 | T85 | 무가사 오인식 | `tests/test_line_check.py` | 실제 | [false_lyrics.md](false_lyrics.md) | **부분**. 표시는 되지만 실가창의 쉼에 붙은 말 11개 가운데 8개를 처음에 고름 |
 | T86 | 정상 반복 문구 보호 | `tests/test_line_check.py::test_a_phrase_that_was_really_sung_is_picked_and_an_invented_one_is_not`, `…::test_repeated_chorus_is_kept_unless_the_sound_disagrees` | 실제 | [false_lyrics.md](false_lyrics.md) | **부분**. 시험은 통과. 실제 자료의 초안에는 되살릴 문구가 없어 효과를 재지 못함 |
 | T87 | 깨진 문자 경고 | `…::test_broken_letters_are_named_and_left_as_they_are` | 모의 초안 | [false_lyrics.md](false_lyrics.md) | 통과 (모의 초안). 실제 자료에는 깨진 글자가 없었음 |
-| T88 | 일본어 대형 정렬 오류 | `…::test_two_equally_likely_places_are_warned_and_a_clear_one_is_not` | 실제 MMS_FA | [align_risk.md](align_risk.md) | **부분**. 합성 최종 21/30, 실가창 15/99 |
+| T88 | 일본어 대형 정렬 오류 | `…::test_two_equally_likely_places_are_warned_and_a_clear_one_is_not` | 실제 MMS_FA | [align_risk.md](align_risk.md) | **부분**. 1초 넘는 음절 가운데 짚은 것: 합성 최종 21/30, 실가창 15/99. v0.7.6 최종 장면의 5개는 모두 경고 안이지만 4개는 성부의 92%를 덮은 경고 |
 | T89 | 구버전 사본 보호 | `tests/test_keep_copy.py`, `tests/ui/test_edit_recovery_ui.py` | 구버전 여섯 판의 실제 코드 | [old_version.md](old_version.md) | 통과 |
 | T90 | 실가창 등록 검증 | `tests/test_register8.py` | 합성 장면을 녹음처럼 꾸며 끝까지 | [real_vocal.md](real_vocal.md) | **부분**. 도구는 끝까지 돎. 권한 있는 실제 성부별 녹음이 없음 |
 | T91 | Windows·CUDA 진단 | `tests/test_install_check.py` | 리눅스 CPU, Wine 10. **실제 Windows와 CUDA는 미실행** | [windows.md](windows.md) | @T91 |

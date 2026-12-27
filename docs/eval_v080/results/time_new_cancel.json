@@ -1,0 +1,1 @@
+{"code":"ab20c06","version":"0.8.0","jobs":1,"cpus":4,"threads":null,"limit":true,"recognizer":"","rows":[{"input":"lowconf","wall_s":12.0,"error":"AnalysisCancelled: 분석을 취소했습니다.","cancel_returns_s":0.16,"worker_gone_s":0.17,"workers_left":0,"peak_rss_mb":null}]}

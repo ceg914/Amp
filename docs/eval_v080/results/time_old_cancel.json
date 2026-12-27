@@ -1,0 +1,1 @@
+{"code":"386ef0b","version":"0.7.6","jobs":1,"cpus":4,"threads":null,"limit":false,"recognizer":"","rows":[{"input":"lowconf","wall_s":11.9,"error":"AnalysisCancelled: 분석을 취소했습니다.","cancel_returns_s":0.17,"worker_gone_s":0.17,"workers_left":0,"peak_rss_mb":null}]}

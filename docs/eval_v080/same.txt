@@ -1,0 +1,24 @@
+# 기본 분리(harmony)와 F0: 0.7.6(24b79cf)의 코드와 지금 코드(823ea6a 뒤, amp의 동작 코드는 같음)의 출력 표본을 sha256의 앞 16자리로 견줌
+# 입력은 합성 화음 하나(44.1kHz, 48kHz, 3초부터). 네트워크를 끊고 돌림. 분리 가중치는 VESPA와 M0TET PQ-STFT
+
+in44100.wav 781c725c0f5fac41 781c725c0f5fac41 같음
+in48000.wav 781c725c0f5fac41 781c725c0f5fac41 같음
+o44100_0.0/separations/sep/mix.wav 7345a1c9f8c1ad19 7345a1c9f8c1ad19 같음
+o44100_0.0/separations/sep/slot_1.wav 4da67cea4073fd67 4da67cea4073fd67 같음
+o44100_0.0/separations/sep/slot_2.wav e2b9f9070bde6eec e2b9f9070bde6eec 같음
+o44100_0.0/separations/sep/slot_3.wav ce35c3da7e67dd5e ce35c3da7e67dd5e 같음
+o44100_0.0/separations/sep/slot_4.wav d41cc3583adafa31 d41cc3583adafa31 같음
+o44100_0.0/separations/sep/slot_5.wav 64dec40438aac2d8 64dec40438aac2d8 같음
+o44100_3.0/separations/sep/mix.wav 1ecfc9441fa952c6 1ecfc9441fa952c6 같음
+o44100_3.0/separations/sep/slot_1.wav cd93b0d33803b8a4 cd93b0d33803b8a4 같음
+o44100_3.0/separations/sep/slot_2.wav 695f95c762cd5ab0 695f95c762cd5ab0 같음
+o44100_3.0/separations/sep/slot_3.wav 5d64034e09c0253c 5d64034e09c0253c 같음
+o44100_3.0/separations/sep/slot_4.wav 3c5146aa84176023 3c5146aa84176023 같음
+o44100_3.0/separations/sep/slot_5.wav 2d01380ed33ad877 2d01380ed33ad877 같음
+o48000_0.0/separations/sep/mix.wav 7345a1c9f8c1ad19 7345a1c9f8c1ad19 같음
+o48000_0.0/separations/sep/slot_1.wav 247e72ad774f5a38 247e72ad774f5a38 같음
+o48000_0.0/separations/sep/slot_2.wav 678fdfdbfec72081 678fdfdbfec72081 같음
+o48000_0.0/separations/sep/slot_3.wav f8c92d2325798226 f8c92d2325798226 같음
+o48000_0.0/separations/sep/slot_4.wav 7c5b84e83b954bd0 7c5b84e83b954bd0 같음
+o48000_0.0/separations/sep/slot_5.wav ea2640d683fec64f ea2640d683fec64f 같음
+파일 20 다름 0 | F0와 확신·표시·원시값 같음 3개 | 보관본 열쇠 같음

@@ -1,0 +1,1 @@
+{"code":"386ef0b","version":"0.7.6","jobs":2,"cpus":4,"threads":null,"limit":false,"recognizer":"","rows":[{"input":"lowconf","wall_s":1801.2,"error":"30분이 지나도 끝나지 않아 끊음","peak_rss_mb":null},{"input":"repeat","wall_s":1801.2,"error":"30분이 지나도 끝나지 않아 끊음","peak_rss_mb":null}]}
