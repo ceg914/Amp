@@ -166,7 +166,7 @@ class Bench:
 
 def run(a) -> None:
     rows = json.loads((a.work / "waves.json").read_text(encoding="utf-8"))
-    rows = [r for r in rows if (not a.split or r["split"] in a.split) and (not a.way or r["way"] in a.way)]
+    rows = [r for r in rows if (not a.split or r["split"] in a.split) and (not a.way or r["way"] in a.way) and (not a.lang or r["lang"] in a.lang)]
     bench = Bench(a.models, a.threads)
     for r in rows:  # 파형마다 모든 조건: 인코더 출력을 다시 쓰기 좋다
         y = None
@@ -211,7 +211,7 @@ def count(a, cond: str) -> dict:
             said |= {t: "".join(p[1] for p in parts) for _l, t, parts in group}
     for r in json.loads((a.work / "waves.json").read_text(encoding="utf-8")):
         f = a.work / cond / f"{r['name']}.json"
-        if not f.exists() or a.split and r["split"] not in a.split:
+        if not f.exists() or a.split and r["split"] not in a.split or a.lang and r["lang"] not in a.lang:
             continue
         got = json.loads(f.read_text(encoding="utf-8"))
         secs, n = secs + got["seconds"], n + 1
@@ -259,6 +259,7 @@ def main() -> int:
     p.add_argument("out", type=Path, nargs="?")
     p.add_argument("--split", nargs="*")
     p.add_argument("--way", nargs="*")
+    p.add_argument("--lang", nargs="*", help="이 언어로만 부른 성부")
     p.add_argument("--models", type=Path)
     p.add_argument("--cond", nargs="*")
     p.add_argument("--threads", type=int, default=4)
