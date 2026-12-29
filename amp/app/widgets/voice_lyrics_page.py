@@ -169,6 +169,7 @@ class VoiceLyricsPage(QWidget):
         self.stale = warn_label()
         v.addWidget(self.stale)
         self.plan = check_table(("넣기", "초안", "지금", "시각"), 1)
+        self.plan.setSelectionMode(QAbstractItemView.SelectionMode.ContiguousSelection)  # v0.8.3: 이어진 음절을 골라 그 구간만 다시 맞춘다
         self.plan.setMinimumHeight(190)
         v.addWidget(self.plan)
         self.why = hint("")
@@ -203,7 +204,7 @@ class VoiceLyricsPage(QWidget):
         q.addWidget(self.risk_why)
         r = QHBoxLayout()
         self.pin_of = QComboBox()
-        self.pin_of.setToolTip("이 구간에서 시작을 직접 정할 음절")
+        self.pin_of.setToolTip("이 구간에서 시작을 직접 정할 음절. 구간의 첫 음절과 끝 음절을 정하면 가장 잘 맞습니다")
         self.pin_here = button("재생 위치를 시작으로", "고른 음절이 지금 재생 위치에서 시작한다고 정합니다. 가사는 바꾸지 않습니다")
         self.pin_clear = button("정한 시작 지우기", "아직 다시 맞추지 않은 시작점을 지웁니다")
         for b in (self.pin_of, self.pin_here, self.pin_clear):

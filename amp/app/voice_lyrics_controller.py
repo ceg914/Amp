@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QMessageBox
 
 from amp.app import recognizer_dialog as RD
@@ -287,7 +287,7 @@ class VoiceLyricsController(QObject):
         p.risk_next.setEnabled(self.risk_at + 1 < len(spots))
         p.pin_here.setEnabled(fix and bool(p.pin_of.currentData()))
         p.pin_clear.setEnabled(bool(self.pins))
-        p.refit.setEnabled(fix and ok and self.handle is None and (0 <= self.risk_at < len(spots) or bool(self.pins)))
+        p.refit.setEnabled(fix and ok and self.handle is None and (bool(self.focus()) or bool(self.pins)))
         changed = d is not None and bool(d.info.get("changed"))
         p.only_changed.setEnabled(changed and self.plan is not None)
         p.go_back.setEnabled(d is not None and any(x.draft_id == d.info.get("from") for x in self.items))
@@ -591,7 +591,10 @@ class VoiceLyricsController(QObject):
             text += f"\n· {leak.label}: {leak.why}" if leak is not None and leak.kind == LL.LEAK else ""
             text += "".join(f"\n· {x}" for x in r.why) + ("" if self.draft.kind == DR.BOUNDS else "\n" + VP.score_text(r, self.draft.kind == DR.ASR))
         self.page.why.setText(text)
-        self._sync()
+        if self.draft is not None and self.draft.kind == DR.ALIGN:
+            self._show_risk()
+        else:
+            self._sync()
 
     # --- 크게 어긋났을 구간 (v0.8.1) ------------------------------------------------------------------
 
@@ -599,6 +602,27 @@ class VoiceLyricsController(QObject):
         """이 초안에서 크게 어긋났을 구간. 여기 없는 음절도 틀릴 수 있다."""
         d = self.draft
         return [] if d is None or d.kind == DR.BOUNDS else sorted((r for r in d.reasons if r["kind"] == AR.RISK and r.get("ids")), key=lambda r: r["start"])
+
+    def selected(self) -> list[str]:
+        """표에서 고른 음절."""
+        t = self.page.plan
+        return [t.item(i.row(), 0).data(Qt.ItemDataRole.UserRole) for i in t.selectionModel().selectedRows()] if t.selectionModel() is not None else []
+
+    def focus(self) -> list[str]:
+        """다시 맞출 음절. 보고 있는 의심 구간이고, 표에서 그 밖의 음절을 골랐으면 고른 음절이다. 하나만 골랐으면 그 줄 전체. 놓친 자리가 더 많아서 의심 구간이 아니어도 고칠 수 있어야 한다."""
+        d, rows = self.draft, self.suspects()
+        if d is None or d.kind != DR.ALIGN:
+            return []
+        risk = list(rows[self.risk_at]["ids"]) if 0 <= self.risk_at < len(rows) else []
+        picked = [i for i in self.selected() if i in d.lyrics.text.index]
+        if not picked or set(picked) <= set(risk):
+            return risk
+        if len(picked) == 1:
+            line = next((x for x in d.lyrics.text.lines if any(s.id == picked[0] for w in x.words for s in w.syllables)), None)
+            here = {it["id"] for it in d.items}
+            picked = [s.id for w in line.words for s in w.syllables if s.id in here] if line is not None else picked
+        order = {s.id: k for k, s in enumerate(d.lyrics.text.syllables)}
+        return sorted(picked, key=order.__getitem__)
 
     def step_risk(self, by: int) -> None:
         rows = self.suspects()
@@ -611,20 +635,30 @@ class VoiceLyricsController(QObject):
         at = next((i for i in r["ids"] if i in keys), None)
         if at is not None:
             self.page.plan.selectRow(keys.index(at))
+        else:  # 표에 없는 자리다. 앞에 골라 둔 줄이 다시 맞출 구간으로 남지 않게 한다
+            self.page.plan.clearSelection()
+            self._show_risk()
         self._go(max(0.0, r["start"] - 0.4), r["end"] + 0.4)
 
     def _show_risk(self) -> None:
         p, d, rows = self.page, self.draft, self.suspects()
         fixed = d is not None and bool(d.info.get("changed"))
-        p.risk_box.setVisible(d is not None and d.kind != DR.BOUNDS and not d.common and (bool(rows) or fixed))
+        p.risk_box.setVisible(d is not None and d.kind != DR.BOUNDS and not d.common and (bool(rows) or fixed or d.kind == DR.ALIGN))
         r = rows[self.risk_at] if 0 <= self.risk_at < len(rows) else None
+        ids = self.focus()
+        mine = bool(ids) and (r is None or set(ids) != set(r["ids"]))  # 사용자가 표에서 직접 고른 구간
         head = f"크게 어긋났을 구간 {len(rows)}곳" if rows else "크게 어긋났다고 볼 구간이 없습니다"
-        if r is not None:
+        if mine:
+            its = [it["new"] for it in d.items if it["id"] in set(ids) and it["new"][0] is not None]
+            head = f"직접 고른 구간 {len(ids)}음절" + (f" · {min(x[0] for x in its):.2f}~{max(x[1] for x in its):.2f}초" if its else "") + f" · '{''.join(d.lyrics.text.syllable(i).text for i in ids)[:16]}'"
+        elif r is not None:
             head = f"{self.risk_at + 1}/{len(rows)} · {r['start']:.2f}~{r['end']:.2f}초 · '{r['text'][:16]}'"
         elif fixed and d.info.get("range"):
             head = f"{d.info['range'][0]:.2f}~{d.info['range'][1]:.2f}초를 다시 맞춘 초안 · 남은 의심 구간 {len(rows)}곳"
         p.risk_state.setText(head)
-        why = r["why"] if r is not None else "'다음'을 누르면 그 자리로 가서 반복합니다. 자동 판단이라 맞는 자리가 들어 있을 수 있고, 여기 없는 자리도 틀릴 수 있습니다." if rows else ""
+        why = "이 구간만 다시 맞춥니다. 틀린 음절의 시작을 직접 정하면 더 잘 맞습니다." if mine else r["why"] if r is not None else "'다음'을 누르면 그 자리로 가서 반복합니다. 자동 판단이라 맞는 자리가 들어 있을 수 있고, 여기 없는 자리도 틀릴 수 있습니다." if rows else ""
+        if not mine and d is not None and d.kind == DR.ALIGN:
+            why += "\n표시가 없는 자리도 위의 표에서 음절을 고르면 같은 방법으로 고칩니다. 하나를 고르면 그 줄 전체, Shift를 누르고 고르면 이어진 음절입니다."
         if d is not None and d.kind == DR.ASR and rows:
             why += "\n받아쓴 초안에서는 듣기만 합니다. 작업본에 넣은 뒤 '기존 가사 시간 맞추기'에서 구간을 고칠 수 있습니다."
         if self.pins:
@@ -634,7 +668,7 @@ class VoiceLyricsController(QObject):
         keep = p.pin_of.currentData()
         p.pin_of.clear()
         if d is not None and d.kind == DR.ALIGN:
-            ids = list(r["ids"]) if r is not None else [i for i in d.info.get("changed") or () if i in d.lyrics.text.index]
+            ids = ids or [i for i in d.info.get("changed") or () if i in d.lyrics.text.index]
             for i in ids:
                 if i in d.lyrics.text.index:
                     p.pin_of.addItem(d.lyrics.text.syllable(i).text, i)
@@ -678,14 +712,15 @@ class VoiceLyricsController(QObject):
             self._say("이 초안을 만든 분리 파형이 지금은 없거나 달라졌습니다. '기존 가사 시간 맞추기'를 다시 하세요.")
             return
         v = r.voice(d.voice_id)
-        ids = list(rows[self.risk_at]["ids"]) if 0 <= self.risk_at < len(rows) else []
+        ids, spot = self.focus(), set(rows[self.risk_at]["ids"]) if 0 <= self.risk_at < len(rows) else set()
         held = {i for i, t in v.lyrics.alignment.timings.items() if t.user_edited or i in v.lyrics.guard.locks}
         if ids:
             order = sorted((AR.Syl(it["id"], it["text"], 0, *it["new"]) for it in d.items), key=lambda s: s.start)
-            ids = RA.widen(order, d.reasons, ids, held)
+            ids = RA.widen(order, d.reasons, ids, held) if set(ids) == spot else [i for i in ids if i not in held]  # 직접 고른 구간은 넓히지 않는다
+        pins = {i: t for i, t in self.pins.items() if not ids or i in ids}  # 다른 구간에 정해 둔 시작은 이 구간을 넓히지 않는다
         opt = self.options(DR.ALIGN)
         if opt is not None:
-            self._start([VJ.Job(DR.ALIGN, inp, r, opt, RA.MODE, tuple(ids), tuple(self.pins.items()), d)], [])
+            self._start([VJ.Job(DR.ALIGN, inp, r, opt, RA.MODE, tuple(ids), tuple(pins.items()), d)], [])
 
     def _input_like(self, d: DR.Draft) -> VI.VoiceInput | None:
         """초안을 만들 때와 같은 소리와 범위. 파형이 바뀌었으면 None."""

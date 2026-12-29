@@ -70,6 +70,29 @@ def test_t109_step_listen_refit_compare_apply_and_undo(qtbot, risky, ears):  # n
     assert c.draft.draft_id == old and lane.guides == []
 
 
+def test_t118_a_missed_place_is_fixed_by_picking_syllables(qtbot, risky, ears):  # noqa: F811
+    """의심 표시가 없는 초안에서도 표에서 음절을 골라 그 구간만 다시 맞춘다. 놓친 자리가 더 많다."""
+    from PySide6.QtCore import QItemSelectionModel as M
+
+    c, ids, good = risky
+    p, h = c.page, c.ctl
+    w = replace(c.draft, draft_id="draft_missed", reasons=())
+    VS.put(c.w.session.folder.paths.harmony, w)
+    c.reload(w.draft_id)
+    assert not c.suspects() and p.risk_box.isVisible() and not p.refit.isEnabled() and "표시가 없는 자리" in p.risk_why.text()
+    keys = [x.key for x in c.rows()]
+    p.plan.selectRow(keys.index(ids[2]))  # 하나만 고르면 그 줄 전체다
+    assert c.focus() == ids and p.refit.isEnabled() and "직접 고른 구간 4음절" in p.risk_state.text()
+    p.plan.selectionModel().select(p.plan.model().index(keys.index(ids[3]), 0), M.SelectionFlag.Select | M.SelectionFlag.Rows)
+    assert c.focus() == ids[2:] and [p.pin_of.itemText(i) for i in range(p.pin_of.count())] == ["소", "리"]
+    before, n = h.current(), len(ears.calls)
+    p.refit.click()
+    go_on(qtbot, c)
+    now = {it["id"]: it for it in c.draft.items}
+    assert "asr" not in ears.calls[n:] and c.draft.info["from"] == "draft_missed" and h.current() is before
+    assert now[ids[2]]["new"][0] == pytest.approx(good[2][0], abs=0.05) and now[ids[0]]["origin"] == now[ids[1]]["origin"] == "auto"
+
+
 def go_on(qtbot, c):
     from tests.ui.test_separation_ui import settle
 
