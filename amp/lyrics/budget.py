@@ -16,7 +16,9 @@ import math
 import time
 from dataclasses import asdict, dataclass, field, replace
 
-VERSION = 2  # 2: 되풀이에 빠진 시도는 횟수에 넣지 않음, 끝에 남은 짧은 조각을 듣지 않음
+from amp.lyrics import recheck
+
+VERSION = 2  # 2: 되풀이에 빠진 시도는 횟수에 넣지 않음, 끝에 남은 짧은 조각을 듣지 않음. 결과를 바꾸는 새 항목은 켰을 때만 key에 넣는다
 TEMPERATURES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 WINDOW_S = 30.0
 LOOP_RATIO = 2.4  # 압축률이 이보다 크면 되풀이로 본다. whisper의 기본값
@@ -38,6 +40,7 @@ class Budget:
     cut_loops: bool = True  # 같은 말을 되풀이하는 디코딩을 일찍 끊고 다음 온도로 간다
     one_encode: bool = True  # 단어 시각을 잴 때 디코딩에 쓴 인코더 출력을 다시 쓴다. 계산 방식(SDPA)이 달라 끝자리만 다르다
     join_gaps: bool = True  # 이어진 빈 구간은 한 창에 모아 다시 듣는다
+    thin: bool = False  # 빈 구간 대신, 한 줄로 뭉개진 되풀이와 짧은 줄까지 찾아 짧은 창으로 다시 듣는다 (v0.8.1, amp.lyrics.recheck)
 
     def __post_init__(self) -> None:
         for k, (lo, hi) in RANGES.items():
@@ -47,7 +50,7 @@ class Budget:
 
     def key(self) -> dict:
         """결과를 바꾸는 값. 시간은 넣지 않는다: 시간에 걸려 끊긴 결과는 보관하지 않으므로 보관된 결과는 시간 한도와 상관없다."""
-        return {"v": VERSION, "retries": self.retries, "slow_steps": self.slow_steps, "jump_s": self.jump_s if self.slow_steps else 0, "cut_loops": self.cut_loops, "one_encode": self.one_encode, "join_gaps": self.join_gaps}
+        return {"v": VERSION, "retries": self.retries, "slow_steps": self.slow_steps, "jump_s": self.jump_s if self.slow_steps else 0, "cut_loops": self.cut_loops, "one_encode": self.one_encode, "join_gaps": self.join_gaps, **({"thin": recheck.VERSION} if self.thin else {})}
 
 
 RANGES = {"retries": (0, 5), "slow_steps": (0, 60), "jump_s": (1.0, 30.0), "window_s": (10.0, 1800.0), "total_s": (30.0, 7200.0), "load_s": (30.0, 3600.0)}

@@ -14,6 +14,7 @@ from typing import Callable
 
 from amp.core.errors import AmpError, AnalysisCancelled, AnalysisTimeout
 from amp.engine.context import CancelToken
+from amp.engine.harmony import range_align as RA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony import voice_input as VI
 from amp.engine.harmony import voice_lyrics as VLY
@@ -33,6 +34,8 @@ class Job:
     opt: VLY.Options
     mode: str = "all"  # 시간 맞추기의 대상
     ids: tuple[str, ...] | None = None
+    pins: tuple[tuple[str, float], ...] = ()  # 직접 정한 시작점 (음절 id, 원곡 초). mode가 "range"일 때만 (v0.8.1)
+    over: DR.Draft | None = None  # 이 초안의 시각 위에서 구간을 고친다
 
     @property
     def voice(self) -> ST.Voice | None:
@@ -58,6 +61,8 @@ class Outcome:
 def _one(job: Job, progress, token: CancelToken, engine) -> DR.Draft:
     if job.kind == DR.ASR:
         return VLY.recognize(job.inp, job.voice, job.region, job.opt, progress, token, engine)
+    if job.kind == DR.ALIGN and job.mode == RA.MODE:
+        return RA.run(job.inp, job.voice, job.region, job.opt, job.ids or (), dict(job.pins), job.over, progress, token, engine)
     if job.kind == DR.ALIGN:
         return VLY.align(job.inp, job.voice, job.region, job.opt, job.mode, job.ids, progress, token, engine)
     return VLY.check_bounds(job.inp, job.voice, job.region, job.ids, progress, token)

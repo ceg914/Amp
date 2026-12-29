@@ -343,11 +343,11 @@ def _align(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngi
     with tempfile.TemporaryDirectory(prefix="sonatlas-voice-") as tmp:
         req = _request(inp, inp.write(Path(tmp)), opt)
         moved = _shift(readable(state), ax.wav, ax.duration)
+        short = {"clips": [(max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for a, b in clips]} if clips else {}
         if windows is None:
-            res = eng.align(req, moved, mode=mode, ids=ids, duration=ax.duration, progress=progress, token=token, check=True,
-                            **({"clips": [(max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for a, b in clips]} if clips else {}))
+            res = eng.align(req, moved, mode=mode, ids=ids, duration=ax.duration, progress=progress, token=token, check=True, **short)
         else:
-            res = eng.align_windows(req, moved, [(i, max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for i, a, b in windows], progress, token, check=True)
+            res = eng.align_windows(req, moved, [(i, max(0.0, ax.wav(a)), min(ax.duration, ax.wav(b))) for i, a, b in windows], progress, token, check=True, **short)
     ok, times, raw = set(res.aligned), {}, {}
     for x in res.results:
         if x["id"] in ok:

@@ -759,7 +759,22 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
         out = run(model, actual == "cuda", clip=clips or None)
         segments = _segments(out)
         gaps: list[tuple[float, float]] = []
-        if (options or {}).get("gap_fill", True):
+        again = budget is not None and budget.thin and (options or {}).get("gap_fill", True)
+        if again:  # v0.8.1 성부 가사: 한 줄로 뭉개진 되풀이와 짧은 줄도 짧은 창으로 다시 듣는다
+            from amp.lyrics import recheck
+
+            active = frame_activity(y16)
+            meter.again = True
+            alt, spots = {"beam_size": None} if opts.get("beam_size") else {"beam_size": 5}, recheck.places(active, [s for s in segments if not segment_suspect(s)])
+            for turn in range(2):
+                clips = recheck.windows(active, spots) if spots and not meter.stopped else []
+                if not clips:
+                    break
+                out2 = run(model, actual == "cuda", clip=clips, override=alt, span=(0.85 + 0.07 * turn, 0.92 + 0.06 * turn), label=f"덜 들은 구간 {len(clips)}곳 다시 듣는 중")
+                segments, n = recheck.choose(segments, _segments(out2), active, segment_suspect)
+                gaps, stats["rechecked"] = gaps + clips, stats.get("rechecked", 0) + n
+                spots = recheck.rest(active, [s for s in segments if not segment_suspect(s)])
+        elif (options or {}).get("gap_fill", True):
             gaps = find_gaps(frame_activity(y16), segments)
             if meter is not None:
                 meter.again = True

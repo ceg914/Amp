@@ -267,9 +267,9 @@ class LyricsEngine:
 
 
     def align_windows(self, req: LyricsRequest, state: LyricsState, windows: list[tuple[list[str], float, float]],
-                      progress: ProgressFn, token: CancelToken, check: bool = False) -> AlignOutput:
-        """줄마다 정해 준 때 안에서만 찾는다 (v0.7.6 인식 초안). 모델 계산은 한 번이다. windows: [(음절 id, 시작, 끝)] (입력 파형의 시각)."""
-        em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token)
+                      progress: ProgressFn, token: CancelToken, check: bool = False, clips: list | None = None) -> AlignOutput:
+        """줄마다 정해 준 때 안에서만 찾는다 (v0.7.6 인식 초안). 모델 계산은 한 번이다. windows: [(음절 id, 시작, 끝)] (입력 파형의 시각). clips: ``emissions`` 의 것."""
+        em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token, clips)
         by_id = {s.id: s for s in state.text.syllables}
         units, spans = [], []
         for k, (ids, a, b) in enumerate(windows):

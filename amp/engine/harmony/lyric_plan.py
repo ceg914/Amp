@@ -18,6 +18,7 @@ from amp.core.errors import EditError
 from amp.core.ids import new_id
 from amp.engine.harmony import align_risk as AR
 from amp.engine.harmony import lyrics_move as LM
+from amp.engine.harmony import range_align as RA
 from amp.engine.harmony import state as ST
 from amp.engine.harmony import voice_evidence as VE
 from amp.engine.harmony.voice_lyrics import fingerprint
@@ -256,7 +257,8 @@ def _times(d: DR.Draft, region: ST.HarmonyRegion, v: ST.Voice) -> list[Row]:
     rows = []
     for it in d.items:
         got = bad.get(it["id"], [])
-        rows.append(_time_row(d, st, it, spans, tuple(r["why"] for r in got), not any(r["level"] == VE.HOLD for r in got)))
+        by = (f"{RA.ORIGINS[it['origin']]}" + (f": 앞의 초안에서는 {it['before'][0]:.2f}초" if (it.get("before") or [None])[0] is not None else ""),) if it.get("origin", "auto") != "auto" else ()
+        rows.append(_time_row(d, st, it, spans, by + tuple(r["why"] for r in got), not any(r["level"] == VE.HOLD for r in got)))
     return rows
 
 
@@ -318,7 +320,7 @@ def apply(plan: Plan, region: ST.HarmonyRegion, keys: Iterable[str], link: bool 
             if it["id"] in times:
                 o, src = st.alignment.timing(it["id"]), d.lyrics.alignment.timing(it["id"])
                 a, b = times[it["id"]].new
-                upd[it["id"]] = SyllableTiming(a, b, src.confidence, src.start_source, src.end_source) if d.kind == DR.ALIGN else replace(o, start=a, end=b, start_source=o.start_source if a == o.start else "boundary", end_source=o.end_source if b == o.end else "boundary", user_edited=False, stale=False)
+                upd[it["id"]] = SyllableTiming(a, b, src.confidence, src.start_source, src.end_source, src.start_source == "user") if d.kind == DR.ALIGN else replace(o, start=a, end=b, start_source=o.start_source if a == o.start else "boundary", end_source=o.end_source if b == o.end else "boundary", user_edited=False, stale=False)
         st = replace(st, alignment=st.alignment.with_timings(upd)) if upd else st
         _ordered(v.lyrics, st, set(upd))
         ids = set(upd)

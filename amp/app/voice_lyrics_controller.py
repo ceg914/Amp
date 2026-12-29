@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 
 from PySide6.QtCore import QObject
@@ -17,8 +18,10 @@ from amp.app.widgets import separation_page as SPG
 from amp.app.widgets import voice_lyrics_page as VP
 from amp.app.widgets.harmony_panel import row_data, set_warning
 from amp.core.errors import AmpError, EditError
+from amp.engine.harmony import align_risk as AR
 from amp.engine.harmony import lyric_leak as LL
 from amp.engine.harmony import lyric_plan as LP
+from amp.engine.harmony import range_align as RA
 from amp.engine.harmony import voice_input as VI
 from amp.engine.harmony import voice_jobs as VJ
 from amp.engine.harmony import voice_lyrics as VLY
@@ -45,6 +48,9 @@ class VoiceLyricsController(QObject):
         self.on: set[str] = set()  # 넣기로 고른 줄
         self.touched: set[str] = set()  # 이 초안에서 직접 고르거나 뺀 줄. 자동 판정이 건드리지 않는다
         self.leaks: dict[str, LL.Verdict] = {}  # 줄 id → 누설 판정 (지금 초안)
+        self.risk_at = -1  # 보고 있는 의심 구간의 순번
+        self.pins: dict[str, float] = {}  # 직접 정한 시작점 (음절 id → 원곡 초). 다시 맞추기 전까지 여기에만 있다
+        self._lane = None  # 전후 표시를 그려 둔 가사 줄
         self.confirmed: set[str] = set()  # 듣고 확인한 대응
         self.heard: set[str] = set()
         self._sid = ""  # 직접 고른 분리 결과
@@ -87,6 +93,13 @@ class VoiceLyricsController(QObject):
         p.plan.cellDoubleClicked.connect(lambda _r, _c: self.loop_row())
         p.loop.clicked.connect(self.loop_row)
         p.spots.cellDoubleClicked.connect(lambda _r, _c: self.loop_spot())
+        p.risk_prev.clicked.connect(lambda: self.step_risk(-1))
+        p.risk_next.clicked.connect(lambda: self.step_risk(1))
+        p.pin_here.clicked.connect(self.pin_here)
+        p.pin_clear.clicked.connect(self.clear_pins)
+        p.refit.clicked.connect(self.refit)
+        p.only_changed.clicked.connect(self.pick_changed)
+        p.go_back.clicked.connect(lambda: self.draft is not None and self.open_draft(str(self.draft.info.get("from") or "")))
         p.leak_run.clicked.connect(self.find_leaks)
         p.leaks.itemSelectionChanged.connect(self._show_leak)
         p.leaks.cellDoubleClicked.connect(lambda _r, _c: self.hear_leak(False))
@@ -267,6 +280,16 @@ class VoiceLyricsController(QObject):
         p.compare.setEnabled(self.draft is not None and self.draft.kind != DR.BOUNDS and any(self._comparable(d) for d in self.items))
         p.loop.setEnabled(row_data(p.plan) is not None)
         p.leak_run.setEnabled(ok and self.handle is None)
+        d, spots = self.draft, self.suspects()
+        fix = d is not None and d.kind == DR.ALIGN and not p.stale.text()
+        p.risk_prev.setEnabled(self.risk_at > 0)
+        p.risk_next.setEnabled(self.risk_at + 1 < len(spots))
+        p.pin_here.setEnabled(fix and bool(p.pin_of.currentData()))
+        p.pin_clear.setEnabled(bool(self.pins))
+        p.refit.setEnabled(fix and ok and self.handle is None and (0 <= self.risk_at < len(spots) or bool(self.pins)))
+        changed = d is not None and bool(d.info.get("changed"))
+        p.only_changed.setEnabled(changed and self.plan is not None)
+        p.go_back.setEnabled(d is not None and any(x.draft_id == d.info.get("from") for x in self.items))
 
     # --- 듣고 확인하기 ---------------------------------------------------------------------------
 
@@ -496,7 +519,7 @@ class VoiceLyricsController(QObject):
     def _make_plan(self) -> None:
         """지금 작업본과 견준 표를 새로 만든다."""
         p, d, r = self.page, self.draft, self.ctl.current()
-        self.plan, self.on, self.touched, self.leaks = None, set(), set(), {}
+        self.plan, self.on, self.touched, self.leaks, self.risk_at, self.pins = None, set(), set(), {}, -1, {}
         p.into_row.setVisible(d is not None and d.common)
         p.part.setVisible(d is not None and d.kind == DR.BOUNDS)
         if d is not None and d.common and not p.into.count():
@@ -510,6 +533,7 @@ class VoiceLyricsController(QObject):
                 text = str(e)
         set_warning(p.stale, text)
         self._show_info()
+        self._show_risk()
         self._show_leaks("")
         self._show_rows()
 
@@ -561,6 +585,120 @@ class VoiceLyricsController(QObject):
             text += "".join(f"\n· {x}" for x in r.why) + ("" if self.draft.kind == DR.BOUNDS else "\n" + VP.score_text(r, self.draft.kind == DR.ASR))
         self.page.why.setText(text)
         self._sync()
+
+    # --- 크게 어긋났을 구간 (v0.8.1) ------------------------------------------------------------------
+
+    def suspects(self) -> list[dict]:
+        """이 초안에서 크게 어긋났을 구간. 여기 없는 음절도 틀릴 수 있다."""
+        d = self.draft
+        return [] if d is None or d.kind == DR.BOUNDS else sorted((r for r in d.reasons if r["kind"] == AR.RISK and r.get("ids")), key=lambda r: r["start"])
+
+    def step_risk(self, by: int) -> None:
+        rows = self.suspects()
+        if not rows:
+            return
+        self.risk_at = min(len(rows) - 1, max(0, self.risk_at + by))
+        r = rows[self.risk_at]
+        self._show_risk()
+        keys = [x.key for x in self.rows()]
+        at = next((i for i in r["ids"] if i in keys), None)
+        if at is not None:
+            self.page.plan.selectRow(keys.index(at))
+        self._go(max(0.0, r["start"] - 0.4), r["end"] + 0.4)
+
+    def _show_risk(self) -> None:
+        p, d, rows = self.page, self.draft, self.suspects()
+        fixed = d is not None and bool(d.info.get("changed"))
+        p.risk_box.setVisible(d is not None and d.kind != DR.BOUNDS and not d.common and (bool(rows) or fixed))
+        r = rows[self.risk_at] if 0 <= self.risk_at < len(rows) else None
+        head = f"크게 어긋났을 구간 {len(rows)}곳" if rows else "크게 어긋났다고 볼 구간이 없습니다"
+        if r is not None:
+            head = f"{self.risk_at + 1}/{len(rows)} · {r['start']:.2f}~{r['end']:.2f}초 · '{r['text'][:16]}'"
+        elif fixed and d.info.get("range"):
+            head = f"{d.info['range'][0]:.2f}~{d.info['range'][1]:.2f}초를 다시 맞춘 초안 · 남은 의심 구간 {len(rows)}곳"
+        p.risk_state.setText(head)
+        why = r["why"] if r is not None else "'다음'을 누르면 그 자리로 가서 반복합니다. 자동 판단이라 맞는 자리가 들어 있을 수 있고, 여기 없는 자리도 틀릴 수 있습니다." if rows else ""
+        if d is not None and d.kind == DR.ASR and rows:
+            why += "\n받아쓴 초안에서는 듣기만 합니다. 작업본에 넣은 뒤 '기존 가사 시간 맞추기'에서 구간을 고칠 수 있습니다."
+        if self.pins:
+            text = d.lyrics.text
+            why += "\n직접 정한 시작: " + ", ".join(f"'{text.syllable(i).text}' {t:.2f}초" for i, t in sorted(self.pins.items(), key=lambda x: x[1]) if i in text.index)
+        p.risk_why.setText(why)
+        keep = p.pin_of.currentData()
+        p.pin_of.clear()
+        if d is not None and d.kind == DR.ALIGN:
+            ids = list(r["ids"]) if r is not None else [i for i in d.info.get("changed") or () if i in d.lyrics.text.index]
+            for i in ids:
+                if i in d.lyrics.text.index:
+                    p.pin_of.addItem(d.lyrics.text.syllable(i).text, i)
+            p.pin_of.setCurrentIndex(max(0, p.pin_of.findData(keep)))
+        for w in (p.pin_of, p.pin_here, p.pin_clear, p.refit, p.only_changed, p.go_back):
+            w.setVisible(d is not None and d.kind == DR.ALIGN)
+        self._mark()
+        self._sync()
+
+    def _mark(self) -> None:
+        """다시 맞춘 음절의 전후를 가사 줄에 겹쳐 보인다. 초안을 닫으면 지운다."""
+        d, s = self.draft, self.ctl.space()
+        lane = s.rows[d.voice_id].lane if d is not None and s is not None and d.voice_id in s.rows else None
+        if self._lane is not None and self._lane is not lane:
+            try:
+                self._lane.set_guides([])
+            except RuntimeError:  # 성부 줄을 다시 만들어 위젯이 사라졌다
+                pass
+        self._lane = lane
+        if lane is not None:
+            lane.set_guides([(tuple(it["before"]), tuple(it["new"])) for it in d.items if it.get("origin", "auto") != "auto" and (it.get("before") or [None])[0] is not None] if d.kind == DR.ALIGN else [])
+
+    def pin_here(self) -> None:
+        """지금 재생 위치를 고른 음절의 시작으로 적어 둔다. 다시 맞추기 전까지 아무것도 바뀌지 않는다."""
+        sid = self.page.pin_of.currentData()
+        if sid and self.draft is not None:
+            self.pins[sid] = round(self.w.player.position(), 3)
+            self._show_risk()
+
+    def clear_pins(self) -> None:
+        self.pins = {}
+        self._show_risk()
+
+    def refit(self) -> None:
+        """보고 있는 구간만 다시 맞춘 초안을 만든다. 앞의 초안과 작업본은 그대로다."""
+        d, r, rows = self.draft, self.ctl.current(), self.suspects()
+        if d is None or r is None or d.kind != DR.ALIGN or r.index(d.voice_id) < 0:
+            return
+        inp = self._input_like(d)
+        if inp is None:
+            self._say("이 초안을 만든 분리 파형이 지금은 없거나 달라졌습니다. '기존 가사 시간 맞추기'를 다시 하세요.")
+            return
+        v = r.voice(d.voice_id)
+        ids = list(rows[self.risk_at]["ids"]) if 0 <= self.risk_at < len(rows) else []
+        held = {i for i, t in v.lyrics.alignment.timings.items() if t.user_edited or i in v.lyrics.guard.locks}
+        if ids:
+            order = sorted((AR.Syl(it["id"], it["text"], 0, *it["new"]) for it in d.items), key=lambda s: s.start)
+            ids = RA.widen(order, d.reasons, ids, held)
+        opt = self.options(DR.ALIGN)
+        if opt is not None:
+            self._start([VJ.Job(DR.ALIGN, inp, r, opt, RA.MODE, tuple(ids), tuple(self.pins.items()), d)], [])
+
+    def _input_like(self, d: DR.Draft) -> VI.VoiceInput | None:
+        """초안을 만들 때와 같은 소리와 범위. 파형이 바뀌었으면 None."""
+        r, s = self.ctl.current(), next((x for x in self.sources() if x.sid == d.input.get("sid")), None)
+        if s is None:
+            return None
+        res = self.ctl.sep.f0(s)
+        f0 = {x["slot"]: res.voice(x["voice_id"]) for x in res.meta.get("slots") or () if x["voice_id"]} if res is not None else None
+        inp = VI.resolve(r, d.voice_id, s, self.ctl.sep.map_of(s, r), start=d.start, end=d.end, wave=VI.L1 if isinstance(s, SF.Fixed) else VI.S0, f0=f0,
+                         first_frame=res.start_frame if res is not None else 0, confirmed=self.confirmed)
+        same = not inp.problem and inp.slot == d.input.get("slot") and (not d.input.get("sha256") or inp.sha256 == d.input["sha256"])
+        return replace(inp, confirmed=True) if same and d.input.get("confirmed") else inp if same else None
+
+    def pick_changed(self) -> None:
+        """방금 다시 맞춘 음절만 고른다."""
+        if self.plan is None or self.draft is None:
+            return
+        self.on = {i for i in self.draft.info.get("changed") or () if any(x.key == i and x.selectable for x in self.plan.rows)}
+        self.touched |= self.on
+        self._show_rows()
 
     # --- 성부 사이 누설 (v0.8.0) --------------------------------------------------------------------
 
