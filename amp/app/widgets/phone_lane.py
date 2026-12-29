@@ -126,7 +126,7 @@ class PhoneLane(QWidget):
         if p.syllable_id in self._bad:
             out.append("확인: " + self._bad[p.syllable_id])
         elif not p.single:
-            out += dict.fromkeys("나누지 않음: " + PH.why_blank(symbols, k, rec is not None) for k in range(p.first, p.first + len(p.symbols) - 1))
+            out += dict.fromkeys("나누지 않음: " + PH.blank_of(symbols, k, rec) for k in range(p.first, p.first + len(p.symbols) - 1))
         out.append("발음: " + (PH.origin_of(ly, p.syllable_id) or "모름") + ". 글자에서 정한 발음이고 실제로 부른 소리를 들은 것이 아닙니다")
         return "\n".join(out)
 

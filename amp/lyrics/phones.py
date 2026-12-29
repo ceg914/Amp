@@ -2,7 +2,7 @@
 
 - 음소 기호는 발음(IPA)을 나눈 것이다. 가사 글자에서 정한 발음이며 실제로 그렇게 불렀는지는 듣지 않았다
 - 음절 하나에 음소가 여럿이고, 그 사이 경계마다 시각을 따로 둔다. 바깥쪽 두 경계는 음절의 시작·끝이라 음절끼리 겹치거나 뒤집히지 않는다
-- 시각은 소리에서 잰 것(``VOICING``: 무성 자음 뒤에 성대가 울리기 시작한 자리)과 사용자가 정한 것(``USER``)만 적는다.
+- 시각은 소리에서 잰 것(``VOICING``: v0.8.0은 무성 자음 뒤에 성대가 울리기 시작한 자리 하나, v0.8.4부터는 phone_edges가 재는 유형)과 사용자가 정한 것(``USER``)만 적는다.
   음절을 똑같이 나누거나 정렬 모델의 글자 토큰 시각을 음소 시각으로 적지 않는다. 재지 못한 경계는 비워 두고 까닭을 적는다
 - 자동 경계는 사용자가 누를 때만 만들고, 사용자가 정했거나 확정·잠근 음절은 다시 재지 않는다
 - 저장: LyricGuard.phones (region.json의 가사 안 + voice_lyrics/phones.json 사본)
@@ -20,7 +20,7 @@ from amp.lyrics.model import LyricsState, PhoneEdge, SylPhones
 
 VERSION = "phones-1"
 VOICING, USER = "voicing", "user"
-BY = {VOICING: "소리에서 잼 (성대가 울리기 시작한 자리)", USER: "직접 정함", "": "모름", "syllable": "음절의 경계"}
+BY = {VOICING: "소리에서 잼", USER: "직접 정함", "": "모름", "syllable": "음절의 경계"}
 MIN_S = 0.01  # 음소 하나의 최소 길이
 
 _PAIR = ("tɕ", "dʑ", "ts", "dz", "tʃ", "dʒ", "aʊ", "aɪ", "eɪ", "oʊ", "ɔɪ")
@@ -34,8 +34,8 @@ NO_IPA = "발음 기호가 없어 음소로 나누지 못했습니다"
 WITH_PREV = "앞 음절과 함께 발음합니다"
 ONE = "음소가 하나라 나눌 경계가 없습니다"
 NO_TIME = "음절에 시각이 없습니다"
-VOICED_ONSET = "유성 자음과 모음 사이는 소리가 이어져 자동으로 재지 않습니다"
-INSIDE = "모음 뒤의 자음과 그 뒤 소리는 자동으로 재지 않습니다"
+VOICED_ONSET = "유성 자음과 모음 사이의 시각을 아직 모릅니다"
+INSIDE = "모음 뒤에서 소리가 바뀌는 시각을 아직 모릅니다"
 UNFOUND = "무성 자음이 끝난 자리를 소리에서 찾지 못했습니다"
 UNTRIED = "아직 재지 않았습니다"
 MOVED = "음절의 시각이 바뀌어 음소 경계가 음절 밖에 있습니다"
@@ -145,15 +145,20 @@ def held(p: SylPhones | None) -> bool:
 
 
 def why_blank(symbols: tuple[str, ...], k: int, measured: bool) -> str:
-    """k번째 경계(음소 k와 k+1 사이)를 자동으로 재지 않은 까닭."""
+    """k번째 경계(음소 k와 k+1 사이)의 시각을 모르는 까닭. 잰 기록이 없을 때 쓰는 말이다 (blank_of)."""
     on = onset(symbols)
     if on is None or k != on:
         return VOICED_ONSET if k == 0 and kind(symbols[0]) == VOICED else INSIDE
     return UNFOUND if measured else UNTRIED
 
 
+def blank_of(symbols: tuple[str, ...], k: int, p: SylPhones | None) -> str:
+    """k번째 경계가 빈 까닭. 재면서 적어 둔 것이 있으면 그것이다."""
+    return (p.edges[k].why if p is not None and k < len(p.edges) and p.edges[k].time is None else "") or why_blank(symbols, k, p is not None)
+
+
 def onset(symbols: tuple[str, ...]) -> int | None:
-    """소리에서 잴 수 있는 경계의 번호: 첫 무성 자음 묶음이 끝나는 자리. 무성 자음으로 시작하지 않으면 None."""
+    """성대가 울리기 시작하는 경계의 번호: 첫 무성 자음 묶음이 끝나는 자리. 무성 자음으로 시작하지 않으면 None."""
     n = 0
     while n < len(symbols) and kind(symbols[n]) == VOICELESS:
         n += 1
@@ -297,10 +302,11 @@ def restore(state: LyricsState, ids: Iterable[str]) -> LyricsState:
     return _with(state, new, "음소 경계 되돌리기", f"{len(new)}음절")
 
 
-def put_measured(state: LyricsState, found: Mapping[str, tuple[float, float, str] | None]) -> tuple[LyricsState, dict]:
-    """잰 것을 넣는다. found: 음절 → (시각, 근거 값, 설명) 또는 None(찾지 못함). 사용자가 정했거나 확정·잠근 음절은 건너뛴다.
+def put_measured(state: LyricsState, found: Mapping[str, Mapping[int, tuple] | tuple[float, float, str] | None]) -> tuple[LyricsState, dict]:
+    """잰 것을 넣는다. found: 음절 → {경계 번호: (시각 또는 None, 점수, 까닭)}. (시각, 점수, 까닭) 하나만 주면 첫 무성 자음이 끝나는 자리다(v0.8.0). None은 찾지 못한 것이다.
+    사용자가 정했거나 확정·잠근 음절은 건너뛴다. 음절 밖이거나 이웃과 겹치는 시각은 넣지 않는다.
 
-    (새 상태, {"put": 시각을 넣은 음절, "blank": 재지 못한 음절, "kept": 건너뛴 음절})"""
+    (새 상태, {"put": 시각을 넣은 음절, "blank": 하나도 재지 못한 음절, "kept": 건너뛴 음절})"""
     new, n = {}, {"put": 0, "blank": 0, "kept": 0}
     for sid, got in found.items():
         if sid not in state.text.index or not symbols_of(state, sid)[0]:
@@ -310,10 +316,18 @@ def put_measured(state: LyricsState, found: Mapping[str, tuple[float, float, str
             continue
         symbols, t = symbols_of(state, sid)[0], state.alignment.timing(sid)
         edges, k = [PhoneEdge() for _ in symbols[1:]], onset(symbols)
-        ok = got is not None and k is not None and t.aligned and t.start + (k + 1) * MIN_S <= got[0] <= t.end - (len(symbols) - k - 1) * MIN_S
-        if ok:
-            edges[k] = PhoneEdge(round(got[0], 6), VOICING, round(got[1], 3), got[2])
-        n["put" if ok else "blank"] += 1
+        many = got if isinstance(got, Mapping) else {k: got} if got is not None and k is not None else {}
+        last, at = 0, t.start
+        for q, (time, score, why) in sorted(many.items()):
+            score = None if score is None else round(float(score), 3)
+            if not 0 <= q < len(edges):
+                continue
+            if time is None:
+                edges[q] = PhoneEdge(None, "", score, why)
+            elif t.aligned and at + (q + 1 - last) * MIN_S <= time <= t.end - (len(symbols) - q - 1) * MIN_S:
+                edges[q] = PhoneEdge(round(time, 6), VOICING, score, why)
+                last, at = q + 1, time
+        n["put" if last else "blank"] += 1
         new[sid] = SylPhones(symbols, tuple(edges), tuple(edges), origin_of(state, sid))
     return _with(state, new, "음소 시각 재기", f"{n['put']}음절"), n
 
@@ -374,7 +388,7 @@ def rows(state: LyricsState, notes: Iterable = ()) -> list[Row]:
                 for x in got:
                     e0 = p.edges[x.first - 1] if x.first and p is not None else None
                     here = tuple(i for i in links if i not in span or span[i][0] < x.end and span[i][1] > x.start)
-                    why = bad or "" if x.single else bad or " / ".join(dict.fromkeys(why_blank(symbols, k, p is not None) for k in range(x.first, x.first + len(x.symbols) - 1)))
+                    why = bad or "" if x.single else bad or " / ".join(dict.fromkeys(blank_of(symbols, k, p) for k in range(x.first, x.first + len(x.symbols) - 1)))
                     out.append(Row(*common, x.symbols, x.first, x.start, x.end, x.start_by, x.end_by, e0.score if e0 else None, e0.why if e0 else "", *flags, here, why))
             at += len(w.text)
     return out

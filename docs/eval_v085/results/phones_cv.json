@@ -1,0 +1,154 @@
+{
+ "note": "조각을 넷으로 나눈 교차 검증. 주석의 음절과 주석의 음소. 유형을 끄기 전의 값이다",
+ "clips": 72,
+ "jitter": 0.03,
+ "floor_db": -5.0,
+ "sure": {
+  "0.0": {
+   "truth": 1709,
+   "given": 1709,
+   "within20": 1015,
+   "within50": 1349,
+   "median_ms": 14.0,
+   "p90_ms": 132.3
+  },
+  "0.6": {
+   "truth": 1709,
+   "given": 1221,
+   "within20": 859,
+   "within50": 1093,
+   "median_ms": 10.4,
+   "p90_ms": 53.0
+  },
+  "0.7": {
+   "truth": 1709,
+   "given": 1065,
+   "within20": 767,
+   "within50": 971,
+   "median_ms": 9.8,
+   "p90_ms": 46.6
+  },
+  "0.8": {
+   "truth": 1709,
+   "given": 824,
+   "within20": 627,
+   "within50": 756,
+   "median_ms": 8.7,
+   "p90_ms": 44.7
+  }
+ },
+ "types_at_0.7": {
+  "TV": {
+   "truth": 344,
+   "given": 302,
+   "within20": 231,
+   "within50": 282,
+   "median_ms": 8.0,
+   "p90_ms": 42.6
+  },
+  "SV": {
+   "truth": 167,
+   "given": 146,
+   "within20": 111,
+   "within50": 134,
+   "median_ms": 6.4,
+   "p90_ms": 43.1
+  },
+  "NV": {
+   "truth": 237,
+   "given": 182,
+   "within20": 131,
+   "within50": 163,
+   "median_ms": 11.5,
+   "p90_ms": 59.0
+  },
+  "LV": {
+   "truth": 123,
+   "given": 60,
+   "within20": 30,
+   "within50": 51,
+   "median_ms": 20.6,
+   "p90_ms": 60.9
+  },
+  "GV": {
+   "truth": 105,
+   "given": 29,
+   "within20": 15,
+   "within50": 26,
+   "median_ms": 18.4,
+   "p90_ms": 41.9
+  },
+  "DV": {
+   "truth": 107,
+   "given": 85,
+   "within20": 65,
+   "within50": 79,
+   "median_ms": 9.6,
+   "p90_ms": 42.3
+  },
+  "ZV": {
+   "truth": 34,
+   "given": 32,
+   "within20": 27,
+   "within50": 32,
+   "median_ms": 6.1,
+   "p90_ms": 24.3
+  },
+  "VN": {
+   "truth": 202,
+   "given": 86,
+   "within20": 61,
+   "within50": 79,
+   "median_ms": 9.9,
+   "p90_ms": 42.0
+  },
+  "VL": {
+   "truth": 112,
+   "given": 25,
+   "within20": 18,
+   "within50": 25,
+   "median_ms": 10.2,
+   "p90_ms": 29.4
+  },
+  "VK": {
+   "truth": 20,
+   "given": 14,
+   "within20": 11,
+   "within50": 13,
+   "median_ms": 6.6,
+   "p90_ms": 30.0
+  },
+  "Vt": {
+   "truth": 90,
+   "given": 38,
+   "within20": 23,
+   "within50": 31,
+   "median_ms": 11.7,
+   "p90_ms": 95.8
+  },
+  "Vd": {
+   "truth": 53,
+   "given": 36,
+   "within20": 26,
+   "within50": 33,
+   "median_ms": 13.5,
+   "p90_ms": 33.5
+  },
+  "VV": {
+   "truth": 25,
+   "given": 5,
+   "within20": 0,
+   "within50": 2,
+   "median_ms": 62.3,
+   "p90_ms": 96.6
+  },
+  "CC": {
+   "truth": 90,
+   "given": 25,
+   "within20": 18,
+   "within50": 21,
+   "median_ms": 11.0,
+   "p90_ms": 71.9
+  }
+ }
+}

@@ -1,4 +1,4 @@
-"""v0.8.0 음소 화면 (T101·T102·T103): 확대하면 보이는 음소 줄, 재기, 경계 옮기기·잠금·되돌리기, 반복 듣기, 늦은 결과, 저장하고 다시 열기.
+"""v0.8.0 음소 화면 (T101·T102·T103): 확대하면 보이는 음소 줄, 재기, 경계 옮기기·잠금·되돌리기, 반복 듣기, 늦은 결과, 저장하고 다시 열기. v0.8.4: 발음을 고친 음절만 다시 재기 (T123), 여러 경계의 편집 (T124).
 
 소리는 여기서 만든 파형이고 성부 분리는 그 파형을 그대로 넣은 것이다."""
 
@@ -211,3 +211,57 @@ def test_pronunciation_change_keeps_the_record_but_marks_it(qtbot, sung):
     row = next(r for r in lane.rows() if r.syllable_id == a)
     assert row.symbols == PH.symbols_of(h.doc.lyrics, a)[0] and PH.CHANGED in lane.tip(row)
     qtbot.waitUntil(lambda: "다시 볼 음절 1" in h.lyrics_page.phone_state.text(), timeout=2000)
+
+
+def test_t123_changed_reading_is_measured_again_without_any_model(qtbot, sung, monkeypatch):
+    """발음을 고친 뒤 그 음절만 다시 잰다. 분리·받아쓰기·정렬 작업은 부르지 않고, 다른 음절의 기록과 원문·시각은 그대로다."""
+    h, p = sung.harmony, sung.harmony.lyrics_page
+    a, b = ids(h)
+    h.phones.measure([])
+    settle(qtbot, sung)
+    h.doc.push_lyrics(PH.set_edge(h.doc.lyrics, b, 0, 1.8), "넣기")
+    kept = h.doc.lyrics
+
+    def never(*_a, **_k):
+        raise AssertionError("모델 작업을 불렀습니다")
+
+    import amp.app.session as SS
+    import amp.lyrics.engine as LE
+
+    monkeypatch.setattr(SS, "run_worker", never)
+    monkeypatch.setattr(LE, "run_worker", never)
+    monkeypatch.setattr(LE.LyricsEngine, "__init__", never)
+    h.set_pronunciation(a, "사")
+    s = h.doc.lyrics
+    assert PH.problem(s, a) == PH.CHANGED and PH.of(s, b) == PH.of(kept, b)
+    p.select([a])
+    p.phone_buttons["phone_measure"].click()
+    settle(qtbot, sung)
+    s = h.doc.lyrics
+    assert PH.problem(s, a) == "" and PH.of(s, a).symbols[0].startswith("s") and abs(PH.of(s, a).edges[0].time - ONSET) <= 0.02
+    assert PH.of(s, b) == PH.of(kept, b) and s.text is kept.text and s.alignment == kept.alignment
+
+
+def test_t124_two_edges_of_one_syllable_are_shown_moved_and_undone(qtbot, sung):
+    """음소가 셋인 음절: 두 경계가 묶음 셋으로 보이고, 하나를 옮기면 되돌리기 한 번으로 돌아온다. 표에는 음소마다 겹치는 음표가 남는다."""
+    h = sung.harmony
+    a, _b = ids(h)
+    h.set_pronunciation(a, "간")
+    s, n = PH.put_measured(h.doc.lyrics, {a: {0: (ONSET, 0.9, "근거 1"), 1: (1.45, 0.8, "근거 2")}})
+    assert n["put"] == 1
+    h.doc.push_lyrics(s, "재기")
+    zoom(sung, 500)
+    lane, T = h.row.phones, sung.timeline
+    lane.resize(1200, lane.height())
+    mine = [r for r in lane.rows() if r.syllable_id == a]
+    assert [(len(r.symbols), r.start, r.end) for r in mine] == [(1, 1.0, ONSET), (1, ONSET, 1.45), (1, 1.45, 1.6)]
+    assert "근거 2 (값 0.80" in lane.tip(mine[2])
+    x = T.time_to_x(1.45)
+    mouse(lane, QEvent.Type.MouseButtonPress, x)
+    mouse(lane, QEvent.Type.MouseMove, x - 50)
+    mouse(lane, QEvent.Type.MouseButtonRelease, x - 50)
+    e = PH.of(h.doc.lyrics, a).edges
+    assert (e[0].time, e[0].by) == (ONSET, PH.VOICING) and e[1].by == PH.USER and e[1].time == pytest.approx(1.35, abs=0.004)
+    assert [len(r.symbols) for r in PH.rows(h.doc.lyrics, h.current().voices[0].notes) if r.syllable_id == a] == [1, 1, 1]
+    sung.undo_group.undo()
+    assert PH.of(h.doc.lyrics, a) == PH.of(s, a)

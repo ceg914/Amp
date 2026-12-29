@@ -713,10 +713,10 @@ class ProjectSession(QObject):
         return handle
 
     def run_phone_times(self, inp, spans: dict) -> TaskHandle | None:
-        """v0.8.0: 성부 파형에서 음절마다 무성 자음이 끝나는 자리를 잰다. 음절 id → (시각, 근거 값, 설명) 또는 None. 가사는 바꾸지 않는다."""
+        """v0.8.4: 성부 파형에서 음절마다 음소 경계를 잰다. spans: 음절 id → (시작, 끝, 음소들). 음절 id → {경계 번호: (시각 또는 None, 점수, 까닭)}. 가사는 바꾸지 않는다."""
         if self.busy:
             return None
-        from amp.engine.harmony import phone_timing as PT
+        from amp.engine.harmony import phone_edges as PT
 
         sep = inp.separation
 

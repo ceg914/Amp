@@ -7,6 +7,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject
 
 from amp.app.widgets.phone_lane import ZOOM
+from amp.engine.harmony import align_risk as AR
+from amp.lyrics import draft as DR
 from amp.lyrics import phones as PH
 
 SHOW = "voice_lyrics/phones"
@@ -86,8 +88,14 @@ class PhoneController(QObject):
             return self._push(lambda s: PH.restore(s, ids), "음소 경계 되돌리기")
         return False
 
+    def _doubtful(self, vid: str, ids) -> set[str]:
+        """이 성부의 정렬 초안에서 시각을 의심한 음절. 그 뒤에 사용자가 시각을 고친 음절은 뺀다."""
+        ly = self.ctl.doc.lyrics
+        risk = {i for d in self.ctl.voice_lyrics.items if d.voice_id == vid and d.kind == DR.ALIGN for r in d.reasons if r.get("kind") == AR.RISK for i in r.get("ids") or ()}
+        return {i for i in ids if i in risk and not ly.alignment.timing(i).user_edited}
+
     def measure(self, ids: list[str]) -> bool:
-        """고른 음절(없으면 모든 음절)의 첫 무성 자음과 모음의 경계를 잰다."""
+        """고른 음절(없으면 모든 음절)의 음소 경계를 소리에서 잰다. 자주 틀리는 유형과 자리가 뚜렷하지 않은 경계는 비워 둔다."""
         c, w = self.ctl, self.w
         d, vid, r = c.doc, c.voice_id, c.current()
         ly = d.lyrics
@@ -103,7 +111,8 @@ class PhoneController(QObject):
         if not spans:
             c.error("시각과 발음이 있는 음절이 없습니다.")
             return False
-        near = {i: s for i, s in spans.items() if PH.onset(PH.symbols_of(ly, i)[0]) is not None and not PH.held(PH.of(ly, i))}
+        near = {i: (*s, PH.symbols_of(ly, i)[0]) for i, s in spans.items() if len(PH.symbols_of(ly, i)[0]) > 1 and not PH.held(PH.of(ly, i))}
+        doubt = self._doubtful(vid, near)
         h = w.session.run_phone_times(inp, near)
         if h is None:
             c.error("다른 분석이 끝난 뒤에 실행하세요.")
@@ -120,7 +129,8 @@ class PhoneController(QObject):
                 return
             new, n = PH.put_measured(before, {i: found.get(i) for i in spans})
             changed = d.push_lyrics(new, "음소 시각 재기")
-            c.message(f"경계 {n['put']}개를 쟀습니다. 재지 못한 음절 {n['blank']}개는 음절 단위로 두었습니다." + (f" 직접 정했거나 확정·잠근 {n['kept']}개는 그대로입니다." if n["kept"] else "") + (" 음절의 시각이 어긋나 있으면 이 경계도 어긋납니다. 들어 보고 확정하세요." if n["put"] else "") + ("" if changed else " 바뀐 것은 없습니다."))
+            edges = sum(1 for i in near if (p := PH.of(new, i)) is not None for e in p.edges if e.time is not None)
+            c.message(f"음절 {n['put']}개에서 경계 {edges}개를 쟀습니다. 재지 못한 음절 {n['blank']}개는 음절 단위로 두었습니다." + (f" 직접 정했거나 확정·잠근 {n['kept']}개는 그대로입니다." if n["kept"] else "") + (" 음절의 시각이 어긋나 있으면 이 경계도 어긋납니다. 들어 보고 확정하세요." if n["put"] else "") + (f" 시각이 의심되는 음절 {len(doubt)}개가 들어 있습니다. 그 음절부터 고치세요." if n["put"] and doubt else "") + ("" if changed else " 바뀐 것은 없습니다."))
 
         h.finished.connect(done)
         h.failed.connect(lambda msg, _d: c.error(f"음소 시각을 재지 못했습니다: {msg}"))

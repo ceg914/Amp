@@ -17,6 +17,7 @@ from amp.lyrics.model import SyllableTiming
 
 MODE = "range"
 EPS = 0.005
+EDGE_S = 0.05  # 시작점이 소리의 시작보다 이만큼까지 앞서면 소리의 시작으로 본다
 MIN_S = 0.04  # 음절 하나에 이만큼은 있어야 한다
 ORIGINS = {"auto": "자동 정렬", "pinned": "직접 정한 시작점으로 다시 맞춤", "range": "구간만 다시 맞춤", "edited": "직접 고친 시각"}
 
@@ -116,7 +117,8 @@ def run(inp, base, region, opt, ids, pins: dict[str, float] | None = None, over:
     from amp.lyrics import engine as LE
 
     VLY._ready(inp)  # noqa: SLF001
-    pins = {k: float(v) for k, v in (pins or {}).items()}
+    first = max(inp.start, inp.axis.zero)  # 첫 음절은 소리의 시작보다 조금 앞을 찍기 쉽다
+    pins = {k: first if first - EDGE_S <= float(v) < first else float(v) for k, v in (pins or {}).items()}
     progress, token, eng, t0 = progress or (lambda f, m: None), token or CancelToken(), engine or LE.LyricsEngine(), time.monotonic()
     st = base.lyrics
     if over is not None and (over.kind != DR.ALIGN or over.voice_id != inp.voice_id or over.region_id != inp.region_id):
