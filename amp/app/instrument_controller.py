@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from amp.app import model_consent
 from amp.engine import instruments as I
 
 TRACK_PREFIX = "inst_"  # 재생기 트랙 이름 (inst_drums 등)
@@ -416,6 +417,7 @@ class InstrumentController(QObject):
                                                source=source)
         if handle is None:
             return
+        model_consent.ask_when_missing(w, handle, model, lambda: self.extract(kind))
         self.panel.message.setText(f"분리 중… ({', '.join(I.INSTRUMENTS[n] for n in names)})")
         handle.finished.connect(self._on_done)
         handle.failed.connect(lambda msg, _tb: self.panel.message.setText(f"분리하지 못했습니다: {msg}"))

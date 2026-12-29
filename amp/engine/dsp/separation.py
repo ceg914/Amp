@@ -14,7 +14,9 @@ from __future__ import annotations
 from amp.core.install_hints import located as install_located
 from amp.core.install_hints import script as install_script
 import math
+import os
 import random
+import sys
 from typing import Callable
 
 import numpy as np
@@ -150,11 +152,13 @@ def separate(
     extras: dict | None = None,
     keep: tuple = ("bass",),
     label: str = "보컬 분리",
+    allow_download: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """(frames, channels) → (vocals, accompaniment, info). 출력은 입력과 같은 sr·프레임 수다.
 
     model_files: RoFormer용 {"checkpoint": 경로, "config": .yaml 경로 또는 ""}.
     cpu_fallback: False면 GPU 메모리가 부족할 때 CPU로 다시 돌리지 않고 SeparationError("oom_gpu")를 낸다.
+    allow_download: False면 가중치가 이 컴퓨터에 없을 때 받지 않고 SeparationError("model_missing")를 낸다 (v0.8.6).
     extras: 주면 keep에 든 악기 소리(모델이 내는 것만: drums·bass·other, 6s는 guitar·piano도)를 넣어 준다.
     반주에는 keep과 상관없이 보컬 밖 소리가 모두 들어간다.
     """
@@ -189,7 +193,7 @@ def separate(
             sources = _run_test_model(model_name, norm, report, cpu_fallback, device)
             info["device"] = "cpu"
         else:
-            sources, dev_info = _run_demucs(model_name, norm, device, report, cpu_fallback, label)
+            sources, dev_info = _run_demucs(model_name, norm, device, report, cpu_fallback, label, **({} if allow_download else {"allow_download": False}))
             info.update(dev_info)
         vocals = sources["vocals"] * std + mean
         if extras is not None:  # v0.6.3 베이스 TAB, v0.6.4 악기 소리. 반주에는 그대로 포함된다
@@ -254,9 +258,29 @@ def _run_roformer(wav: np.ndarray, files: dict, device: str, report, cpu_fallbac
         raise SeparationError(e.code, str(e)) from e
 
 
+class _Missing(Exception):
+    """받지 않기로 했는데 가중치가 없다."""
+
+
+def _stay_offline() -> None:
+    """이 작업 프로세스가 가중치를 받지 않게 한다. 이미 받아 둔 파일(Hugging Face 보관함, torch hub)은 그대로 쓴다."""
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    hub = sys.modules.get("huggingface_hub.constants")
+    if hub is not None:
+        hub.HF_HUB_OFFLINE = True
+    import torch.hub
+
+    def refuse(*_a, **_k):
+        raise _Missing
+
+    torch.hub.download_url_to_file = refuse
+
+
 def _run_demucs(model_name: str, norm: np.ndarray, device: str, report, cpu_fallback: bool = True,
-                label: str = "보컬 분리") -> tuple[dict, dict]:
+                label: str = "보컬 분리", allow_download: bool = True) -> tuple[dict, dict]:
     try:
+        if not allow_download:
+            _stay_offline()
         import torch
         from demucs.apply import apply_model
         from demucs.pretrained import get_model
@@ -265,9 +289,11 @@ def _run_demucs(model_name: str, norm: np.ndarray, device: str, report, cpu_fall
 
     actual, note = choose_device(device)
     size = {"htdemucs": 84, "htdemucs_6s": 55}.get(model_name)  # 가중치 파일 크기 (MB, 내려받아 확인)
-    report(0.03, "Demucs 모델 불러오는 중" + (f" (처음에는 약 {size}MB를 내려받습니다)" if size else ""))
+    report(0.03, "Demucs 모델 불러오는 중" + (f" (처음에는 약 {size}MB를 내려받습니다)" if size and allow_download else ""))
     try:
         model = get_model(model_name)
+    except _Missing:
+        raise SeparationError("model_missing", f"보컬 분리 모델({model_name}, 약 {size}MB)이 이 컴퓨터에 없습니다. 내려받지 않았습니다.") from None
     except Exception as e:  # noqa: BLE001 - 네트워크·디스크·해시 오류 등 다양하다
         raise SeparationError("model_download", f"Demucs 모델({model_name})을 불러오지 못했습니다: {e}") from e
     model.eval()

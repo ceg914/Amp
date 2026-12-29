@@ -38,7 +38,7 @@ from amp.core.install_hints import ADDONS_MENU
 from amp.core.install_hints import bundled as install_bundled
 from amp.core.install_hints import launcher as install_launcher
 from amp.core.install_hints import script as install_script
-from amp.app import theme
+from amp.app import model_consent, theme
 from amp.app.autosave import AutosaveManager, RecoveryEntry
 from amp.app.dialogs import (
     ExportDialog,
@@ -78,6 +78,7 @@ from amp.app.widgets.spectrogram import SpectrogramView
 from amp.app.widgets.waveform import WaveformView
 from amp.app.workers import TaskHandle, TaskRunner
 from amp.audio.decoder import SUPPORTED_EXTENSIONS
+from amp.core import privacy
 from amp.core.errors import AmpError, EditError, ProjectFormatError
 from amp.core.model import AnalysisResult
 from amp.core.tempo import MAX_BPM, MIN_BPM, TempoMap
@@ -336,6 +337,7 @@ class MainWindow(QMainWindow):
         self.menu_analysis.addAction(self.take_recovery.act)
         self.menu_lanes.addAction(self.protect.act_lane)
         self.view.extend_menu = self.fill_roll_menu
+        privacy.watch(self, MainWindow.private_texts)  # v0.8.6 로그에서 가릴 가사
         self.inspector.analysis.set_settings(AnalysisSettings.from_dict(self._stored_settings()))
         self._set_model_files(self._stored_model_files())
         self.lite = lite_mode()
@@ -360,6 +362,15 @@ class MainWindow(QMainWindow):
         sizes = self.settings.value("window/splitter")
         if sizes:
             self.splitter.setSizes([int(x) for x in sizes])
+
+    def private_texts(self) -> list[str]:
+        """지금 연 프로젝트의 가사. 로그가 이 글을 가린다."""
+        out = privacy.lyric_texts(self.doc.lyrics)
+        state = self.harmony.state
+        for r in state.regions if state is not None else ():
+            for v in r.voices:
+                out += privacy.lyric_texts(v.lyrics)
+        return out
 
     # --- 화면 구성 ----------------------------------------------------------------
 
@@ -1538,7 +1549,7 @@ class MainWindow(QMainWindow):
     def run_analysis(self) -> None:
         s = self.inspector.analysis.settings()
         if self._ensure_model_files(s, force=False):
-            self.session.run_analysis(s)
+            self.session.run_analysis(self.inspector.analysis.settings())  # 물음의 대답으로 설정이 바뀌었을 수 있다
 
     def reseparate(self) -> None:
         s = self.inspector.analysis.settings()
@@ -1604,12 +1615,32 @@ class MainWindow(QMainWindow):
 
     def _ensure_model_files(self, s: AnalysisSettings, force: bool) -> bool:
         """RoFormer로 새로 분리해야 하는데 모델 파일이 없으면 고르게 한다. 고르지 않으면 False."""
+        if s.separation in model_consent.DEMUCS:
+            if self.session.busy or self.session.audio is None:
+                return True  # 세션이 까닭을 알린다
+            if not separation_installed() and model_consent.must_separate(self.session, s.separation, force):
+                return self._no_separation(force)
+            return model_consent.allow_separation(self, s.separation, force)
         if s.separation != "mel_roformer" or self.session.model_files.get("checkpoint"):
             return True
         m = self.session.manifest
         if not force and m is not None and m.model in ("mel_roformer", "external"):
             return True  # 있는 분리 결과를 쓰므로 모델 파일이 필요 없다
         return self.choose_model_files()
+
+    def _no_separation(self, force: bool) -> bool:
+        """분리 프로그램이 없다. 할 일을 고르게 하고, 분리 없이 하겠다면 설정을 바꾸고 이어서 분석한다."""
+        what = model_consent.without_separation(self)
+        if what == "none" and not force:
+            box = self.inspector.analysis.separation
+            box.setCurrentIndex(box.findData("none"))
+            self.statusBar().showMessage("보컬 분리를 '분리 안 함'으로 바꾸고 원본으로 분석합니다. 분석 설정에서 되돌릴 수 있습니다.", 8000)
+            return True
+        if what == "import":
+            self.import_stems_dialog()
+        elif what == "install":
+            self.open_addons()
+        return what == "run"
 
     def import_stems_dialog(self) -> None:
         folder = self.session.folder

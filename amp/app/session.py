@@ -94,6 +94,7 @@ class ProjectSession(QObject):
         self.peaks: dict[str, WaveformPeaks] = {}
         self.manifest: stem_store.StemManifest | None = None
         self.stems_reason = "분리 전"
+        self.downloads: set[str] = set()  # 사용자가 이번 실행에서 받아도 된다고 한 분리 모델 (v0.8.6)
         self.model_files: dict = {}  # RoFormer {"checkpoint", "config"} (프로그램 설정에서 채운다)
         self.original: OriginalStatus | None = None
         self.analysis_handle: TaskHandle | None = None
@@ -132,12 +133,14 @@ class ProjectSession(QObject):
     def _submit(self, label: str, fn) -> TaskHandle:
         handle = self.runner.submit(label, fn)
         self.taskStarted.emit(handle, label)
-        handle.failed.connect(lambda msg, tb, l=label: self._failed(l, msg, tb))
+        handle.failed.connect(lambda msg, tb, l=label, h=handle: self._failed(l, msg, tb, h))
         handle.cancelled.connect(lambda l=label: self.message.emit(f"{l}을(를) 취소했습니다.", 5000))
         return handle
 
-    def _failed(self, label: str, message: str, detail: str) -> None:
+    def _failed(self, label: str, message: str, detail: str, handle: TaskHandle | None = None) -> None:
         log.error("%s 실패: %s\n%s", label, message, detail)  # 원인 확인용 (로그 파일·로그 패널)
+        if handle is not None and handle.error_code in getattr(handle, "asks", ()):  # 부른 쪽이 물어보고 다시 한다
+            return
         self.error.emit(f"{label} 실패", message, detail)
 
     # --- 생성·열기·닫기 ----------------------------------------------------------
@@ -507,6 +510,7 @@ class ProjectSession(QObject):
             settings=settings, stems_dir=str(self.folder.paths.stems), cache_root=str(self.folder.paths.cache),
             force_separation=force_separation, numba_cache_dir=app_data_dir("numba"),
             syllable_starts=self.syllable_starts(), model_files=dict(self.model_files),
+            allow_download=settings.separation in self.downloads,
         )
 
     # --- 베이스 TAB (v0.6.3) -----------------------------------------------------
@@ -525,7 +529,7 @@ class ProjectSession(QObject):
         req = BassRequest(str(self.original.path), self.folder.meta.original.sha256, self.audio.duration, options,
                           stems_dir=str(self.folder.paths.stems), cache_root=str(self.folder.paths.cache),
                           device=device, use_original=use_original, allow_separation=allow_separation,
-                          numba_cache_dir=app_data_dir("numba"))
+                          numba_cache_dir=app_data_dir("numba"), allow_download="htdemucs" in self.downloads)
 
         def job(progress, token):
             return BassPipeline().run(req, progress, token)
@@ -545,11 +549,11 @@ class ProjectSession(QObject):
             return None
         from amp.engine import instruments
 
-        folder, src = self.folder, str(self.original.path)
+        folder, src, allowed = self.folder, str(self.original.path), model in self.downloads
 
         def job(progress, token):
             return instruments.extract(folder.paths.stems, folder.meta.original.sha256, src, model, run_worker,
-                                       progress, token, device, names, app_data_dir("numba"), source)
+                                       progress, token, device, names, app_data_dir("numba"), source, allow_download=allowed)
 
         handle = self._submit("악기 소리 분리", job)
         self._track_analysis(handle)
@@ -818,6 +822,7 @@ class ProjectSession(QObject):
         except AnalysisError as e:
             self.error.emit("모델을 비교할 수 없습니다", str(e), "")
             return None
+        req.allow_download = bool(self.downloads & {str(getattr(s, "model", "")) for s in specs})
         from amp.engine import model_compare
 
         def job(progress, token):
@@ -1048,7 +1053,7 @@ class ProjectSession(QObject):
             device=analysis.device, model=str(lyric_settings.get("model", "auto")),
             language=str(lyric_settings.get("language", "auto")),
             no_vocal_ranges=tuple(tuple(r) for r in analysis.no_vocal_ranges), use_cache=analysis.use_cache,
-            numba_cache_dir=app_data_dir("numba"))
+            numba_cache_dir=app_data_dir("numba"), allow_download=bool(lyric_settings.get("allow_download", False)))
 
     @staticmethod
     def _staged(progress, stage: str):

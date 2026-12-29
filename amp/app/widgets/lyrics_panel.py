@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app import theme
+from amp.app.model_consent import MMS_NOTICE
 from amp.app.widgets import shrinkable_combos
 from amp.lyrics import linking, review, vocal
 from amp.lyrics import pronunciation as pron
@@ -177,6 +178,10 @@ class LyricsPanel(QScrollArea):
         g = QGroupBox("시간 정렬 (MMS 강제 정렬)")
         self.alignment_group = g
         v = QVBoxLayout(g)
+        self.align_terms = QLabel(MMS_NOTICE)
+        self.align_terms.setWordWrap(True)
+        self.align_terms.setProperty("role", "secondary")
+        v.addWidget(self.align_terms)
         row = QHBoxLayout()
         self.align_all = QPushButton("전체 정렬")
         self.align_all.setProperty("accent", True)

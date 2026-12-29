@@ -216,6 +216,25 @@ def demucs_weight_files(model: str, find_spec=importlib.util.find_spec) -> list[
     return [f for s in sigs for f in files if f.startswith(s + "-")]
 
 
+def demucs_hub_files(model: str, find_spec=importlib.util.find_spec) -> list[Path]:
+    """demucs 4.1이 Hugging Face에서 받아 둔 파일. 다 있을 때만 돌려준다. 4.1은 torch hub보다 여기를 먼저 본다."""
+    sigs = [n.split("-")[0] for n in demucs_weight_files(model, find_spec)]
+    cache = os.environ.get("HF_HUB_CACHE") or os.path.join(os.environ.get("HF_HOME") or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "huggingface"), "hub")
+    repo = Path(cache) / ("models--adefossez--HTDemucs" + model.removeprefix("htdemucs").replace("_", "-", 1))
+    for snap in sorted(repo.glob("snapshots/*")) if sigs else ():
+        files = [snap / f"{s}.safetensors" for s in sigs]
+        if (snap / f"{model}.yaml").is_file() and all(f.is_file() for f in files):
+            return files
+    return []
+
+
+def demucs_ready(model: str, ctx: RegistryContext | None = None, find_spec=importlib.util.find_spec) -> bool:
+    """이 컴퓨터에 있는 파일만으로 분리할 수 있나."""
+    names = demucs_weight_files(model, find_spec)
+    hub = torch_hub_checkpoints(ctx or RegistryContext())
+    return bool(names) and all((hub / n).is_file() for n in names) or bool(demucs_hub_files(model, find_spec))
+
+
 def cached_sha256(path: str, ctx: RegistryContext, compute: bool) -> str:
     """저장해 둔 해시가 경로·크기·수정 시각과 맞으면 그것. compute=True면 새로 계산해 ctx.hash_cache에 넣는다."""
     try:
@@ -261,10 +280,12 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
         names = demucs_weight_files(info.model_id, find_spec)
         hub = torch_hub_checkpoints(ctx)
         files = [hub / n for n in names]
+        if not (names and all(f.is_file() for f in files)):
+            files = demucs_hub_files(info.model_id, find_spec) or files
         if names and all(f.is_file() for f in files):
             st.state = AVAILABLE
         else:
-            st.state, st.reason = DOWNLOAD_ON_FIRST_USE, f"가중치가 아직 없습니다 ({hub}). 처음 분리할 때 Demucs가 내려받습니다."
+            st.state, st.reason = DOWNLOAD_ON_FIRST_USE, f"가중치가 아직 없습니다 ({hub}). 처음 분리할 때 받을지 물어봅니다."
     elif info.model_id == "mel_roformer":
         ck = str(ctx.roformer_files.get("checkpoint") or "")
         if not ck:

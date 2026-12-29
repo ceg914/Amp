@@ -13,6 +13,7 @@ from datetime import datetime
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QMessageBox
 
+from amp.app import model_consent
 from amp.app import recognizer_dialog as RD
 from amp.app.widgets import separation_page as SPG
 from amp.app.widgets import voice_lyrics_page as VP
@@ -355,13 +356,8 @@ class VoiceLyricsController(QObject):
 
     def _allow(self, need: list[str]) -> bool | None:
         """없는 모델을 받아도 되는지 묻는다. None이면 그만둔다."""
-        box = QMessageBox(QMessageBox.Icon.Question, "모델 받기", "이 작업에 필요한 모델이 이 컴퓨터에 없습니다.", parent=self.w)
-        box.setInformativeText("\n".join(need) + "\n\n받아서 이어 할까요? 한 번만 받으면 됩니다. 노래와 가사는 밖으로 보내지 않습니다.")
-        yes = box.addButton("받고 실행", QMessageBox.ButtonRole.AcceptRole)
-        no = box.addButton("받지 않음", QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(no)
-        box.exec()
-        return True if box.clickedButton() is yes else None
+        needs = [model_consent.MMS if x == MMS_TEXT else model_consent.whisper_need("turbo") for x in need]
+        return True if model_consent.ask(self.w, needs, "직접 입력과 음표 잇기는 지금도 됩니다.") else None
 
     def options(self, kind: str) -> VLY.Options | None:
         """작업 설정. 모델이 없고 받지 않기로 했으면 None."""

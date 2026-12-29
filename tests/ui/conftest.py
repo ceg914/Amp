@@ -26,6 +26,8 @@ def make_window(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: QMessageBox.StandardButton.Ok)
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: QMessageBox.StandardButton.Ok)
+    monkeypatch.setattr("amp.app.model_consent.ask", lambda *a, **k: True)  # 모델 받기 창(v0.8.6)에도 다른 물음처럼 '예'
+    monkeypatch.setattr("amp.app.model_consent.without_separation", lambda *a, **k: "run")  # PyTorch가 없는 컴퓨터에서도 창에 멈추지 않게
     monkeypatch.setattr(MainWindow, "_show_error", lambda self, title, msg, details="": self.errors.append(msg))
     created = []
 

@@ -62,7 +62,9 @@ def scrub(x):
         return [scrub(v) for v in x]
     if not isinstance(x, str):
         return x
-    x = _NIX.sub(_hide, _WIN.sub(_hide, x))
+    from amp.core.privacy import mask  # v0.8.6 점검에 쓰는 가사와 예외 메시지 안의 글도 지운다
+
+    x = _NIX.sub(_hide, _WIN.sub(_hide, mask(x)))
     for name in {os.environ.get(k, "") for k in ("USERNAME", "USER", "COMPUTERNAME", "HOSTNAME")} | {platform.node()}:
         if len(name) >= (3 if name.isascii() else 2) and name.lower() not in ("root", "user", "runner"):
             x = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", "<이름>", x, flags=re.IGNORECASE)

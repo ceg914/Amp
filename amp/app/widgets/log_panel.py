@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QPlainTextEdit
 
 from amp.app import theme
+from amp.core.privacy import LogFormatter
 
 
 class _Bridge(QObject):
@@ -20,7 +21,7 @@ class QtLogHandler(logging.Handler):
     def __init__(self) -> None:
         super().__init__(logging.INFO)
         self.bridge = _Bridge()
-        self.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"))
+        self.setFormatter(LogFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"))
 
     def emit(self, record: logging.LogRecord) -> None:
         try:

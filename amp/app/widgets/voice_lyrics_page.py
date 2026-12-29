@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from amp.app import theme
+from amp.app.model_consent import MMS_NOTICE
 from amp.app.widgets.harmony_panel import _page, button, fill, fmt_time, hint, table, warn_label
 from amp.engine.harmony import lyric_plan as LP
 from amp.lyrics import budget as BG
@@ -108,6 +109,10 @@ class VoiceLyricsPage(QWidget):
         v.addLayout(f)
         self.job_hint = hint("")
         v.addWidget(self.job_hint)
+        self.align_terms = hint(MMS_NOTICE)  # 고르는 자리에서 이용 조건을 보인다 (v0.8.6)
+        self.align_terms.setVisible(False)
+        self.job.currentIndexChanged.connect(lambda _i: self.align_terms.setVisible(self.job.currentData() == DR.ALIGN))
+        v.addWidget(self.align_terms)
         self.voices = check_table(("성부", "소리", "상태"), 1)
         self.voices.setToolTip("작업할 성부. 여럿을 고르면 하나씩 차례로 하고 결과도 따로 보관합니다")
         v.addWidget(self.voices)

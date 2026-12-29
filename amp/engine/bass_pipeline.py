@@ -44,6 +44,7 @@ class BassRequest:
     use_original: bool = False  # 베이스만 녹음한 파일처럼 분리 없이 원본을 그대로 분석
     allow_separation: bool = True  # False면 베이스 stem이 없을 때 분리하지 않고 오류
     numba_cache_dir: str | None = None
+    allow_download: bool = True  # False면 분리 모델이 없을 때 받지 않는다 (v0.8.6)
 
 
 @dataclass
@@ -156,7 +157,8 @@ class BassPipeline:
         tmp = store.new_tmp()
         try:
             self.runner("separate", {"input": req.source_path, "out_dir": str(tmp), "model": self.separation_model,
-                                     "device": req.device, "cpu_fallback": True, "label": "베이스 분리"},
+                                     "device": req.device, "cpu_fallback": True, "label": "베이스 분리",
+                                     **({} if req.allow_download else {"allow_download": False})},
                         report, token, req.numba_cache_dir)
             if not (tmp / "bass.wav").is_file():
                 raise AnalysisError("분리 결과에 베이스가 없습니다. Demucs htdemucs로만 베이스를 따로 낼 수 있습니다.")

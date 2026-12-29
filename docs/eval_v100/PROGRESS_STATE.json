@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "stages": {
+  "기준선": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T19:05:29+00:00"
+    ]
+   ],
+   "status": "완료",
+   "files": [
+    "docs/eval_v100/rules.md",
+    "docs/eval_v100/ui_drive.py",
+    "docs/eval_v100/ui_tasks.py"
+   ],
+   "evidence": "작업 폴더 깨끗함, HEAD = origin = 08fb8e8, 버전 0.8.5",
+   "head": "08fb8e8"
+  },
+  "v0.8.6": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T19:06:30+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T19:40:03+00:00"
+    ]
+   ],
+   "runs": [
+    {
+     "cmd": "python -I docs/eval_v100/history.py . --commit 71b261e --commit 6f42f2d",
+     "exit": 0,
+     "seconds": 0.1,
+     "head": "08fb8e8",
+     "at": "2026-12-29T19:19:59+00:00"
+    }
+   ],
+   "status": "코드 완료, 로컬 커밋",
+   "evidence": [
+    "docs/eval_v100/history.md",
+    "docs/THIRD_PARTY.md",
+    "scripts/source_bundle.py",
+    "amp/core/privacy.py",
+    "amp/app/model_consent.py",
+    "tests/test_privacy.py",
+    "tests/test_source_bundle.py",
+    "tests/ui/test_model_consent.py",
+    "tests/ui/test_no_models.py"
+   ],
+   "failed": "전체 시험을 셋으로 나눠 함께 돌렸을 때 2건 실패. 하나는 .git이 없는 사본이라서, 하나는 400ms 멈춤 시험이 부하에서 866ms. 단독 재실행은 둘 다 통과",
+   "next": "v0.8.7 피아노 롤 구간 맞추기",
+   "head": "08fb8e8"
+  },
+  "v0.8.7": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T19:40:03+00:00"
+    ]
+   ]
+  }
+ },
+ "spec": "SONATLAS v0.8.6 → v1.0.0 통합 구현 및 출시 판정 지시서",
+ "baseline": {
+  "version": "0.8.5",
+  "head": "08fb8e8",
+  "tested_build": "b077800"
+ },
+ "boundaries": [
+  "푸시·태그·공개·이력 변경 안 함",
+  "새 모델과 자료를 받지 않음"
+ ],
+ "timezone": "UTC",
+ "updated": "2026-12-29T19:40:03+00:00"
+}

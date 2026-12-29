@@ -1,0 +1,418 @@
+{
+ "commits": [
+  {
+   "commit": "71b261e",
+   "exists": true,
+   "from_head": false,
+   "refs": {
+    "refs/sonatlas-local/before-scrub": "이 컴퓨터에만 있는 참조"
+   },
+   "files_changed": 19
+  },
+  {
+   "commit": "6f42f2d",
+   "exists": true,
+   "from_head": false,
+   "refs": {
+    "refs/sonatlas-local/before-scrub": "이 컴퓨터에만 있는 참조"
+   },
+   "files_changed": 24
+  }
+ ],
+ "refs": {
+  "refs/heads/claude/dazzling-mendel-mw3z4s": "로컬 가지",
+  "refs/heads/integration/v0.7.4.1": "로컬 가지",
+  "refs/heads/integration/v0.7.4.2": "로컬 가지",
+  "refs/heads/integration/v0.7.4.3": "로컬 가지",
+  "refs/heads/integration/v0.7.4.4": "로컬 가지",
+  "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": "원격 추적",
+  "refs/remotes/origin/dino/zen-bardeen-xl2aii": "원격 추적",
+  "refs/sonatlas-local/before-scrub": "이 컴퓨터에만 있는 참조",
+  "refs/tags/SONATLAS": "태그",
+  "refs/tags/v0.6.7": "태그",
+  "refs/tags/v0.7.0": "태그",
+  "refs/tags/v0.7.2": "태그"
+ },
+ "remote_only_history": "미확인 (이 컴퓨터가 받아 둔 참조만 봄)",
+ "blobs_read": 2319,
+ "lyric_pieces": [
+  1648,
+  1815
+ ],
+ "messages_with_hits": 0,
+ "found": {
+  "lyric": {
+   "RELEASE_NOTES_v0.7.5.2.md": {
+    "places": 1,
+    "versions": 2,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/sonatlas-local/before-scrub": 2
+    }
+   },
+   "SONATLAS_V0_7_2_IMPLEMENTATION_REPORT.md": {
+    "places": 1,
+    "versions": 4,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/heads/integration/v0.7.4.1": 4,
+     "refs/heads/integration/v0.7.4.2": 4,
+     "refs/heads/integration/v0.7.4.3": 4,
+     "refs/heads/integration/v0.7.4.4": 4,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/sonatlas-local/before-scrub": 4,
+     "refs/tags/v0.7.2": 4
+    }
+   },
+   "SONATLAS_V0_7_4_3_IMPLEMENTATION_REPORT.md": {
+    "places": 1,
+    "versions": 4,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/heads/integration/v0.7.4.3": 4,
+     "refs/heads/integration/v0.7.4.4": 4,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/sonatlas-local/before-scrub": 4
+    }
+   },
+   "amp/app/player.py": {
+    "places": 1,
+    "versions": 4,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/heads/integration/v0.7.4.1": 4,
+     "refs/heads/integration/v0.7.4.2": 4,
+     "refs/heads/integration/v0.7.4.3": 4,
+     "refs/heads/integration/v0.7.4.4": 4,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 4,
+     "refs/sonatlas-local/before-scrub": 4,
+     "refs/tags/SONATLAS": 4,
+     "refs/tags/v0.6.7": 4,
+     "refs/tags/v0.7.0": 4,
+     "refs/tags/v0.7.2": 4
+    }
+   },
+   "amp/devtools/harmony_track_eval.py": {
+    "places": 1,
+    "versions": 6,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 6,
+     "refs/heads/integration/v0.7.4.3": 2,
+     "refs/heads/integration/v0.7.4.4": 3,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 6,
+     "refs/sonatlas-local/before-scrub": 6
+    }
+   },
+   "amp/devtools/playback_check.py": {
+    "places": 2,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1,
+     "refs/tags/SONATLAS": 1,
+     "refs/tags/v0.6.7": 1,
+     "refs/tags/v0.7.0": 1,
+     "refs/tags/v0.7.2": 1
+    }
+   },
+   "amp/engine/dsp/pitch.py": {
+    "places": 2,
+    "versions": 3,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/heads/integration/v0.7.4.1": 3,
+     "refs/heads/integration/v0.7.4.2": 3,
+     "refs/heads/integration/v0.7.4.3": 3,
+     "refs/heads/integration/v0.7.4.4": 3,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 3,
+     "refs/sonatlas-local/before-scrub": 3,
+     "refs/tags/SONATLAS": 3,
+     "refs/tags/v0.6.7": 3,
+     "refs/tags/v0.7.0": 3,
+     "refs/tags/v0.7.2": 3
+    }
+   },
+   "amp/lyrics/budget.py": {
+    "places": 3,
+    "versions": 4,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 4,
+     "refs/sonatlas-local/before-scrub": 4
+    }
+   },
+   "amp/lyrics/text.py": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1,
+     "refs/tags/SONATLAS": 1,
+     "refs/tags/v0.6.7": 1,
+     "refs/tags/v0.7.0": 1,
+     "refs/tags/v0.7.2": 1
+    }
+   },
+   "docs/ARCHITECTURE.md": {
+    "places": 3,
+    "versions": 3,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/sonatlas-local/before-scrub": 3
+    }
+   },
+   "docs/eval_v0744/errors.md": {
+    "places": 1,
+    "versions": 2,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/heads/integration/v0.7.4.4": 2,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/sonatlas-local/before-scrub": 2
+    }
+   },
+   "docs/eval_v0745/octave.md": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v076/cases.py": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v076/dev.json": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v076/dev.md": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v076/final.json": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v076/final.md": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v080/cases8.py": {
+    "places": 121,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "tests/test_pitch_regions.py": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1,
+     "refs/tags/SONATLAS": 1,
+     "refs/tags/v0.6.7": 1,
+     "refs/tags/v0.7.0": 1,
+     "refs/tags/v0.7.2": 1
+    }
+   },
+   "tests/test_pronunciation.py": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1,
+     "refs/tags/SONATLAS": 1,
+     "refs/tags/v0.6.7": 1,
+     "refs/tags/v0.7.0": 1,
+     "refs/tags/v0.7.2": 1
+    }
+   },
+   "tests/ui/test_lyrics_ui.py": {
+    "places": 2,
+    "versions": 3,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/heads/integration/v0.7.4.1": 3,
+     "refs/heads/integration/v0.7.4.2": 3,
+     "refs/heads/integration/v0.7.4.3": 3,
+     "refs/heads/integration/v0.7.4.4": 3,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 3,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 3,
+     "refs/sonatlas-local/before-scrub": 3,
+     "refs/tags/SONATLAS": 3,
+     "refs/tags/v0.6.7": 3,
+     "refs/tags/v0.7.0": 3,
+     "refs/tags/v0.7.2": 3
+    }
+   },
+   "docs/eval_v085/results/pins_mfinal.json": {
+    "places": 14,
+    "versions": 1,
+    "refs": {
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/eval_v085/results/pins_vdev.json": {
+    "places": 1,
+    "versions": 1,
+    "refs": {
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   }
+  },
+  "user_path": {
+   "tests/test_m0tet_check.py": {
+    "places": 2,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/HARMONY_LEAD_SPEC.md": {
+    "places": 4,
+    "versions": 2,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/heads/integration/v0.7.4.1": 2,
+     "refs/heads/integration/v0.7.4.2": 2,
+     "refs/heads/integration/v0.7.4.3": 2,
+     "refs/heads/integration/v0.7.4.4": 2,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 2,
+     "refs/sonatlas-local/before-scrub": 2
+    }
+   },
+   "docs/VOX_FACTORY_LYRICS_PROBE_SPEC.md": {
+    "places": 2,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/VOX_FACTORY_PITCH_ROUTES_SPEC.md": {
+    "places": 13,
+    "versions": 2,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/heads/integration/v0.7.4.1": 2,
+     "refs/heads/integration/v0.7.4.2": 2,
+     "refs/heads/integration/v0.7.4.3": 2,
+     "refs/heads/integration/v0.7.4.4": 2,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 2,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 2,
+     "refs/sonatlas-local/before-scrub": 2
+    }
+   },
+   "docs/VOX_FACTORY_PITCH_SPEC.md": {
+    "places": 4,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/VOX_FACTORY_SPLIT_CHECK_SPEC.md": {
+    "places": 5,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   },
+   "docs/VOX_FACTORY_UFDATA_SPEC.md": {
+    "places": 3,
+    "versions": 1,
+    "refs": {
+     "refs/heads/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/heads/integration/v0.7.4.1": 1,
+     "refs/heads/integration/v0.7.4.2": 1,
+     "refs/heads/integration/v0.7.4.3": 1,
+     "refs/heads/integration/v0.7.4.4": 1,
+     "refs/remotes/origin/claude/dazzling-mendel-mw3z4s": 1,
+     "refs/remotes/origin/dino/zen-bardeen-xl2aii": 1,
+     "refs/sonatlas-local/before-scrub": 1
+    }
+   }
+  }
+ }
+}

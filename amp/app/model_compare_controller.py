@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from amp.app import model_consent
 from amp.app import theme
 from amp.app.player import COMPARE_TRACKS
 from amp.app.widgets import shrinkable_combos
@@ -794,6 +795,10 @@ class ModelCompareController(QObject):
 
     def run(self, specs: list[ModelSpec], force: bool = False):
         w = self.w
+        store = w.session.model_store()
+        have = {e.manifest.model for e in store.entries()} if store is not None and not force else set()
+        if not w.session.busy and not all(model_consent.allow_separation(w, s.model, True) for s in specs if s.model in model_consent.DEMUCS and s.model not in have):
+            return None
         if not self.active:
             self.set_active(True)
         handle = w.session.run_model_compare(w.inspector.analysis.settings(), specs, force)

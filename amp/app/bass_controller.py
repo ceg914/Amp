@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from amp.app import model_consent
 from amp.app.document import ProjectDocument
 from amp.app.pianoroll.view import PianoRollView
 from amp.app.widgets.keyboard import PianoKeyboard
@@ -432,6 +433,7 @@ class BassController(QObject):
                                     allow_separation=separation_installed())
         if handle is None:
             return
+        model_consent.ask_when_missing(w, handle, "htdemucs", self.analyze)
         self._handle = handle
         handle.finished.connect(lambda out, o=opts: self._on_result(out, o))
         handle.ended.connect(self._on_ended)

@@ -17,10 +17,11 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from amp.core.install_hints import script as install_script
+from amp.app import model_consent
 from amp.app import syllable_actions as SA
 from amp.app.document import ProjectDocument
 from amp.app.player import PlaybackState
-from amp.core.errors import EditError
+from amp.core.errors import AnalysisError, EditError
 from amp.lyrics import engine as lyr_engine
 from amp.lyrics import linking, ops, review
 
@@ -64,6 +65,7 @@ class LyricsChain:
     align_after: bool
     save_after: bool  # 시작할 때 저장하지 않은 편집이 없었으면 끝난 뒤 프로젝트를 저장한다
     undo_index: int  # 시작할 때 실행 취소 위치 (끝날 때 이 작업의 변경만 있는지 본다)
+    allow_download: bool = False  # 시작할 때 물어본 대답. 정렬 단계도 이 대답을 쓴다 (v0.8.6)
     stage: str = "recognize"
     pushes: int = 0
     stage_t0: float = field(default_factory=time.monotonic)
@@ -169,10 +171,10 @@ class LyricsController(QObject):
         elif st["whisper_models"]:
             parts.append("내려받은 인식 모델: " + ", ".join(st["whisper_models"]))
         else:
-            parts.append("처음 인식할 때 모델을 내려받습니다 (turbo 약 1.5GB, GPU에서 자동으로 고르는 large-v3 약 2.9GB).")
+            parts.append("인식 모델이 없어 처음에 받을지 묻습니다 (turbo 약 1.6GB, GPU에서 자동으로 고르는 large-v3 약 3GB).")
         if not st["torch"]:
             parts.append(f"PyTorch가 없어 인식·정렬을 쓸 수 없습니다 ({install_script('separation')}).")
-        parts.append("정렬 모델: " + ("내려받음" if st["mms"] else "처음 정렬할 때 약 1.2GB를 내려받습니다")
+        parts.append("정렬 모델: " + ("내려받음" if st["mms"] else "없음 (처음 정렬할 때 약 1.2GB를 받을지 묻습니다)")
                      + " · MMS_FA 가중치는 CC-BY-NC 4.0(비상업적 이용) 라이선스입니다.")
         self.panel.set_install_status("\n".join(parts))
 
@@ -255,6 +257,18 @@ class LyricsController(QObject):
     def _analysis_settings(self):
         return self.w.inspector.analysis.settings()
 
+    def _ready(self, asr: bool, align: bool) -> dict | None:
+        """실행할 설정. 받아야 할 모델이 있으면 먼저 묻고, 받지 않기로 하면 None (v0.8.6)."""
+        s = self.panel.settings()
+        if align and not asr and self.doc.lyrics.text.is_empty:
+            return s  # 정렬할 가사가 없다. 세션이 그 안내를 낸다
+        try:
+            self.session.lyrics_request(s, self._analysis_settings())
+        except AnalysisError:
+            return s  # 분리된 보컬이 없으면 모델이 있어도 못 한다. 세션이 그 안내를 낸다
+        ok = model_consent.allow_lyrics(self.w, str(s.get("model", "auto")), asr, align)
+        return None if ok is None else {**s, "allow_download": ok}
+
     def recognize(self) -> None:
         """F6: 가사 인식. '인식한 뒤 바로 시간 정렬'이 켜져 있으면 정렬 → 음표 연결까지 이어서 한다.
 
@@ -265,9 +279,12 @@ class LyricsController(QObject):
         if self.session.busy:
             return
         align_after = self.panel.align_after.isChecked()
+        settings = self._ready(True, align_after)
+        if settings is None:
+            return
         chain = LyricsChain(align_after=align_after, save_after=not self.doc.is_dirty,
-                            undo_index=self.doc.undo_stack.index())
-        handle = self.session.run_recognition(self.panel.settings(), self._analysis_settings(),
+                            undo_index=self.doc.undo_stack.index(), allow_download=bool(settings.get("allow_download")))
+        handle = self.session.run_recognition(settings, self._analysis_settings(),
                                               stage="[1/3]" if align_after else "")
         if handle is None:
             return
@@ -295,7 +312,10 @@ class LyricsController(QObject):
         if region is None:
             self.w._show_status_error("다시 인식할 구간이 없습니다. 반복 구간을 켜거나 시간 정렬된 음절을 고르세요.")
             return
-        handle = self.session.run_recognition_region(self.panel.settings(), self._analysis_settings(), region)
+        settings = self._ready(True, False)
+        if settings is None:
+            return
+        handle = self.session.run_recognition_region(settings, self._analysis_settings(), region)
         if handle is None:
             return
         handle.finished.connect(lambda out, r=region: self.on_region_recognition(out[0], r, out[1]))
@@ -402,7 +422,8 @@ class LyricsController(QObject):
             self.chain = chain
         chain.stage = "align"
         chain.stage_t0 = time.monotonic()
-        handle = self.session.run_alignment(self.panel.settings(), self._analysis_settings(), "all", None, stage="[2/3]")
+        handle = self.session.run_alignment({**self.panel.settings(), "allow_download": chain.allow_download}, self._analysis_settings(),
+                                            "all", None, stage="[2/3]")
         if handle is None:
             self._chain_stopped(chain, "align", "을 시작하지 못했습니다")
             return
@@ -534,7 +555,9 @@ class LyricsController(QObject):
     # --- 정렬·연결 -------------------------------------------------------------
 
     def align(self, mode: str = "all", ids: list[str] | None = None) -> None:
-        self.session.run_alignment(self.panel.settings(), self._analysis_settings(), mode, ids)
+        settings = None if self.session.busy else self._ready(False, True)
+        if settings is not None:
+            self.session.run_alignment(settings, self._analysis_settings(), mode, ids)
 
     def on_alignment(self, out) -> None:
         chain = self.chain if self.chain is not None and self.chain.stage == "align" else None

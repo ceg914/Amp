@@ -1,0 +1,234 @@
+{
+ "runs": [
+  {
+   "version": "0.8.5",
+   "how": "Linux, Xvfb의 xcb 창, xdotool로 누름 (실제 Windows가 아님)",
+   "screen": [
+    1366,
+    768
+   ],
+   "scale": 1.0,
+   "tasks": [
+    {
+     "task": "open",
+     "ok": true,
+     "clicks": 2,
+     "keys": 66,
+     "modals": 3,
+     "dialogs": [
+      "오디오 열기 (새 프로젝트)",
+      "새 프로젝트",
+      "보컬 분석 실패"
+     ],
+     "seconds": 6.48,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 157.1,
+     "notes": [
+      "창 1440×860, 화면 1366×768, 창의 최소 크기 752×816",
+      "누를 수 없음: 보컬 분석 실행 (화면 밖이거나 가려 있음) → F5",
+      "알림: 보컬 분석 실패 (단추: OK, Show Details...)",
+      "분석이 시작되지 않음"
+     ]
+    }
+   ],
+   "models": "PyTorch 없음"
+  },
+  {
+   "version": "0.8.5",
+   "how": "Linux, Xvfb의 xcb 창, xdotool로 누름 (실제 Windows가 아님)",
+   "screen": [
+    1366,
+    768
+   ],
+   "scale": 1.0,
+   "tasks": [
+    {
+     "task": "open",
+     "ok": true,
+     "clicks": 4,
+     "keys": 65,
+     "modals": 2,
+     "dialogs": [
+      "오디오 열기 (새 프로젝트)",
+      "새 프로젝트"
+     ],
+     "seconds": 32.36,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 113.9,
+     "notes": [
+      "창 1440×860, 화면 1366×768, 창의 최소 크기 752×816",
+      "누를 수 없음: 보컬 분석 실행 (화면 밖이거나 가려 있음) → F5",
+      "누를 수 없음: 분석 취소 (화면 밖이거나 가려 있음)",
+      "취소를 누르고 끝날 때까지 0.13초",
+      "누를 수 없음: 보컬 분석 실행 (다시) (화면 밖이거나 가려 있음) → F5",
+      "분석을 누르고 첫 음표까지 24.3초, 음표 41개"
+     ]
+    },
+    {
+     "task": "listen",
+     "ok": true,
+     "clicks": 8,
+     "keys": 0,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 4.72,
+     "lag_p95_ms": 1.1,
+     "lag_max_ms": 4.2,
+     "notes": []
+    },
+    {
+     "task": "edit",
+     "ok": true,
+     "clicks": 3,
+     "keys": 7,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 4.69,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 6.3,
+     "notes": [
+      "반복 구간이 켜진 채로 편집함",
+      "위로 옮김: 음높이 +2, 시작 +0ms",
+      "길이를 늘림: 끝 +470ms",
+      "되돌리기 3번: 처음과 같음",
+      "다시 실행 3번: 지워진 상태로 돌아감"
+     ]
+    },
+    {
+     "task": "lyrics",
+     "ok": false,
+     "clicks": 2,
+     "keys": 2,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 1.13,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 7.7,
+     "notes": [
+      "누를 수 없음: 적용 (화면 밖이거나 가려 있음)"
+     ],
+     "error": "ui_drive.Stuck: 적용: 화면 밖이거나 가려 있음"
+    },
+    {
+     "task": "save",
+     "ok": true,
+     "clicks": 6,
+     "keys": 2,
+     "modals": 1,
+     "dialogs": [
+      "저장하면 음표나 가사를 잃습니다"
+     ],
+     "seconds": 6.22,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 86.2,
+     "notes": [
+      "다시 연 것: 음표 같음, 음절 시각 같음 (0음절)",
+      "내보내기 창 1120×760",
+      "만든 파일: []"
+     ]
+    }
+   ],
+   "models": "PyTorch 있음"
+  },
+  {
+   "version": "0.8.5",
+   "how": "Linux, Xvfb의 xcb 창, xdotool로 누름 (실제 Windows가 아님)",
+   "screen": [
+    1920,
+    1080
+   ],
+   "scale": 1.0,
+   "tasks": [
+    {
+     "task": "open",
+     "ok": true,
+     "clicks": 3,
+     "keys": 65,
+     "modals": 2,
+     "dialogs": [
+      "오디오 열기 (새 프로젝트)",
+      "새 프로젝트"
+     ],
+     "seconds": 32.02,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 54.6,
+     "notes": [
+      "창 1440×860, 화면 1920×1080, 창의 최소 크기 752×816",
+      "누를 수 없음: 보컬 분석 실행 (화면 밖이거나 가려 있음) → F5",
+      "취소를 누르고 끝날 때까지 0.11초",
+      "누를 수 없음: 보컬 분석 실행 (다시) (화면 밖이거나 가려 있음) → F5",
+      "분석을 누르고 첫 음표까지 23.8초, 음표 41개"
+     ]
+    },
+    {
+     "task": "listen",
+     "ok": true,
+     "clicks": 8,
+     "keys": 0,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 4.86,
+     "lag_p95_ms": 1.4,
+     "lag_max_ms": 6.0,
+     "notes": []
+    },
+    {
+     "task": "edit",
+     "ok": true,
+     "clicks": 3,
+     "keys": 7,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 4.82,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 4.3,
+     "notes": [
+      "반복 구간이 켜진 채로 편집함",
+      "위로 옮김: 음높이 +2, 시작 +0ms",
+      "길이를 늘림: 끝 +470ms",
+      "되돌리기 3번: 처음과 같음",
+      "다시 실행 3번: 지워진 상태로 돌아감"
+     ]
+    },
+    {
+     "task": "lyrics",
+     "ok": true,
+     "clicks": 10,
+     "keys": 6,
+     "modals": 0,
+     "dialogs": [],
+     "seconds": 14.6,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 10.1,
+     "notes": [
+      "정렬한 음절 38/38",
+      "고른 음절 9개",
+      "첫 음절을 끌어 +146ms 옮김",
+      "다시 정렬은 오른쪽 메뉴에 있다. 누른 수 2번을 더해 셈",
+      "전후 비교 화면: 없음. 결과가 바로 작업본에 들어감",
+      "바뀐 음절 9개, 고른 구간 밖 0개"
+     ]
+    },
+    {
+     "task": "save",
+     "ok": true,
+     "clicks": 6,
+     "keys": 2,
+     "modals": 1,
+     "dialogs": [
+      "저장하면 음표나 가사를 잃습니다"
+     ],
+     "seconds": 6.7,
+     "lag_p95_ms": 0.9,
+     "lag_max_ms": 218.5,
+     "notes": [
+      "다시 연 것: 음표 같음, 음절 시각 같음 (38음절)",
+      "내보내기 창 1120×760",
+      "만든 파일: []"
+     ]
+    }
+   ],
+   "models": "PyTorch 있음"
+  }
+ ]
+}

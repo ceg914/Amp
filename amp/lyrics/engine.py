@@ -96,7 +96,7 @@ def _limits(req: LyricsRequest) -> dict:
 
 
 def _local(req: LyricsRequest) -> dict:
-    """내려받지 말라는 표시. 메인 보컬의 요청에는 붙이지 않는다 (작업 인자가 예전과 같다)."""
+    """내려받지 말라는 표시. 받아도 되면 붙이지 않는다."""
     return {} if req.allow_download else {"allow_download": False}
 
 

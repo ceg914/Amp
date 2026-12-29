@@ -13,6 +13,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from amp import APP_DISPLAY_NAME, APP_NAME, ORGANIZATION, __version__
+from amp.core.privacy import LogFormatter
 
 log = logging.getLogger("amp")
 
@@ -39,7 +40,7 @@ def setup_logging() -> str:
     path = os.path.join(log_dir, "amp.log")
     root = logging.getLogger()
     root.setLevel(logging.INFO)
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    fmt = LogFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s")  # v0.8.6 가사와 사용자 폴더 이름을 거른다
     file_handler = logging.handlers.RotatingFileHandler(path, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     file_handler.setFormatter(fmt)
     root.addHandler(file_handler)

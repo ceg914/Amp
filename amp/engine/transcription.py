@@ -78,6 +78,8 @@ class TranscriptionRequest:
     stems_key: str | None = None
     # False면 GPU 메모리 부족 때 CPU로 자동 전환하지 않고 오류(oom_gpu)를 낸다 (모델 비교: 사용자에게 묻는다)
     cpu_fallback: bool = True
+    # False면 분리 모델이 이 컴퓨터에 없을 때 받지 않고 오류(model_missing)를 낸다. 앱은 물어본 뒤에만 True로 부른다 (v0.8.6)
+    allow_download: bool = True
 
 
 @dataclass
@@ -340,6 +342,8 @@ class TranscriptionPipeline:
                     "cpu_fallback": bool(req.cpu_fallback)}
             if model == "mel_roformer":
                 args["model_files"] = dict(req.model_files)
+            if not req.allow_download:
+                args["allow_download"] = False
             self._call("separate", args, report, token, req.numba_cache_dir)
             return store.commit(tmp, identity, {"device": req.settings.device})
         finally:

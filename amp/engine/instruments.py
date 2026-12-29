@@ -145,7 +145,8 @@ def instrumental_source(stems_dir: str | Path, source_sha256: str):
 
 def extract(stems_dir: str | Path, source_sha256: str, source_path: str, model: str, runner,
             progress: ProgressFn | None = None, token: CancelToken | None = None, device: str = "auto",
-            names: tuple | None = None, numba_cache_dir: str | None = None, source: str = "original") -> ExtractResult:
+            names: tuple | None = None, numba_cache_dir: str | None = None, source: str = "original",
+            allow_download: bool = True) -> ExtractResult:
     """model로 분리해 악기 소리를 보관 결과에 넣는다. names를 주지 않으면 그 모델이 내는 악기 전부 (시험 모델은 names 필수).
     source='instrumental'이면 지금 보컬 분석에 쓰는 분리 결과의 반주를 분리해 그 결과 폴더에 더한다."""
     report = progress or (lambda f, m: None)
@@ -153,7 +154,7 @@ def extract(stems_dir: str | Path, source_sha256: str, source_path: str, model: 
     names = tuple(names or MODEL_STEMS[model])
     if source == "instrumental":
         return _extract_from_instrumental(stems_dir, source_sha256, model, runner, report, token, device, names,
-                                          numba_cache_dir)
+                                          numba_cache_dir, allow_download)
     store = ModelStore(stems_dir, source_sha256)
     identity = identity_for(model, source_sha256)
     existing = store.find(identity)
@@ -165,7 +166,8 @@ def extract(stems_dir: str | Path, source_sha256: str, source_path: str, model: 
     tmp = store.new_tmp()
     try:
         runner("separate", {"input": source_path, "out_dir": str(tmp), "model": model, "device": device,
-                            "cpu_fallback": True, "extras": list(missing), "label": "악기 분리"},
+                            "cpu_fallback": True, "extras": list(missing), "label": "악기 분리",
+                            **({} if allow_download else {"allow_download": False})},
                report, token, numba_cache_dir)
         got = [n for n in missing if (tmp / f"{n}.wav").is_file()]
         if not got:
@@ -186,7 +188,8 @@ def extract(stems_dir: str | Path, source_sha256: str, source_path: str, model: 
     return ExtractResult(key, model, got, have, True, "", "original")
 
 
-def _extract_from_instrumental(stems_dir, source_sha256, model, runner, report, token, device, names, numba_cache_dir):
+def _extract_from_instrumental(stems_dir, source_sha256, model, runner, report, token, device, names, numba_cache_dir,
+                               allow_download=True):
     target = instrumental_source(stems_dir, source_sha256)
     if target is None:
         raise AnalysisError("보컬 분석에 쓰는 분리 결과가 없습니다. 보컬 분석을 먼저 하거나 '원본'에서 분리하세요.")
@@ -201,7 +204,8 @@ def _extract_from_instrumental(stems_dir, source_sha256, model, runner, report, 
     tmp = store.new_tmp()
     try:
         runner("separate", {"input": str(src), "out_dir": str(tmp), "model": model, "device": device,
-                            "cpu_fallback": True, "extras": list(missing), "label": "반주에서 악기 분리"},
+                            "cpu_fallback": True, "extras": list(missing), "label": "반주에서 악기 분리",
+                            **({} if allow_download else {"allow_download": False})},
                report, token, numba_cache_dir)
         got = [n for n in missing if (tmp / f"{n}.wav").is_file()]
         if not got:

@@ -83,7 +83,8 @@ def cmd_separate(args: dict) -> dict:
                                           args.get("device", "auto"), _progress, args.get("model_files"),
                                           bool(args.get("cpu_fallback", True)), extras=extras,
                                           keep=tuple(args.get("extras") or ("bass",)),
-                                          label=str(args.get("label") or "보컬 분리"))
+                                          label=str(args.get("label") or "보컬 분리"),
+                                          **({} if args.get("allow_download", True) else {"allow_download": False}))
     out = args["out_dir"]
     _write_wav(os.path.join(out, "vocals.wav"), vocals, audio.sample_rate)
     _write_wav(os.path.join(out, "instrumental.wav"), instrumental, audio.sample_rate)
