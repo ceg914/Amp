@@ -4,7 +4,7 @@
     python docs/eval_v085/evaluate.py separate <작업> --split mndev|sdev                VESPA로 나눈다 (V와 J는 나누지 않는다)
     python docs/eval_v085/evaluate.py run <작업> --split vndev --models <폴더> [--way T C] [--tag _x] [--budget 076|default]
 
-나눔: sdev·sseal 합성(cases85.py), vndev·vnseal·vnsealj 실가창 조각 하나, mndev·mnseal 두 조각을 더한 것, vjdev·vjseal 반주가 있는 영어 노래 90초에서 htdemucs로 뽑은 보컬.
+나눔: sdev·sseal 합성(cases85.py), vndev·vnseal·vnsealj 실가창 조각 하나, mndev·mnseal 두 조각을 더한 것, xndev·xnseal mn의 섞은 소리를 나누지 않고 그대로 듣는 것, vjdev·vjseal 반주가 있는 영어 노래 90초에서 htdemucs로 뽑은 보컬.
 이름이 seal로 끝나는 나눔은 코드를 고정한 커밋을 `--frozen <커밋>`으로 적어야 만든다. 그 커밋과 지금의 amp/가 다르면 멈춘다."""
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ sys.modules["evaluate_v080"] = E8
 _spec.loader.exec_module(E8)
 OLD, C8 = E8.OLD, E8.cases8
 
-SPLITS = ("sdev", "sseal", "vndev", "vnseal", "vnsealj", "mndev", "mnseal", "vjdev", "vjseal")
+SPLITS = ("sdev", "sseal", "vndev", "vnseal", "vnsealj", "mndev", "mnseal", "xndev", "xnseal", "vjdev", "vjseal")
 PUBLIC = ("dev", "final", "vdev", "vfinal", "mdev", "mfinal")  # v0.8.0까지의 자료. 다시 만들지 않고 돌리기만 한다
 PAIRS = 6  # 언어마다 짝지은 장면의 수
 CLIP_S = 90.0
@@ -154,6 +154,17 @@ def build(a) -> None:
             for x in rows:
                 v = jam(a.jam, x)
                 yield [v], v.wave, {"name": x["id"], "lang": "en", "who": [x["id"]], "songs": [x["id"]], "licence": x["licence"], "overlap": x["overlap"], "polyphonic": x["polyphonic"], "nonlexical": x["nonlexical"]}
+    elif a.split[0] == "x":  # mn의 장면마다 두 성부의 가사는 그대로 두고 소리만 섞은 것으로 바꾼다
+        base = a.work / ("m" + a.split[1:])
+        rows = json.loads((base / "scenes.json").read_text(encoding="utf-8"))
+
+        def make():
+            for k, x in enumerate(rows):
+                vs = pickle.loads((base / f"{k:02d}" / "voices.pkl").read_bytes())
+                mix = sum(v.wave for v in vs)
+                for v in vs:
+                    v.wave = mix
+                yield vs, mix, {q: x[q] for q in ("name", "lang", "who", "songs", "clips")}
     else:
         import real_scene as R
 

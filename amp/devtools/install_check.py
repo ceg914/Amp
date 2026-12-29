@@ -22,10 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
+from amp import __version__
 from amp.devtools.m0tet_check import FAIL, MOCK, NOT_RUN, OK, REAL, Check, _env, _failure
 
 COMMAND = "python scripts/windows_check.py --diagnose"
-MANUAL = (("새로 설치", "빈 컴퓨터나 가상 컴퓨터에서 SONATLAS-0.8.0-Setup.exe를 실행하고 앱을 켠다"), ("0.7.6 위에 덮어 설치", "설치 전에 --snapshot, 설치한 뒤에 --compare"),
+MANUAL = (("새로 설치", f"빈 컴퓨터나 가상 컴퓨터에서 SONATLAS-{__version__}-Setup.exe를 실행하고 앱을 켠다"), ("0.7.6 위에 덮어 설치", "설치 전에 --snapshot, 설치한 뒤에 --compare"),
           ("스피커로 듣기", "성부 하나를 골라 '이 소리 듣기'"))
 HOG = """
 import sys, torch

@@ -43,6 +43,128 @@
    "status": "진행 중",
    "next": "되풀이 뭉개짐 재청취(recheck) 시험, 경고 근거 비교, 의심 구간 화면",
    "head": "3befcfc"
+  },
+  "v0.8.2": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T03:14:45+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T04:23:25+00:00"
+    ]
+   ],
+   "status": "끝남",
+   "note": "다른 단계와 겹쳐 진행했다. 시각은 커밋 사이의 구간이고 이 단계만의 작업 시간이 아니다",
+   "commits": [
+    "6f42f2d",
+    "45213cb"
+   ],
+   "files": [
+    "amp/engine/harmony/lyric_leak.py",
+    "amp/app/voice_lyrics_controller.py",
+    "amp/app/widgets/voice_lyrics_page.py",
+    "docs/eval_v085/leaks.py",
+    "docs/eval_v085/leaks.md",
+    "docs/eval_v085/results/leaks_public.json",
+    "docs/eval_v085/results/leaks_mndev.json",
+    "docs/eval_v085/results/leaks_dev.json",
+    "docs/eval_v085/results/leaks_xfinal.json"
+   ],
+   "commands": [
+    "python docs/eval_v085/leaks.py facts <작업> --split mfinal --way C T --tag _v085 --out mfinal.json",
+    "python docs/eval_v085/leaks.py ablate final.json mfinal.json",
+    "python -m pytest tests/test_lyric_leak.py tests/ui/test_lyric_leak_ui.py"
+   ],
+   "results": {
+    "공개 회귀 누설, 받아쓰기만": "0/6 (보류 4)",
+    "공개 회귀 누설, 두 성부 가사를 넣어 둠": "3/6 (보류 3)",
+    "정상 줄 오경보": "0/219",
+    "합창 줄 오경보": "0/64",
+    "MN-dev": "0/6 → 4/6, 오경보 0/26"
+   },
+   "goals": {
+    "누설 4/6": false,
+    "오경보 219 가운데 2 이하": true,
+    "합창 64 가운데 0": true
+   },
+   "failures": [
+    "두 글자뿐인 줄 하나와 두 성부의 가사에 절반씩 맞는 줄 둘은 보류로 남는다",
+    "상대 성부의 초안에 그 말이 없으면 받아쓰기만으로는 가를 수 없다",
+    "음의 겹침은 탐지를 늘리지 못했다"
+   ],
+   "adopted": "표시만 기본. 옮기기와 지우기는 버튼을 누를 때만",
+   "next": "봉인 자료(N-seal, S85-seal)에서 한 번 채점",
+   "head": "adc6160"
+  },
+  "v0.8.3": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T03:34:53+00:00"
+    ]
+   ],
+   "status": "진행 중",
+   "commits": [
+    "407daec",
+    "45213cb"
+   ],
+   "next": "자유 받아쓰기의 창 겹침·다시 듣기 비교를 적고 판정한다",
+   "head": "adc6160"
+  },
+  "v0.8.4": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T03:34:53+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T04:29:48+00:00"
+    ]
+   ],
+   "status": "끝남",
+   "note": "다른 단계와 겹쳐 진행했다. 시각은 커밋 사이의 구간이다",
+   "commits": [
+    "71b261e",
+    "4525d45"
+   ],
+   "files": [
+    "amp/engine/harmony/phone_edges.py",
+    "amp/engine/harmony/phone_weights.py",
+    "amp/engine/harmony/phone_timing.py",
+    "amp/lyrics/phones.py",
+    "docs/eval_v085/phonemes.py",
+    "docs/eval_v085/phone_fit.py",
+    "docs/eval_v085/phone_model.py",
+    "docs/eval_v085/phonemes.md",
+    "docs/eval_v085/results/phones_cv.json",
+    "docs/eval_v085/results/phones_vfinal.json",
+    "docs/eval_v085/results/phones_vfinal_v080_times.json"
+   ],
+   "commands": [
+    "python docs/eval_v085/phonemes.py --help",
+    "python -m pytest tests/test_phone_edges.py tests/test_phones.py"
+   ],
+   "results": {
+    "V-final 정답 경계": 1202,
+    "음절 시각이 정답일 때 자동으로 잰 비율": "279 (23%) → 650 (54%)",
+    "그 가운데 50ms 안": "92.5% → 95.7%",
+    "앱의 정렬 위에서 잰 비율": "228 (19%) → 625 (52%)",
+    "앱의 정렬 위에서 50ms 안": "66.3% → 67.0%"
+   },
+   "goals": {
+    "자동 추정률 40% 이상": true,
+    "50ms 정밀도 85% 이상, 음절 시각이 정답일 때": true,
+    "50ms 정밀도 85% 이상, 앱의 정렬 위에서": false
+   },
+   "failures": [
+    "앱의 정렬 위에서는 음절이 틀린 만큼 음소도 틀린다. 한국어 57.3%, 일본어 62.0%, 영어 88.5%"
+   ],
+   "adopted": "기본. 근거가 모자란 경계는 비우고 까닭을 적는다",
+   "next": "봉인 자료(N-seal)에서 한 번 채점",
+   "head": "adc6160"
   }
  },
  "task_start": "2026-12-29T02:33:56Z",
@@ -53,5 +175,5 @@
   "full_tests": "d6e9e1b",
   "build": "dbfb1d5"
  },
- "updated": "2026-12-29T03:06:21+00:00"
+ "updated": "2026-12-29T04:32:32+00:00"
 }
