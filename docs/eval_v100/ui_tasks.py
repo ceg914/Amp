@@ -177,6 +177,10 @@ def edit_task(d: Drive, w):
 def lyrics_task(d: Drive, w, text: str):
     p = w.lyrics_panel
     bar = w.right_tabs.tabBar()
+    box = getattr(getattr(w, "guide", None), "box", None)
+    if not p.isVisible() and box is not None and box.keys[0] == "lyrics":  # v0.9.0 '다음 할 일'
+        d.press(box.buttons[0], "다음 할 일: 가사 넣기")
+        yield 0.4
     if not p.isVisible():
         d.click(bar, bar.tabRect(w.right_tabs.indexOf(w.song_tabs)).center())
         yield 0.4
@@ -343,6 +347,12 @@ def save_task(d: Drive, w, out: Path):
     yield 1.0
     if isinstance(d.modal(), QFileDialog):
         d.key("Return")
+        yield 1.0
+    d.shot("save_3_asked")
+    ask = d.modal()
+    if ask is not None and ask is not dlg and (b := d.button(ask, "이번 파일만 이대로 줄이기")) is not None:
+        d.note("겹친 음표를 줄인다고 알리는 창: 바뀌는 길이를 보고 이번 파일만 동의")
+        d.press(b, "이번 파일만 이대로 줄이기")
         yield 1.0
     yield from messages(d, 1.0)
     d.shot("save_3_exported")

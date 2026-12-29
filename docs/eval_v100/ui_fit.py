@@ -19,6 +19,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+TITLE = 31  # Windows 100%의 제목 줄
 SIZES, SCALES, BAR, FLOOR = ((1366, 768), (1920, 1080), (2560, 1440)), (100, 125, 150, 200), 48, (1093, 614)
 
 
@@ -45,10 +46,15 @@ def one(project: str, w: int, h: int, scale: int, shots: str) -> dict:
             app.processEvents()
             time.sleep(0.01)
 
+    from PySide6.QtGui import QScreen
+
+    whole = QScreen.availableGeometry
+    QScreen.availableGeometry = lambda s: whole(s).adjusted(0, 0, 0, -BAR)  # offscreen에는 작업 표시줄이 없다. Windows처럼 뺀 자리를 앱에 알려 준다
+
     win = MainWindow(recovery_dir=str(home / "rec"), autosave_interval_ms=3_600_000, projects_root=str(home / "projects"))
     win.show()
     settle()
-    area = app.primaryScreen().availableGeometry().adjusted(0, 0, 0, -BAR)
+    area = app.primaryScreen().availableGeometry()
     fits0 = win.width() <= area.width() and win.height() <= area.height()
 
     def path(x):
@@ -89,7 +95,7 @@ def one(project: str, w: int, h: int, scale: int, shots: str) -> dict:
                 if b is not None and a.isVisible() and not a.isSeparator() and not b.isVisible() and (a.text() or b.toolTip()):
                     hidden.append(f"넘침 {bar.objectName() or bar.windowTitle()}: {(a.text() or b.toolTip() or type(b).__name__)[:24]}")
         for x in win.findChildren(QLabel) + win.findChildren(QPushButton) + win.findChildren(QCheckBox) + win.findChildren(QRadioButton) + win.findChildren(QToolButton) + win.findChildren(QGroupBox):
-            if not x.isVisible() or x.visibleRegion().isEmpty() or (isinstance(x, QLabel) and (x.wordWrap() or x.pixmap().width() or x.textFormat() == Qt.TextFormat.RichText)):
+            if not x.isVisible() or x.visibleRegion().isEmpty() or getattr(x, "elides", False) or (isinstance(x, QLabel) and (x.wordWrap() or x.pixmap().width() or x.textFormat() == Qt.TextFormat.RichText)):
                 continue
             text = x.title() if isinstance(x, QGroupBox) else x.text()
             if not text or (isinstance(x, QToolButton) and x.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly):
@@ -117,6 +123,19 @@ def one(project: str, w: int, h: int, scale: int, shots: str) -> dict:
         if shots:
             Path(shots).mkdir(parents=True, exist_ok=True)
             win.grab().save(str(Path(shots) / f"fit_{w}x{h}_{scale}_{i}.png"))
+    if (box := getattr(win, "range_fit", None)) is not None:  # v0.8.7: 구간 맞추기 줄을 연 채로도 본다
+        wide = win.width()
+        if box.open():
+            settle(12)
+            hid, cl = look()
+            out["tabs"]["구간 맞추기"] = {"hidden": sorted(set(hid)), "clipped": sorted(set(cl))}
+            out["range_bar"] = {"window_before_after": [wide, win.width()], "roll_height": win.view.height()}
+            if shots:
+                win.grab().save(str(Path(shots) / f"fit_{w}x{h}_{scale}_bar.png"))
+            box.close()
+    out["fits"] = fits0 and win.width() <= area.width() and win.height() + TITLE <= area.height()  # 켰을 때와 모두 본 뒤, 제목 줄까지
+    out["window_last"] = [win.width(), win.height()]
+    out["roll"] = [win.view.width(), win.view.height()]
     out["hidden"] = sorted({x for t in out["tabs"].values() for x in t["hidden"]})
     out["clipped"] = sorted({x for t in out["tabs"].values() for x in t["clipped"]})
     del out["tabs"]

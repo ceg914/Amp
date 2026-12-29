@@ -1,6 +1,4 @@
 {
- "version": "0.8.5",
- "commit": "08fb8e8",
  "display": "offscreen (실제 Windows 아님)",
  "rows": [
   {
@@ -20,6 +18,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QPushButton: 보컬 유사 성분 재기",
@@ -90,6 +96,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QComboBox: 반주: 보컬 분석에서 이미 보컬을 뺀 소리를",
@@ -172,6 +186,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QComboBox: 반주: 보컬 분석에서 이미 보컬을 뺀 소리를",
@@ -260,6 +282,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QComboBox: 반주: 보컬 분석에서 이미 보컬을 뺀 소리를",
@@ -358,6 +388,14 @@
     816
    ],
    "fits": true,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
     "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
@@ -383,6 +421,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
@@ -409,6 +455,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QPushButton: 내보내기…",
@@ -482,6 +536,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QComboBox: 반주: 보컬 분석에서 이미 보컬을 뺀 소리를",
@@ -570,6 +632,14 @@
     816
    ],
    "fits": true,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
     "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
@@ -595,6 +665,14 @@
     816
    ],
    "fits": true,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
     "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
@@ -620,6 +698,14 @@
     816
    ],
    "fits": true,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
     "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
@@ -645,6 +731,14 @@
     816
    ],
    "fits": false,
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    722,
+    545
+   ],
    "hidden": [
     "QStatusBar/QToolButton: 로그",
     "QTabWidget/qt_tabwidget_stackedwidget/InstrumentPanel/QPushButton: 내보내기…",

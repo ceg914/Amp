@@ -157,6 +157,9 @@ class ListeningController(QObject):
         tb.addAction(self.act_midi)
         self.midi_vol = self._slider("음표 소리 트랙 음량", int(self.midi_gain * 100), self._set_midi_gain)
         tb.addWidget(self.midi_vol)
+        tb.addSeparator()  # v0.9.0: 첫 줄에서 가장 먼저 가려지던 격자를 자리가 남는 이 줄로
+        tb.addWidget(QLabel(" 격자 "))
+        tb.addWidget(w.snap_combo)
         self.status = QLabel("")
         self.status.setProperty("role", "secondary")
         tb.addWidget(self.status)

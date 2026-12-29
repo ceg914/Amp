@@ -101,6 +101,8 @@ HELP_TEXT = """<h3>조작 방법</h3>
 <ul>
 <li>새 프로젝트(오디오 열기) <b>Ctrl+O</b>, 프로젝트 열기 <b>Ctrl+Shift+O</b>, 저장 <b>Ctrl+S</b></li>
 <li>재생/일시정지 <b>Space</b>, 정지 <b>Esc</b>(재생 시작 위치로), 처음으로 <b>Home</b></li>
+<li>피아노 롤 넓게 쓰기: 오른쪽 패널 접기 <b>F9</b>, 왼쪽 패널 접기 <b>Shift+F9</b>. 둘째 도구 줄 끝의 두 단추와 같습니다.</li>
+<li>'다음 할 일'(왼쪽 위)은 지금 상태에서 할 일 하나를 보여 줍니다. 아래 줄의 '고치는 것'은 음표를 옮기면 바뀌는 대상, '듣는 것'은 지금 들리는 소리입니다.</li>
 <li>눈금자·파형 클릭/드래그: 재생 위치 이동. 왼쪽 트랙 줄을 누르면 그 트랙의 파형을 보여 줍니다.</li>
 <li>트랙: 헤드폰 = 그 트랙만 듣기(솔로), 스피커 = 음소거, 막대 = 음량</li>
 <li>음표 클릭: 선택, Ctrl+클릭: 선택 추가/해제, 빈 곳 드래그: 범위 선택</li>
@@ -248,6 +250,16 @@ def overlap_notice(rows, state_of) -> str:
             "믹서 설정은 그대로 두었습니다.")
 
 
+def local_time(iso: str) -> str:
+    """자동 저장본에 적힌 UTC 시각을 이 컴퓨터의 시각으로."""
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return str(iso or "모름")
+
+
 class MainWindow(QMainWindow):
     def __init__(self, recovery_dir: str | None = None, autosave_interval_ms: int = 60_000,
                  projects_root: str | None = None) -> None:
@@ -314,7 +326,7 @@ class MainWindow(QMainWindow):
         self.range_fit = RangeFitController(self)  # v0.8.7 고른 구간의 가사 시각만 다시 맞추기
         self._build_menus()
         self._build_toolbar()
-        self.listening.build_toolbar()
+        self.listen_toolbar = self.listening.build_toolbar()
         self._build_statusbar()
         self._build_log_dock()
         from amp.app.bass_controller import BassController
@@ -360,6 +372,17 @@ class MainWindow(QMainWindow):
         self._update_actions()
         self._sync_tempo_widgets()
         self._refresh_tracks()
+        from amp.app import qt_korean
+        from amp.app.guide_controller import GuideController
+        from amp.app.widgets.fold import scrollable
+
+        qt_korean.install()
+        for tabs in (self.song_tabs, self.instrument_tabs):
+            for i in range(tabs.count()):
+                scrollable(tabs.widget(i))  # 낮은 화면에서 창이 화면보다 커지던 까닭 (최소 높이 816)
+        self.guide = GuideController(self)  # v0.9.0 시작 화면, 다음 할 일, 듣는 것과 고치는 것
+        self.start_page = self.guide.page
+        self.guide.build_menu(self.view_menu, self.listen_toolbar)
         self.resize(1440, 860)
         geometry = self.settings.value("window/geometry")
         if geometry is not None:
@@ -367,6 +390,7 @@ class MainWindow(QMainWindow):
         sizes = self.settings.value("window/splitter")
         if sizes:
             self.splitter.setSizes([int(x) for x in sizes])
+        self.guide.fit_window()
 
     def private_texts(self) -> list[str]:
         """지금 연 프로젝트의 가사. 로그가 이 글을 가린다."""
@@ -626,10 +650,17 @@ class MainWindow(QMainWindow):
         tb.setIconSize(ICON_SIZE)
         self.project_label = QLabel("프로젝트 없음")
         self.project_label.setObjectName("panelTitle")
-        self.project_label.setMinimumWidth(140)
+        self.project_label.setMinimumWidth(90)
+        self.project_label.setMaximumWidth(220)
         tb.addWidget(self.project_label)
         for a in (self.act_new, self.act_open_project, self.act_save, self.act_open_folder):
             tb.addAction(a)
+        self.analyze_button = QToolButton()  # v0.9.0: 맨 끝에 있어 창 폭 1440에서도 넘침 메뉴로 밀리던 것을 앞으로
+        self.analyze_button.setDefaultAction(self.act_analyze)
+        self.analyze_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.analyze_button.setProperty("primary", True)
+        self.analyze_button.setIcon(icon("wand-sparkles", T.BG_PRIMARY))
+        tb.addWidget(self.analyze_button)
         tb.addSeparator()
         for a in (self.act_home, self.act_play, self.act_stop):
             tb.addAction(a)
@@ -677,14 +708,7 @@ class MainWindow(QMainWindow):
             self.snap_combo.addItem(label, value)
         self.snap_combo.setCurrentIndex(3)
         self.snap_combo.currentIndexChanged.connect(lambda _i: self._set_snap(float(self.snap_combo.currentData())))
-        tb.addWidget(self.snap_combo)
         tb.addSeparator()
-        self.analyze_button = QToolButton()
-        self.analyze_button.setDefaultAction(self.act_analyze)
-        self.analyze_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.analyze_button.setProperty("primary", True)
-        self.analyze_button.setIcon(icon("wand-sparkles", T.BG_PRIMARY))
-        tb.addWidget(self.analyze_button)
         self.compare_button = QToolButton()
         self.compare_button.setDefaultAction(self.model_compare.act_mode)
         self.compare_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
@@ -701,7 +725,7 @@ class MainWindow(QMainWindow):
         self.hover_label = QLabel()
         self.hover_label.setFont(theme.mono_font(12))
         self.analysis_label = QLabel()
-        legend = QLabel("음표: ■ 원본  ▧ 수정(점선·삼각)  □ 추가(+)  ┄ 장식음   피치 곡선: ━")
+        legend = self.legend = QLabel("음표: ■ 원본  ▧ 수정(점선·삼각)  □ 추가(+)  ┄ 장식음   피치 곡선: ━")
         legend.setToolTip("원본·수정·추가는 테두리와 표식으로도 구분합니다")
         self.progress = QProgressBar()
         self.progress.setRange(0, 1000)
@@ -821,6 +845,8 @@ class MainWindow(QMainWindow):
 
     def show_side_panel(self, widget) -> None:
         """오른쪽 패널을 보이게 한다. 묶음 탭(노래 분석·악기) 안에 있으면 바깥 탭도 함께 고른다."""
+        if hasattr(self, "guide"):
+            self.guide.reveal()
         for i in range(self.right_tabs.count()):
             page = self.right_tabs.widget(i)
             if page is widget:
@@ -1030,12 +1056,15 @@ class MainWindow(QMainWindow):
         if f is None:
             p.project_name.setText("프로젝트 없음")
             p.project_info.setText("오디오를 열면 프로젝트 폴더가 만들어집니다.")
+            p.project_info.setToolTip("")
             p.original_state.setText("")
             p.relink.hide()
             return
         o = f.meta.original
         p.project_name.setText(f.name)
-        p.project_info.setText(f"{f.root}\n원본: {'프로젝트에 복사' if o.mode == 'copy' else '외부 파일 연결'} · {o.file_name}")
+        root = str(f.root)
+        p.project_info.setText(f"{root if len(root) <= 40 else '…' + root[-38:]}\n원본: {'프로젝트에 복사' if o.mode == 'copy' else '외부 파일 연결'} · {o.file_name}")
+        p.project_info.setToolTip(root)
         st = self.session.original
         state = st.state if st else "missing"
         text = {"ok": "✓ 원본 확인됨", "changed": "⚠ 원본이 바뀌었습니다", "missing": "✕ 원본을 찾을 수 없습니다"}[state]
@@ -1240,10 +1269,23 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(message, 5000)
 
     def _show_error(self, title: str, message: str, details: str = "") -> None:
+        from amp.app import remedy
+
         box = QMessageBox(QMessageBox.Icon.Critical, title, message, parent=self)
         if details:
             box.setDetailedText(details)
+        found = remedy.find(title, message)  # v0.9.0: 까닭과 함께 지금 할 수 있는 일을 단추로 보인다
+        todo = None
+        if found is not None and (act := getattr(self, found.action, None)) is not None and act.isEnabled():
+            box.setInformativeText(found.text)
+            todo = box.addButton(found.button, QMessageBox.ButtonRole.ActionRole)
+        elif found is not None:
+            box.setInformativeText(found.text)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.setEscapeButton(QMessageBox.StandardButton.Close)
         box.exec()
+        if todo is not None and box.clickedButton() is todo:
+            act.trigger()
 
     # --- 프로젝트 ---------------------------------------------------------------
 
@@ -1380,6 +1422,7 @@ class MainWindow(QMainWindow):
             "row_height": self.view.mapper.row_height,
             "scroll_x": self.view.horizontalScrollBar().value(),
             "scroll_y": self.view.verticalScrollBar().value(),
+            "view_h": self.view.viewport().height(),
             "show_notes": self.act_show_notes.isChecked(),
             "show_pitch": self.act_show_curve.isChecked(),
             "snap_beats": float(self.snap_combo.currentData()),
@@ -1417,10 +1460,17 @@ class MainWindow(QMainWindow):
                 self.snap_combo.setCurrentIndex(idx)
             if ui.get("splitter"):
                 self.splitter.setSizes([int(x) for x in ui["splitter"]])
-            QTimer.singleShot(0, lambda: (self.view.horizontalScrollBar().setValue(int(ui.get("scroll_x", 0))),
-                                          self.view.verticalScrollBar().setValue(int(ui.get("scroll_y", 0)))))
+            QTimer.singleShot(0, lambda: self._restore_scroll(ui))
         except (TypeError, ValueError):
             log.warning("작업 공간 상태를 복원하지 못했습니다: %s", ui)
+
+    def _restore_scroll(self, ui: dict) -> None:
+        v = self.view
+        v.horizontalScrollBar().setValue(int(ui.get("scroll_x", 0)))
+        now = v.viewport().height()
+        v.verticalScrollBar().setValue(int(ui.get("scroll_y", 0)) + (int(ui.get("view_h", now)) - now) // 2)  # 창 높이가 달라도 보던 높이가 가운데
+        if not v.content_in_view():  # v0.9.0: 큰 화면에서 저장한 곡을 작은 화면에서 열면 음표가 하나도 안 보이던 것
+            v.center_on_content()
 
     def save(self) -> bool:
         args = (self._ui_state(), self._playback_state(), self.inspector.analysis.settings().to_dict())
@@ -1438,6 +1488,7 @@ class MainWindow(QMainWindow):
             else:
                 self.statusBar().showMessage("저장하지 않았습니다 (저장 충돌).", 8000)
         if ok:
+            self.guide.mark_saved()
             self.autosave.discard()
             self._remember_opened()
             self.harmony.saved()
@@ -1496,17 +1547,33 @@ class MainWindow(QMainWindow):
         if not entries:
             return
         latest = entries[0]
+        answer = self._ask_recovery(entries)
+        if answer == "restore":
+            self.restore(latest)  # 나머지 자동 저장본은 남겨 다음에 다시 묻는다
+        elif answer == "delete":
+            for e in entries:
+                AutosaveManager.remove_entry(e)
+
+    def _ask_recovery(self, entries) -> str:
+        """"restore" / "later" / "delete". 창을 그냥 닫으면 later다. 지우는 것은 '지우기'를 누르고 한 번 더 확인했을 때뿐이다.
+
+        0.8.7까지는 '아니요'를 누르거나 창을 닫으면 자동 저장본을 모두 지웠고, 둘 이상이면 복구해도 나머지를 지웠다 (v0.9.0)."""
+        latest = entries[0]
         target = latest.original_path or "저장하지 않은 작업"
-        answer = QMessageBox.question(
-            self, "작업 복구",
-            f"이전 실행이 비정상 종료된 것 같습니다.\n자동 저장본({latest.saved_at}, {target})을 복구하시겠습니까?")
-        if answer == QMessageBox.StandardButton.Yes:
-            self.restore(latest)
-            others = entries[1:]
-        else:
-            others = entries
-        for e in others:
-            AutosaveManager.remove_entry(e)
+        box = QMessageBox(QMessageBox.Icon.Question, "작업 복구", f"지난번에 앱이 갑자기 닫혔습니다. 저장하지 않은 작업이 자동 저장본으로 남아 있습니다.\n\n{target}\n자동 저장한 때: {local_time(latest.saved_at)}", parent=self)
+        box.setInformativeText("'나중에'를 누르면 자동 저장본을 그대로 두고 다음에 켤 때 다시 묻습니다." + (f"\n자동 저장본이 {len(entries) - 1}개 더 있습니다. 가장 최근 것부터 복구합니다." if len(entries) > 1 else ""))
+        go = box.addButton("복구", QMessageBox.ButtonRole.AcceptRole)
+        later = box.addButton("나중에", QMessageBox.ButtonRole.RejectRole)
+        drop = box.addButton("지우기…", QMessageBox.ButtonRole.DestructiveRole)
+        box.setDefaultButton(go)
+        box.setEscapeButton(later)
+        box.exec()
+        if box.clickedButton() is go:
+            return "restore"
+        if box.clickedButton() is drop and QMessageBox.question(self, "자동 저장본 지우기", f"자동 저장본 {len(entries)}개를 지웁니다. 되돌릴 수 없습니다. 지울까요?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                                                  QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+            return "delete"
+        return "later"
 
     def restore(self, entry: RecoveryEntry) -> None:
         try:

@@ -133,6 +133,7 @@ class TrackRow(QFrame):
             w.setEnabled(available)
         self.reveal.setEnabled(available)
         self.info.setText(info)
+        self.setToolTip(info)
         self.status.setText(status)
         self.status.setProperty("state", state)
         self._repolish()
@@ -140,6 +141,11 @@ class TrackRow(QFrame):
     def set_selected(self, selected: bool) -> None:
         self.setProperty("selected", selected)
         self._repolish()
+
+    def set_compact(self, on: bool) -> None:
+        """낮은 창: 파일 이름과 길이는 말풍선으로 옮겨 세 줄이 함께 보이게 한다 (v0.9.0)."""
+        self.info.setVisible(not on)
+        self.layout().setContentsMargins(8, *((4, 8, 4) if on else (8, 8, 8)))
 
     def set_controls(self, solo: bool, mute: bool, gain: float) -> None:
         for w, v in ((self.solo, solo), (self.mute, mute)):
@@ -202,15 +208,16 @@ class TrackPanel(QWidget):
         lay.setSpacing(8)
         header = QLabel("프로젝트")
         header.setProperty("role", "secondary")
-        lay.addWidget(header)
+        top = QHBoxLayout()  # v0.9.0: 폴더 단추를 제목 줄로 올려 트랙이 보일 자리를 넓힌다
+        top.addWidget(header)
+        top.addStretch(1)
+        top.addWidget(self.open_folder)
+        lay.addLayout(top)
         lay.addWidget(self.project_name)
         lay.addWidget(self.project_info)
         lay.addWidget(self.original_state)
-        btns = QHBoxLayout()
-        btns.addWidget(self.open_folder)
-        btns.addWidget(self.relink)
-        btns.addStretch(1)
-        lay.addLayout(btns)
+        lay.addWidget(self.relink, 0, Qt.AlignmentFlag.AlignLeft)
+        self._guide_at = lay.count()
         tracks_title = QLabel("트랙")
         tracks_title.setProperty("role", "secondary")
         self.mute_all = _group_mute("모든 트랙 음소거 (솔로도 끔). 다시 누르면 전 상태로 돌아갑니다")
@@ -219,7 +226,6 @@ class TrackPanel(QWidget):
         head.addWidget(tracks_title)
         head.addStretch(1)
         head.addWidget(self.mute_all)
-        lay.addSpacing(6)
         lay.addLayout(head)
         # 트랙 줄은 스크롤 영역에 둔다 (악기 트랙까지 여덟 줄이면 창 높이를 넘을 수 있다)
         holder = QWidget()
@@ -270,6 +276,22 @@ class TrackPanel(QWidget):
         lay.addWidget(scroll, 1)
         self.selected_track = "original"
         self.select("original")
+
+    COMPACT = 620  # 이보다 낮으면 트랙 줄과 프로젝트 정보를 줄인다
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        short = self.height() < self.COMPACT
+        if short != getattr(self, "_short", False):
+            self._short = short
+            self.project_info.setVisible(not short)
+            self.project_name.setToolTip(self.project_info.text() if short else "")
+            for row in (*self.rows.values(), *self.inst_rows.values()):
+                row.set_compact(short)
+
+    def add_guide(self, widget: QWidget) -> None:
+        """프로젝트 정보와 트랙 사이에 안내 상자를 넣는다 (v0.9.0)."""
+        self.layout().insertWidget(self._guide_at, widget)
 
     def add_section(self, widget: QWidget) -> None:
         """트랙 줄 아래에 다른 목록을 붙인다 (v0.7.4 화음 성부)."""

@@ -35,6 +35,7 @@ from amp.app.export_settings import ExportSettingsStore
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
+from amp.app.widgets.fold import renumber
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.score_time import ScoreTime
@@ -180,7 +181,8 @@ class DataExportDialog(QDialog):
         self.harmony_note.setVisible(has_harmony)
 
         left = QWidget()
-        lay = QVBoxLayout(left)
+        lay = self._sections = QVBoxLayout(left)
+        self.preview_head = self.save_head = None
         lay.setContentsMargins(0, 0, 8, 0)
         box, form = section("1 · 파일 형식")
         form.addRow("형식", self.format)
@@ -237,7 +239,8 @@ class DataExportDialog(QDialog):
             self.review = ExportReview()
             self.review.jump.connect(lambda a, b, ids, _v: self.ctl.jump(a, ids))
             right = QVBoxLayout()
-            right.addWidget(QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)"))
+            self.preview_head = QLabel("8 · 미리보기 (저장할 파일을 다시 읽은 내용)")
+            right.addWidget(self.preview_head)
             right.addWidget(self.review, 1)
             cols.addLayout(right, 3)
         root = QVBoxLayout(self)
@@ -249,13 +252,15 @@ class DataExportDialog(QDialog):
         self.save.clicked.connect(self.export_now if self.ctl is not None else self.accept)
         close.clicked.connect(self.reject)
         if self.ctl is not None:
-            bar.addWidget(QLabel("10 · 내보내기"))
+            self.save_head = QLabel("10 · 내보내기")
+            bar.addWidget(self.save_head)
         bar.addWidget(self.state, 1)
         for b in (self.save, close):
             b.setAutoDefault(False)
             bar.addWidget(b)
         root.addLayout(bar)
         self.resize(1120 if self.ctl is not None else 600, 760)
+        renumber(self._numbered())
 
     def _start(self) -> None:
         self._timer = QTimer(self)
@@ -297,6 +302,12 @@ class DataExportDialog(QDialog):
         on = self.format.currentData() in self.prep.formats()
         for w in (self.prep, self.prep.protect_box, self.prep.syllable_box):
             w.setVisible(on)
+        renumber(self._numbered())
+
+    def _numbered(self) -> list:
+        lay = self._sections
+        heads = [w for i in range(lay.count()) if isinstance(w := lay.itemAt(i).widget(), QGroupBox)]
+        return heads + ([self.preview_head, self.review.changes_head, self.save_head] if self.save_head is not None else [])
 
     def _on_format(self, *_a) -> None:
         k = self.format.currentData()

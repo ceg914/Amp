@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app import theme
+from amp.app.widgets.fold import Fold
 from amp.core.model import Note, Project
 from amp.core.pitch import midi_to_hz, note_name
 from amp.engine.settings import (
@@ -202,14 +203,11 @@ class AnalysisPanel(QGroupBox):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         form.addRow("음표 분리 민감도", self.sensitivity)
-        form.addRow("최소 음표 길이", self.min_note)
-        form.addRow("음높이 변화 기준", self.change)
         form.addRow("", self.change_warn)
         rng = QHBoxLayout()
         rng.addWidget(self.low)
         rng.addWidget(QLabel("~"))
         rng.addWidget(self.high)
-        form.addRow("분석 음역", rng)
         form.addRow("보컬 분리", self.separation)
         mf = QHBoxLayout()
         mf.addWidget(self.model_file_info, 1)
@@ -218,28 +216,38 @@ class AnalysisPanel(QGroupBox):
         self._model_row.setLayout(mf)
         mf.setContentsMargins(0, 0, 0, 0)
         form.addRow("", self._model_row)
-        form.addRow("처리 장치", self.device)
+        # v0.9.0: 자주 바꾸지 않는 것은 접어 둔다. 값과 이름은 그대로이고, 접혀 있어도 처음 값과 다른 수를 제목에 적는다
+        self.advanced = Fold("고급 설정", "음표 길이, 음역, 처리 장치, 보컬 없는 구간, 캐시")
+        more = QFormLayout()
+        more.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        more.addRow("최소 음표 길이", self.min_note)
+        more.addRow("음높이 변화 기준", self.change)
+        more.addRow("분석 음역", rng)
+        more.addRow("처리 장치", self.device)
         nv = QHBoxLayout()
         nv.addWidget(self.no_vocal_info, 1)
         nv.addWidget(self.no_vocal_edit)
-        form.addRow("보컬 없는 구간", nv)
-        form.addRow("", self.mute_no_vocal)
+        more.addRow("보컬 없는 구간", nv)
+        more.addRow("", self.mute_no_vocal)
         pr = QHBoxLayout()
         pr.addWidget(self.pitch_regions_info, 1)
         pr.addWidget(self.pitch_regions_edit)
-        form.addRow("피치 다시 찾기", pr)
+        more.addRow("피치 다시 찾기", pr)
         lay = QVBoxLayout(self)
         lay.addLayout(form)
-        lay.addWidget(self.merge_approach)
-        lay.addWidget(self.use_cache)
+        extra = self.advanced.body
+        extra.addLayout(more)
+        extra.addWidget(self.merge_approach)
+        extra.addWidget(self.use_cache)
         dev = QHBoxLayout()
         dev.addWidget(self.device_info, 1)
         dev.addWidget(self.probe)
-        lay.addLayout(dev)
+        extra.addLayout(dev)
         cache = QHBoxLayout()
         cache.addWidget(self.cache_info, 1)
         cache.addWidget(self.clear_cache)
-        lay.addLayout(cache)
+        extra.addLayout(cache)
+        lay.addWidget(self.advanced)
         lay.addWidget(self.run)
         row = QHBoxLayout()
         row.addWidget(self.redetect)
@@ -292,6 +300,7 @@ class AnalysisPanel(QGroupBox):
 
     def _emit(self, *_args) -> None:
         self._update_change_warning()
+        self._mark_advanced()
         if not self._updating:
             try:
                 self.settingsChanged.emit(self.settings())
@@ -329,6 +338,18 @@ class AnalysisPanel(QGroupBox):
             self._set_pitch_regions(s.pitch_regions)
         finally:
             self._updating = False
+        self._mark_advanced()
+
+    def _mark_advanced(self) -> None:
+        """접힌 곳에 처음 값과 다른 설정이 있으면 제목에 적는다. 모르는 사이에 결과가 달라지지 않게 한다."""
+        try:
+            now = self.settings()
+        except Exception:  # noqa: BLE001 - 고치는 중의 잘못된 조합
+            return
+        base = AnalysisSettings.for_sensitivity(now.sensitivity)
+        keys = ("min_note_ms", "pitch_change_semitones", "pitch_low", "pitch_high", "device", "use_cache", "no_vocal_ranges", "merge_approach", "mute_no_vocal", "pitch_regions")
+        n = sum(getattr(now, k) != getattr(base, k) for k in keys)
+        self.advanced.set_mark(f"처음 값과 다른 것 {n}개" if n else "")
 
     def set_model_files(self, files: dict, status: str = "") -> None:
         """RoFormer 모델 파일 표시. status: 확인 결과 문구(없으면 파일 이름만)."""

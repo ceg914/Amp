@@ -281,6 +281,7 @@ class LyricsController(QObject):
         self._save_settings()
         if self.session.busy:
             return
+        self.panel.dictation.set_open(True)
         align_after = self.panel.align_after.isChecked()
         settings = self._ready(True, align_after)
         if settings is None:

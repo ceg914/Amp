@@ -101,6 +101,7 @@ class AudioPlayer(QObject):
     stateChanged = Signal(object)  # PlaybackState
     errorOccurred = Signal(str)
     stretchRequested = Signal(float, float, float)  # 구간 시작, 끝(초), 속도
+    mixChanged = Signal()  # 트랙이 늘거나 줄거나 음량·음소거·솔로가 바뀜 (v0.9.0 '듣는 것' 표시)
     playbackChanged = Signal()  # 반복 구간·반복 켜기·속도가 바뀜
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -313,6 +314,7 @@ class AudioPlayer(QObject):
                 return
         playing = self._state is PlaybackState.PLAYING
         if playing and self._live_swap(name, audio):
+            self.mixChanged.emit()
             return
         pos = self.position()
         if playing:
@@ -329,6 +331,7 @@ class AudioPlayer(QObject):
                 self._timer.start()
             else:
                 self._set_state(PlaybackState.STOPPED)
+        self.mixChanged.emit()
 
     def _live_swap(self, name: str, audio: AudioData | None) -> bool:
         """보통 속도로 재생 중이면 출력 장치를 다시 열지 않고 믹서에서 트랙을 더하거나 뺀다 (v0.6.5).
@@ -368,6 +371,7 @@ class AudioPlayer(QObject):
         self._track_state[name] = st
         if self._mixer is not None:
             self._mixer.set_state(name, gain=gain, mute=mute, solo=solo)
+        self.mixChanged.emit()
 
     def set_track_over(self, name: str) -> None:
         """다른 트랙이 솔로여도 들리게 한다. 음소거는 그대로 따른다."""
@@ -385,6 +389,7 @@ class AudioPlayer(QObject):
             self._track_state[name] = st
         if self._mixer is not None:  # 보통·반복·느린 재생 모두 지금 스트림이 읽는 믹서
             self._mixer.set_states(changes)
+        self.mixChanged.emit()
 
     def toggle(self) -> None:
         if self._state is PlaybackState.PLAYING:

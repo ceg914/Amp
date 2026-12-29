@@ -112,6 +112,16 @@ class PianoRollView(QGraphicsView):
         y = self.mapper.pitch_center_y(pitch) - self.viewport().height() / 2
         self.verticalScrollBar().setValue(int(max(0.0, y)))
 
+    def content_in_view(self) -> bool:
+        """음표가 세로로 하나라도 보이는가. 지금 보는 시간대에 음표가 있으면 그 음표만 따진다."""
+        notes = self.doc.score.notes()
+        if not notes:
+            return True
+        r = self.mapToScene(self.viewport().rect()).boundingRect()
+        t0, t1 = self.visible_time_range()
+        here = [n for n in notes if n.start < t1 and n.end > t0] or notes
+        return any(r.top() <= self.mapper.pitch_center_y(n.pitch) <= r.bottom() for n in here)
+
     def center_on_content(self) -> None:
         notes = self.doc.score.notes()
         if notes:

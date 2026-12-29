@@ -1,0 +1,522 @@
+{
+ "display": "offscreen (실제 Windows 아님)",
+ "rows": [
+  {
+   "screen": "1366x768",
+   "scale": 100,
+   "logical": [
+    1366,
+    768
+   ],
+   "below_floor": false,
+   "window_first": [
+    1366,
+    686
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1366,
+     1366
+    ],
+    "roll_height": 252
+   },
+   "window_last": [
+    1366,
+    686
+   ],
+   "roll": [
+    643,
+    252
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1366x768",
+   "scale": 125,
+   "logical": [
+    1093,
+    614
+   ],
+   "below_floor": false,
+   "window_first": [
+    1093,
+    532
+   ],
+   "minimum": [
+    764,
+    324
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1093,
+     1093
+    ],
+    "roll_height": 191
+   },
+   "window_last": [
+    1093,
+    532
+   ],
+   "roll": [
+    778,
+    191
+   ],
+   "hidden": [
+    "넘침 main: BPM 두 배 (추정이 절반으로 나왔을 때)",
+    "넘침 main: BPM 절반 (추정이 두 배로 나왔을 때)",
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1366x768",
+   "scale": 150,
+   "logical": [
+    911,
+    512
+   ],
+   "below_floor": true,
+   "window_first": [
+    911,
+    430
+   ],
+   "minimum": [
+    356,
+    324
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     911,
+     911
+    ],
+    "roll_height": 57
+   },
+   "window_last": [
+    911,
+    430
+   ],
+   "roll": [
+    596,
+    57
+   ],
+   "hidden": [
+    "넘침 listening: 격자 (스냅 단위)",
+    "넘침 listening: 오른쪽 패널 (분석 설정·가사·악기)",
+    "넘침 listening: 왼쪽 패널 (다음 할 일·트랙)",
+    "넘침 main: BPM 두 배 (추정이 절반으로 나왔을 때)",
+    "넘침 main: BPM 절반 (추정이 두 배로 나왔을 때)",
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl",
+    "넘침 main: 자동 추정값입니다. 정확하다고 판정하지 않았"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1366x768",
+   "scale": 200,
+   "logical": [
+    683,
+    384
+   ],
+   "below_floor": true,
+   "window_first": [
+    683,
+    366
+   ],
+   "minimum": [
+    356,
+    324
+   ],
+   "fits": false,
+   "range_bar": {
+    "window_before_after": [
+     683,
+     683
+    ],
+    "roll_height": 51
+   },
+   "window_last": [
+    683,
+    392
+   ],
+   "roll": [
+    368,
+    51
+   ],
+   "hidden": [
+    "QScrollArea/qt_scrollarea_viewport/QWidget/QToolButton:  음소거",
+    "QSplitter/QWidget/range_fit_bar/QPushButton: +10ms",
+    "QSplitter/QWidget/range_fit_bar/QPushButton: −10ms",
+    "QSplitter/QWidget/range_fit_bar/QPushButton: 다시 맞추기",
+    "QSplitter/QWidget/range_fit_bar/QPushButton: 지우기",
+    "QStatusBar/QToolButton: 로그",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 반주 내보내기 (WAV/MP3)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 반주만 듣기 (솔로)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 보컬 내보내기 (WAV/MP3)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 보컬만 듣기 (솔로)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 원본 내보내기 (WAV/MP3)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 원본만 듣기 (솔로)",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 음소거",
+    "qt_scrollarea_viewport/QWidget/trackRow/QToolButton: 파일 위치 열기",
+    "넘침 listening: 격자 (스냅 단위)",
+    "넘침 listening: 미리 듣기 음량",
+    "넘침 listening: 오른쪽 패널 (분석 설정·가사·악기)",
+    "넘침 listening: 왼쪽 패널 (다음 할 일·트랙)",
+    "넘침 listening: 음표 소리 트랙 음량",
+    "넘침 listening: 음표 소리 함께 재생 (보컬과 비교)",
+    "넘침 main: BPM 두 배 (추정이 절반으로 나왔을 때)",
+    "넘침 main: BPM 절반 (추정이 두 배로 나왔을 때)",
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl",
+    "넘침 main: 자동 추정값입니다. 정확하다고 판정하지 않았"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1920x1080",
+   "scale": 100,
+   "logical": [
+    1920,
+    1080
+   ],
+   "below_floor": false,
+   "window_first": [
+    1440,
+    860
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1440,
+     1440
+    ],
+    "roll_height": 458
+   },
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    717,
+    458
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1920x1080",
+   "scale": 125,
+   "logical": [
+    1536,
+    864
+   ],
+   "below_floor": false,
+   "window_first": [
+    1440,
+    782
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1440,
+     1440
+    ],
+    "roll_height": 380
+   },
+   "window_last": [
+    1440,
+    782
+   ],
+   "roll": [
+    717,
+    380
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1920x1080",
+   "scale": 150,
+   "logical": [
+    1280,
+    720
+   ],
+   "below_floor": false,
+   "window_first": [
+    1280,
+    638
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1280,
+     1280
+    ],
+    "roll_height": 204
+   },
+   "window_last": [
+    1280,
+    638
+   ],
+   "roll": [
+    557,
+    204
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "1920x1080",
+   "scale": 200,
+   "logical": [
+    960,
+    540
+   ],
+   "below_floor": true,
+   "window_first": [
+    960,
+    458
+   ],
+   "minimum": [
+    356,
+    324
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     960,
+     960
+    ],
+    "roll_height": 85
+   },
+   "window_last": [
+    960,
+    458
+   ],
+   "roll": [
+    645,
+    85
+   ],
+   "hidden": [
+    "넘침 listening: 오른쪽 패널 (분석 설정·가사·악기)",
+    "넘침 listening: 왼쪽 패널 (다음 할 일·트랙)",
+    "넘침 main: BPM 두 배 (추정이 절반으로 나왔을 때)",
+    "넘침 main: BPM 절반 (추정이 두 배로 나왔을 때)",
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl",
+    "넘침 main: 자동 추정값입니다. 정확하다고 판정하지 않았"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "2560x1440",
+   "scale": 100,
+   "logical": [
+    2560,
+    1440
+   ],
+   "below_floor": false,
+   "window_first": [
+    1440,
+    860
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1440,
+     1440
+    ],
+    "roll_height": 458
+   },
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    717,
+    458
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "2560x1440",
+   "scale": 125,
+   "logical": [
+    2048,
+    1152
+   ],
+   "below_floor": false,
+   "window_first": [
+    1440,
+    860
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1440,
+     1440
+    ],
+    "roll_height": 458
+   },
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    717,
+    458
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "2560x1440",
+   "scale": 150,
+   "logical": [
+    1707,
+    960
+   ],
+   "below_floor": false,
+   "window_first": [
+    1440,
+    860
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1440,
+     1440
+    ],
+    "roll_height": 458
+   },
+   "window_last": [
+    1440,
+    860
+   ],
+   "roll": [
+    717,
+    458
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  },
+  {
+   "screen": "2560x1440",
+   "scale": 200,
+   "logical": [
+    1280,
+    720
+   ],
+   "below_floor": false,
+   "window_first": [
+    1280,
+    638
+   ],
+   "minimum": [
+    764,
+    366
+   ],
+   "fits": true,
+   "range_bar": {
+    "window_before_after": [
+     1280,
+     1280
+    ],
+    "roll_height": 204
+   },
+   "window_last": [
+    1280,
+    638
+   ],
+   "roll": [
+    557,
+    204
+   ],
+   "hidden": [
+    "넘침 main: 고른 구간을 여러 성부로 채보합니다 (Shi",
+    "넘침 main: 구간마다 분리 모델을 골라 하나의 보컬로 합",
+    "넘침 main: 박자는 4/4로 가정합니다",
+    "넘침 main: 박자선 위치를 맞춥니다 (마디 첫 박은 자동",
+    "넘침 main: 보컬 분리 모델 A/B 비교 화면 (Ctrl"
+   ],
+   "clipped": []
+  }
+ ]
+}

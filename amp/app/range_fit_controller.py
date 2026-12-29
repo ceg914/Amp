@@ -242,6 +242,7 @@ class RangeFitController(QObject):
             a.setEnabled(True)
         self.bar.relink.setChecked(self.w.lyrics_panel.link_after.isChecked())
         self.bar.show()
+        self.w.guide.make_room()
         self.take(ids)
         return True
 
@@ -277,6 +278,7 @@ class RangeFitController(QObject):
         for a in self.keys:
             a.setEnabled(False)
         self.bar.hide()
+        self.w.guide.give_back()
         if t is None:
             return
         try:
@@ -670,7 +672,7 @@ class RangeFitController(QObject):
             return
         s, text = self.span(), t.lyrics.text
         words = "".join(text.syllable(i).text for i in self.ids)
-        b.head.setText(f"구간 맞추기 · {t.name} · {len(self.ids)}음절" + (f" · {s[0]:.2f}~{s[1]:.2f}초" if s else "") + f" · {words[:14]}{'…' if len(words) > 14 else ''}")
+        b.set_head(f"구간 맞추기 · {t.name} · {len(self.ids)}음절" + (f" · {s[0]:.2f}~{s[1]:.2f}초" if s else "") + f" · {words[:14]}{'…' if len(words) > 14 else ''}")
         b.pins.setText("   ".join(f"{m} {text.syllable(i).text} {at:.2f}초" for i, (at, m) in self._marks().items()) or "찍지 않음")
         b.result.setVisible(c is not None)
         b.summary.setVisible(c is not None)

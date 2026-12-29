@@ -34,10 +34,12 @@ from PySide6.QtWidgets import (
 from amp.app import theme
 from amp.app.model_consent import MMS_NOTICE
 from amp.app.widgets import shrinkable_combos
+from amp.app.widgets.fold import Fold
 from amp.lyrics import linking, review, vocal
 from amp.lyrics import pronunciation as pron
 from amp.lyrics.asr import LANGUAGES, MODELS
 from amp.lyrics.model import SOURCE_LABELS, LyricsState
+from amp.lyrics.text import split_lines
 
 LANG_ITEMS = list(LANGUAGES.items())
 MODEL_ITEMS = [("auto", "자동 (GPU 여유 5.5GB 이상: large-v3, 아니면 turbo)")] + [(k, f"{k} — {v[0]}") for k, v in MODELS.items()]
@@ -90,6 +92,8 @@ class LyricsPanel(QScrollArea):
         self._loading = False
 
         # --- 자동 인식 ---
+        # v0.9.0: 가사를 아는 사람이 먼저 만나는 것은 '넣기 → 맞추기'다. 받아쓰기는 노래에서 틀리기 쉬워 아래에 접어 둔다
+        self.dictation = Fold("받아쓰기 (실험): 가사를 모를 때", "노래에서 글자를 알아듣습니다. 틀린 글자가 섞이므로 결과를 확인해야 합니다. 가사를 알면 위에 붙여넣고 '전체 정렬'을 쓰세요")
         g = QGroupBox("자동 가사 인식 (Whisper)")
         self.recognition_group = g
         f = QFormLayout(g)
@@ -114,7 +118,7 @@ class LyricsPanel(QScrollArea):
                                     "(한국어 실제 곡 2개). 정렬 모델로 음절마다 다시 맞추고, 아래 설정에 따라 음표와 잇습니다.")
         f.addRow(self.align_after)
         hint = QLabel("노래 인식은 틀리기 쉽습니다(한국어 실제 곡 2개에서 글자 10~18% 틀림). 정확한 가사가 있으면 "
-                      "아래 편집기에 붙여넣고 [전체 정렬]을 쓰세요.")
+                      "위의 '가사 넣기'에 붙여넣고 [전체 정렬]을 쓰세요.")
         hint.setWordWrap(True)
         hint.setProperty("role", "secondary")
         f.addRow(hint)
@@ -124,13 +128,13 @@ class LyricsPanel(QScrollArea):
         f.addRow(self.install_label)
         self.rec_view = QTextEdit()
         self.rec_view.setReadOnly(True)
-        self.rec_view.setPlaceholderText("인식 원본이 여기에 표시됩니다. 원본은 고치지 않고, 아래 편집기에서 고칩니다.")
+        self.rec_view.setPlaceholderText("인식 원본이 여기에 표시됩니다. 원본은 고치지 않고, 위의 편집기에서 고칩니다.")
         self.rec_view.setMaximumHeight(130)
         f.addRow(self.rec_view)
-        lay.addWidget(g)
+        self.dictation.body.addWidget(g)
 
         # --- 편집 ---
-        g = QGroupBox("가사 편집")
+        g = QGroupBox("1. 가사 넣기와 고치기")
         v = QVBoxLayout(g)
         self.editor = QPlainTextEdit()
         self.editor.setPlaceholderText("가사를 직접 입력하거나 붙여넣으세요. 줄바꿈은 구간을 나누는 참고로만 씁니다.")
@@ -175,7 +179,7 @@ class LyricsPanel(QScrollArea):
         lay.addWidget(self.lite_hint)
 
         # --- 정렬 ---
-        g = QGroupBox("시간 정렬 (MMS 강제 정렬)")
+        g = QGroupBox("2. 시간 정렬: 넣은 가사를 노래에 맞추기")
         self.alignment_group = g
         v = QVBoxLayout(g)
         self.align_terms = QLabel(MMS_NOTICE)
@@ -223,6 +227,7 @@ class LyricsPanel(QScrollArea):
         row.addStretch(1)
         v.addLayout(row)
         lay.addWidget(g)
+        lay.addWidget(self.dictation)
 
         # --- 선택 음절 ---
         g = QGroupBox("선택 음절")
@@ -246,7 +251,8 @@ class LyricsPanel(QScrollArea):
         lay.addWidget(g)
 
         # --- 발음·길이·멜리스마 (STEP 4) ---
-        g = QGroupBox("발음 · 가창 길이 · 멜리스마")
+        self.sounds = Fold("발음 · 가창 길이 · 멜리스마", "고른 음절의 발음을 고치고, 한 음절이 여러 음에 걸친 곳을 확정합니다")
+        g = QGroupBox()
         f = QFormLayout(g)
         f.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         for key, label in (("pron", "발음"), ("ipa", "IPA"), ("pron_info", "발음 근거"), ("span", "음절 구간 길이"),
@@ -312,7 +318,8 @@ class LyricsPanel(QScrollArea):
         for b in (self.btn_mel_add, self.btn_mel_remove, self.btn_mel_ok):
             row.addWidget(b)
         f.addRow(row)
-        lay.addWidget(g)
+        self.sounds.body.addWidget(g)
+        lay.addWidget(self.sounds)
 
         # --- 목록 ---
         g = QGroupBox("확인할 음절")
@@ -381,8 +388,14 @@ class LyricsPanel(QScrollArea):
     def set_lite(self, on: bool) -> None:
         """가벼운 모드: 자동 인식(Whisper)·자동 정렬(MMS) 상자를 숨기고 직접 연결 방법을 안내한다."""
         self.recognition_group.setVisible(not on)
+        self.dictation.setVisible(not on)
         self.alignment_group.setVisible(not on)
         self.lite_hint.setVisible(on)
+
+    def focus_editor(self) -> None:
+        """'가사 넣기' 단추: 편집기를 보이고 커서를 둔다."""
+        self.ensureWidgetVisible(self.editor)
+        self.editor.setFocus()
 
     def set_install_status(self, text: str) -> None:
         self.install_label.setText(text)
@@ -395,7 +408,8 @@ class LyricsPanel(QScrollArea):
     def _on_editor_changed(self) -> None:
         if self._loading:
             return
-        self._dirty_editor = self.editor.toPlainText() != self._state.text.text
+        # 끝의 빈 줄과 줄 끝 공백은 적용할 때 없어진다. 글자만 견주면 붙여넣은 뒤 적용해도 '편집 중'이 남았다 (v0.9.0)
+        self._dirty_editor = split_lines(self.editor.toPlainText()) != split_lines(self._state.text.text)
         self._update_text_status()
 
     def _update_text_status(self) -> None:
@@ -411,6 +425,8 @@ class LyricsPanel(QScrollArea):
 
     def set_state(self, state: LyricsState, force_editor: bool = False) -> None:
         self._state = state
+        if self._dirty_editor and split_lines(self.editor.toPlainText()) == split_lines(state.text.text):  # 방금 적용한 글과 같다 (끝의 빈 줄만 다름)
+            force_editor = True
         if force_editor or not self._dirty_editor:
             self._loading = True
             cur = self.editor.textCursor().position()

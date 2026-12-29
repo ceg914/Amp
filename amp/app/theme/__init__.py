@@ -89,6 +89,10 @@ def ui_font(px: int = T.SIZE_BODY, weight: QFont.Weight = QFont.Weight.Normal) -
     return f
 
 
+ICONS = (Path(__file__).parent / "icons").as_posix()
+CHECK = f"{ICONS}/check.svg"
+
+
 def stylesheet() -> str:
     fam = load_fonts()
     return f"""
@@ -107,8 +111,12 @@ QToolButton, QPushButton {{
 }}
 QToolButton:hover, QPushButton:hover {{ background: {T.RAISED_HOVER}; }}
 QToolButton:pressed, QPushButton:pressed {{ background: {T.BG_PANEL}; }}
-QToolButton:checked, QPushButton:checked {{ background: {T.BG_PANEL}; border-color: {T.ACCENT}; color: {T.ACCENT}; }}
-QToolButton:focus, QPushButton:focus {{ border-color: {T.ACCENT}; }}
+QToolButton:checked, QPushButton:checked {{ background: {T.BG_PANEL}; border-color: {T.ACCENT}; border-bottom: 3px solid {T.ACCENT}; padding-bottom: 2px; color: {T.ACCENT}; }}
+QToolButton:focus, QPushButton:focus {{ border: 2px solid {T.TEXT}; padding: 3px 9px; }}
+QToolButton#fold {{ text-align: left; background: transparent; border: 1px solid {T.BORDER}; padding: 6px 8px; }}
+QToolButton#fold:checked {{ color: {T.TEXT}; border: 1px solid {T.BORDER}; padding: 6px 8px; }}
+QToolButton#fold:focus {{ border: 2px solid {T.TEXT}; padding: 5px 7px; }}
+QToolButton#qt_toolbar_ext_button {{ padding: 2px; border: 1px solid {T.BORDER}; min-width: 18px; }}
 QToolButton:disabled, QPushButton:disabled {{ color: {T.DISABLED}; border-color: {T.BG_RAISED}; }}
 QPushButton[primary="true"], QToolButton[primary="true"] {{
   background: {T.ACCENT}; color: {T.BG_PRIMARY}; border-color: {T.ACCENT}; font-weight: 600;
@@ -117,17 +125,33 @@ QPushButton[primary="true"]:hover, QToolButton[primary="true"]:hover {{ backgrou
 QPushButton[primary="true"]:pressed, QToolButton[primary="true"]:pressed {{ background: {T.ACCENT_PRESSED}; }}
 QPushButton[primary="true"]:disabled, QToolButton[primary="true"]:disabled {{ background: {T.BG_RAISED}; color: {T.DISABLED}; }}
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit {{
-  background: {T.BG_RAISED}; border: 1px solid {T.BORDER}; border-radius: {T.RADIUS_BUTTON}px; padding: 3px 6px;
+  background: {T.BG_RAISED}; border: 1px solid {T.BORDER_INPUT}; border-radius: {T.RADIUS_BUTTON}px; padding: 3px 6px;
   selection-background-color: {T.ACCENT}; selection-color: {T.BG_PRIMARY};
 }}
 QSpinBox, QDoubleSpinBox {{ font-family: "{fam['mono']}"; }}
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {T.ACCENT}; }}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {T.TEXT}; }}
+QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 16px; border: none; background: transparent; }}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 16px; border: none; background: transparent; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url("{ICONS}/chevron-up.svg"); width: 10px; height: 10px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url("{ICONS}/chevron-down.svg"); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: {T.BG_RAISED}; border: 1px solid {T.BORDER}; selection-background-color: {T.ACCENT}; selection-color: {T.BG_PRIMARY}; }}
 QCheckBox, QRadioButton {{ spacing: 6px; }}
-QCheckBox::indicator, QRadioButton::indicator {{ width: 14px; height: 14px; border: 1px solid {T.BORDER}; background: {T.BG_RAISED}; }}
+QCheckBox::indicator, QRadioButton::indicator {{ width: 14px; height: 14px; border: 1px solid {T.BORDER_INPUT}; background: {T.BG_RAISED}; }}
 QCheckBox::indicator {{ border-radius: 3px; }}
 QRadioButton::indicator {{ border-radius: 7px; }}
 QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {T.ACCENT}; border-color: {T.ACCENT}; }}
+QCheckBox::indicator:checked {{ image: url("{CHECK}"); }}
+QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border: 2px solid {T.TEXT}; }}
+QTabBar {{ qproperty-drawBase: 0; }}
+QTabBar::tab:focus {{ text-decoration: underline; }}
+QLabel[role="heading"] {{ font-weight: 600; }}
+QLabel#startTitle {{ font-size: 22px; font-weight: 600; }}
+QFrame#start_page {{ background: {T.BG_PRIMARY}; border: none; }}
+QFrame#next_step {{ background: {T.BG_RAISED}; border: 1px solid {T.BORDER}; border-radius: 8px; }}
+QFrame#next_step QPushButton {{ background: {T.BG_PANEL}; }}
+QFrame#next_step QPushButton[primary="true"] {{ background: {T.ACCENT}; }}
+QPushButton[primary="true"]:focus, QToolButton[primary="true"]:focus {{ border: 2px solid {T.TEXT}; padding: 3px 9px; }}
+QListWidget:focus, QTreeWidget:focus, QTableWidget:focus {{ border: 1px solid {T.ACCENT}; }}
 QGroupBox {{ border: 1px solid {T.BORDER}; border-radius: 8px; margin-top: 14px; padding: 8px 6px 6px 6px; }}
 QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; font-weight: 600; font-size: {T.SIZE_PANEL_TITLE}px; }}
 QSlider::groove:horizontal {{ height: 4px; background: {T.BG_RAISED}; border-radius: 2px; }}

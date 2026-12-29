@@ -311,7 +311,8 @@ class ExportReview(QWidget):
         self.table.itemDoubleClicked.connect(lambda _it: self._go())
         v.addWidget(self.table)
         self.tabs.addTab(page, "변경 내역")
-        lay.addWidget(QLabel("9 · 변경 사항과 경고"))
+        self.changes_head = QLabel("9 · 변경 사항과 경고")
+        lay.addWidget(self.changes_head)
         lay.addWidget(self.tabs, 2)
         self._rows: list[tuple] = []  # (묶음, 시작, 끝, 종류, 내용, 성부, 음표 id)
         self.offset = 0.0

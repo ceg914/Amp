@@ -2,6 +2,12 @@ import os
 
 # Qt를 불러오기 전에 화면 없는 플랫폼을 지정한다 (CI·원격 환경에서도 테스트가 돌도록)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.environ["QT_QPA_PLATFORM"] == "offscreen":  # 기본 가상 화면은 800×800이라 1440×860 창이 들어가지 않는다. 앱이 창을 화면에 맞추므로(v0.9.0) 1920×1080으로 둔다
+    try:
+        _screen = os.path.relpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "screen.json"))
+        os.environ["QT_QPA_PLATFORM"] = f"offscreen:configfile={_screen}"
+    except ValueError:  # Windows에서 다른 드라이브
+        pass
 
 import numpy as np
 import pytest

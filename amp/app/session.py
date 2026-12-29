@@ -301,6 +301,17 @@ class ProjectSession(QObject):
         handle.finished.connect(lambda r: seq == self._seq and self._set_stems(*r))
         return handle
 
+    def _quiet_new_stems(self) -> None:
+        """처음 만든 보컬·반주는 악기 트랙처럼 음소거로 시작한다 (v0.9.0). 원본과 함께 들리면 같은 노래가 두 번 더해져 소리가 두 배가 되고 찌그러졌다.
+
+        이미 트랙이 있거나 사용자가 음량·음소거·솔로를 바꿔 두었으면 손대지 않는다. 저장한 프로젝트를 열 때는 저장한 상태를 따른다."""
+        start = {"gain": 1.0, "mute": False, "solo": False}
+        names = ("original", "vocals", "instrumental")
+        if any(n in self.player.tracks for n in names[1:]) or any(self.player.track_state(n) != start for n in names):
+            return
+        for n in names[1:]:
+            self.player.set_track_state(n, mute=True)
+
     def _set_stems(self, raw: dict[str, AudioData], effective: dict[str, AudioData] | None = None,
                    peaks: dict | None = None, applied: tuple = ()) -> None:
         """raw: 분리 결과 그대로, effective: 보컬 없는 구간을 적용한 사본(재생·파형·내보내기용), applied: 적용한 구간."""
@@ -352,6 +363,7 @@ class ProjectSession(QObject):
                 return
             self.manifest = manifest
             self.stems_reason = ""
+            self._quiet_new_stems()
             self._set_stems(raw, eff, peaks, applied)
             log.info("외부 분리 결과 가져옴: %s (%s)", rep.vocals_file, rep.summary())
             imported.append(rep)
@@ -937,6 +949,7 @@ class ProjectSession(QObject):
             self.manifest = out.manifest
             self.stems_reason = ""
             if out.stems:
+                self._quiet_new_stems()
                 self._set_stems(out.stems, eff, peaks, ranges)
             reused = [k for k, v in out.reused.items() if v]
             if reused:

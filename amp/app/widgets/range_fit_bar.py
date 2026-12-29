@@ -9,6 +9,8 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy, QToolButton,
                                QVBoxLayout, QWidget, QWidgetAction)
 
+from amp.app.widgets.flow import ElideLabel, FlowLayout
+
 MARKS = "①②"
 
 
@@ -33,7 +35,7 @@ class RangeFitBar(QFrame):
         v.setContentsMargins(8, 5, 8, 5)
         v.setSpacing(4)
 
-        self.head = QLabel("")
+        self.head = ElideLabel("")
         self.head.setProperty("role", "heading")
         self.head.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.prev = _button("◀ 의심 구간", "앞의 의심 구간으로 (Alt+Shift+←). 확대 배율은 그대로입니다")
@@ -41,10 +43,9 @@ class RangeFitBar(QFrame):
         self.take = _button("고른 음절로", "지금 고른 음표나 음절로 구간을 다시 정합니다. 아무것도 고르지 않았으면 재생 위치의 줄입니다")
         self.loop = _button("반복 듣기", "이 구간을 앞뒤 여유를 두고 반복합니다 (Alt+Shift+Space)")
         self.close_button = _button("닫기", "맞추지 않고 닫습니다. 고른 음표, 재생 위치, 반복 구간을 처음대로 돌려놓습니다 (Alt+F)")
-        r = QHBoxLayout()
-        r.addWidget(self.head, 1)
-        for b in (self.prev, self.next, self.take, self.loop, self.close_button):
-            r.addWidget(b)
+        r = FlowLayout()
+        r.add_fill(self.head, 200)
+        r.add(self.prev, self.next, self.take, self.loop, self.close_button)
         v.addLayout(r)
 
         self.syllable = QComboBox()
@@ -52,20 +53,17 @@ class RangeFitBar(QFrame):
         self.syllable.setAccessibleName("시작점을 찍을 음절")
         self.syllable.setMinimumContentsLength(6)
         self.pin = [_button(f"{m} 여기에 찍기", f"지금 재생 위치를 고른 음절의 시작으로 정합니다 (Alt+{k + 1}). 가사 줄에서 음절의 앞쪽 끝을 끌어도 됩니다") for k, m in enumerate(MARKS)]
-        self.pins = QLabel("")
+        self.pins = ElideLabel("")
         self.pins.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.earlier = _button("−10ms", "마지막에 찍은 시작점을 앞으로 (Alt+↓)")
         self.later = _button("+10ms", "마지막에 찍은 시작점을 뒤로 (Alt+↑)")
         self.clear = _button("지우기", "찍은 시작점을 모두 지웁니다 (Alt+0)")
         self.run = _button("다시 맞추기", "이 구간만 다시 맞춥니다 (Alt+R). 가사 인식은 다시 하지 않고, 넣기 전까지 아무것도 바뀌지 않습니다", primary=True)
         self.cancel = _button("멈추기", "다시 맞추는 일을 멈춥니다. 시작점과 고른 구간은 남습니다")
-        r = QHBoxLayout()
-        r.addWidget(QLabel("시작점"))
-        for x in (self.syllable, *self.pin):
-            r.addWidget(x)
-        r.addWidget(self.pins, 1)
-        for b in (self.earlier, self.later, self.clear, self.run, self.cancel):
-            r.addWidget(b)
+        r = FlowLayout()
+        r.add(QLabel("시작점"), self.syllable, *self.pin)
+        r.add_fill(self.pins, 110)
+        r.add(self.earlier, self.later, self.clear, self.run, self.cancel)
         v.addLayout(r)
 
         self.note = QLabel("")
@@ -80,8 +78,7 @@ class RangeFitBar(QFrame):
         v.addLayout(r)
 
         self.result = QWidget()
-        r = QHBoxLayout(self.result)
-        r.setContentsMargins(0, 0, 0, 0)
+        r = FlowLayout(self.result)
         self.hear_before = _button("전 듣기", "바꾸기 전의 음절 시작마다 낮은 딱 소리를 얹어 들려줍니다 (Alt+B로 전후를 바꿉니다)", check=True)
         self.hear_after = _button("후 듣기", "다시 맞춘 음절 시작마다 높은 딱 소리를 얹어 들려줍니다 (Alt+B로 전후를 바꿉니다)", check=True)
         self.choose = QToolButton()
@@ -99,24 +96,34 @@ class RangeFitBar(QFrame):
         self.relink.setToolTip("옮긴 음절의 음표 연결을 새 자리에 맞게 다시 잇습니다. 확정한 연결은 그대로 둡니다")
         self.apply = _button("넣기", "고른 음절의 시각만 바꿉니다 (Alt+Enter). 실행 취소 한 번으로 되돌립니다", primary=True)
         self.drop = _button("버리기", "후보를 버립니다. 가사는 처음 그대로입니다")
-        for b in (self.hear_before, self.hear_after, self.choose, self.relink):
-            r.addWidget(b)
-        r.addStretch(1)
-        for b in (self.apply, self.drop):
-            r.addWidget(b)
+        r.add(self.hear_before, self.hear_after, self.choose, self.relink, self.apply, self.drop)
         v.addWidget(self.result)
         self.table.itemChanged.connect(lambda _i: self.chosenChanged.emit())
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        fit = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)  # Maximum이면 한 줄 높이가 위쪽 한계가 되어 둘째 줄이 겹쳤다
+        fit.setHeightForWidth(True)  # 좁아져 두 줄이 되면 그만큼 높아진다
+        self.setSizePolicy(fit)
         self.set_note("")
         self.result.hide()
         self.hide()
+
+    short = False  # 낮은 창: 평소 안내는 말풍선으로만 보이고 경고만 줄로 보인다
+
+    def set_short(self, on: bool) -> None:
+        if on != self.short:
+            self.short = on
+            self.note.setVisible(bool(self.note.text()) and (not on or self.note.property("role") == "warning"))
+
+    def set_head(self, text: str) -> None:
+        self.head.setText(text)
+        self.head.setToolTip("\n".join(x for x in (text, self.note.text()) if x))
 
     def set_note(self, text: str, warn: bool = False) -> None:
         self.note.setText(("⚠ " if warn and text else "") + text)
         self.note.setProperty("role", "warning" if warn else "secondary")
         self.note.style().unpolish(self.note)
         self.note.style().polish(self.note)
-        self.note.setVisible(bool(text))
+        self.note.setVisible(bool(text) and (warn or not self.short))
+        self.set_head(self.head.text())
 
     def fill_syllables(self, rows: list[tuple[str, str]], current: str) -> None:
         self.syllable.blockSignals(True)
