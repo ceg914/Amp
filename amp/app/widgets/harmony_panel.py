@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleS
 
 from amp.app import theme
 from amp.app.theme.icons import icon
+from amp.app.widgets.rows import pick_row
 from amp.audio import voice_guide as VG
 from amp.engine.harmony import backends as BK
 from amp.engine.harmony import cautions as CA
@@ -616,7 +617,7 @@ class IntervalPage(QWidget):
         row = 0 if now < 0 and by > 0 else n - 1 if now < 0 else now + by
         if not 0 <= row < n:
             return False
-        self.diffs.selectRow(row)
+        pick_row(self.diffs, row)
         self.diffs.scrollToItem(self.diffs.item(row, 0))
         return True
 

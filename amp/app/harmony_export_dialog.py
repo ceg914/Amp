@@ -21,6 +21,7 @@ from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
 from amp.app.widgets.preset_bar import PresetBar
+from amp.app.widgets.rows import pick_row
 from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
 from amp.audio import voice_guide as VG
@@ -431,7 +432,7 @@ class HarmonyExportDialog(QDialog):
         self._prepared, self.files, self.issues = prepared, files, issues
         fill(self.table, [(f.path, (X.LABELS | X.LYRIC_LABELS)[f.fmt] if f.path != "manifest.json" else "목록", f.report.notes or "—", f"{len(f.data) / 1024:.1f} KB") for f in files],
              list(range(len(files))))
-        self.table.selectRow(0)
+        pick_row(self.table, 0)
         skipped = f" · 음표가 없어 뺀 성부: {', '.join(prepared.skipped)}" if prepared.skipped else ""
         if self.formats["lrc"].isChecked():
             made = {x for f in files if f.fmt == "lrc" for x in f.voices}
@@ -513,7 +514,7 @@ class HarmonyExportDialog(QDialog):
                 row = self.table.currentRow()
                 self.lyrics.setChecked(False)
                 self._lyrics_off_once = True
-                self._after = lambda: (self.table.selectRow(row), self._ask_lyrics(run, f if f is None else self.files[row]))
+                self._after = lambda: (pick_row(self.table, row), self._ask_lyrics(run, f if f is None else self.files[row]))
                 return
         run()
 

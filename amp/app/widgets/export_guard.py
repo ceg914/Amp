@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout
 
 from amp.app.widgets.harmony_panel import button, fill, fmt_time, hint, row_data, table
+from amp.app.widgets.rows import pick_row
 from amp.export.guard import GRID, Block, summary
 
 CANCEL, JUMP, ACCEPT = "cancel", "jump", "accept"
@@ -50,7 +51,7 @@ class GuardDialog(QDialog):
         self.accept_cut.clicked.connect(lambda: self._done(ACCEPT))
         self.fix.clicked.connect(self.reject)
         self.table.itemDoubleClicked.connect(lambda _it: self._done(JUMP))
-        self.table.selectRow(0)
+        pick_row(self.table, 0)
         self.fix.setDefault(True)
 
     def _done(self, choice: str) -> None:

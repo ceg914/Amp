@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout
 
 from amp.app.widgets.harmony_panel import button, fill, fmt_time, hint, row_data, table
+from amp.app.widgets.rows import pick_row
 from amp.export.lyric_check import Issue, summary
 
 CANCEL, JUMP, NO_LYRICS, PARTIAL = "cancel", "jump", "no_lyrics", "partial"
@@ -47,7 +48,7 @@ class LyricWarning(QDialog):
         self.table.itemSelectionChanged.connect(self._sync)
         k = next((k for k, i in enumerate(self.issues) if i.start is not None), None)
         if k is not None:
-            self.table.selectRow(k)
+            pick_row(self.table, k)
         self._sync()
 
     def current(self) -> Issue | None:

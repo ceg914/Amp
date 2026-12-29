@@ -18,6 +18,7 @@ from amp.app import recognizer_dialog as RD
 from amp.app.widgets import separation_page as SPG
 from amp.app.widgets import voice_lyrics_page as VP
 from amp.app.widgets.harmony_panel import row_data, set_warning
+from amp.app.widgets.rows import pick_row
 from amp.core.errors import AmpError, EditError
 from amp.engine.harmony import align_risk as AR
 from amp.engine.harmony import lyric_leak as LL
@@ -178,7 +179,7 @@ class VoiceLyricsController(QObject):
         self.refresh()
         self._picked = {vid}
         ids = [v.voice_id for v in self.ctl.current().voices]
-        self.page.voices.selectRow(ids.index(vid))
+        pick_row(self.page.voices, ids.index(vid))
         self.page.job.setCurrentIndex(self.page.job.findData(kind))
         self.refresh()
 
@@ -204,7 +205,7 @@ class VoiceLyricsController(QObject):
             rows = [(v.name, self.inputs[v.voice_id].label, VP.NONE if self.inputs[v.voice_id].problem else VP.CHECK if self.inputs[v.voice_id].hold else VP.READY) for v in (r.voices if r is not None else ())]
             ids = [v.voice_id for v in (r.voices if r is not None else ())]
             p.show_voices(rows, ids, [i in on for i in ids])
-            p.voices.selectRow(ids.index(keep) if keep in ids else 0)
+            pick_row(p.voices, ids.index(keep) if keep in ids else 0)
         finally:
             self._filling = False
         self._show_input()
@@ -637,7 +638,7 @@ class VoiceLyricsController(QObject):
         keys = [x.key for x in self.rows()]
         at = next((i for i in r["ids"] if i in keys), None)
         if at is not None:
-            self.page.plan.selectRow(keys.index(at))
+            pick_row(self.page.plan, keys.index(at))
         else:  # 표에 없는 자리다. 앞에 골라 둔 줄이 다시 맞출 구간으로 남지 않게 한다
             self.page.plan.clearSelection()
             self._show_risk()

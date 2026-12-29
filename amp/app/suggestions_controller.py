@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from amp.app.widgets.rows import pick_row
 from amp.compare import suggestions as S
 
 log = logging.getLogger(__name__)
@@ -260,8 +261,7 @@ class SuggestionsController(QObject):
             return
         rows = sorted({i.row() for i in t.selectedIndexes()})
         r = (rows[0] + step) % t.rowCount() if rows else (0 if step > 0 else t.rowCount() - 1)
-        t.clearSelection()
-        t.selectRow(r)
+        pick_row(t, r)
         s = self.rows[r]
         self.w.seek(s.start_time)
         self.w.reveal_time(s.start_time)

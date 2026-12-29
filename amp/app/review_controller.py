@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from amp.app import theme
 from amp.app.widgets.link_box import LinkBox
+from amp.app.widgets.rows import pick_row
 from amp.compare import review as R
 
 COLUMNS = ("상태", "심각도", "유형", "시작", "끝", "대상", "사유")
@@ -147,7 +148,7 @@ class ReviewPanel(QWidget):
         if keep is not None:
             for r, (it, _s) in enumerate(rows):
                 if it.key == keep:
-                    t.selectRow(r)
+                    pick_row(t, r)
                     break
 
     def current_row(self) -> int:
@@ -164,7 +165,7 @@ class ReviewPanel(QWidget):
 
     def select_row(self, r: int) -> None:
         if 0 <= r < self.table.rowCount():
-            self.table.selectRow(r)
+            pick_row(self.table, r)
             self.table.scrollToItem(self.table.item(r, 0))
 
     def show_link_box(self, on: bool) -> None:
