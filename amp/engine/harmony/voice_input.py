@@ -189,6 +189,14 @@ def common(region: ST.HarmonyRegion, s: SS.Separation | None, *, start: float | 
     return VoiceInput(**base, sid=s.sid, sha256=s.meta["mix"]["sha256"], axis=ax, confirmed=True, separation=s)
 
 
+def traded(old: ST.HarmonyRegion, new: ST.HarmonyRegion, voice_id: str) -> bool:
+    """그사이 이 성부가 다른 성부와 음표를 주고받았는가 (맞바꾸기·옮기기·합치기). 제 음표를 고치거나 더하거나 지운 것은 아니다."""
+    if old is new:
+        return False
+    home = {n.id: v.voice_id for v in old.voices for n in v.notes}
+    return any((v.voice_id == voice_id) != (home.get(n.id, v.voice_id) == voice_id) for v in new.voices for n in v.notes)
+
+
 def changed(inp: VoiceInput) -> str:
     """작업을 시작한 뒤 보관한 파형이 없어졌거나 다른 것으로 바뀌었으면 그 까닭."""
     s = inp.separation

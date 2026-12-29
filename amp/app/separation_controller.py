@@ -172,6 +172,11 @@ class SeparationController(QObject):
             self._store_map(s, r.region_id, m)
         return m
 
+    def linked(self, s: SS.Separation, rid: str, slot: int, vid: str) -> bool:
+        """슬롯과 성부가 아직 이어져 있는가. 읽기만 하므로 작업 스레드에서 물어도 된다 (v0.8.5)."""
+        m = (self._maps.get(s.folder.name) or {}).get(rid)
+        return m is None or m["voices"].get(slot) == vid
+
     def _store_map(self, s: SS.Separation, rid: str, m: dict) -> None:
         self._maps.setdefault(s.folder.name, {})[rid] = m
         try:

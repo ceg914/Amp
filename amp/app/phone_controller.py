@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject
 
 from amp.app.widgets.phone_lane import ZOOM
 from amp.engine.harmony import align_risk as AR
+from amp.engine.harmony import voice_input as VI
 from amp.lyrics import draft as DR
 from amp.lyrics import phones as PH
 
@@ -124,7 +125,7 @@ class PhoneController(QObject):
             if w.session.folder is not folder or c.current() is None or c.current().region_id != r.region_id:
                 return
             now = c.voice_lyrics.input_of(vid) if c.current().index(vid) >= 0 else None
-            if now is None or (now.sid, now.slot, now.sha256) != stamp or c.space().docs.get(vid) is not d or d.lyrics is not before:
+            if now is None or (now.sid, now.slot, now.sha256) != stamp or c.space().docs.get(vid) is not d or d.lyrics is not before or VI.traded(r, c.current(), vid):
                 c.message("재는 사이에 가사나 소리가 바뀌어 결과를 버렸습니다. 바꾼 것은 없습니다.")
                 return
             new, n = PH.put_measured(before, {i: found.get(i) for i in spans})

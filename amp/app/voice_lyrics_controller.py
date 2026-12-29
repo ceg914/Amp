@@ -455,7 +455,14 @@ class VoiceLyricsController(QObject):
             now = st.region(rid) if w.doc.project is project and st is not None else None
             if now is None:
                 return "그사이 프로젝트를 바꾸거나 구간을 지웠습니다"
-            return "그사이 이 성부를 지웠습니다" if job.inp.voice_id and now.index(job.inp.voice_id) < 0 else ""
+            vid = job.inp.voice_id
+            if not vid:  # 나누지 않은 보컬은 어느 성부의 것도 아니다
+                return ""
+            if now.index(vid) < 0:
+                return "그사이 이 성부를 지웠습니다"
+            if VI.traded(job.region, now, vid):
+                return "그사이 다른 성부와 음표를 바꿨습니다. 이 소리가 맞는지 듣고 다시 하세요"
+            return "" if self.ctl.sep.linked(job.inp.separation, rid, job.inp.slot, vid) else "그사이 이 성부에 이은 소리를 바꿨습니다"
 
         out: list[VJ.Outcome] = []
         h = w.session.run_voice_lyrics(jobs, out, wanted)
