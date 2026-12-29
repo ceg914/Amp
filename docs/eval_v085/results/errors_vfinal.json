@@ -1,0 +1,767 @@
+{
+ "split": "vfinal",
+ "count": 99,
+ "runs": 35,
+ "by_kind": {
+  "그 밖": [
+   25,
+   13
+  ],
+  "반복 구절 이동": [
+   1,
+   1
+  ],
+  "주석 의심": [
+   71,
+   20
+  ],
+  "첫 진입 실패": [
+   2,
+   1
+  ]
+ },
+ "rows": [
+  {
+   "scene": 0,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 0,
+   "last": 2,
+   "count": 3,
+   "of": 15,
+   "start": 2.58,
+   "end": 6.7,
+   "median_s": 3.0,
+   "span_s": 1.26,
+   "why": [
+    "주석 의심",
+    "첫 진입 실패",
+    "후반 누적 밀림"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 3
+  },
+  {
+   "scene": 1,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 7,
+   "last": 9,
+   "count": 3,
+   "of": 23,
+   "start": 2.7,
+   "end": 6.38,
+   "median_s": -2.25,
+   "span_s": 1.02,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 1,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 20,
+   "last": 21,
+   "count": 2,
+   "of": 23,
+   "start": 12.28,
+   "end": 13.82,
+   "median_s": -1.6,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 2,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 20,
+   "last": 20,
+   "count": 1,
+   "of": 21,
+   "start": 10.58,
+   "end": 12.46,
+   "median_s": -1.33,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": null,
+   "ear_n": 0
+  },
+  {
+   "scene": 3,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 11,
+   "last": 19,
+   "count": 9,
+   "of": 20,
+   "start": 6.28,
+   "end": 12.34,
+   "median_s": 2.38,
+   "span_s": 2.58,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 5
+  },
+  {
+   "scene": 4,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 7,
+   "last": 9,
+   "count": 3,
+   "of": 20,
+   "start": 4.42,
+   "end": 5.64,
+   "median_s": 1.36,
+   "span_s": 0.61,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 5,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 13,
+   "last": 13,
+   "count": 1,
+   "of": 24,
+   "start": 8.34,
+   "end": 9.76,
+   "median_s": -1.12,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": null,
+   "ear_n": 0
+  },
+  {
+   "scene": 5,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 18,
+   "last": 20,
+   "count": 3,
+   "of": 24,
+   "start": 12.76,
+   "end": 13.68,
+   "median_s": 2.44,
+   "span_s": 0.5,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 3
+  },
+  {
+   "scene": 5,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 23,
+   "last": 23,
+   "count": 1,
+   "of": 24,
+   "start": 14.24,
+   "end": 15.44,
+   "median_s": -1.05,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 6,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 7,
+   "last": 11,
+   "count": 5,
+   "of": 12,
+   "start": 4.66,
+   "end": 9.56,
+   "median_s": -3.66,
+   "span_s": 0.52,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 5
+  },
+  {
+   "scene": 7,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 18,
+   "last": 18,
+   "count": 1,
+   "of": 33,
+   "start": 9.28,
+   "end": 9.84,
+   "median_s": -1.2,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 8,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 4,
+   "last": 4,
+   "count": 1,
+   "of": 19,
+   "start": 1.34,
+   "end": 3.26,
+   "median_s": -2.58,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 9,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 6,
+   "last": 6,
+   "count": 1,
+   "of": 26,
+   "start": 2.78,
+   "end": 3.28,
+   "median_s": 1.19,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 9,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 11,
+   "last": 11,
+   "count": 1,
+   "of": 26,
+   "start": 6.66,
+   "end": 7.04,
+   "median_s": 1.05,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "가르지 못함",
+   "ear_n": 1
+  },
+  {
+   "scene": 10,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 8,
+   "last": 11,
+   "count": 4,
+   "of": 12,
+   "start": 4.7,
+   "end": 6.72,
+   "median_s": -2.44,
+   "span_s": 1.73,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "주석",
+   "ear_n": 4
+  },
+  {
+   "scene": 11,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 3,
+   "last": 4,
+   "count": 2,
+   "of": 29,
+   "start": 0.36,
+   "end": 1.32,
+   "median_s": -1.27,
+   "span_s": 0.23,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 11,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 6,
+   "last": 27,
+   "count": 22,
+   "of": 29,
+   "start": 1.6,
+   "end": 14.02,
+   "median_s": -4.57,
+   "span_s": 6.33,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 12
+  },
+  {
+   "scene": 13,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 11,
+   "last": 13,
+   "count": 3,
+   "of": 16,
+   "start": 5.5,
+   "end": 7.14,
+   "median_s": -1.69,
+   "span_s": 0.21,
+   "why": [
+    "주석 의심",
+    "일정한 시간 오프셋"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 13,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 15,
+   "last": 15,
+   "count": 1,
+   "of": 16,
+   "start": 7.54,
+   "end": 10.62,
+   "median_s": -2.91,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": null,
+   "ear_n": 0
+  },
+  {
+   "scene": 19,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 11,
+   "last": 12,
+   "count": 2,
+   "of": 23,
+   "start": 7.9,
+   "end": 8.56,
+   "median_s": 1.71,
+   "span_s": 0.45,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": false,
+   "ear": "주석",
+   "ear_n": 1
+  },
+  {
+   "scene": 19,
+   "way": "T",
+   "voice": 0,
+   "lang": "ko",
+   "first": 16,
+   "last": 16,
+   "count": 1,
+   "of": 23,
+   "start": 11.18,
+   "end": 11.4,
+   "median_s": 1.62,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "주석",
+   "ear_n": 1
+  },
+  {
+   "scene": 20,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 12,
+   "last": 12,
+   "count": 1,
+   "of": 20,
+   "start": 5.72,
+   "end": 6.06,
+   "median_s": -1.12,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 21,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 2,
+   "last": 2,
+   "count": 1,
+   "of": 18,
+   "start": 1.28,
+   "end": 2.16,
+   "median_s": -1.16,
+   "span_s": 0.0,
+   "why": [
+    "반복 구절 이동"
+   ],
+   "kind": "반복 구절 이동",
+   "doubt_clip": false,
+   "ear": null,
+   "ear_n": 0
+  },
+  {
+   "scene": 24,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 8,
+   "last": 10,
+   "count": 3,
+   "of": 13,
+   "start": 3.08,
+   "end": 6.4,
+   "median_s": -2.29,
+   "span_s": 1.06,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 3
+  },
+  {
+   "scene": 25,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 8,
+   "last": 10,
+   "count": 3,
+   "of": 21,
+   "start": 2.94,
+   "end": 6.12,
+   "median_s": -2.13,
+   "span_s": 1.08,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 3
+  },
+  {
+   "scene": 25,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 18,
+   "last": 19,
+   "count": 2,
+   "of": 21,
+   "start": 11.26,
+   "end": 12.72,
+   "median_s": 1.21,
+   "span_s": 0.21,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 28,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 6,
+   "last": 6,
+   "count": 1,
+   "of": 7,
+   "start": 6.68,
+   "end": 9.6,
+   "median_s": -1.2,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": null,
+   "ear_n": 0
+  },
+  {
+   "scene": 29,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 5,
+   "last": 6,
+   "count": 2,
+   "of": 10,
+   "start": 2.94,
+   "end": 4.52,
+   "median_s": -1.24,
+   "span_s": 0.06,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 30,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 5,
+   "last": 6,
+   "count": 2,
+   "of": 11,
+   "start": 2.4,
+   "end": 4.0,
+   "median_s": -1.57,
+   "span_s": 0.32,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 30,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 10,
+   "last": 10,
+   "count": 1,
+   "of": 11,
+   "start": 6.68,
+   "end": 10.0,
+   "median_s": -3.35,
+   "span_s": 0.0,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 1
+  },
+  {
+   "scene": 31,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 2,
+   "last": 4,
+   "count": 3,
+   "of": 26,
+   "start": 0.46,
+   "end": 2.36,
+   "median_s": -1.6,
+   "span_s": 0.44,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 31,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 19,
+   "last": 23,
+   "count": 5,
+   "of": 26,
+   "start": 11.24,
+   "end": 14.78,
+   "median_s": -1.94,
+   "span_s": 0.79,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 4
+  },
+  {
+   "scene": 34,
+   "way": "T",
+   "voice": 0,
+   "lang": "ja",
+   "first": 0,
+   "last": 1,
+   "count": 2,
+   "of": 8,
+   "start": 2.3,
+   "end": 3.16,
+   "median_s": 2.25,
+   "span_s": 0.11,
+   "why": [
+    "첫 진입 실패"
+   ],
+   "kind": "첫 진입 실패",
+   "doubt_clip": false,
+   "ear": "주석",
+   "ear_n": 2
+  },
+  {
+   "scene": 35,
+   "way": "T",
+   "voice": 0,
+   "lang": "en",
+   "first": 8,
+   "last": 9,
+   "count": 2,
+   "of": 13,
+   "start": 2.94,
+   "end": 5.9,
+   "median_s": -1.84,
+   "span_s": 0.08,
+   "why": [
+    "그 밖"
+   ],
+   "kind": "그 밖",
+   "doubt_clip": false,
+   "ear": "앱",
+   "ear_n": 2
+  },
+  {
+   "scene": 36,
+   "way": "T",
+   "voice": 0,
+   "lang": "en",
+   "first": 12,
+   "last": 12,
+   "count": 1,
+   "of": 14,
+   "start": 6.32,
+   "end": 7.58,
+   "median_s": -1.09,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "kind": "주석 의심",
+   "doubt_clip": true,
+   "ear": "가르지 못함",
+   "ear_n": 1
+  }
+ ]
+}

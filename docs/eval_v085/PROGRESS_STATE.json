@@ -6,22 +6,43 @@
     [
      "begin",
      "2026-12-29T02:33:56Z"
+    ],
+    [
+     "end",
+     "2026-12-29T03:06:21+00:00"
     ]
    ],
-   "status": "진행 중",
+   "status": "끝남",
    "files": [
     "docs/eval_v085/rules.md",
     "docs/eval_v085/cases85.py",
     "docs/eval_v085/evaluate.py",
+    "docs/eval_v085/quick.py",
     "docs/eval_v085/inputs.py",
     "docs/eval_v085/real_pick.py",
     "docs/eval_v085/jam_pick.py",
+    "docs/eval_v085/errors.py",
     "docs/eval_v085/results/sources.json",
     "docs/eval_v085/results/inputs_dev.json",
-    "docs/eval_v085/results/setup.json"
+    "docs/eval_v085/results/setup.json",
+    "docs/eval_v085/results/errors_vfinal.json"
    ],
-   "next": "V-final의 1초 초과 99개를 구간으로 나눠 갈래를 정한다",
-   "head": "a800360"
+   "next": "v0.8.1",
+   "head": "3befcfc",
+   "commits": [
+    "3befcfc"
+   ]
+  },
+  "v0.8.1": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T03:06:21+00:00"
+    ]
+   ],
+   "status": "진행 중",
+   "next": "되풀이 뭉개짐 재청취(recheck) 시험, 경고 근거 비교, 의심 구간 화면",
+   "head": "3befcfc"
   }
  },
  "task_start": "2026-12-29T02:33:56Z",
@@ -32,5 +53,5 @@
   "full_tests": "d6e9e1b",
   "build": "dbfb1d5"
  },
- "updated": "2026-12-29T02:48:25+00:00"
+ "updated": "2026-12-29T03:06:21+00:00"
 }

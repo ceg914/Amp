@@ -196,6 +196,7 @@ def main() -> int:
     p.add_argument("--recognizer", default="")
     p.add_argument("--rec-path", type=Path)
     p.add_argument("--rec-python", default="")
+    p.add_argument("--quick", type=int, default=0, help="이만큼의 스레드로 이 프로세스 안에서 돌린다 (quick.py)")
     a = p.parse_args()
     if a.step == "build":
         build(a)
@@ -203,6 +204,12 @@ def main() -> int:
     if "seal" in a.split and not (a.work / a.split / "FROZEN").exists():
         raise SystemExit("봉인 자료를 만든 기록이 없습니다.")
     names(a.work, a.split)
+    if a.quick and a.step == "run":
+        from quick import Runner
+
+        from amp.lyrics import engine as LE
+
+        LE.run_worker = Runner(a.quick)
     {"separate": lambda a: OLD.separate(a), "run": E8.run}[a.step](a)
     return 0
 
