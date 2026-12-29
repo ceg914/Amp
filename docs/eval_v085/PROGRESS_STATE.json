@@ -278,14 +278,15 @@
     ]
    ],
    "status": "끝남",
-   "head": "b2e1ebc",
+   "head": "b077800",
    "commits": [
     "6f0a693",
     "1b17e39",
     "1d8bc69",
     "cae80b8",
     "1113b4b",
-    "b2e1ebc"
+    "b2e1ebc",
+    "b077800"
    ],
    "files": [
     "docs/eval_v085/final.md",
@@ -359,5 +360,5 @@
   "full_tests": "d6e9e1b",
   "build": "dbfb1d5"
  },
- "updated": "2026-12-29T14:41:05+00:00"
+ "updated": "2026-12-29T14:41:38+00:00"
 }

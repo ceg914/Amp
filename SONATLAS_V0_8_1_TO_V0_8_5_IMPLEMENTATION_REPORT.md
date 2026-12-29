@@ -163,8 +163,8 @@
 | 파일 | 크기 |
 |---|---|
 | `SONATLAS-0.8.5-Setup.exe` | 101.3MB |
-| `SONATLAS-0.8.5-windows.zip` (소스) | 약 7.4MB |
-| `SONATLAS-0.8.5-chromebook-linux.tar.gz` (소스) | 약 6.7MB |
+| `SONATLAS-0.8.5-windows.zip` (소스) | 약 7.2MB |
+| `SONATLAS-0.8.5-chromebook-linux.tar.gz` (소스) | 약 6.5MB |
 
 | 확인한 것 | 결과 | 어디서 |
 |---|---|---|
