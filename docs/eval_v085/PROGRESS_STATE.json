@@ -203,7 +203,7 @@
    "goals": {
     "한국어 V +5%p": false,
     "한국어 M +10%p": false,
-    "원문 변경 0, 호출 0": true,
+    "원문 변경 0, Whisper 호출 0": true,
     "언어마다 받아쓰기 오류 10% 감소": false
    },
    "failures": [
@@ -274,7 +274,7 @@
     ],
     [
      "end",
-     "2026-12-29T14:29:02+00:00"
+     "2026-12-29T14:41:05+00:00"
     ]
    ],
    "status": "끝남",
@@ -306,7 +306,9 @@
     "tests/ui/test_late_results.py",
     "docs/eval_v085/crash_save.py",
     "docs/eval_v085/free_table.py",
-    "docs/eval_v085/results/seal_free.json"
+    "docs/eval_v085/results/seal_free.json",
+    "docs/eval_v085/results/phones_vnseal_v080_times.json",
+    "docs/eval_v085/results/phones_vnsealj_v080_times.json"
    ],
    "next": "v0.9.0 이관 목록 (보고서 14절). 시작하지 않음",
    "commands": [
@@ -357,5 +359,5 @@
   "full_tests": "d6e9e1b",
   "build": "dbfb1d5"
  },
- "updated": "2026-12-29T14:29:02+00:00"
+ "updated": "2026-12-29T14:41:05+00:00"
 }

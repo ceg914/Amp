@@ -51,7 +51,7 @@ v0.8.0이 재던 유형은 나빠지지 않았다. A에서 무성 첫 자음은 
 
 개발 자료의 교차 검증(조각을 넷으로 나눠 셋에서 정하고 하나에서 잼, 문턱 70%, 유형을 끄기 전): 1,065/1,709(62%), ±50ms 971/1,065(91.2%), 중앙값 10ms, P90 47ms. 유형별 값은 [results/phones_cv.json](results/phones_cv.json)에 있다.
 
-봉인 자료의 값은 [results/](results/)의 `phones_vnseal.json`과 최종 보고서에 적는다.
+봉인 자료의 값은 [results/](results/)의 `phones_vnseal.json`, `phones_vnsealj.json`과 최종 보고서에 있다. 이름이 `_v080_times`로 끝나는 파일은 v0.8.0의 정렬 시각으로 잰 것이다.
 
 ## 견준 모델
 

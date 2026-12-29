@@ -97,7 +97,7 @@
    "with_separation_weights": "b077800"
   },
   "build": "b077800",
-  "earlier_build": "b2e1ebc (같은 정렬·받아쓰기 코드. 시간, 리눅스 진단은 이 커밋에서 잼)"
+  "earlier_build": "b2e1ebc (같은 정렬·받아쓰기 코드). 처리 시간은 이 커밋에서 잼"
  },
  "adoption": {
   "free_recognition": {
@@ -140,13 +140,17 @@
      ]
     },
     "N-sealJ ja": {
-     "v080": "69.0%",
+     "v080": [
+      58,
+      84
+     ],
      "v085": [
       131,
       207
      ]
     },
-    "note": "일본어의 정밀도가 낮아졌으나 95% 구간이 앞의 값을 품음. 누를 때만 잼"
+    "note": "일본어의 정밀도가 낮아졌으나 95% 구간이 앞의 값을 품음. 누를 때만 잼",
+    "source": "v080: results/phones_*_v080_times.json의 C v0.8.0 방법. v085: results/phones_vnseal(j).json의 C 새 방법"
    }
   },
   "leaks": {
@@ -393,6 +397,27 @@
    "target": "1샘플 이내",
    "result": true,
    "met": true
+  },
+  "leaks_seal": {
+   "target": "4/6 이상",
+   "result": [
+    3,
+    6
+   ],
+   "met": false,
+   "recognition_only": [
+    0,
+    6
+   ],
+   "false_alarm": [
+    0,
+    121
+   ],
+   "false_alarm_chorus": [
+    0,
+    26
+   ],
+   "note": "MN-seal C, S85-seal C·T"
   }
  },
  "device": {
@@ -435,8 +460,21 @@
  },
  "regression": {
   "tests": {
-   "without_weights": {"passed": 2310, "skipped": 33, "failed": 0, "first_run": {"passed": 2309, "failed": 1, "why": "설치 파일을 압축하는 동안 화면 멈춤 시간을 재는 시험이 447ms(한도 400ms). 단독으로 다시 돌려 통과"}},
-   "with_separation_weights": {"passed": 2338, "skipped": 5, "failed": 0},
+   "without_weights": {
+    "passed": 2310,
+    "skipped": 33,
+    "failed": 0,
+    "first_run": {
+     "passed": 2309,
+     "failed": 1,
+     "why": "설치 파일을 압축하는 동안 화면 멈춤 시간을 재는 시험이 447ms(한도 400ms). 단독으로 다시 돌려 통과"
+    }
+   },
+   "with_separation_weights": {
+    "passed": 2338,
+    "skipped": 5,
+    "failed": 0
+   },
    "real_whisper_mms": {
     "passed": 2,
     "failed": 0,

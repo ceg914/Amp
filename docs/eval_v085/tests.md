@@ -47,8 +47,8 @@ T128의 명령:
 python -m pytest -q
 ```
 ```bash
-python scripts/export_compare.py --help
+python scripts/export_compare.py --old <v0.8.0 폴더> --jobs 1
 ```
 ```bash
-python scripts/windows_check.py --diagnose
+python scripts/windows_check.py --diagnose --lyrics-models <폴더> --vespa-transcriber <폴더> --vespa-head <폴더>
 ```
