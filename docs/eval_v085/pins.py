@@ -112,7 +112,7 @@ def main() -> int:
                             try:
                                 now = RA.run(inp, base, r, opt, ids, at, over=now, engine=eng)
                             except AmpError as e:
-                                facts["못 함: " + re.sub(r"'[^']*'|-?[0-9.]+", "…", str(e)).split(". ")[0]] += 1  # 가사는 적지 않는다
+                                facts["못 함: " + re.sub(r"'.*'|-?[0-9.]+", "…", str(e)).split(". ")[0]] += 1  # 가사는 적지 않는다
                                 continue
                             pinned |= set(at)
                         assert now.lyrics.text == st.text

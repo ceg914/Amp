@@ -41,13 +41,13 @@
     ],
     [
      "end",
-     "2026-12-29T08:48:14+00:00"
+     "2026-12-29T10:59:42+00:00"
     ]
    ],
-   "status": "진행 중",
-   "next": "되풀이한 자리 다시 듣기를 봉인 자료에서 판정한다",
+   "status": "끝남",
+   "next": "사람이 듣고 고친 정답이 생기면 경고의 근거를 다시 고른다",
    "head": "1113b4b",
-   "note": "다른 단계와 겹쳐 진행했다. 04:54~07:31은 사용량 제한으로 멈춘 시간이다",
+   "note": "다른 단계와 겹쳐 진행했다. 끝은 봉인 자료에서 다시 듣기의 첫 채점을 마친 뒤의 기록이다. 04:54~07:31은 사용량 제한으로 멈춘 시간이다",
    "commits": [
     "407daec",
     "6f42f2d",
@@ -83,7 +83,8 @@
     "정상 음절 오경보": "33/645 (새 규칙 21/645)",
     "허위 가사 처음에 고름": "8/11",
     "일본어 40초 누락": "46% → 다시 듣기를 고르면 6%",
-    "N-seal 새 경고 규칙": "탐지 46 → 49/221 (95% −5.4~+8.8%p), 오경보 52 → 19/651"
+    "N-seal 새 경고 규칙": "탐지 46 → 49/221 (95% −5.4~+8.8%p), 오경보 52 → 19/651",
+    "되풀이한 자리 다시 듣기, N-seal": "오류 604 → 618/1172 (+2.3%, 95% +0.6~+4.9%), 맞는 줄 재현율 35 → 34/39"
    },
    "goals": {
     "경고 70/99": false,
@@ -94,9 +95,10 @@
    "failures": [
     "정렬 모델이 확신하는 자리의 오류는 어느 규칙도 짚지 못한다",
     "새 경고 규칙은 봉인 자료의 기준에 못 미쳐 되돌렸다",
-    "맞는 줄과 허위 줄의 점수가 겹쳐 문턱으로 가르지 못한다"
+    "맞는 줄과 허위 줄의 점수가 겹쳐 문턱으로 가르지 못한다",
+    "되풀이한 자리 다시 듣기는 새 노래에서 없는 말을 더 적어 기본값이 되지 못했다"
    ],
-   "adopted": "구간 수정은 기본. 새 경고 규칙은 미채택(v0.8.0의 규칙 유지)"
+   "adopted": "구간 수정은 기본(누를 때만). 새 경고 규칙은 미채택(v0.8.0의 규칙 유지). 되풀이한 자리 다시 듣기는 고를 때만"
   },
   "v0.8.2": {
    "times": [
@@ -157,15 +159,59 @@
     [
      "begin",
      "2026-12-29T03:34:53+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T10:59:42+00:00"
     ]
    ],
-   "status": "진행 중",
+   "status": "끝남",
    "commits": [
     "407daec",
-    "45213cb"
+    "45213cb",
+    "57478ad"
    ],
-   "next": "자유 받아쓰기의 창 겹침·다시 듣기 비교를 적고 판정한다",
-   "head": "adc6160"
+   "next": "한국어 노래에 맞는 정렬 모델 (v0.9.0 이관 목록)",
+   "head": "1113b4b",
+   "note": "다른 단계와 겹쳐 진행했다. 끝은 v0.8.1과 같은 때의 기록이다",
+   "files": [
+    "amp/engine/harmony/range_align.py",
+    "amp/engine/harmony/voice_lyrics.py",
+    "amp/engine/harmony/voice_jobs.py",
+    "amp/engine/harmony/lyrics_move.py",
+    "amp/export/formats.py",
+    "amp/app/widgets/score_time.py",
+    "docs/eval_v085/pins.py",
+    "docs/eval_v085/alignment.md",
+    "docs/eval_v085/recognition.md",
+    "docs/eval_v085/scores.md"
+   ],
+   "commands": [
+    "python docs/eval_v085/pins.py <작업> --split vnseal --way T --models <모델> --out pins.json",
+    "docs/eval_v085/recognition.md",
+    "docs/eval_v085/scores.md"
+   ],
+   "results": {
+    "V-final 한국어 시작 ±100ms": "261 → 266/436 (+1.1%p)",
+    "M-final C 한국어 시작 ±100ms": "38 → 39/152 (+0.7%p)",
+    "N-seal 시작 ±50ms": "440 → 535/1117",
+    "N-seal 시작 ±100ms": "638 → 650/1117",
+    "시작점 하나, 1초 초과": "V-final 99 → 49, N-seal 221 → 104, MN-seal C 176 → 88",
+    "원문 변경 · Whisper 호출": "0건 · 0건 (1,104구간)",
+    "자유 받아쓰기": "채택한 조건 없음"
+   },
+   "goals": {
+    "한국어 V +5%p": false,
+    "한국어 M +10%p": false,
+    "원문 변경 0, 호출 0": true,
+    "언어마다 받아쓰기 오류 10% 감소": false
+   },
+   "failures": [
+    "1초 넘게 틀린 음절은 자동으로는 줄지 않았다",
+    "가사 CTC와 Echora는 이 자료에서 MMS_FA보다 나빴다(영어 일부 제외)",
+    "한국어 노래로 학습한 공개 정렬 모델을 쓰지 못했다"
+   ],
+   "adopted": "25ms 앞당김은 기본. 시작점을 정하는 구간 맞추기는 누를 때만. 자유 받아쓰기는 v0.8.0의 설정 그대로"
   },
   "v0.8.4": {
    "times": [
@@ -219,6 +265,77 @@
    "adopted": "기본. 근거가 모자란 경계는 비우고 까닭을 적는다",
    "next": "봉인 자료(N-seal)에서 한 번 채점",
    "head": "adc6160"
+  },
+  "v0.8.5": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T07:58:10+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T13:25:56+00:00"
+    ]
+   ],
+   "status": "끝남",
+   "head": "b2e1ebc",
+   "commits": [
+    "6f0a693",
+    "1b17e39",
+    "1d8bc69",
+    "cae80b8",
+    "1113b4b",
+    "b2e1ebc"
+   ],
+   "files": [
+    "docs/eval_v085/final.md",
+    "docs/eval_v085/final.py",
+    "docs/eval_v085/rejudge.py",
+    "docs/eval_v085/tests.md",
+    "SONATLAS_V0_8_5_METRICS.json",
+    "SONATLAS_V0_8_1_TO_V0_8_5_IMPLEMENTATION_REPORT.md",
+    "SONATLAS_V0_8_1_TO_V0_8_5_USAGE_REPORT.md",
+    "RELEASE_NOTES_v0.8.5.md",
+    "docs/eval_v085/device_linux.txt",
+    "docs/eval_v085/device_wine.txt",
+    "docs/eval_v085/results/time_v085.json"
+   ],
+   "next": "v0.9.0 이관 목록 (보고서 14절). 시작하지 않음",
+   "commands": [
+    "python docs/eval_v085/evaluate.py run <작업> --split vnseal --way T --models <모델> --quick 2",
+    "python docs/eval_v080/score8.py <작업> --split vnseal --out new.json",
+    "python docs/eval_v085/final.py old.json new.json --scenes scenes.json --way V",
+    "python -m pytest -q",
+    "python scripts/export_compare.py --old <v0.8.0 폴더> --jobs 1",
+    "python scripts/windows_check.py --diagnose",
+    "python installer/build_windows.py --out <폴더>"
+   ],
+   "results": {
+    "N-seal 시작 ±50ms": "440 → 535/1117 (+8.5%p, 95% 6.3~11.7)",
+    "N-seal 시작 ±100ms": "638 → 650/1117 (+1.1%p, 0.2~2.2)",
+    "MN-seal C 시작 ±100ms": "253 → 259/628",
+    "S85-seal C 시작 ±100ms": "643 → 657/748",
+    "J-seal 시작 ±100ms": "1586 → 1607/1924",
+    "음소 N-seal": "342 → 777/1588, ±50ms 725/777",
+    "누설 MN-seal": "0 → 3/6, 오경보 0/36",
+    "전체 시험": "2288 통과 33 건너뜀 (가중치 없이), 2316 통과 5 건너뜀 (있음), 실패 0",
+    "내보내기": "8372/8372",
+    "분리 파일과 F0": "20/20, 같음",
+    "메인 보컬 경로": "4/4, 4/4",
+    "시간의 중앙값": "230.6 → 219.3초"
+   },
+   "goals": {
+    "새 자료에서 v0.8.0과 비교": true,
+    "B 화음 녹음": "검증 불가",
+    "시간 +25% 이하": true,
+    "늦은 결과 등록 0": true,
+    "실제 Windows와 CUDA": "미실행"
+   },
+   "failures": [
+    "한국어 실제 노래의 1초 넘는 오류 183/638",
+    "메모리 부족으로 봉인 자료의 받아쓰기가 한 번 죽음. 다시 돌림"
+   ],
+   "adopted": "25ms 앞당김, 누를 때만 도는 구간 맞추기와 음소. 누설은 표시만. 새 경고 규칙과 다시 듣기는 미채택"
   }
  },
  "task_start": "2026-12-29T02:33:56Z",
@@ -229,5 +346,5 @@
   "full_tests": "d6e9e1b",
   "build": "dbfb1d5"
  },
- "updated": "2026-12-29T10:07:46+00:00"
+ "updated": "2026-12-29T13:25:56+00:00"
 }

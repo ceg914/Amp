@@ -1,0 +1,460 @@
+{
+ "environment": {
+  "os": "Linux x86_64 컨테이너",
+  "cpu_cores": 4,
+  "ram_gb": 16,
+  "gpu": null,
+  "python": "3.13.18",
+  "torch": "2.16.0+cpu",
+  "openai_whisper": "20250625",
+  "qwen_env": "transformers 4.57.6, accelerate 1.12.0, qwen-asr 0.0.6",
+  "espeak_ng": "1.51",
+  "seed": "인식은 torch.manual_seed(0). 자료의 씨앗은 inputs.seeds의 파일에 있다"
+ },
+ "models": {
+  "whisper-turbo": {
+   "file": "large-v3-turbo.pt",
+   "sha256": "aff26ae408abcba5fbf8813c21e62b0941638c5f6eebfb145be0c9839262a19a",
+   "code_license": "MIT",
+   "weight_license": "MIT",
+   "use": "기본 인식"
+  },
+  "MMS_FA": {
+   "file": "mms_fa_ctc_alignment_mling_uroman.pt",
+   "sha256": "20ef12963ab4924bef49ac4fc7f58ad5da2ee43b2c11bc8c853c9b90ecdbc680",
+   "code_license": "BSD-2-Clause (torchaudio)",
+   "weight_license": "CC BY-NC 4.0 (비상업용)",
+   "use": "음절 시각"
+  },
+  "qwen3-asr-0.6b": {
+   "file": "model.safetensors",
+   "sha256": "79d6cbd4c98c7bbffe9db2edac07f56cd6637d0d5944b27f6c2b8353840323ea",
+   "code_license": "Apache-2.0",
+   "weight_license": "Apache-2.0",
+   "use": "v0.8.0의 비교군. 이번에 다시 돌리지 않음 (미채택 유지)"
+  },
+  "VESPA-head": {
+   "file": "model.safetensors",
+   "sha256": "c1b072d17a844e51edc7e0d55f0f7493a5e6c3bc32634c3b8fb9b56865e91fc6",
+   "weight_license": "CC BY-NC 4.0 (비상업용)",
+   "use": "평가 장면의 분리"
+  },
+  "M0TET-PQ-STFT": {
+   "file": "model.safetensors",
+   "sha256": "11146077de012b896a43271985dc4309cd9df83a52d54b881bcd1b8b4cf38399",
+   "weight_license": "CC BY-NC 4.0 (비상업용)",
+   "use": "평가 장면의 분리"
+  },
+  "w2vbert": {
+   "repo": "mrfakename/w2v-bert-2.0-music-lyrics-ctc",
+   "rev": "1be91455793f86de803ac0707303a0998e423ce1",
+   "sha256": {
+    "aux_heads.safetensors": "cf53347f8827166ca3d7b6ebe2d924e386317fb463fa1126b250cb84f374dc38",
+    "model.safetensors": "4293e75411c7fca47d553a0237fefe37694bf004253e9e4fe6fd7c84483d5b9d"
+   },
+   "weight_license": "MIT",
+   "use": "정렬·받아쓰기 비교. 앱이 부르지 않음"
+  },
+  "echora": {
+   "repo": "hcX02/echora-mms-300m-multilingual-lyrics-forced-aligner",
+   "rev": "701595f1be1125cce835d4e32fd432358ea8ed9f",
+   "sha256": {
+    "model.safetensors": "ac97765319ad0f94f42e665adeae668c605ed8b119369586d2e5caaf2f4ead6d"
+   },
+   "weight_license": "개인·비상업만, 재배포와 다른 모델의 훈련 금지",
+   "use": "정렬 비교. 앱이 부르지 않음"
+  },
+  "espeak": {
+   "repo": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+   "rev": "2c733782da5604684829819a5eb744c193fe9398",
+   "sha256": {
+    "pytorch_model.bin": "04366b6c8d24099ef313cf02f0e58d26f5dddfda16edbfc8eb2c713d94a9f551"
+   },
+   "weight_license": "Apache-2.0",
+   "use": "음소 경계 비교. 앱이 부르지 않음"
+  },
+  "japhone": {
+   "repo": "prj-beatrice/japanese-hubert-base-phoneme-ctc-v6",
+   "rev": "bac0517db7c3a61422bbeb7738a5c00c30fb1ea6",
+   "sha256": {
+    "model.safetensors": "a2522e3381f29823e5311aba4334266432ab0f8284193e36c542c50aaeae8ba4"
+   },
+   "weight_license": "Apache-2.0",
+   "use": "받았지만 돌리지 않음"
+  }
+ },
+ "version": "0.8.5",
+ "code": {
+  "base": "a800360",
+  "rules_frozen": "3befcfc",
+  "evaluation_frozen": [
+   "6f0a693",
+   "1d8bc69"
+  ],
+  "after_scoring": "1113b4b: 경고 규칙만 v0.8.0의 것으로 되돌림",
+  "tests": {
+   "without_weights": "1113b4b",
+   "with_separation_weights": "b2e1ebc"
+  },
+  "build": "b2e1ebc"
+ },
+ "adoption": {
+  "free_recognition": {
+   "verdict": "미채택",
+   "default": "Whisper turbo, v0.8.0의 설정",
+   "why": "어느 언어도 봉인 자료에서 오류가 10% 줄지 않음"
+  },
+  "recheck_repeats": {
+   "verdict": "미채택",
+   "default": "끔. 고를 때만",
+   "why": "N-seal 오류 604→618/1172, 맞는 줄 재현율 35→34/39, 시간 중앙값 +136%"
+  },
+  "known_lyrics_alignment": {
+   "verdict": "기본 채택",
+   "what": "시작과 끝을 25ms 앞당김",
+   "why": "N-seal 시작 ±50ms 440→535/1117, 2%p 넘게 나빠진 언어 없음"
+  },
+  "range_refit_with_anchors": {
+   "verdict": "기본 채택",
+   "what": "사용자가 누를 때만",
+   "why": "원문 변경 0, 인식 호출 0. 모의 시작점 하나로 1초 초과 221→104/1116"
+  },
+  "automatic_refit": {
+   "verdict": "미채택",
+   "why": "개발 자료에서 줄지 않음"
+  },
+  "phonemes": {
+   "verdict": "기본 채택",
+   "what": "사용자가 누를 때만",
+   "why": "N-seal 주석의 음절 777/1588, ±50ms 725/777"
+  },
+  "leaks": {
+   "verdict": "실험 유지",
+   "what": "표시만. 옮기기와 지우기는 버튼으로만",
+   "why": "샌 줄이 여섯뿐이고 3/6. 받아쓰기만으로는 0/6"
+  },
+  "alignment_warning": {
+   "verdict": "미채택",
+   "default": "v0.8.0의 규칙",
+   "why": "N-seal 탐지 46→49/221, 95% 구간 -5.4~+8.8%p"
+  },
+  "separately_recorded_voices_B": {
+   "verdict": "검증 불가",
+   "why": "자료 없음"
+  }
+ },
+ "goals": {
+  "warn_over_1s_vfinal": {
+   "target": "70/99 이상",
+   "result": [
+    15,
+    99
+   ],
+   "met": false,
+   "tried": [
+    13,
+    99
+   ]
+  },
+  "false_alarm_vfinal": {
+   "target": "5% 이하",
+   "result": [
+    33,
+    645
+   ],
+   "met": false,
+   "tried": [
+    21,
+    645
+   ]
+  },
+  "false_words_default": {
+   "target": "2/11 이하",
+   "result": [
+    8,
+    11
+   ],
+   "met": false
+  },
+  "ja_omission_40s": {
+   "target": "30% 이하",
+   "result": [
+    468,
+    1009
+   ],
+   "met": false,
+   "when_chosen": [
+    58,
+    1009
+   ]
+  },
+  "right_line_recall_drop": {
+   "target": "2%p 이하",
+   "result": 0.0,
+   "met": true
+  },
+  "leaks_public": {
+   "target": "4/6 이상",
+   "result": [
+    3,
+    6
+   ],
+   "met": false,
+   "recognition_only": [
+    0,
+    6
+   ]
+  },
+  "leak_false_alarm": {
+   "target": "2/219 이하",
+   "result": [
+    0,
+    219
+   ],
+   "met": true
+  },
+  "leak_false_alarm_chorus": {
+   "target": "0/64",
+   "result": [
+    0,
+    64
+   ],
+   "met": true
+  },
+  "ko_start_100ms_V": {
+   "target": "+5%p",
+   "result": {
+    "v080": [
+     261,
+     436
+    ],
+    "v085": [
+     266,
+     436
+    ],
+    "sealed": {
+     "v080": [
+      284,
+      638
+     ],
+     "v085": [
+      291,
+      638
+     ]
+    }
+   },
+   "met": false
+  },
+  "ko_start_100ms_M": {
+   "target": "+10%p",
+   "result": {
+    "v080": [
+     38,
+     152
+    ],
+    "v085": [
+     39,
+     152
+    ],
+    "sealed": {
+     "v080": [
+      67,
+      304
+     ],
+     "v085": [
+      69,
+      304
+     ]
+    }
+   },
+   "met": false
+  },
+  "text_changed": {
+   "target": "0",
+   "result": 0,
+   "met": true,
+   "spans": 1104
+  },
+  "recognizer_calls_in_alignment": {
+   "target": "0",
+   "result": 0,
+   "met": true
+  },
+  "free_recognition_error": {
+   "target": "언어마다 상대값 10% 감소",
+   "result": {
+    "N-seal ko": [
+     435,
+     638
+    ],
+    "N-seal ja": [
+     127,
+     284
+    ],
+    "N-seal en": [
+     42,
+     250
+    ]
+   },
+   "met": false,
+   "note": "두 판이 같음"
+  },
+  "phoneme_rate": {
+   "target": "40% 이상",
+   "result": {
+    "vfinal": [
+     650,
+     1202
+    ],
+    "nseal": [
+     777,
+     1588
+    ]
+   },
+   "met": true,
+   "on_app_alignment": {
+    "vfinal": [
+     625,
+     1202
+    ],
+    "nseal": [
+     708,
+     1588
+    ]
+   }
+  },
+  "phoneme_precision_50ms": {
+   "target": "85% 이상",
+   "result": {
+    "vfinal": [
+     622,
+     650
+    ],
+    "nseal": [
+     725,
+     777
+    ]
+   },
+   "met": true,
+   "on_app_alignment": {
+    "vfinal": [
+     458,
+     684
+    ],
+    "nseal": [
+     488,
+     799
+    ]
+   }
+  },
+  "time_median": {
+   "target": "+25% 이하",
+   "result": {
+    "v080_s": 230.6,
+    "v085_s": 219.3
+   },
+   "met": true
+  },
+  "late_registrations": {
+   "target": "0",
+   "result": 0,
+   "met": true
+  },
+  "sample_error_44k_48k": {
+   "target": "1샘플 이내",
+   "result": true,
+   "met": true
+  }
+ },
+ "device": {
+  "note": "실제 Windows와 CUDA는 재지 못했다. Wine은 설치와 화면의 흐름만",
+  "linux_cpu": "docs/eval_v085/device_linux.txt",
+  "wine_10": "docs/eval_v085/device_wine.txt",
+  "windows_cpu": null,
+  "windows_cuda": null,
+  "peak_vram_mb": null
+ },
+ "protection": {
+  "late_results_registered": 0,
+  "text_changed": 0,
+  "locks_moved": 0,
+  "old_versions_round_trip": {
+   "versions": 11,
+   "kept": 11,
+   "file": "docs/eval_v085/roundtrip.txt"
+  },
+  "disk_full": "모의. 앞의 파일 그대로",
+  "file_in_use": "모의. 앞의 파일 그대로",
+  "unwritable_folder": "실제. 앞의 파일 그대로",
+  "upgrade_on_wine": {
+   "project_files": 246,
+   "changed": 0
+  }
+ },
+ "regression": {
+  "tests": {
+   "without_weights": {
+    "passed": 2288,
+    "skipped": 33,
+    "failed": 0
+   },
+   "with_separation_weights": {
+    "passed": 2316,
+    "skipped": 5,
+    "failed": 0
+   },
+   "real_whisper_mms": {"passed": 2, "failed": 0, "file": "tests/test_voice_lyrics_real.py"},
+   "v080": {
+    "without_weights": {
+     "passed": 2210,
+     "skipped": 33
+    },
+    "with_separation_weights": {
+     "passed": 2238,
+     "skipped": 5
+    }
+   }
+  },
+  "exports": {
+   "compared": 8372,
+   "same_bytes": 8372,
+   "against": "a800360",
+   "at": "6f0a693",
+   "file": "docs/eval_v085/export_compare.txt"
+  },
+  "default_separation_and_f0": {
+   "files": 20,
+   "same_samples": 20,
+   "largest_difference": 0.0,
+   "f0_same": true,
+   "threads": 2,
+   "against": "a800360",
+   "file": "docs/eval_v085/same.txt"
+  },
+  "main_vocal_path": {
+   "voices": 4,
+   "same_default_threads": 4,
+   "same_two_threads": 4,
+   "against": "a800360",
+   "files": [
+    "docs/eval_v085/route_default.txt",
+    "docs/eval_v085/route_fixed.txt"
+   ]
+  }
+ },
+ "score_time": "MusicXML 실제 시각 우선(고를 때만): 0.12초 쉼 64/64, 시각 오차 최대 18.3ms. 처음 값: 쉼 60/64, 직접 읽으면 최대 67.3ms, OpenUtau의 읽기 코드로는 1,205ms. docs/eval_v085/scores.md",
+ "not_run": {
+  "real_windows": "컴퓨터가 없음. python scripts/windows_check.py --diagnose",
+  "cuda": "GPU가 없음. 같은 명령을 RTX 3070 Ti가 있는 컴퓨터에서",
+  "speaker_playback": "소리 장치가 없음",
+  "openutau_screen": "프로그램 화면을 띄울 장비가 없음. 읽기 코드만 확인",
+  "vox_factory_screen": "프로그램이 없음",
+  "separately_recorded_voices_B": "권한 있는 성부별 녹음이 없음. docs/eval_v080/register.py",
+  "human_corrected_truth": "듣고 고칠 사람이 없음. 보정 점수를 만들지 않음",
+  "human_pressed_anchors": "사람의 조작 시험 없음. 정답에 흔들림을 더한 모의 값",
+  "japanese_hubert_phoneme": "받았지만 돌리지 않음",
+  "recheck_on_mnseal_s85seal_jseal": "N-seal에서 떨어져 멈춤",
+  "range_refit_seconds": "화면에서 걸리는 시간을 따로 재지 않음",
+  "cost": "기록에 금액이 없음"
+ }
+}
