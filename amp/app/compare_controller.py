@@ -144,6 +144,7 @@ class ComparePanel(QWidget):
         lay.addWidget(self.caveat)
         lay.addWidget(QLabel("오차가 큰 음표 (누르면 이동)"))
         self.worst = QListWidget()
+        self.worst.setProperty("notes", True)  # 여기서 고른 줄이 음표를 고른다. Delete는 그 음표를 지운다
         self.worst.setMinimumHeight(120)
         lay.addWidget(self.worst)
         self.detail = QLabel("선택한 음표와 겹치는 악보 음표의 통계가 여기에 나옵니다.")

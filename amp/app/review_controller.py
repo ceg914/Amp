@@ -78,6 +78,7 @@ class ReviewPanel(QWidget):
         self.summary.setWordWrap(True)
         lay.addWidget(self.summary)
         self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setProperty("notes", True)  # 여기서 고른 줄이 음표를 고른다. Delete는 그 음표를 지운다
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

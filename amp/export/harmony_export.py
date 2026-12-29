@@ -38,7 +38,7 @@ from amp.engine.harmony.analysis import REASONS, VOICING_SCORE
 from amp.engine.harmony.match import cents
 from amp.export import formats as F
 from amp.export import guard as G
-from amp.export import sung, ufdata, ustx
+from amp.export import score_loss, sung, ufdata, ustx
 from amp.export import vibrato as VB
 from amp.export.common import BeatTickMap, ExportNote, ExportOptions, ExportReport, pick_notes, tempo_points
 from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, read_ufdata, read_ustx, write_file  # noqa: F401 - 화면·시험이 여기서 가져다 쓴다
@@ -426,7 +426,7 @@ def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ..
     _merge_reports(rep, reps)
     rep.notes = sum(len(g) for g in grids)
     rep.info.append("모든 성부의 마디 수와 시작 위치를 같게 맞췄습니다.")
-    rep.omitted += [*F.xml_omitted(div), *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
+    rep.omitted += [*F.xml_omitted(div, o.score_time == "clock"), *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
     return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks), _Check([r.log for _n, r in reps], _guided(p), BeatTickMap(tempo), grid_limit=True, ids=[[x[5] for x in g] for g in grids],
                                                                                           prepared=tuple(prepared), grids=grids, tempo=tempo, div=div)
 
@@ -724,7 +724,8 @@ def build(p: Prepared, fmt: str, voices: tuple[VoiceOut, ...] | None = None, ste
     r.info += said
     if fmt != "json":
         r.info.append(COMPAT_NOTE)
-    return [_checked(p, OutFile(stem + EXT[fmt], fmt, d, r, tr, ids), vs, ck)]
+    loss = score_loss.ways(ck.prepared, p.axis.tempo, p.options.base(), from_zero=True) if fmt == "musicxml" else ()
+    return [_checked(p, OutFile(stem + EXT[fmt], fmt, d, r, tr, ids, loss=loss), vs, ck)]
 
 
 def _sung(p: Prepared, voices, fmt: str) -> tuple[tuple[VoiceOut, ...], list[str]]:

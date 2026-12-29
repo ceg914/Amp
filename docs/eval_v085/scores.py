@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1]), str(HERE.parent / "eval_v080")]
 import formats as F  # noqa: E402
 
-WAYS = ("bars", "clock")
+WAYS = ("bars", "fine", "clock")
 
 
 def make(folder: Path) -> None:

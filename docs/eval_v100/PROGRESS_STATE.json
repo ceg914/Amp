@@ -87,6 +87,105 @@
     [
      "begin",
      "2026-12-29T19:57:07+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T20:48:00+00:00"
+    ]
+   ],
+   "status": "코드 완료, 로컬 커밋",
+   "evidence": [
+    "SONATLAS_UI_UX_AUDIT.md",
+    "docs/eval_v100/results/ui_tasks_v090.json",
+    "docs/eval_v100/results/fit_v090.json",
+    "tests/test_guide.py",
+    "tests/ui/test_guide_ui.py"
+   ],
+   "command": "pytest tests (2,502 통과·42 건너뜀, 410초); pytest tests/ui (474·12, 169초); docs/eval_v100/ui_fit.py",
+   "exit": 0,
+   "failed": "1366×768의 200%에는 창이 들어가지 않음",
+   "unverified": "실제 Windows 화면, 처음 쓰는 사람",
+   "next": "v0.9.2",
+   "head": "569f78e"
+  },
+  "v0.8.8": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T20:31:00+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T20:48:00+00:00"
+    ]
+   ],
+   "status": "코드 완료, 로컬 커밋",
+   "evidence": [
+    "docs/eval_v100/ko_align.md",
+    "docs/eval_v100/ko_align.py",
+    "docs/eval_v100/ko_errors.py",
+    "docs/eval_v100/results/ko_align.json",
+    "docs/eval_v100/results/ko_errors.json",
+    "tests/test_ko_align.py",
+    "tests/ui/test_align_option_ui.py"
+   ],
+   "command": "python docs/eval_v100/ko_align.py run <폴더> --splits vdev,vndev,vfinal,vnseal; pytest tests/test_ko_align.py",
+   "exit": 0,
+   "failed": "채택 기준을 채운 후보가 없음. 기본값 그대로",
+   "unverified": "사람이 들은 정답, 독립 한국어 자료, 실제 화음",
+   "next": "v0.9.2 편집과 파일 교환",
+   "head": "4983ff1"
+  },
+  "v0.9.2": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T20:48:00+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T21:16:00+00:00"
+    ]
+   ],
+   "status": "구현 완료, 로컬 커밋",
+   "evidence": [
+    "docs/eval_v100/exports.md",
+    "tests/test_score_loss.py",
+    "tests/ui/test_edit_loop_ui.py"
+   ],
+   "commands": [
+    {
+     "cmd": "scripts/export_compare.py --old <v0.8.5>",
+     "exit": 0,
+     "result": "8,372건 모두 같음"
+    },
+    {
+     "cmd": "전체 시험(사본)",
+     "exit": 1,
+     "result": "2,527 통과, 43 건너뜀, 1 실패"
+    },
+    {
+     "cmd": "tests/test_source_bundle.py 다시",
+     "exit": 0,
+     "result": "그림 파일을 저장소에서 빼고 통과"
+    }
+   ],
+   "failures": [
+    "소스 묶음 검사가 그림 파일(openutau_screens.png)을 막음 → 저장소에 넣지 않음"
+   ],
+   "unverified": [
+    "VOX Factory 화면",
+    "OpenUtau의 Windows 배포판",
+    "변박(앱이 담지 못함)"
+   ],
+   "next": "v0.9.5 Windows 진단과 장시간 안정성",
+   "head": "569f78e"
+  },
+  "v0.9.5": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T21:16:00+00:00"
     ]
    ]
   }
@@ -102,5 +201,5 @@
   "새 모델과 자료를 받지 않음"
  ],
  "timezone": "UTC",
- "updated": "2026-12-29T19:57:07+00:00"
+ "updated": "2026-12-29T21:16:01+00:00"
 }

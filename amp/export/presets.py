@@ -64,7 +64,7 @@ class Settings:
 PRESET_FIELDS = ("fmt", "formats", "combined", "individual", "prep", "synth", "lyrics", "pitch", "vibrato", "encoding", "extend_ufdata", "extend_midi",
                  "lrc_words", "sing_as", "score_time", "timeline", "csv_tables")
 
-_CHOICES = {"fmt": SINGLE_FORMATS, "sing_as": tuple(sung.LABELS), "score_time": ("bars", "clock"), "pitch": ("none", "simple", "detailed"), "vibrato": ("none", "params"), "encoding": ("utf-8", "cp949"),
+_CHOICES = {"fmt": SINGLE_FORMATS, "sing_as": tuple(sung.LABELS), "score_time": ("bars", "fine", "clock"), "pitch": ("none", "simple", "detailed"), "vibrato": ("none", "params"), "encoding": ("utf-8", "cp949"),
             "extend_ufdata": ("-", "+", ""), "extend_midi": ("-", "+", ""), "source": ("user", "auto", "reference"), "timeline": tuple(X.TIMELINE_LABELS),
             "guide_mode": tuple(VG.MODES), "timbre": tuple(VG.TIMBRES)}
 _MANY = {"formats": HARMONY_FORMATS, "csv_tables": (*CSV_TABLES, *X.CSV_EXTRA)}

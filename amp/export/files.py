@@ -37,6 +37,7 @@ class OutFile:
     voices: tuple[str, ...] = ()
     originals: tuple[Track, ...] = ()  # 정리하기 전 음표 (tracks와 같은 순서)
     diffs: tuple[Diff, ...] = ()  # 원래 음표와 파일을 견준 결과 (tracks와 같은 순서)
+    loss: tuple = ()  # MusicXML: 적는 법마다 사라지는 쉼과 시각의 어긋남 (amp.export.score_loss.Loss). 맨 앞이 이 파일
     blocks: tuple[G.Block, ...] = ()  # 저장하면 음표나 가사를 잃는 자리. 비어 있거나 모두 동의해야 저장한다
 
 

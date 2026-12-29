@@ -62,6 +62,7 @@ class SuggestionsPanel(QWidget):
         f.addWidget(self.preview)
         lay.addLayout(f)
         self.table = QTableWidget(0, 5)
+        self.table.setProperty("notes", True)  # 여기서 고른 줄이 음표를 고른다. Delete는 그 음표를 지운다
         self.table.setHorizontalHeaderLabels(("종류", "시각", "내용", "근거 점수", "상태"))
         self.table.horizontalHeaderItem(3).setToolTip(S.SCORE_NOTE)
         self.table.verticalHeader().setVisible(False)

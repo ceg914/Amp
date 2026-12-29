@@ -38,7 +38,7 @@ from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.fold import renumber
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
-from amp.app.widgets.score_time import ScoreTime
+from amp.app.widgets.score_time import LossNote, ScoreTime
 from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
@@ -203,6 +203,8 @@ class DataExportDialog(QDialog):
         form.addRow("조옮김", self.transpose)
         self.time_form, self.score_time = form, ScoreTime()
         form.addRow("MusicXML 박자", self.score_time)
+        self.loss = LossNote(self.score_time)
+        form.addRow(self.loss)
         form.addRow("곡 음역", self.range_info)
         form.addRow(hint("시각은 원곡 시각 그대로입니다. 일부 구간만 내보내도 원곡에서의 위치를 지킵니다."))
         form.addRow(self.harmony_note)
@@ -318,6 +320,7 @@ class DataExportDialog(QDialog):
         for c, on in ((self.midi_encoding, k == "midi"), (self.extend_lyric, k in EXTEND_DEFAULT), (self.lrc_words, k == "lrc"), (self.sing_as, k in sung.FORMATS)):
             self.lyric_form.setRowVisible(c, on)  # 이 형식에서 쓰지 않는 설정은 보이지 않는다
         self.time_form.setRowVisible(self.score_time, k == "musicxml")
+        self.loss.show_loss(())
         if k in EXTEND_DEFAULT and k != self._last_format:
             self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
         self._last_format = k
@@ -483,8 +486,9 @@ class DataExportDialog(QDialog):
         if self._shown is not None:
             self._consent, self._shown = G.consent(files, self._shown), None
         left = G.pending(files, self._consent)
+        self.loss.show_loss(files[0].loss)
         self.state.setText(f"준비됨 · {sum(len(f.data) for f in files) / 1024:.1f} KB" + (f" · 빠지는 가사 {lost}개" if lost else "")
-                           + (f" · 저장 전에 확인할 충돌 {len(left)}곳" if left else ""))
+                           + (f" · 저장 전에 확인할 충돌 {len(left)}곳" if left else "") + self.loss.brief())
         self.save.setEnabled(True)
         if self._then_save:
             self._then_save = False

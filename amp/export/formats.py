@@ -24,7 +24,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from amp.export import guard as G
-from amp.export import sung
+from amp.export import score_loss, sung
 from amp.export import vibrato as VB
 from amp.export.common import (
     BeatTickMap,
@@ -44,7 +44,7 @@ DIV = 4  # MusicXML divisions: 4분음표 = 4 (16분음표 격자)
 FINE_DIV = 16  # 실제 시각 우선(v0.8.5): 64분음표 격자. 120BPM에서 한 칸 31ms
 GRID_LABELS = {DIV: "16분음표", FINE_DIV: "64분음표"}
 _NAMES = ("whole", "half", "quarter", "eighth", "16th", "32nd", "64th")
-SCORE_TIMES = {"bars": "마디에 맞춘 악보", "clock": "실제 시각 우선 (한 템포)"}
+SCORE_TIMES = {"bars": "마디에 맞춘 악보", "fine": "마디에 맞추고 잘게 (64분음표)", "clock": "실제 시각 우선 (한 템포)"}
 BEND_RANGE = 12
 
 
@@ -218,10 +218,14 @@ def note_types(div: int) -> list[tuple[int, str, int]]:
 
 
 def xml_axis(tempo, options: ExportOptions, rep: ExportReport | None = None):
-    """악보의 (템포 맵, 4분음표 칸 수). 기본은 곡의 템포와 16분음표 격자다.
+    """악보의 (템포 맵, 4분음표 칸 수). 기본은 곡의 템포와 16분음표 격자다. 잘게(v0.9.2)는 마디와 템포를 그대로 두고 격자만 64분음표로 한다.
 
     실제 시각 우선이면 첫 템포 하나로 고정하고 64분음표 격자에 적는다. 마디 중간의 템포 변화를 마디 처음으로 당겨 읽는 프로그램에서도 시각이 밀리지 않고
     짧은 쉼이 남는다. 대신 템포가 바뀐 뒤의 마디선은 곡의 마디와 다르다."""
+    if options.score_time == "fine":
+        if rep is not None:
+            rep.info.append("64분음표 격자로 적었습니다. 마디와 템포 변화는 곡과 같습니다.")
+        return tempo, FINE_DIV
     if options.score_time != "clock":
         return tempo, DIV
     if rep is not None:
@@ -390,8 +394,8 @@ def xml_document(parts: list[tuple[str, str]], title: str) -> str:
             + "".join(f'<part id="P{i}">{m}</part>' for i, (_n, m) in enumerate(parts, 1)) + '</score-partwise>\n')
 
 
-def xml_omitted(div: int = DIV) -> list[str]:
-    return [f"실제 시각 ({GRID_LABELS[div]} 격자로 맞춤)", *(["곡의 템포 변화"] if div != DIV else []), *XML_OMITTED]
+def xml_omitted(div: int = DIV, one_tempo: bool = False) -> list[str]:
+    return [f"실제 시각 ({GRID_LABELS[div]} 격자로 맞춤)", *(["곡의 템포 변화"] if one_tempo else []), *XML_OMITTED]
 
 
 XML_OMITTED = ["피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA", "이명동음 표기 (모두 ♯로 적음)"]
@@ -415,12 +419,13 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
     xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep, div=div))], title)
     data = xml.encode("utf-8")
-    rep.omitted += [*xml_omitted(div), *(["비브라토 속도·폭"] if options.vibrato != VB.NONE else [])]
+    rep.omitted += [*xml_omitted(div, options.score_time == "clock"), *(["비브라토 속도·폭"] if options.vibrato != VB.NONE else [])]
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))
     f = OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / div)))
     synth = options.synth if options.synth is not None and options.synth.guided else None
+    f = replace(f, loss=score_loss.ways([notes], project.score.tempo, options))
     return compared(f, [picked], [project], [rep.log], synth, BeatTickMap(tm), grid_limit=True,
                     ids=[[x[5] for x in mono]], guard=G.Input([notes], options, grids=[mono], tempo=tm, div=div))
 

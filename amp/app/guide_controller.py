@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
-from PySide6.QtWidgets import QDialog, QLabel, QSizePolicy, QToolBar, QToolButton
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QDialog, QLabel, QLineEdit, QPlainTextEdit, QSizePolicy, QTextEdit, QToolBar, QToolButton
 
 from amp.app.range_fit_controller import TICKS
 from amp.app.theme.icons import icon
@@ -70,6 +70,7 @@ class GuideController(QObject):
             sig.connect(lambda *_a: self.later())
         w.session.taskStarted.connect(self._started)
         w.installEventFilter(self)
+        w.act_delete.installEventFilter(self)
         self.center = w.view.parentWidget()
         self.center.installEventFilter(self)
         self._wave_height = w.waveform.height()
@@ -208,6 +209,8 @@ class GuideController(QObject):
     # --- 창 크기 --------------------------------------------------------------------------------
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
+        if obj is self.w.act_delete:
+            return ev.type() == QEvent.Type.Shortcut and self._not_for_notes()
         if obj is self.w and ev.type() == QEvent.Type.ChildPolished and isinstance(ev.child(), QDialog):
             ev.child().installEventFilter(self)
         elif isinstance(obj, QDialog):
@@ -221,6 +224,16 @@ class GuideController(QObject):
             self.w.waveform.setFixedHeight(self._wave_height // 2 + 3 if short else self._wave_height)
             self.w.range_fit.bar.set_short(short)
         return False
+
+    def _not_for_notes(self) -> bool:
+        """Delete·Backspace를 누른 자리가 글이나 다른 목록이면 음표를 지우지 않는다 (v0.9.2). 메뉴와 단추로 지우는 것은 막지 않는다.
+
+        글을 고치는 칸은 원래 글쇠를 먼저 가져간다. 읽기 전용 글과 가사·이력 목록은 그러지 않아, 거기서 누르면 골라 둔 음표가 지워졌다."""
+        at = QApplication.focusWidget()
+        if not isinstance(at, (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractItemView)) or at.property("notes"):
+            return False
+        self.w.statusBar().showMessage("음표를 지우지 않았습니다. 피아노 롤의 음표를 누른 뒤 Delete를 누르세요.", 6000)
+        return True
 
     def _fit_dialog(self, dlg: QDialog) -> None:
         """창 안에서 연 대화 상자가 화면보다 크면 줄인다. 낮은 화면에서 아래쪽 단추가 화면 밖으로 밀리던 것 (내보내기 창 높이 760)."""

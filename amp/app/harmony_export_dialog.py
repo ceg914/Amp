@@ -16,7 +16,7 @@ from amp.app import theme
 from amp.app.export_controller import EXTEND_CHOICES
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
-from amp.app.widgets.score_time import ScoreTime
+from amp.app.widgets.score_time import LossNote, ScoreTime
 from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
@@ -163,6 +163,8 @@ class HarmonyExportDialog(QDialog):
         self.time_form, self.score_time = f, ScoreTime()
         self.score_time.currentIndexChanged.connect(self._changed)
         f.addRow("MusicXML 박자", self.score_time)
+        self.loss = LossNote(self.score_time)
+        f.addRow(self.loss)
         lay.addWidget(box)
         lay.addWidget(self.prep)
         lay.addWidget(self.prep.protect_box)
@@ -437,7 +439,8 @@ class HarmonyExportDialog(QDialog):
             skipped += f" · 가사에 시각이 없어 LRC를 만들지 않은 성부: {', '.join(no)}" if no and self.lyrics.isChecked() else ""
         lost = sum(1 for i in self._issues() if i.lost)
         left = len(G.pending(files))
-        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else "") + (f" · 저장 전에 확인할 충돌 {left}곳" if left else ""))
+        self.loss.show_loss(max((f.loss for f in files if f.loss), key=lambda x: (len(x[0].rests), x[0].pulled_s), default=()))  # 가장 많이 잃는 파일
+        self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else "") + (f" · 저장 전에 확인할 충돌 {left}곳" if left else "") + self.loss.brief())
         self._show_file()
         self._sync_buttons()
         if self._after is not None:
