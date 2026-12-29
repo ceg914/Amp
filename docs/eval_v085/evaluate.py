@@ -181,6 +181,30 @@ def build(a) -> None:
     print(a.split, len(meta), "장면", round(sum(m["seconds"] for m in meta)), "초", {q: sum(m["lang"] == q for m in meta) for q in ("ko", "ja", "en")})
 
 
+def reuse(a) -> None:
+    """받아쓰기를 건너뛴다. 같은 성부를 같은 조건으로 두 번 받아쓰지 않기 위한 것이고, 가져온 초안에는 그렇다고 적는다."""
+    from dataclasses import replace
+
+    from amp.engine.harmony import voice_input as VI
+    from amp.engine.harmony import voice_lyrics as VLY
+    from amp.lyrics import draft as DR
+
+    real = VLY.recognize
+
+    def recognize(inp, base, region, opt, **k):
+        d = Path(opt.cache_root).parent
+        way = "T" if "truth" in Path(inp.separation.folder).parts else "D" if inp.wave == VI.L1 else "C"
+        name = f"{d.name}{way}{int(base.voice_id.split('_')[1])}"
+        if a.asr == "none":
+            return DR.new("asr", region_id=region.region_id, voice_id=base.voice_id, voice_name=base.name, start=inp.start, end=inp.end, input={}, axis={}, info={"skipped": True})
+        if name in a.only:
+            return real(inp, base, region, opt, **k)
+        kept = DR.from_dict(json.loads((d / f"result{'' if a.asr == 'base' else a.asr}.json").read_text(encoding="utf-8"))["drafts"][name[2:]]["asr"])
+        return replace(kept, info={**kept.info, "reused_from": a.asr})
+
+    VLY.recognize = recognize
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["build", "separate", "run"])
@@ -197,6 +221,8 @@ def main() -> int:
     p.add_argument("--recognizer", default="")
     p.add_argument("--rec-path", type=Path)
     p.add_argument("--rec-python", default="")
+    p.add_argument("--asr", default="run", help="run: 받아쓴다. none: 정렬만 한다. <태그>: result<태그>.json의 받아쓰기를 그대로 쓰되 --only에 적은 성부만 다시 받아쓴다")
+    p.add_argument("--only", nargs="*", default=[], help="다시 받아쓸 성부. 00C1은 0번 장면의 C, 두 번째 성부")
     p.add_argument("--quick", type=int, default=0, help="이만큼의 스레드로 이 프로세스 안에서 돌린다 (quick.py)")
     a = p.parse_args()
     if a.step == "build":
@@ -206,7 +232,7 @@ def main() -> int:
         return 0
     if "seal" in a.split and not (a.work / a.split / "FROZEN").exists():
         raise SystemExit("봉인 자료를 만든 기록이 없습니다.")
-    if a.split in SPLITS or a.split.startswith("v"):
+    if a.split in SPLITS or a.split[0] in "vm":
         names(a.work, a.split)
     if a.budget in ("thin", "gap"):
         from dataclasses import replace
@@ -216,6 +242,8 @@ def main() -> int:
 
         old = VLY.Options.__init__
         VLY.Options.__init__ = lambda self, *x, **k: old(self, *x, **{"budget": replace(BG.DEFAULT, thin=a.budget == "thin"), **k})
+    if a.asr != "run" and a.step == "run":
+        reuse(a)
     if a.quick and a.step == "run":
         from quick import Runner
 

@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-VERSION = 1
+VERSION = 3
 DT = 0.02
 SYL_S = 1.4  # 글자 하나가 맡을 수 있는 가장 긴 소리 (초). 이보다 긴 소리는 다시 듣는다
 THIN_MIN_S = 6.0  # 이보다 짧은 줄은 얇다고 보지 않는다
@@ -102,7 +102,7 @@ def windows(active: np.ndarray, spots: list[tuple[float, float, bool]]) -> list[
 def choose(first: list[dict], again: list[dict], active: np.ndarray, suspect) -> tuple[list[dict], int]:
     """(줄들, 새로 넣은 수). suspect(줄): 믿지 못할 줄인가. 앞에서 믿을 만하게 들은 자리는 바꾸지 않는다. 얇은 줄은 다시 들어 글자가 분명히 늘었을 때만 바꾼다."""
     active = np.asarray(active, dtype=bool)
-    good = [s for s in again if not suspect(s) and s["text"].strip()]
+    good = [s for s in again if not suspect(s) and s["text"].strip() and not held(s["text"])]
     out, used = [], []
     for s in first:
         if not thin(active, s):
@@ -117,7 +117,7 @@ def choose(first: list[dict], again: list[dict], active: np.ndarray, suspect) ->
     for g in good:
         if not any(g is u for u in used):
             kept = [s for s in base if not suspect(s)]
-            if any(_words_shared(g, s) > 0.3 * max(1e-3, g["end"] - g["start"]) for s in kept):
+            if any(_words_shared(g, s) > 0.3 * max(1e-3, g["end"] - g["start"]) or _same(g, s) for s in kept):
                 continue
         out.append({**g, "second_pass": True})
     out = [s for s in out if s.get("second_pass") or not (suspect(s) and any(_shared(s, g) > 0 for g in out if g.get("second_pass") and g is not s))]
@@ -126,6 +126,23 @@ def choose(first: list[dict], again: list[dict], active: np.ndarray, suspect) ->
 
 def _shared(a: dict, b: dict) -> float:
     return max(0.0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
+
+
+def held(text: str) -> bool:
+    """모음 하나만 셋 넘게 이어 적은 글(ああああ, 아아아, oh oh oh). 길게 끈 음절을 다시 들으면 이렇게 나온다. 다시 들어 새로 넣을 말로 쓰지 않는다."""
+    s = [c for c in text.lower() if c.isalnum() or c in "ー〜"]
+    kinds = {c for c in s if c not in "hー〜"}
+    if len(s) < 3 or len(kinds) != 1:
+        return False
+    c = kinds.pop()
+    return c in "aeiouあいうえおアイウエオ" or "가" <= c <= "힣" and (ord(c) - 0xAC00) // 588 == 11 and (ord(c) - 0xAC00) % 28 == 0
+
+
+def _same(g: dict, s: dict) -> bool:
+    """g가 s의 낱말을 같은 때에 다시 들은 것인가 (길게 끈 음절). 시각이 다르면 같은 말이라도 다른 발화다."""
+    over = [w for w in s.get("words") or [s] if _shared(g, w) > 0]
+    text = "".join(c for c in g["text"] if c.isalnum()).lower()
+    return bool(over) and text in "".join(c for w in over for c in w["text"] if c.isalnum()).lower() and sum(_shared(g, w) for w in over) > 0.5 * max(1e-3, g["end"] - g["start"])
 
 
 def _words_shared(g: dict, s: dict) -> float:

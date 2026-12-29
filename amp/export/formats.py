@@ -41,8 +41,10 @@ from amp.export.files import OutFile, Track, compared, midi_bytes, read_midi, re
 
 SHARP_NAMES = (("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0))
 DIV = 4  # MusicXML divisions: 4분음표 = 4 (16분음표 격자)
-NOTE_TYPES = [(16, "whole", 0), (12, "half", 1), (8, "half", 0), (6, "quarter", 1), (4, "quarter", 0), (3, "eighth", 1),
-              (2, "eighth", 0), (1, "16th", 0)]
+FINE_DIV = 16  # 실제 시각 우선(v0.8.5): 64분음표 격자. 120BPM에서 한 칸 31ms
+GRID_LABELS = {DIV: "16분음표", FINE_DIV: "64분음표"}
+_NAMES = ("whole", "half", "quarter", "eighth", "16th", "32nd", "64th")
+SCORE_TIMES = {"bars": "마디에 맞춘 악보", "clock": "실제 시각 우선 (한 템포)"}
 BEND_RANGE = 12
 
 
@@ -205,10 +207,35 @@ def _bends(n, curve, tm, offset: float = 0.0, channel: int = 0, fine=()) -> list
 # --- MusicXML ------------------------------------------------------------------------
 
 
-def _split_value(d: int) -> list[int]:
+def note_types(div: int) -> list[tuple[int, str, int]]:
+    """(길이 div, 음표 이름, 점) 긴 것부터. 4분음표 = div."""
     out = []
+    for i, name in enumerate(_NAMES):
+        v = 4 * div >> i
+        if v >= 1:
+            out += ([(v + v // 2, name, 1)] if i and v >= 2 else []) + [(v, name, 0)]
+    return out
+
+
+def xml_axis(tempo, options: ExportOptions, rep: ExportReport | None = None):
+    """악보의 (템포 맵, 4분음표 칸 수). 기본은 곡의 템포와 16분음표 격자다.
+
+    실제 시각 우선이면 첫 템포 하나로 고정하고 64분음표 격자에 적는다. 마디 중간의 템포 변화를 마디 처음으로 당겨 읽는 프로그램에서도 시각이 밀리지 않고
+    짧은 쉼이 남는다. 대신 템포가 바뀐 뒤의 마디선은 곡의 마디와 다르다."""
+    if options.score_time != "clock":
+        return tempo, DIV
+    if rep is not None:
+        rep.info.append("실제 시각 우선: 64분음표 격자와 한 템포로 적었습니다."
+                        + (" 곡의 템포 변화를 적지 않아, 바뀐 뒤의 마디선은 곡의 마디와 다릅니다." if len(tempo.points) > 1 else ""))
+    first = tempo.points[0]
+    return type(tempo)((type(first)(first.time, round(first.bpm, 2)),), tempo.beats_per_bar, tempo.beat_unit), FINE_DIV  # 파일에 적는 자릿수로 맞춘다
+
+
+def _split_value(d: int, div: int = DIV) -> list[int]:
+    out = []
+    types = note_types(div)
     while d > 0:
-        for v, _t, _dot in NOTE_TYPES:
+        for v, _t, _dot in types:
             if v <= d:
                 out.append(v)
                 d -= v
@@ -216,21 +243,22 @@ def _split_value(d: int) -> list[int]:
     return out
 
 
-def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport) -> list[list]:
-    """음표를 16분음표 격자의 단성부로: [시작 div, 끝 div, 음높이, 가사, 이어짐, 음표 id]. 박 0 = 0 div."""
+def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport, div: int = DIV) -> list[list]:
+    """음표를 격자(기본 16분음표)의 단성부로: [시작 div, 끝 div, 음높이, 가사, 이어짐, 음표 id]. 박 0 = 0 div."""
     q = []
+    cell = GRID_LABELS[div]
     for n in sorted(notes, key=lambda x: (x.start, x.pitch)):
-        a = int(round(tempo.beat_at(n.start) * DIV))
-        b = int(round(tempo.beat_at(n.end) * DIV))
+        a = int(round(tempo.beat_at(n.start) * div))
+        b = int(round(tempo.beat_at(n.end) * div))
         if b <= a:
             b = a + 1
-            rep.warnings.append(f"{n.start:.2f}초 음표가 16분음표보다 짧아 16분음표로 늘렸습니다.")
+            rep.warnings.append(f"{n.start:.2f}초 음표가 {cell}보다 짧아 {cell}로 늘렸습니다.")
         q.append([a, b, n.pitch, n.lyric if options.lyrics else None, n.extend and options.lyrics, n.id])
     # 단성부: 겹치면 앞 음표를 줄이고, 같은 자리에서 시작하면 뒤 음표를 버린다
     mono: list[list] = []
     for item in q:
         if mono and item[0] <= mono[-1][0]:
-            rep.warnings.append("16분음표 격자에서 같은 자리에 시작하는 음표가 있어 하나만 남겼습니다.")
+            rep.warnings.append(f"{cell} 격자에서 같은 자리에 시작하는 음표가 있어 하나만 남겼습니다.")
             continue
         if mono and item[0] < mono[-1][1]:
             mono[-1][1] = item[0]
@@ -238,9 +266,9 @@ def xml_grid(notes, tempo, options: ExportOptions, rep: ExportReport) -> list[li
     return mono
 
 
-def xml_bar_div(tempo) -> int:
+def xml_bar_div(tempo, div: int = DIV) -> int:
     """마디 하나의 길이(div)."""
-    return int(tempo.beats_per_bar) * DIV * 4 // int(getattr(tempo, "beat_unit", 4) or 4)
+    return int(tempo.beats_per_bar) * div * 4 // int(getattr(tempo, "beat_unit", 4) or 4)
 
 
 def _xml_tempo(bpm: float) -> str:
@@ -248,23 +276,24 @@ def _xml_tempo(bpm: float) -> str:
             f'</metronome></direction-type><sound tempo="{bpm:.2f}"/></direction>')
 
 
-def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: ExportReport, with_tempo: bool = True) -> str:
+def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: ExportReport, with_tempo: bool = True, div: int = DIV) -> str:
     """한 파트의 <measure>들. 여러 성부는 같은 first_bar·n_bars로 불러야 마디가 맞는다.
     with_tempo: 템포는 첫 파트에만 적는다. 변화는 그 자리(16분음표 격자)에 적고, 음표나 쉼표 중간이면 거기서 나눠 붙임줄로 잇는다.
     <offset>으로 적으면 MuseScore 3은 마디 처음에 적용하면서 그 앞 템포까지 지운다 (v0.7.4.1에서 확인)."""
     tm = tempo
     bpb, unit = int(tm.beats_per_bar), int(getattr(tm, "beat_unit", 4) or 4)
-    bar_div = xml_bar_div(tm)
+    bar_div = xml_bar_div(tm, div)
+    types = {v: (t, d) for v, t, d in note_types(div)}
     melisma_open = False
     bars: list[list[str]] = [[] for _ in range(n_bars)]
 
     def add_rest(bar: int, dur: int) -> None:
-        for v in _split_value(dur):
-            t, dot = next((t, d) for vv, t, d in NOTE_TYPES if vv == v)
+        for v in _split_value(dur, div):
+            t, dot = types[v]
             bars[bar].append(f"<note><rest/><duration>{v}</duration><voice>1</voice><type>{t}</type>{'<dot/>' * dot}</note>")
 
     cursor = start = first_bar * bar_div
-    points = {int(round(tm.beat_at(p.time) * DIV)): p.bpm for p in tm.points}
+    points = {int(round(tm.beat_at(p.time) * div)): p.bpm for p in tm.points}
     first_bpm = next((points[d] for d in sorted(points, reverse=True) if d <= start), tm.points[0].bpm if tm.points else 120.0)
     changes = {d: bpm for d, bpm in points.items() if start < d and d != min(points)} if with_tempo else {}
 
@@ -286,13 +315,13 @@ def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: Expo
         pos = a
         pieces = []
         while pos < b:
-            for v in _split_value(step_end(pos, b) - pos):
+            for v in _split_value(step_end(pos, b) - pos, div):
                 pieces.append((pos, v))
                 pos += v
         step, alter = SHARP_NAMES[pitch % 12]
         octave = pitch // 12 - 1
         for k, (at, v) in enumerate(pieces):
-            t, dot = next((t, d) for vv, t, d in NOTE_TYPES if vv == v)
+            t, dot = types[v]
             xml = [f"<note><pitch><step>{step}</step>" + (f"<alter>{alter}</alter>" if alter else "")
                    + f"<octave>{octave}</octave></pitch><duration>{v}</duration>"]
             if len(pieces) > 1:
@@ -336,7 +365,7 @@ def xml_measures(mono: list[list], tempo, first_bar: int, n_bars: int, rep: Expo
     for i, content in enumerate(bars):
         attrs = ""
         if i == 0:
-            attrs = (f"<attributes><divisions>{DIV}</divisions><key><fifths>0</fifths></key>"
+            attrs = (f"<attributes><divisions>{div}</divisions><key><fifths>0</fifths></key>"
                      f"<time><beats>{bpb}</beats><beat-type>{unit}</beat-type></time><clef><sign>G</sign><line>2</line></clef>"
                      f"</attributes>")
             if with_tempo:
@@ -361,7 +390,11 @@ def xml_document(parts: list[tuple[str, str]], title: str) -> str:
             + "".join(f'<part id="P{i}">{m}</part>' for i, (_n, m) in enumerate(parts, 1)) + '</score-partwise>\n')
 
 
-XML_OMITTED = ["실제 시각 (16분음표 격자로 맞춤)", "피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA", "이명동음 표기 (모두 ♯로 적음)"]
+def xml_omitted(div: int = DIV) -> list[str]:
+    return [f"실제 시각 ({GRID_LABELS[div]} 격자로 맞춤)", *(["곡의 템포 변화"] if div != DIV else []), *XML_OMITTED]
+
+
+XML_OMITTED = ["피치 곡선", "음표 신뢰도·수정 여부", "발음 표기·IPA", "이명동음 표기 (모두 ♯로 적음)"]
 
 
 def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> OutFile:
@@ -373,23 +406,23 @@ def build_musicxml(project, options: ExportOptions, title: str = "SONATLAS") -> 
     notes, prep_lines = for_plain(project, picked, options, rep.warnings, rep.log)
     rep.notes = len(notes)
     rep.info += prep_lines
-    tm = project.score.tempo
-    bar_div = xml_bar_div(tm)
-    mono = xml_grid(notes, tm, options, rep)
+    tm, div = xml_axis(project.score.tempo, options, rep)
+    bar_div = xml_bar_div(tm, div)
+    mono = xml_grid(notes, tm, options, rep, div)
     start_div = min((x[0] for x in mono), default=0)
     first_bar = math.floor(start_div / bar_div)
     end_div = max((x[1] for x in mono), default=bar_div)
     n_bars = max(1, math.ceil(end_div / bar_div) - first_bar)
-    xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep))], title)
+    xml = xml_document([("Vocal", xml_measures(mono, tm, first_bar, n_bars, rep, div=div))], title)
     data = xml.encode("utf-8")
-    rep.omitted += [*XML_OMITTED, *(["비브라토 속도·폭"] if options.vibrato != VB.NONE else [])]
+    rep.omitted += [*xml_omitted(div), *(["비브라토 속도·폭"] if options.vibrato != VB.NONE else [])]
     if first_bar < 0 or start_div % bar_div:
         rep.warnings.append("첫 음이 첫 박 앞이거나 마디 중간이라 앞을 쉼표로 채웠습니다(못갖춘마디 표기 아님).")
     rep.warnings = list(dict.fromkeys(rep.warnings))
-    f = OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / DIV)))
+    f = OutFile("", "musicxml", data, rep, read_musicxml(data, tm.time_at(first_bar * bar_div / div)))
     synth = options.synth if options.synth is not None and options.synth.guided else None
     return compared(f, [picked], [project], [rep.log], synth, BeatTickMap(tm), grid_limit=True,
-                    ids=[[x[5] for x in mono]], guard=G.Input([notes], options, grids=[mono], tempo=tm))
+                    ids=[[x[5] for x in mono]], guard=G.Input([notes], options, grids=[mono], tempo=tm, div=div))
 
 
 def export_musicxml(project, path: str, options: ExportOptions, title: str = "SONATLAS") -> ExportReport:

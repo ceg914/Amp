@@ -37,6 +37,7 @@ from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
+from amp.app.widgets.score_time import ScoreTime
 from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.synth_prep_box import SynthPrepBox
 from amp.app.widgets.vibrato_choice import VibratoChoice
@@ -72,8 +73,8 @@ NOTES_ABOUT = {
             "VOX Factory 등 보컬 합성 프로그램에 넣을 때는 '보컬 합성용 정리'를 켜 두세요. "
             "VOX Factory는 MIDI 가사를 읽지 않아 모든 음표가 'la'가 됩니다. 가사까지 넣으려면 UFData를 쓰세요. "
             "OpenUtau에 넣을 때는 이어 부르는 음표 가사를 '-'로 고르세요. 빈칸이면 새 음절('a')로 읽습니다.",
-    "musicxml": "16분음표 격자로 맞춘 악보(마디·붙임줄·쉼표·가사·멜리스마 이음줄). 실제 시각·피치 곡선은 담지 못합니다. "
-                "OpenUtau는 마디 중간에서 바뀌는 템포를 마디 처음으로 옮기거나 빠뜨리니 USTX를 쓰세요.",
+    "musicxml": "16분음표 격자로 맞춘 악보(마디·붙임줄·쉼표·가사·멜리스마 이음줄). 실제 시각·피치 곡선은 담지 못하고 0.1초 안팎의 짧은 쉼은 사라질 수 있습니다. "
+                "OpenUtau는 마디 중간에서 바뀌는 템포를 마디 처음으로 옮기거나 빠뜨리니 USTX를 쓰거나, 아래 'MusicXML 박자'를 '실제 시각 우선'으로 바꾸세요.",
     "json": "음표(상태·신뢰도)·가사·발음·분석 정보 전부. 피치를 넣으면 프레임별 피치 곡선 포함.",
     "csv": "음표별 표와 음절별 표(-syllables.csv) 두 파일. Excel에서 한글이 보이도록 UTF-8 BOM.",
     "lrc": "가사 줄 시작 시각. '음절 시각'을 켜면 <mm:ss.xx> 확장 표기.",
@@ -198,6 +199,8 @@ class DataExportDialog(QDialog):
         form.addRow("음표", self.source)
         form.addRow("구간", self.range)
         form.addRow("조옮김", self.transpose)
+        self.time_form, self.score_time = form, ScoreTime()
+        form.addRow("MusicXML 박자", self.score_time)
         form.addRow("곡 음역", self.range_info)
         form.addRow(hint("시각은 원곡 시각 그대로입니다. 일부 구간만 내보내도 원곡에서의 위치를 지킵니다."))
         form.addRow(self.harmony_note)
@@ -263,7 +266,7 @@ class DataExportDialog(QDialog):
         self._watch.setInterval(400)
         self._watch.timeout.connect(self._check_project)
         self._watch.start()
-        for c in (self.format, self.source, self.range, self.pitch, self.midi_encoding, self.extend_lyric, self.sing_as):
+        for c in (self.format, self.source, self.range, self.pitch, self.midi_encoding, self.extend_lyric, self.sing_as, self.score_time):
             c.currentIndexChanged.connect(self._changed)
         for c in (self.lyrics, self.lrc_words):
             c.toggled.connect(self._changed)
@@ -303,6 +306,7 @@ class DataExportDialog(QDialog):
         self.extend_lyric.setEnabled(k in EXTEND_DEFAULT)
         for c, on in ((self.midi_encoding, k == "midi"), (self.extend_lyric, k in EXTEND_DEFAULT), (self.lrc_words, k == "lrc"), (self.sing_as, k in sung.FORMATS)):
             self.lyric_form.setRowVisible(c, on)  # 이 형식에서 쓰지 않는 설정은 보이지 않는다
+        self.time_form.setRowVisible(self.score_time, k == "musicxml")
         if k in EXTEND_DEFAULT and k != self._last_format:
             self.extend_lyric.setCurrentIndex(max(0, self.extend_lyric.findData(self._extend_choice[k])))
         self._last_format = k
@@ -353,7 +357,7 @@ class DataExportDialog(QDialog):
             vibrato=self.vibrato.value() if k in VIBRATO_FORMATS else "none", vibratos=self.ctl.vibratos() if self.ctl is not None else (),
             extend_lyric=self._extend_choice["ufdata"] if k != "ufdata" else self.extend_lyric.currentData(),
             midi_extend_lyric=self._extend_choice["midi"] if k != "midi" else self.extend_lyric.currentData(),
-            synth=self.synth_prep(), sing_as=self.sing_as.currentData(), trim_overlaps=self._trim)
+            synth=self.synth_prep(), sing_as=self.sing_as.currentData(), trim_overlaps=self._trim, score_time=self.score_time.currentData())
 
     def settings(self) -> P.Settings:
         """창의 지금 값. 저장 위치와 구간은 넣지 않는다 (그때그때 다르다)."""
@@ -362,7 +366,7 @@ class DataExportDialog(QDialog):
         return P.replace(self._base, preset=self.presets.current if self.presets is not None else P.LEGACY_PRESET, fmt=k, prep=self.prep.isChecked(),
                          synth=self.prep.options(), lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(),
                          encoding=self.midi_encoding.currentData(), extend_ufdata=ext["ufdata"], extend_midi=ext["midi"], lrc_words=self.lrc_words.isChecked(),
-                         source=self.source.currentData(), sing_as=self.sing_as.currentData())
+                         source=self.source.currentData(), sing_as=self.sing_as.currentData(), score_time=self.score_time.currentData())
 
     _base = P.program_default(P.SINGLE)  # 이 창이 쓰지 않는 항목(화음 성부 형식 등)은 불러온 값 그대로 둔다
 
@@ -371,7 +375,7 @@ class DataExportDialog(QDialog):
         try:
             self._extend_choice = {"ufdata": s.extend_ufdata, "midi": s.extend_midi}
             self._last_format = None
-            for c, v in ((self.format, s.fmt), (self.pitch, s.pitch), (self.midi_encoding, s.encoding), (self.source, s.source), (self.sing_as, s.sing_as)):
+            for c, v in ((self.format, s.fmt), (self.pitch, s.pitch), (self.midi_encoding, s.encoding), (self.source, s.source), (self.sing_as, s.sing_as), (self.score_time, s.score_time)):
                 if (i := c.findData(v)) >= 0:
                     c.setCurrentIndex(i)
             self.prep.setChecked(s.prep)

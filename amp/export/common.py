@@ -33,6 +33,7 @@ class ExportOptions:
     vibrato: str = "none"  # none / params: 분석한 비브라토를 형식의 비브라토 항목·벤드·표로 (amp.export.vibrato)
     vibratos: tuple = ()  # 분석한 비브라토 (amp.export.vibrato.Vibrato, 출력 시각)
     sing_as: str = "text"  # text: 원문 / reading: 발음대로 (amp.export.sung). 음표에 가사를 적는 형식에만 쓴다
+    score_time: str = "bars"  # MusicXML: bars = 마디에 맞춘 악보(16분음표 격자, 템포 변화), clock = 실제 시각(64분음표 격자, 한 템포) (v0.8.5)
     trim_overlaps: bool = False  # MIDI: 같은 높이로 겹친 앞 음표를 뒤 음표 시작에서 끝낸다. 사용자가 목록을 보고 동의한 이번 내보내기에만 켠다
 
 

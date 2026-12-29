@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import pickle
+import re
 import sys
 from collections import defaultdict
 from dataclasses import replace
@@ -111,7 +112,7 @@ def main() -> int:
                             try:
                                 now = RA.run(inp, base, r, opt, ids, at, over=now, engine=eng)
                             except AmpError as e:
-                                facts[f"못 함: {str(e)[:22]}"] += 1
+                                facts["못 함: " + re.sub(r"'[^']*'|-?[0-9.]+", "…", str(e)).split(". ")[0]] += 1  # 가사는 적지 않는다
                                 continue
                             pinned |= set(at)
                         assert now.lyrics.text == st.text

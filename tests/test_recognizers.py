@@ -218,3 +218,22 @@ def test_qwen_names_the_package_that_is_missing(monkeypatch):
     with pytest.raises(AsrError) as e:
         Q.transcribe(np.zeros(16000, np.float32), path="없음", language="ko", device="cpu", report=lambda *a: None)
     assert e.value.code == "missing_dependency" and "transformers 패키지가 없습니다" in str(e.value)
+
+
+@pytest.mark.parametrize("lang", ["ko", "ja", "en"])
+def test_t120_every_language_is_compared_under_the_same_conditions(tmp_path, qwen, monkeypatch, lang):
+    """언어마다 바뀌는 것은 언어 칸 하나다. 있는 가사를 인식 모델에 넘기는 칸은 없다. 모델을 바꾼 결과는 따로 보관하고 표에서 어느 모델인지 알 수 있다 (T120)."""
+    monkeypatch.setattr(RC, "missing_modules", lambda *_a: [])
+    calls = []
+    eng = fake({**GOOD, "language": lang}, calls)
+    base = replace(request(tmp_path), language=lang)
+    eng.recognize(base)
+    plain = {k: v for k, v in calls[0][1].items() if k not in ("input", "out_dir", "language", "download_root")}
+    other = []
+    (tmp_path / "x").mkdir()
+    fake({**GOOD, "language": "ko"}, other).recognize(replace(request(tmp_path / "x"), language="ko"))
+    assert calls[0][1]["language"] == lang and plain == {k: other[0][1][k] for k in plain}
+    assert not any("lyric" in k or "prompt" in k or "text" in k for k in calls[0][1])
+    rec, reused = eng.recognize(replace(base, recognizer=RC.Choice(RC.QWEN3, str(qwen), sys.executable)))
+    assert not reused and rec.model == RC.QWEN3 and len(calls) == 2
+    assert eng.recognize(base)[1] and len(calls) == 2  # 앞의 결과는 그대로 남아 있어 나란히 견준다

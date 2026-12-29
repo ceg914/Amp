@@ -76,6 +76,7 @@ class HarmonyExportOptions:
     midi_extend_lyric: str = ""
     sing_as: str = sung.TEXT  # 음표에 적는 가사: 원문 / 발음대로
     lrc_words: bool = False  # LRC에 음절 시각도 적는다
+    score_time: str = "bars"  # MusicXML: 마디에 맞춘 악보 / 실제 시각 우선 (ExportOptions)
     synth: SynthPrep | None = None
     vibrato: str = "none"  # none / params. 성부마다 자기 피치 곡선에서 잰 것만 쓴다
     csv_tables: tuple[str, ...] = tuple(CSV_TABLES)
@@ -87,7 +88,8 @@ class HarmonyExportOptions:
     def base(self) -> ExportOptions:
         return ExportOptions(lyrics=self.lyrics, pitch=self.pitch, csv_bom=self.csv_bom, transpose=self.transpose,
                              midi_lyric_encoding=self.midi_lyric_encoding, extend_lyric=self.extend_lyric,
-                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth, vibrato=self.vibrato, sing_as=self.sing_as, lrc_words=self.lrc_words)
+                             midi_extend_lyric=self.midi_extend_lyric, synth=self.synth, vibrato=self.vibrato, sing_as=self.sing_as, lrc_words=self.lrc_words,
+                             score_time=self.score_time)
 
 
 @dataclass(frozen=True)
@@ -295,6 +297,8 @@ class _Check:
     ids: list | None = None
     prepared: tuple = ()  # 트랙마다 작성기에 넘긴 음표 (amp.export.guard)
     grids: list | None = None
+    tempo: TempoMap | None = None  # 악보의 템포와 4분음표 칸 수 (실제 시각 우선이면 곡의 템포 맵과 다르다)
+    div: int = 4
 
 
 def _guided(p: Prepared) -> SynthPrep | None:
@@ -399,32 +403,32 @@ def _ufdata(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...]
 
 
 def _musicxml(p: Prepared, voices) -> tuple[bytes, ExportReport, tuple[Track, ...], _Check]:
-    tempo = p.axis.tempo
     rep = _report(p, "musicxml", voices)
     o = p.options.base()
+    tempo, div = F.xml_axis(p.axis.tempo, o, rep)
     grids, reps, prepared = [], [], []
     for v in voices:
         r = ExportReport("MusicXML")
         notes, lines = for_plain(v.project, list(v.notes), o, r.warnings, r.log)
         r.info += lines
         prepared.append(tuple(notes))
-        grids.append(F.xml_grid(notes, tempo, o, r))
+        grids.append(F.xml_grid(notes, tempo, o, r, div))
         reps.append((v.voice.name, r))
-    bar = F.xml_bar_div(tempo)
+    bar = F.xml_bar_div(tempo, div)
     first = min(0, min(math.floor(g[0][0] / bar) for g in grids))  # 마디 1 = 곡의 첫 마디(원곡 기준) 또는 구간이 시작하는 마디
     n_bars = max(math.ceil(g[-1][1] / bar) for g in grids) - first
     parts, tracks = [], []
     for i, (v, g, (_n, r)) in enumerate(zip(voices, grids, reps)):
-        parts.append((v.voice.name, F.xml_measures(g, tempo, first, n_bars, r, with_tempo=i == 0)))
-        tracks.append(Track(v.voice.name, tuple((tempo.time_at(a / F.DIV), tempo.time_at(b / F.DIV), int(k), ly or "") for a, b, k, ly, _e, _id in g)))
+        parts.append((v.voice.name, F.xml_measures(g, tempo, first, n_bars, r, with_tempo=i == 0, div=div)))
+        tracks.append(Track(v.voice.name, tuple((tempo.time_at(a / div), tempo.time_at(b / div), int(k), ly or "") for a, b, k, ly, _e, _id in g)))
         rep.lyrics += r.lyrics
         rep.extended += r.extended
     _merge_reports(rep, reps)
     rep.notes = sum(len(g) for g in grids)
     rep.info.append("모든 성부의 마디 수와 시작 위치를 같게 맞췄습니다.")
-    rep.omitted += [*F.XML_OMITTED, *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
+    rep.omitted += [*F.xml_omitted(div), *(["비브라토 속도·폭"] if p.options.vibrato != VB.NONE else [])]
     return F.xml_document(parts, p.title).encode("utf-8"), rep, tuple(tracks), _Check([r.log for _n, r in reps], _guided(p), BeatTickMap(tempo), grid_limit=True, ids=[[x[5] for x in g] for g in grids],
-                                                                                          prepared=tuple(prepared), grids=grids)
+                                                                                          prepared=tuple(prepared), grids=grids, tempo=tempo, div=div)
 
 
 # --- JSON·CSV ------------------------------------------------------------------------------
@@ -751,7 +755,7 @@ def _checked(p: Prepared, f: OutFile, voices, ck: _Check | None) -> OutFile:
     if ck is None:
         return f
     f.report.log = [c for log in ck.logs for c in log]
-    guard = G.Input(ck.prepared, p.options.base(), F.lyric_encoding(p.options.base()), ck.grids, p.axis.tempo, [v.voice.name for v in voices])
+    guard = G.Input(ck.prepared, p.options.base(), F.lyric_encoding(p.options.base()), ck.grids, ck.tempo or p.axis.tempo, [v.voice.name for v in voices], ck.div)
     return compared(f, [list(v.notes) for v in voices], [v.project for v in voices], ck.logs, ck.synth, ck.tm, ck.default_lyric, ck.grid_limit, ck.ids, guard)
 
 

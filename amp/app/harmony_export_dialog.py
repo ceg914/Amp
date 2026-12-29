@@ -16,6 +16,7 @@ from amp.app import theme
 from amp.app.export_controller import EXTEND_CHOICES
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
+from amp.app.widgets.score_time import ScoreTime
 from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
@@ -159,6 +160,9 @@ class HarmonyExportDialog(QDialog):
         f.addRow("시간축", tl)
         f.addRow("구간", span)
         f.addRow("조옮김", self.transpose)
+        self.time_form, self.score_time = f, ScoreTime()
+        self.score_time.currentIndexChanged.connect(self._changed)
+        f.addRow("MusicXML 박자", self.score_time)
         lay.addWidget(box)
         lay.addWidget(self.prep)
         lay.addWidget(self.prep.protect_box)
@@ -294,7 +298,8 @@ class HarmonyExportDialog(QDialog):
             span=(self.start.value(), self.end.value()) if self.span_on.isChecked() else None, lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(),
             vibrato=self.vibrato.value(), transpose=self.transpose.value(), midi_lyric_encoding=self.encoding.currentData(), extend_lyric=ext, midi_extend_lyric=ext, synth=prep,
             csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(), timbre=self.timbre.currentData(),
-            sample_rate=audio.sample_rate if audio is not None else 44100, sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked())
+            sample_rate=audio.sample_rate if audio is not None else 44100, sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked(),
+            score_time=self.score_time.currentData())
 
     def settings(self) -> P.Settings:
         ext = self.extend.currentData()
@@ -303,7 +308,7 @@ class HarmonyExportDialog(QDialog):
                          lyrics=self.lyrics.isChecked(), pitch=self.pitch.currentData(), vibrato=self.vibrato.value(), transpose=self.transpose.value(), encoding=self.encoding.currentData(),
                          extend_ufdata=ext, extend_midi=ext, timeline=next(k for k, b in self.timeline.items() if b.isChecked()),
                          csv_tables=tuple(k for k, c in self.tables.items() if c.isChecked()), guide_mode=self.guide_mode.currentData(),
-                         timbre=self.timbre.currentData(), sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked())
+                         timbre=self.timbre.currentData(), sing_as=self.sing_as.currentData(), lrc_words=self.lrc_words.isChecked(), score_time=self.score_time.currentData())
 
     def set_settings(self, s: P.Settings) -> None:
         self._base, self._putting = s, True
@@ -315,7 +320,7 @@ class HarmonyExportDialog(QDialog):
             self.combined.setChecked(s.combined)
             self.individual.setChecked(s.individual)
             # 이 창에는 표기가 하나뿐이다: UFData를 쓰지 않으면 MIDI 값을 따른다
-            for c, v in ((self.pitch, s.pitch), (self.encoding, s.encoding), (self.guide_mode, s.guide_mode), (self.timbre, s.timbre), (self.sing_as, s.sing_as),
+            for c, v in ((self.pitch, s.pitch), (self.encoding, s.encoding), (self.guide_mode, s.guide_mode), (self.timbre, s.timbre), (self.sing_as, s.sing_as), (self.score_time, s.score_time),
                          (self.extend, s.extend_ufdata if "ufdata" in s.formats or s.extend_midi == "" else s.extend_midi)):
                 if (i := c.findData(v)) >= 0:
                     c.setCurrentIndex(i)
@@ -356,6 +361,7 @@ class HarmonyExportDialog(QDialog):
         self.prep.setEnabled(any(self.formats[k].isChecked() for k in self.prep.formats()))
         self.sing_as.setEnabled(self.lyrics.isChecked() and any(self.formats[k].isChecked() for k in sung.FORMATS))
         self.lyric_form.setRowVisible(self.lrc_words, self.formats["lrc"].isChecked())
+        self.time_form.setRowVisible(self.score_time, self.formats["musicxml"].isChecked())
         self.more.setVisible(any(self.formats[k].isChecked() for k in ("csv", "wav")))
         self.vibrato.show_for([k for k, c in self.formats.items() if c.isChecked()], self.pitch.currentData() != "none",
                               "성부마다 자기 피치 궤적에서 잽니다. 섞인 보컬의 분석값은 쓰지 않습니다.")

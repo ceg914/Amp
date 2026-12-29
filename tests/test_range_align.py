@@ -143,3 +143,25 @@ def test_t117_nothing_found_changes_nothing(song, tmp_path):
     v, eng = r.voices[0], LE.LyricsEngine(run)
     with pytest.raises(EditError):
         RA.run(replace(inp), v, r, options(tmp_path), [], {v.lyrics.text.syllables[0].id: 19.99}, engine=eng)
+
+
+def test_t119_no_path_rewrites_the_words_or_calls_recognition(song, tmp_path):
+    """자동 정렬, 구간 정렬, 시작점을 정한 정렬을 넣고 저장했다 다시 열어도 가사의 글자·줄·음절 id는 처음 그대로고 받아쓰기는 한 번도 부르지 않는다 (T119)."""
+    from amp.engine.harmony import state as ST
+    from amp.project import harmony_io as HIO
+
+    r, inp, run = song
+    v, opt, eng = r.voices[0], options(tmp_path), LE.LyricsEngine(run)
+    before, ids = v.lyrics.text, [s.id for s in v.lyrics.text.syllables]
+    now = r
+    for step in (lambda x: VLY.align(inp, x.voices[0], x, opt, engine=eng),
+                 lambda x: RA.run(inp, x.voices[0], x, opt, ids[1:3], engine=eng),
+                 lambda x: RA.run(inp, x.voices[0], x, opt, ids[2:], {ids[2]: 14.05}, engine=eng)):
+        d = step(now)
+        plan = LP.make(d, now)
+        now = LP.apply(plan, now, {x.key for x in plan.rows})
+        assert now.voices[0].lyrics.text == before
+    assert "asr" not in run.calls and run.calls
+    HIO.save(tmp_path / "h", ST.HarmonyState((now,), now.region_id, 2))
+    st = HIO.load(tmp_path / "h", []).regions[0].voices[0].lyrics
+    assert st.text == before and st.alignment.timing(ids[2]).start == 14.05 and st.alignment.timing(ids[2]).user_edited

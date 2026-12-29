@@ -474,6 +474,31 @@ def test_sing_as_in_the_single_dialog(qtbot, win, make_window):
     assert d.sing_as.currentData() == "text"
 
 
+def test_t127_score_time_is_offered_only_for_musicxml(qtbot, win):
+    d = opened(qtbot, win)
+    assert d.score_time.currentData() == "bars" and not d.time_form.isRowVisible(d.score_time)
+    fmt(d, "musicxml")
+    assert b"<divisions>4</divisions>" in ready(qtbot, d)[0].data and d.time_form.isRowVisible(d.score_time)
+    d.score_time.setCurrentIndex(d.score_time.findData("clock"))
+    assert b"<divisions>16</divisions>" in ready(qtbot, d)[0].data and d.settings().score_time == "clock"
+    d.set_settings(P.program_default(P.SINGLE))
+    assert d.score_time.currentData() == "bars"  # 기본은 마디에 맞춘 악보
+    d.close()
+    h = win.harmony
+    h.add_region(result())
+    h.export_dialog()
+    d = h.export_dlg
+    ready(qtbot, d)
+    assert not d.time_form.isRowVisible(d.score_time)
+    d.formats["musicxml"].setChecked(True)
+    assert d.time_form.isRowVisible(d.score_time)
+    d.score_time.setCurrentIndex(d.score_time.findData("clock"))
+    files = ready(qtbot, d)
+    qtbot.waitUntil(lambda: d.files is not None and any(f.fmt == "musicxml" for f in d.files), timeout=20_000)
+    files = [f for f in d.files if f.fmt == "musicxml"]
+    assert files and all(b"<divisions>16</divisions>" in f.data for f in files) and d.settings().score_time == "clock"
+
+
 def test_sing_as_lrc_and_syllable_table_in_the_harmony_dialog(qtbot, win):
     h = win.harmony
     h.add_region(result())

@@ -249,8 +249,8 @@ def written(notes: Sequence[ExportNote], final: Sequence[tuple[float, float, int
     return out
 
 
-def on_grid(notes: Sequence[ExportNote], grid: Sequence[Sequence], time_at, div_at, voice: str = "") -> list[Block]:
-    """16분음표 격자 악보(MusicXML)에서 고친 음표가 빠지거나 겹쳐서 짧아졌는가. grid: [시작 칸, 끝 칸, 음높이, 가사, 이어짐, 음표 id].
+def on_grid(notes: Sequence[ExportNote], grid: Sequence[Sequence], time_at, div_at, voice: str = "", cell: str = "16분음표") -> list[Block]:
+    """격자 악보(MusicXML)에서 고친 음표가 빠지거나 겹쳐서 짧아졌는가. grid: [시작 칸, 끝 칸, 음높이, 가사, 이어짐, 음표 id].
 
     시각을 격자에 맞추는 것은 형식의 성질이라 막지 않는다. 자동 음표가 자리가 없어 빠지는 것은 경고와 가사 확인 창이 알린다."""
     have = {x[5]: x for x in grid}
@@ -266,7 +266,7 @@ def on_grid(notes: Sequence[ExportNote], grid: Sequence[Sequence], time_at, div_
             if hit:
                 out.append(Block(DROPPED, n.start, n.end, (n.id, hit[0].id), _who(n) + " 겹친 다른 음표에 가려 악보에 들어가지 않습니다", voice))
             else:
-                out.append(Block(GRID, n.start, n.end, (n.id,), _who(n) + " 16분음표 격자에서 다른 음표와 같은 칸이라 들어가지 않습니다", voice))
+                out.append(Block(GRID, n.start, n.end, (n.id,), _who(n) + f" {cell} 격자에서 다른 음표와 같은 칸이라 들어가지 않습니다", voice))
             continue
         want = max(div_at(n.end), x[0] + 1)
         nxt = next((y for y in hit if y.start >= n.start), None)
@@ -382,9 +382,10 @@ class Input:
     prepared: Sequence[Sequence[ExportNote]]
     options: object
     encoding: str = "utf-8"
-    grids: Sequence | None = None  # MusicXML: 트랙마다 16분음표 격자
+    grids: Sequence | None = None  # MusicXML: 트랙마다 격자
     tempo: object | None = None
     names: Sequence[str] = ()  # 성부 이름 (단일 보컬은 비움)
+    div: int = 4  # MusicXML: 4분음표의 칸 수
 
 
 def judge(f, notes: Sequence[Sequence[ExportNote]], projects: Sequence, logs: Sequence, synth, tm, default_lyric: str, g: Input) -> list[Block]:
@@ -397,10 +398,10 @@ def judge(f, notes: Sequence[Sequence[ExportNote]], projects: Sequence, logs: Se
     if f.fmt == "midi":
         out += midi_ticks(f.data, tm, list(zip(names, g.prepared, strict=True)), g.options, g.encoding)
     elif g.grids is not None:
-        from amp.export.formats import DIV
+        from amp.export.formats import GRID_LABELS
 
         for name, after, grid in zip(names, g.prepared, g.grids, strict=True):
-            out += on_grid(after, grid, lambda d: g.tempo.time_at(d / DIV), lambda t: int(round(g.tempo.beat_at(t) * DIV)), name)
+            out += on_grid(after, grid, lambda d: g.tempo.time_at(d / g.div), lambda t: int(round(g.tempo.beat_at(t) * g.div)), name, GRID_LABELS[g.div])
     elif len(f.tracks) != len(notes):
         out += [Block(DROPPED, a[0].start, a[-1].end, (), "트랙이 파일에 없습니다", n) for n, a in zip(names, g.prepared, strict=True) if a]
     else:
