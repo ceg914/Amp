@@ -82,7 +82,7 @@ def by_song(old: list[dict], new: list[dict], scenes: list[dict]) -> dict:
             c[0] += hit(x)
             c[1] += hit(y)
             c[2] += 1
-        t = np.array(list(sums.values()), float)
+        t = np.array(list(sums.values()), float).reshape(-1, 3)
         row = {"a": [int(t[:, 0].sum()), int(t[:, 2].sum())], "b": [int(t[:, 1].sum()), int(t[:, 2].sum())], "units": len(t)}
         if len(t) >= F.FEW:
             p = t[rng.integers(0, len(t), (F.ROUNDS, len(t)))].sum(1)

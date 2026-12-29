@@ -1,0 +1,21 @@
+in44100.wav (2822400, 2) 781c725c0f5fac41 781c725c0f5fac41 같음
+in48000.wav (2822400, 2) 781c725c0f5fac41 781c725c0f5fac41 같음
+o44100_0.0/separations/sep/mix.wav (2822400,) 7345a1c9f8c1ad19 7345a1c9f8c1ad19 같음
+o44100_0.0/separations/sep/slot_1.wav (2822400,) 4da67cea4073fd67 4da67cea4073fd67 같음
+o44100_0.0/separations/sep/slot_2.wav (2822400,) e2b9f9070bde6eec e2b9f9070bde6eec 같음
+o44100_0.0/separations/sep/slot_3.wav (2822400,) ce35c3da7e67dd5e ce35c3da7e67dd5e 같음
+o44100_0.0/separations/sep/slot_4.wav (2822400,) d41cc3583adafa31 d41cc3583adafa31 같음
+o44100_0.0/separations/sep/slot_5.wav (2822400,) 64dec40438aac2d8 64dec40438aac2d8 같음
+o44100_3.0/separations/sep/mix.wav (749700,) 1ecfc9441fa952c6 1ecfc9441fa952c6 같음
+o44100_3.0/separations/sep/slot_1.wav (749700,) cd93b0d33803b8a4 cd93b0d33803b8a4 같음
+o44100_3.0/separations/sep/slot_2.wav (749700,) 695f95c762cd5ab0 695f95c762cd5ab0 같음
+o44100_3.0/separations/sep/slot_3.wav (749700,) 5d64034e09c0253c 5d64034e09c0253c 같음
+o44100_3.0/separations/sep/slot_4.wav (749700,) 3c5146aa84176023 3c5146aa84176023 같음
+o44100_3.0/separations/sep/slot_5.wav (749700,) 2d01380ed33ad877 2d01380ed33ad877 같음
+o48000_0.0/separations/sep/mix.wav (2822400,) 7345a1c9f8c1ad19 7345a1c9f8c1ad19 같음
+o48000_0.0/separations/sep/slot_1.wav (2822400,) 247e72ad774f5a38 247e72ad774f5a38 같음
+o48000_0.0/separations/sep/slot_2.wav (2822400,) 678fdfdbfec72081 678fdfdbfec72081 같음
+o48000_0.0/separations/sep/slot_3.wav (2822400,) f8c92d2325798226 f8c92d2325798226 같음
+o48000_0.0/separations/sep/slot_4.wav (2822400,) 7c5b84e83b954bd0 7c5b84e83b954bd0 같음
+o48000_0.0/separations/sep/slot_5.wav (2822400,) ea2640d683fec64f ea2640d683fec64f 같음
+파일 20 다름 0 | 표본의 가장 큰 차이 0.0 | 열쇠와 F0 같음 3

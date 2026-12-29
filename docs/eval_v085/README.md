@@ -28,7 +28,8 @@ v0.8.0(`a800360`)과 같은 조건에서 견준다. 규칙은 첫 실험 전에 
 | S-dev · M-dev · V-dev · X-dev (v0.8.0의 개발 자료) | `dev` · `mdev` · `vdev` · `xdev` | 8 · 12 · 30 · |
 | S-final · M-final · V-final · X-final (**공개 회귀**: 이미 본 최종 자료) | `final` · `mfinal` · `vfinal` · `xfinal` | 15 · 12 · 51 · |
 | S85-dev · MN-dev · N-dev · J-dev (새 개발·검증 자료) | `sdev` · `mndev` · `vndev` · `vjdev` | 12 · 18 · 42 · 6 |
-| S85-seal · MN-seal · N-seal · N-sealJ · J-seal (**봉인**) | `sseal` · `mnseal` · `vnseal` · `vnsealj` · `vjseal` | 16 · · 64 · 14 · 14 |
+| S85-seal · MN-seal · N-seal · N-sealJ · J-seal (**봉인**) | `sseal` · `mnseal` · `vnseal` · `vnsealj` · `vjseal` | 16 · 18 · 60 · 14 · 14 |
+| MN을 나누지 않고 그대로 들은 것 (같은 구간의 섞은 소리) | `xndev` · `xnseal` | 18 · 18 |
 
 자료의 출처, 해시, 겹침 검사는 [results/sources.json](results/sources.json)에 있다. 검사는 [inputs.py](inputs.py)가 한다.
 

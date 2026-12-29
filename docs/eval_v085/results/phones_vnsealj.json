@@ -1,0 +1,1112 @@
+{
+ "part": "sealj",
+ "clips": 14,
+ "singers": 1,
+ "sure": 0.7,
+ "off": [
+  "VV",
+  "Vt",
+  "CC"
+ ],
+ "unread_syllables": {
+  "ja": 14
+ },
+ "ringing": [],
+ "result": {
+  "A 새 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 169,
+    "extra": 0,
+    "missing": 124,
+    "within20": 127,
+    "within50": 152,
+    "precision50": 0.8994,
+    "recall50": 0.5188,
+    "precision20": 0.7515,
+    "recall20": 0.4334,
+    "median_ms": 9.9,
+    "bias_ms": -8.9,
+    "p90_ms": 49.4,
+    "clips": 14,
+    "given_ci95": [
+     0.512,
+     0.643
+    ],
+    "precision50_ci95": [
+     0.838,
+     0.948
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 169,
+    "extra": 0,
+    "missing": 124,
+    "within20": 127,
+    "within50": 152,
+    "precision50": 0.8994,
+    "recall50": 0.5188,
+    "precision20": 0.7515,
+    "recall20": 0.4334,
+    "median_ms": 9.9,
+    "bias_ms": -8.9,
+    "p90_ms": 49.4,
+    "clips": 14,
+    "given_ci95": [
+     0.512,
+     0.643
+    ],
+    "precision50_ci95": [
+     0.838,
+     0.948
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 61,
+     "extra": 0,
+     "missing": 11,
+     "within20": 56,
+     "within50": 59,
+     "precision50": 0.9672,
+     "recall50": 0.8194,
+     "precision20": 0.918,
+     "recall20": 0.7778,
+     "median_ms": 3.9,
+     "bias_ms": -3.5,
+     "p90_ms": 14.0
+    },
+    "SV": {
+     "truth": 26,
+     "given": 19,
+     "extra": 0,
+     "missing": 7,
+     "within20": 16,
+     "within50": 16,
+     "precision50": 0.8421,
+     "recall50": 0.6154,
+     "precision20": 0.8421,
+     "recall20": 0.6154,
+     "median_ms": 9.9,
+     "bias_ms": -7.7,
+     "p90_ms": 86.0
+    },
+    "NV": {
+     "truth": 56,
+     "given": 33,
+     "extra": 0,
+     "missing": 23,
+     "within20": 18,
+     "within50": 29,
+     "precision50": 0.8788,
+     "recall50": 0.5179,
+     "precision20": 0.5455,
+     "recall20": 0.3214,
+     "median_ms": 19.6,
+     "bias_ms": -19.6,
+     "p90_ms": 98.9
+    },
+    "LV": {
+     "truth": 29,
+     "given": 8,
+     "extra": 0,
+     "missing": 21,
+     "within20": 5,
+     "within50": 5,
+     "precision50": 0.625,
+     "recall50": 0.1724,
+     "precision20": 0.625,
+     "recall20": 0.1724,
+     "median_ms": 13.8,
+     "bias_ms": -6.6,
+     "p90_ms": 306.9
+    },
+    "GV": {
+     "truth": 11,
+     "given": 1,
+     "extra": 0,
+     "missing": 10,
+     "within20": 0,
+     "within50": 1,
+     "precision50": 1.0,
+     "recall50": 0.0909,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 31.2,
+     "bias_ms": -31.2,
+     "p90_ms": 31.2
+    },
+    "DV": {
+     "truth": 47,
+     "given": 37,
+     "extra": 0,
+     "missing": 10,
+     "within20": 24,
+     "within50": 33,
+     "precision50": 0.8919,
+     "recall50": 0.7021,
+     "precision20": 0.6486,
+     "recall20": 0.5106,
+     "median_ms": 13.8,
+     "bias_ms": -13.1,
+     "p90_ms": 49.4
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 1,
+     "extra": 0,
+     "missing": 1,
+     "within20": 1,
+     "within50": 1,
+     "precision50": 1.0,
+     "recall50": 0.5,
+     "precision20": 1.0,
+     "recall20": 0.5,
+     "median_ms": 16.0,
+     "bias_ms": 16.0,
+     "p90_ms": 16.0
+    },
+    "VN": {
+     "truth": 15,
+     "given": 4,
+     "extra": 0,
+     "missing": 11,
+     "within20": 4,
+     "within50": 4,
+     "precision50": 1.0,
+     "recall50": 0.2667,
+     "precision20": 1.0,
+     "recall20": 0.2667,
+     "median_ms": 9.4,
+     "bias_ms": -5.9,
+     "p90_ms": 14.7
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 5,
+     "extra": 0,
+     "missing": 1,
+     "within20": 3,
+     "within50": 4,
+     "precision50": 0.8,
+     "recall50": 0.6667,
+     "precision20": 0.6,
+     "recall20": 0.5,
+     "median_ms": 12.8,
+     "bias_ms": -12.1,
+     "p90_ms": 108.9
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    }
+   }
+  },
+  "A v0.8.0 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 81,
+    "extra": 0,
+    "missing": 212,
+    "within20": 61,
+    "within50": 70,
+    "precision50": 0.8642,
+    "recall50": 0.2389,
+    "precision20": 0.7531,
+    "recall20": 0.2082,
+    "median_ms": 10.0,
+    "bias_ms": -6.0,
+    "p90_ms": 165.0,
+    "clips": 14,
+    "given_ci95": [
+     0.231,
+     0.331
+    ],
+    "precision50_ci95": [
+     0.81,
+     0.926
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 81,
+    "extra": 0,
+    "missing": 212,
+    "within20": 61,
+    "within50": 70,
+    "precision50": 0.8642,
+    "recall50": 0.2389,
+    "precision20": 0.7531,
+    "recall20": 0.2082,
+    "median_ms": 10.0,
+    "bias_ms": -6.0,
+    "p90_ms": 165.0,
+    "clips": 14,
+    "given_ci95": [
+     0.231,
+     0.331
+    ],
+    "precision50_ci95": [
+     0.81,
+     0.926
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 57,
+     "extra": 0,
+     "missing": 15,
+     "within20": 46,
+     "within50": 54,
+     "precision50": 0.9474,
+     "recall50": 0.75,
+     "precision20": 0.807,
+     "recall20": 0.6389,
+     "median_ms": 10.0,
+     "bias_ms": -5.0,
+     "p90_ms": 37.2
+    },
+    "SV": {
+     "truth": 26,
+     "given": 22,
+     "extra": 0,
+     "missing": 4,
+     "within20": 15,
+     "within50": 16,
+     "precision50": 0.7273,
+     "recall50": 0.6154,
+     "precision20": 0.6818,
+     "recall20": 0.5769,
+     "median_ms": 10.5,
+     "bias_ms": -6.0,
+     "p90_ms": 220.9
+    },
+    "NV": {
+     "truth": 56,
+     "given": 0,
+     "extra": 0,
+     "missing": 56
+    },
+    "LV": {
+     "truth": 29,
+     "given": 0,
+     "extra": 0,
+     "missing": 29
+    },
+    "GV": {
+     "truth": 11,
+     "given": 0,
+     "extra": 0,
+     "missing": 11
+    },
+    "DV": {
+     "truth": 47,
+     "given": 0,
+     "extra": 0,
+     "missing": 47
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    },
+    "VN": {
+     "truth": 15,
+     "given": 0,
+     "extra": 0,
+     "missing": 15
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 0,
+     "extra": 0,
+     "missing": 6
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 2,
+     "extra": 0,
+     "missing": 0,
+     "within20": 0,
+     "within50": 0,
+     "precision50": 0.0,
+     "recall50": 0.0,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 669.0,
+     "bias_ms": -669.0,
+     "p90_ms": 1018.6
+    }
+   }
+  },
+  "B 새 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 175,
+    "extra": 0,
+    "missing": 118,
+    "within20": 115,
+    "within50": 135,
+    "precision50": 0.7714,
+    "recall50": 0.4608,
+    "precision20": 0.6571,
+    "recall20": 0.3925,
+    "median_ms": 12.1,
+    "bias_ms": -8.0,
+    "p90_ms": 365.6,
+    "clips": 14,
+    "given_ci95": [
+     0.531,
+     0.674
+    ],
+    "precision50_ci95": [
+     0.705,
+     0.84
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 175,
+    "extra": 0,
+    "missing": 118,
+    "within20": 115,
+    "within50": 135,
+    "precision50": 0.7714,
+    "recall50": 0.4608,
+    "precision20": 0.6571,
+    "recall20": 0.3925,
+    "median_ms": 12.1,
+    "bias_ms": -8.0,
+    "p90_ms": 365.6,
+    "clips": 14,
+    "given_ci95": [
+     0.531,
+     0.674
+    ],
+    "precision50_ci95": [
+     0.705,
+     0.84
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 59,
+     "extra": 0,
+     "missing": 13,
+     "within20": 49,
+     "within50": 50,
+     "precision50": 0.8475,
+     "recall50": 0.6944,
+     "precision20": 0.8305,
+     "recall20": 0.6806,
+     "median_ms": 4.7,
+     "bias_ms": -3.5,
+     "p90_ms": 233.2
+    },
+    "SV": {
+     "truth": 26,
+     "given": 19,
+     "extra": 0,
+     "missing": 7,
+     "within20": 16,
+     "within50": 16,
+     "precision50": 0.8421,
+     "recall50": 0.6154,
+     "precision20": 0.8421,
+     "recall20": 0.6154,
+     "median_ms": 7.4,
+     "bias_ms": -4.5,
+     "p90_ms": 99.9
+    },
+    "NV": {
+     "truth": 56,
+     "given": 40,
+     "extra": 0,
+     "missing": 16,
+     "within20": 20,
+     "within50": 30,
+     "precision50": 0.75,
+     "recall50": 0.5357,
+     "precision20": 0.5,
+     "recall20": 0.3571,
+     "median_ms": 20.0,
+     "bias_ms": -18.9,
+     "p90_ms": 421.5
+    },
+    "LV": {
+     "truth": 29,
+     "given": 10,
+     "extra": 0,
+     "missing": 19,
+     "within20": 7,
+     "within50": 8,
+     "precision50": 0.8,
+     "recall50": 0.2759,
+     "precision20": 0.7,
+     "recall20": 0.2414,
+     "median_ms": 8.9,
+     "bias_ms": -7.6,
+     "p90_ms": 457.7
+    },
+    "GV": {
+     "truth": 11,
+     "given": 2,
+     "extra": 0,
+     "missing": 9,
+     "within20": 0,
+     "within50": 0,
+     "precision50": 0.0,
+     "recall50": 0.0,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 1520.4,
+     "bias_ms": 970.3,
+     "p90_ms": 2296.6
+    },
+    "DV": {
+     "truth": 47,
+     "given": 36,
+     "extra": 0,
+     "missing": 11,
+     "within20": 20,
+     "within50": 28,
+     "precision50": 0.7778,
+     "recall50": 0.5957,
+     "precision20": 0.5556,
+     "recall20": 0.4255,
+     "median_ms": 18.4,
+     "bias_ms": -12.9,
+     "p90_ms": 212.3
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 1,
+     "extra": 0,
+     "missing": 1,
+     "within20": 0,
+     "within50": 0,
+     "precision50": 0.0,
+     "recall50": 0.0,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 497.9,
+     "bias_ms": -497.9,
+     "p90_ms": 497.9
+    },
+    "VN": {
+     "truth": 15,
+     "given": 6,
+     "extra": 0,
+     "missing": 9,
+     "within20": 2,
+     "within50": 2,
+     "precision50": 0.3333,
+     "recall50": 0.1333,
+     "precision20": 0.3333,
+     "recall20": 0.1333,
+     "median_ms": 193.5,
+     "bias_ms": -6.2,
+     "p90_ms": 800.3
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 2,
+     "extra": 0,
+     "missing": 4,
+     "within20": 1,
+     "within50": 1,
+     "precision50": 0.5,
+     "recall50": 0.1667,
+     "precision20": 0.5,
+     "recall20": 0.1667,
+     "median_ms": 300.1,
+     "bias_ms": -300.1,
+     "p90_ms": 530.5
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    }
+   }
+  },
+  "B v0.8.0 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 80,
+    "extra": 0,
+    "missing": 213,
+    "within20": 57,
+    "within50": 63,
+    "precision50": 0.7875,
+    "recall50": 0.215,
+    "precision20": 0.7125,
+    "recall20": 0.1945,
+    "median_ms": 12.0,
+    "bias_ms": -5.5,
+    "p90_ms": 382.4,
+    "clips": 14,
+    "given_ci95": [
+     0.23,
+     0.333
+    ],
+    "precision50_ci95": [
+     0.722,
+     0.863
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 80,
+    "extra": 0,
+    "missing": 213,
+    "within20": 57,
+    "within50": 63,
+    "precision50": 0.7875,
+    "recall50": 0.215,
+    "precision20": 0.7125,
+    "recall20": 0.1945,
+    "median_ms": 12.0,
+    "bias_ms": -5.5,
+    "p90_ms": 382.4,
+    "clips": 14,
+    "given_ci95": [
+     0.23,
+     0.333
+    ],
+    "precision50_ci95": [
+     0.722,
+     0.863
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 58,
+     "extra": 0,
+     "missing": 14,
+     "within20": 41,
+     "within50": 46,
+     "precision50": 0.7931,
+     "recall50": 0.6389,
+     "precision20": 0.7069,
+     "recall20": 0.5694,
+     "median_ms": 14.0,
+     "bias_ms": -5.5,
+     "p90_ms": 399.2
+    },
+    "SV": {
+     "truth": 26,
+     "given": 21,
+     "extra": 0,
+     "missing": 5,
+     "within20": 16,
+     "within50": 17,
+     "precision50": 0.8095,
+     "recall50": 0.6538,
+     "precision20": 0.7619,
+     "recall20": 0.6154,
+     "median_ms": 9.0,
+     "bias_ms": -5.0,
+     "p90_ms": 175.0
+    },
+    "NV": {
+     "truth": 56,
+     "given": 0,
+     "extra": 0,
+     "missing": 56
+    },
+    "LV": {
+     "truth": 29,
+     "given": 0,
+     "extra": 0,
+     "missing": 29
+    },
+    "GV": {
+     "truth": 11,
+     "given": 0,
+     "extra": 0,
+     "missing": 11
+    },
+    "DV": {
+     "truth": 47,
+     "given": 0,
+     "extra": 0,
+     "missing": 47
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    },
+    "VN": {
+     "truth": 15,
+     "given": 0,
+     "extra": 0,
+     "missing": 15
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 0,
+     "extra": 0,
+     "missing": 6
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 1,
+     "extra": 0,
+     "missing": 1,
+     "within20": 0,
+     "within50": 0,
+     "precision50": 0.0,
+     "recall50": 0.0,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 1886.0,
+     "bias_ms": -1886.0,
+     "p90_ms": 1886.0
+    }
+   }
+  },
+  "C 새 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 163,
+    "extra": 44,
+    "missing": 130,
+    "within20": 111,
+    "within50": 131,
+    "precision50": 0.6329,
+    "recall50": 0.4471,
+    "precision20": 0.5362,
+    "recall20": 0.3788,
+    "median_ms": 10.6,
+    "bias_ms": -8.0,
+    "p90_ms": 402.1,
+    "clips": 14,
+    "given_ci95": [
+     0.486,
+     0.64
+    ],
+    "precision50_ci95": [
+     0.555,
+     0.722
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 163,
+    "extra": 44,
+    "missing": 130,
+    "within20": 111,
+    "within50": 131,
+    "precision50": 0.6329,
+    "recall50": 0.4471,
+    "precision20": 0.5362,
+    "recall20": 0.3788,
+    "median_ms": 10.6,
+    "bias_ms": -8.0,
+    "p90_ms": 402.1,
+    "clips": 14,
+    "given_ci95": [
+     0.486,
+     0.64
+    ],
+    "precision50_ci95": [
+     0.555,
+     0.722
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 58,
+     "extra": 9,
+     "missing": 14,
+     "within20": 47,
+     "within50": 48,
+     "precision50": 0.7164,
+     "recall50": 0.6667,
+     "precision20": 0.7015,
+     "recall20": 0.6528,
+     "median_ms": 4.7,
+     "bias_ms": -3.4,
+     "p90_ms": 342.8
+    },
+    "SV": {
+     "truth": 26,
+     "given": 17,
+     "extra": 8,
+     "missing": 9,
+     "within20": 15,
+     "within50": 15,
+     "precision50": 0.6,
+     "recall50": 0.5769,
+     "precision20": 0.6,
+     "recall20": 0.5769,
+     "median_ms": 7.4,
+     "bias_ms": -5.9,
+     "p90_ms": 44.8
+    },
+    "NV": {
+     "truth": 56,
+     "given": 38,
+     "extra": 6,
+     "missing": 18,
+     "within20": 20,
+     "within50": 30,
+     "precision50": 0.6818,
+     "recall50": 0.5357,
+     "precision20": 0.4545,
+     "recall20": 0.3571,
+     "median_ms": 19.7,
+     "bias_ms": -18.9,
+     "p90_ms": 289.0
+    },
+    "LV": {
+     "truth": 29,
+     "given": 10,
+     "extra": 2,
+     "missing": 19,
+     "within20": 7,
+     "within50": 8,
+     "precision50": 0.6667,
+     "recall50": 0.2759,
+     "precision20": 0.5833,
+     "recall20": 0.2414,
+     "median_ms": 8.9,
+     "bias_ms": -7.6,
+     "p90_ms": 457.7
+    },
+    "GV": {
+     "truth": 11,
+     "given": 2,
+     "extra": 1,
+     "missing": 9,
+     "within20": 0,
+     "within50": 0,
+     "precision50": 0.0,
+     "recall50": 0.0,
+     "precision20": 0.0,
+     "recall20": 0.0,
+     "median_ms": 1520.4,
+     "bias_ms": 970.3,
+     "p90_ms": 2296.6
+    },
+    "DV": {
+     "truth": 47,
+     "given": 33,
+     "extra": 8,
+     "missing": 14,
+     "within20": 19,
+     "within50": 26,
+     "precision50": 0.6341,
+     "recall50": 0.5532,
+     "precision20": 0.4634,
+     "recall20": 0.4043,
+     "median_ms": 18.2,
+     "bias_ms": -12.6,
+     "p90_ms": 305.6
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 0,
+     "extra": 4,
+     "missing": 2
+    },
+    "VN": {
+     "truth": 15,
+     "given": 3,
+     "extra": 1,
+     "missing": 12,
+     "within20": 2,
+     "within50": 3,
+     "precision50": 0.75,
+     "recall50": 0.2,
+     "precision20": 0.5,
+     "recall20": 0.1333,
+     "median_ms": 8.0,
+     "bias_ms": -8.0,
+     "p90_ms": 18.2
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 2,
+     "extra": 5,
+     "missing": 4,
+     "within20": 1,
+     "within50": 1,
+     "precision50": 0.1429,
+     "recall50": 0.1667,
+     "precision20": 0.1429,
+     "recall20": 0.1667,
+     "median_ms": 300.1,
+     "bias_ms": -300.1,
+     "p90_ms": 530.4
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    }
+   }
+  },
+  "C v0.8.0 방법": {
+   "전체": {
+    "truth": 293,
+    "given": 73,
+    "extra": 12,
+    "missing": 220,
+    "within20": 54,
+    "within50": 60,
+    "precision50": 0.7059,
+    "recall50": 0.2048,
+    "precision20": 0.6353,
+    "recall20": 0.1843,
+    "median_ms": 10.0,
+    "bias_ms": -5.0,
+    "p90_ms": 289.6,
+    "clips": 14,
+    "given_ci95": [
+     0.204,
+     0.31
+    ],
+    "precision50_ci95": [
+     0.612,
+     0.802
+    ]
+   },
+   "ja": {
+    "truth": 293,
+    "given": 73,
+    "extra": 12,
+    "missing": 220,
+    "within20": 54,
+    "within50": 60,
+    "precision50": 0.7059,
+    "recall50": 0.2048,
+    "precision20": 0.6353,
+    "recall20": 0.1843,
+    "median_ms": 10.0,
+    "bias_ms": -5.0,
+    "p90_ms": 289.6,
+    "clips": 14,
+    "given_ci95": [
+     0.204,
+     0.31
+    ],
+    "precision50_ci95": [
+     0.612,
+     0.802
+    ]
+   },
+   "types": {
+    "TV": {
+     "truth": 72,
+     "given": 55,
+     "extra": 8,
+     "missing": 17,
+     "within20": 39,
+     "within50": 44,
+     "precision50": 0.6984,
+     "recall50": 0.6111,
+     "precision20": 0.619,
+     "recall20": 0.5417,
+     "median_ms": 14.0,
+     "bias_ms": -5.0,
+     "p90_ms": 424.4
+    },
+    "SV": {
+     "truth": 26,
+     "given": 17,
+     "extra": 4,
+     "missing": 9,
+     "within20": 14,
+     "within50": 15,
+     "precision50": 0.7143,
+     "recall50": 0.5769,
+     "precision20": 0.6667,
+     "recall20": 0.5385,
+     "median_ms": 9.0,
+     "bias_ms": -8.0,
+     "p90_ms": 60.2
+    },
+    "NV": {
+     "truth": 56,
+     "given": 0,
+     "extra": 0,
+     "missing": 56
+    },
+    "LV": {
+     "truth": 29,
+     "given": 0,
+     "extra": 0,
+     "missing": 29
+    },
+    "GV": {
+     "truth": 11,
+     "given": 0,
+     "extra": 0,
+     "missing": 11
+    },
+    "DV": {
+     "truth": 47,
+     "given": 1,
+     "extra": 0,
+     "missing": 46,
+     "within20": 1,
+     "within50": 1,
+     "precision50": 1.0,
+     "recall50": 0.0213,
+     "precision20": 1.0,
+     "recall20": 0.0213,
+     "median_ms": 10.0,
+     "bias_ms": -10.0,
+     "p90_ms": 10.0
+    },
+    "ZV": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    },
+    "VN": {
+     "truth": 15,
+     "given": 0,
+     "extra": 0,
+     "missing": 15
+    },
+    "VL": {
+     "truth": 8,
+     "given": 0,
+     "extra": 0,
+     "missing": 8
+    },
+    "Vt": {
+     "truth": 9,
+     "given": 0,
+     "extra": 0,
+     "missing": 9
+    },
+    "Vd": {
+     "truth": 6,
+     "given": 0,
+     "extra": 0,
+     "missing": 6
+    },
+    "VV": {
+     "truth": 10,
+     "given": 0,
+     "extra": 0,
+     "missing": 10
+    },
+    "CC": {
+     "truth": 2,
+     "given": 0,
+     "extra": 0,
+     "missing": 2
+    }
+   }
+  }
+ }
+}
