@@ -7,7 +7,7 @@
 - 음절 안의 무음과 이웃 음절과의 간격: 소리가 끊긴 뒤에야 다음 음절이 나오거나 두 음절이 거의 같은 때에 붙었다
 - 분리 파형의 유성 구간·음표와의 차이: 소리도 음표도 없는 자리에 놓였다
 
-앞의 세 가지는 v0.8.1부터 하나의 점수로 묶는다 (``score``). 계수와 문턱은 개발 자료 1,712음절에서 정했고 공개 회귀 자료에서 그대로 확인했다 (docs/eval_v085/warnings.md).
+앞의 세 가지는 v0.8.1부터 하나의 점수로 묶는다 (``score``). 계수는 개발 자료 1,712음절에서, 문턱은 새 곡 42조각(N-dev)에서 정했고 공개 회귀 자료에서 그대로 확인했다 (docs/eval_v085/warnings.md).
 
 읽을 소리가 없거나 근거를 얻지 못한 음절은 '괜찮음'이 아니라 '미확정'이다. 문턱은 개발 자료로 정했다 (docs/eval_v080/align_risk.md)."""
 
@@ -24,7 +24,8 @@ NEAR_MIN = 0.55  # 고른 시작 ±0.15초 안에서 시작할 확률이 이보�
 LINE_S = 0.25  # 줄만 따로 맞추거나 조건을 바꾼 시작이 이만큼 다르면 까닭에 적는다
 WEIGHTS = {"near": 1.792, "line": 0.333, "cool": 1.197, "star": 1.012}  # 개발 자료에서 맞춘 로지스틱 회귀
 BIAS = -0.939
-HALF = 0.5  # 이 근처에서 시작할 확률이 반도 안 되면 다른 근거가 없어도 위험
+LEVEL = 1.0  # 점수가 이보다 높으면 위험. 맞는 음절의 5% 안에 들게 검증 자료(N-dev)에서 정했다
+HALF = 0.3  # 이 근처에서 시작할 확률이 이보다 낮으면 다른 근거가 없어도 위험
 STILL_S = 0.1  # 이만큼 움직인 것은 같은 자리로 본다
 FAR_S = 3.0  # 차이는 여기까지만 센다. 다시 찾지 못한 것도 이만큼으로 본다
 SOFT_NEAR = 0.65  # 아래의 약한 근거는 확률도 이보다 낮을 때만 본다
@@ -48,7 +49,7 @@ class Syl:
 
 
 def score(c: dict, start: float, to_song) -> float:
-    """0보다 크면 크게 어긋났을 만하다. 확률로 읽으면 안 된다 (개발 자료의 비율로 맞춘 값이다)."""
+    """LEVEL보다 크면 크게 어긋났을 만하다. 확률로 읽으면 안 된다 (개발 자료의 비율로 맞춘 값이다)."""
     size = lambda x: math.log1p(min(FAR_S, max(0.0, x - STILL_S)) / 0.1)  # noqa: E731
     line = abs(to_song(c["line"]) - start) if c.get("line") is not None else 0.0
     moved = {k: abs(to_song(c[k]) - start) if c.get(k) is not None else FAR_S for k in ("cool", "star")}
@@ -66,7 +67,7 @@ def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | No
             out[s.id] = (UNSURE, ["읽을 소리를 몰라 모델로 확인하지 못했습니다" if s.source != "model" else "이 음절은 다시 확인하지 못했습니다"])
             continue
         why, new = [], "cool" in c or "star" in c  # 옛 초안에는 다시 놓아 본 시각이 없다. 그때는 v0.8.0의 규칙으로 읽는다
-        bad = new and (near < HALF or score(c, s.start, to_song) > 0)
+        bad = new and (near < HALF or score(c, s.start, to_song) > LEVEL)
         if near < NEAR_MIN:
             why.append(f"정렬 모델로 보면 이 근처에서 시작할 가능성이 {100 * near:.0f}%입니다")
         if line is not None and abs(to_song(line) - s.start) > LINE_S:

@@ -44,3 +44,17 @@ def test_nearly_full_gpu_is_mentioned():
     assert "거의 참" in G.summarize(rep, "cuda")["large-v3"]
     rep["runs"][0]["gpu_used_peak_mb"] = 5000.0
     assert "거의 참" not in G.summarize(rep, "cuda")["large-v3"]
+
+
+def test_command_line_app_is_gone_afterwards_so_windows_can_open_later():
+    """점검 도구가 만든 Qt 앱 객체가 남으면 같은 프로세스에서 그 뒤로 창을 만들 때 프로세스가 죽는다 (v0.8.0까지의 문제)."""
+    from PySide6.QtCore import QCoreApplication
+
+    from amp import APP_NAME
+
+    before, names = QCoreApplication.instance(), (QCoreApplication.organizationName(), QCoreApplication.applicationName())
+    with G.cli_app():
+        assert QCoreApplication.instance() is not None
+        assert before is not None or QCoreApplication.applicationName() == APP_NAME
+    assert QCoreApplication.instance() is before
+    assert (QCoreApplication.organizationName(), QCoreApplication.applicationName()) == names

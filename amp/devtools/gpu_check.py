@@ -14,6 +14,7 @@ GPU가 없으면 GPU 항목은 '확인 못 함'으로 적고 성공으로 표시
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -153,19 +154,31 @@ def _app_model_dirs() -> tuple[str, str]:
     return os.path.join(base, "models", "whisper"), os.path.join(base, "models", "mms")
 
 
-def _cli_app():
-    """명령줄에서 앱과 같은 이름의 Qt 앱 객체를 만든다 (앱과 같은 모델 폴더를 찾기 위해)."""
+@contextlib.contextmanager
+def cli_app():
+    """명령줄에서 앱과 같은 이름의 Qt 앱 객체를 쓴다 (앱과 같은 모델 폴더를 찾기 위해). 끝나면 없애고 이름을 되돌린다.
+
+    이미 앱 객체가 있으면 그것을 그대로 쓴다. 여기서 만든 것을 남겨 두면 같은 프로세스에서 그 뒤로 창을 만들 수 없다 (v0.8.5)."""
     try:
         from PySide6.QtCore import QCoreApplication
 
         from amp import APP_NAME, ORGANIZATION
 
-        app = QCoreApplication.instance() or QCoreApplication([])
-        app.setOrganizationName(ORGANIZATION)
-        app.setApplicationName(APP_NAME)
-        return app
+        if QCoreApplication.instance() is not None:
+            app = None
+        else:
+            app, was = QCoreApplication([]), (QCoreApplication.organizationName(), QCoreApplication.applicationName())
+            QCoreApplication.setOrganizationName(ORGANIZATION)
+            QCoreApplication.setApplicationName(APP_NAME)
     except Exception:  # noqa: BLE001
-        return None
+        app = None
+    try:
+        yield
+    finally:
+        if app is not None:
+            QCoreApplication.setOrganizationName(was[0])
+            QCoreApplication.setApplicationName(was[1])
+            app.shutdown()
 
 
 def prepare_audio(path: str | None, seconds: float, out_dir: Path) -> tuple[str, str]:
@@ -424,10 +437,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-mms", action="store_true", help="시간 정렬 모델 시험을 건너뛴다")
     ap.add_argument("--out", default="gpu_check_reports", help="결과 폴더")
     a = ap.parse_args(argv)
-    app = _cli_app()  # 모델 폴더 경로에 필요 (끝날 때까지 살아 있어야 한다)
     models = [m.strip() for m in a.models.split(",") if m.strip()]
-    rep, md = check(models, a.audio, a.seconds, Path(a.out), a.device, not a.no_cancel, not a.no_mms)
-    del app
+    with cli_app():  # 모델 폴더 경로에 필요 (끝날 때까지 살아 있어야 한다)
+        rep, md = check(models, a.audio, a.seconds, Path(a.out), a.device, not a.no_cancel, not a.no_mms)
     print("\n" + md.read_text(encoding="utf-8"))
     print(f"결과 파일: {md.resolve()}")
     return 0

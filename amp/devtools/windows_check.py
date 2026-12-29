@@ -32,7 +32,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from amp.devtools.gpu_check import _PROBE, _cli_app, _no_window, nvidia_smi
+from amp.devtools.gpu_check import _PROBE, _no_window, cli_app, nvidia_smi
 
 
 def _probe() -> dict:
@@ -250,7 +250,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repeat", type=int, default=3, help="--m0tet-check·--separation-check의 반복 횟수 (3 이상 권함)")
     ap.add_argument("--note", default="", help="메모 (예: 0.7.1 위에 덮어 설치)")
     ns = ap.parse_args(argv)
-    _app = _cli_app()  # noqa: F841 - 앱과 같은 설정·모델 폴더를 읽기 위해
+    with cli_app():  # 앱과 같은 설정·모델 폴더를 읽기 위해
+        return _run(ns)
+
+
+def _run(ns) -> int:
     if ns.snapshot or ns.compare:
         from amp.devtools import install_check as IC
 
