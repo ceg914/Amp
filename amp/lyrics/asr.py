@@ -800,5 +800,8 @@ def _run_model(y16, report, torch, whisper, name, actual, language, download_roo
     stats["device"] = actual
     stats["model"] = name
     if meter is not None:
+        from amp.lyrics import recheck
+
         stats["budget"] = meter.record()
+        stats["sparse"] = recheck.left(frame_activity(y16), [s for s in segments if not segment_suspect(s)])
     return segments, gaps, language, lang_prob, opts

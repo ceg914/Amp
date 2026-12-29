@@ -119,7 +119,16 @@ def clean_words(segments: list[dict]) -> tuple[list[dict], list[str]]:
 def unfinished(rec, to_song, a: float, b: float) -> list[tuple[float, float]]:
     """시간 한도에 걸려 듣지 못한 구간 (원곡 시각). 가사가 없다는 뜻이 아니다."""
     rows = (((rec.settings or {}).get("stats") or {}).get("budget") or {}).get("unfinished") or ()
-    spans = sorted((max(a, to_song(x)), min(b, to_song(y))) for x, y, _why in rows)
+    return _spans_in(rows, to_song, a, b)
+
+
+def sparse(rec, to_song, a: float, b: float) -> list[tuple[float, float]]:
+    """소리는 이어지는데 적힌 글자가 너무 적은 구간 (원곡 시각). 되풀이를 한 번만 적은 자리가 많다 (v0.8.1)."""
+    return _spans_in(((rec.settings or {}).get("stats") or {}).get("sparse") or (), to_song, a, b)
+
+
+def _spans_in(rows, to_song, a: float, b: float) -> list[tuple[float, float]]:
+    spans = sorted((max(a, to_song(x)), min(b, to_song(y))) for x, y, *_ in rows)
     out: list[tuple[float, float]] = []
     for x, y in spans:
         if y - x <= 0.05:
@@ -233,6 +242,10 @@ def recognize(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Op
                 log.warning("인식 초안의 음절 시각을 찾지 못함: %s", e)
                 warnings.append(f"음절 시각은 찾지 못했습니다. 단어 시각만 있습니다. ({e})")
         reasons = LC.settle(reasons + _doubtful(state, items), _facts(state, items))
+        thin = opt.budget is not None and opt.budget.thin
+        for x, y in sparse(rec, ax.song, inp.start, inp.end):  # 줄마다의 처음 선택에는 쓰지 않는다. 들어 볼 자리로만 적는다
+            reasons.append({"kind": "sparse", "level": VE.CHECK, "start": round(x, 3), "end": round(y, 3), "text": "", "why":
+                            f"소리가 {y - x:.0f}초 이어지는데 적힌 글자가 너무 적습니다. 되풀이를 한 번만 적었거나 말을 빠뜨렸을 수 있습니다. 허밍일 수도 있습니다" + ("" if thin else ". '빠진 데 다시 듣기'를 '되풀이해 부른 자리와 짧은 줄까지'로 바꾸면 이런 자리를 소절마다 다시 듣습니다")})
     progress(1.0, "가사 초안을 만들었습니다")
     info["elapsed_s"] = round(time.monotonic() - t0, 2)
     return DR.new(DR.ASR, region_id=inp.region_id, voice_id=inp.voice_id, voice_name=inp.voice_name, start=inp.start, end=inp.end, input=inp.record(), axis=ax.to_dict(),

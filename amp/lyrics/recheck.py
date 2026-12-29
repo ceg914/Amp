@@ -25,6 +25,7 @@ WINDOW_S = 9.0  # 다시 들을 창의 가장 긴 길이
 PHRASE_S = 4.5  # 뭉개진 자리에서는 쉼에서 끊은 소절 하나씩. 소절 둘을 한 창에 넣으면 또 하나로 적었다
 PAD_S = 0.3
 BESIDE_S = 3.0  # 다시 들어 말이 나온 자리에서 이만큼 안이면 한 번 더 듣는다
+LEFT_S = 5.0  # 다시 듣지 않더라도 덮지 못한 소리가 가까이 모여 이만큼이면 알린다
 MORE = 1.3  # 다시 들은 글자가 이만큼(배)은 늘어야 얇은 줄을 바꾼다
 
 
@@ -75,6 +76,17 @@ def places(active: np.ndarray, segments: list[dict]) -> list[tuple[float, float,
     cut = np.flatnonzero(np.diff(at) * DT > APART_S) + 1
     spans = [(float(g[0]) * DT, float(g[-1] + 1) * DT) for g in np.split(at, cut) if len(g) * DT >= NEED_S]
     return [(a, b, any(min(b, s["end"]) > max(a, s["start"]) for s in flat)) for a, b in spans]
+
+
+def left(active: np.ndarray, segments: list[dict]) -> list[list[float]]:
+    """소리는 긴데 적힌 글자가 너무 적은 자리. 다시 듣지 않고 알리기만 한다. 줄이 그 자리를 덮고 있어 '글자가 없는 구간'에는 잡히지 않는다."""
+    out: list[list[float]] = []  # 시작, 끝, 덮지 못한 소리
+    for a, b, _flat in places(active, segments):
+        if out and a - out[-1][1] <= BESIDE_S:
+            out[-1] = [out[-1][0], b, out[-1][2] + b - a]
+        else:
+            out.append([a, b, b - a])
+    return [[round(a, 3), round(b, 3)] for a, b, s in out if s >= LEFT_S]
 
 
 def rest(active: np.ndarray, segments: list[dict]) -> list[tuple[float, float, bool]]:

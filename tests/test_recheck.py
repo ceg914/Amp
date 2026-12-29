@@ -148,6 +148,30 @@ def test_t112_the_whole_path_hears_again_at_most_twice(scripted):
     assert len(asked) == 1 and "rechecked" not in got["stats"]  # v0.8.0의 방식
 
 
+def test_t112_what_was_probably_left_out_is_told_even_without_hearing_again(scripted):
+    """기본 설정에서는 다시 듣지 않는다. 대신 소리에 견줘 글자가 너무 적은 자리를 적어 둔다. 소절마다 적힌 노래와 짧은 추임새에서는 알리지 않는다."""
+    y, flat = tone(40, *PHRASES), line(0.5, 39.0, "きみをみてた")
+    got, asked = scripted(y, [[flat]], thin=False)
+    (span,) = got["stats"]["sparse"]
+    assert len(asked) == 1 and span[0] < 5 and span[1] > 38 and [s["text"] for s in got["segments"]] == [flat["text"]]  # 글자를 더하지 않는다
+    got, _ = scripted(y, [[line(a, b, "きみをみてた") for a, b in PHRASES]], thin=False)
+    assert got["stats"]["sparse"] == []
+    assert recheck.left(heard(20, (1, 5), (8, 10)), [line(1, 5, "きみをみてた")]) == []  # 2초짜리 허밍 하나
+
+
+def test_t112_the_note_does_not_unpick_lines():
+    """알림은 들어 볼 자리로만 적는다. 줄의 처음 선택을 바꾸지 않는다."""
+    from types import SimpleNamespace as N
+
+    from amp.engine.harmony import lyric_plan as LP
+    from amp.engine.harmony import voice_evidence as VE
+
+    rec = N(settings={"stats": {"sparse": [[0.5, 39.0]]}})
+    assert VLY.sparse(rec, lambda t: t + 10, 12.0, 60.0) == [(12.0, 49.0)] and VLY.sparse(N(settings=None), float, 0, 9) == []
+    d = N(reasons=({"kind": "sparse", "level": VE.CHECK, "start": 12.0, "end": 49.0, "text": "", "why": "적힌 글자가 너무 적습니다"},))
+    assert LP._reasons(d, 12.0, 49.0) == ((), False) and LP.spots(d) == [(12.0, 49.0, "적힌 글자가 너무 적습니다")]
+
+
 def test_t112_the_cache_tells_the_two_ways_apart():
     assert BG.with_total(0, None, True).thin and not BG.with_total(0, None, False).thin and BG.with_total(3).thin == BG.DEFAULT.thin
     on, off = replace(BG.DEFAULT, thin=True), replace(BG.DEFAULT, thin=False)
