@@ -369,6 +369,12 @@ class AudioPlayer(QObject):
         if self._mixer is not None:
             self._mixer.set_state(name, gain=gain, mute=mute, solo=solo)
 
+    def set_track_over(self, name: str) -> None:
+        """다른 트랙이 솔로여도 들리게 한다. 음소거는 그대로 따른다."""
+        self._track_state[name] = {**self.track_state(name), "over": True}
+        if self._mixer is not None:
+            self._mixer.set_over(name)
+
     def set_track_states(self, changes: dict[str, dict]) -> None:
         """여러 트랙의 음량·음소거·솔로를 한 번에 바꾼다. 재생은 멈추지 않고 믹서가 짧게 크로스페이드한다."""
         for name, ch in changes.items():
@@ -482,6 +488,8 @@ class AudioPlayer(QObject):
         for name in tracks:
             st = self.track_state(name)
             conv.set_state(name, gain=st["gain"], mute=st["mute"], solo=st["solo"])
+            if st.get("over"):
+                conv.set_over(name)
         self._mixer = conv
         loop = self.loop_enabled
         if self._speed < 1.0:

@@ -123,10 +123,11 @@ class LyricsController(QObject):
 
     def build_menu(self, menubar, before=None) -> None:
         m = menubar.addMenu("가사(&Y)") if before is None else menubar.insertMenu(before, None)
-        for a in (self.act_recognize, self.act_recognize_region, self.act_align, self.act_align_changed, self.act_auto_link,
+        for a in (self.act_recognize, self.act_recognize_region, self.act_align, self.act_align_changed, self.w.range_fit.act_open, self.act_auto_link,
                   None, self.act_import,
                   self.act_offset, None, self.act_loop, self.act_loop_off, None, self.act_show, self.act_models):
             m.addSeparator() if a is None else m.addAction(a)
+        self.w.range_fit.build_menu(m)
         self.menu = m
 
     def _connect(self) -> None:
@@ -622,7 +623,9 @@ class LyricsController(QObject):
             return
         st = self.doc.lyrics
         notes_sel = [self.doc.score.get(n) for n in self.w.view.selected_ids() if n in self.doc.score]
-        if kind == "loop":
+        if kind == "range_fit":
+            self.w.range_fit.open(ids)
+        elif kind == "loop":
             ts = [st.alignment.timing(i) for i in ids if st.alignment.timing(i).aligned]
             if not ts:
                 self.w._show_status_error("정렬된 음절이 아니라 반복할 구간이 없습니다.")

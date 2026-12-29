@@ -65,15 +65,30 @@ def plan(spots: list[Spot], ids, pins: dict[str, float], lo: float, hi: float) -
             if s.held:
                 raise EditError(f"'{s.text}'은(는) 직접 정한 시각({s.start:.2f}초)인데 '{spots[k].text}'의 시작 {t:.2f}초와 순서가 맞지 않습니다.")
             a, b = min(a, j), max(b, j + 1)
-    while a > 0 and spots[a - 1].start is None:
-        a -= 1
-    while b < len(spots) and spots[b].start is None:
-        b += 1
+    walls = {k: t for k, t in marks}
+    while True:
+        while a > 0 and spots[a - 1].start is None:
+            a -= 1
+        while b < len(spots) and spots[b].start is None:
+            b += 1
+        out = _windows(spots, a, b, walls, lo, hi)
+        tight = [w for w in out if w.end - w.start < MIN_S * len(w.ids)]
+        if not tight:
+            return out, (a, b)
+        # 시작점 때문에 자리가 모자라면 이웃까지 넓힌다 (v0.8.7). 고정한 이웃과 시작점 사이는 넓히지 않고 까닭을 알린다
+        more_left, more_right = bool(marks) and out[0] in tight and a > 0 and not spots[a - 1].held and out[0].ids[0] == spots[a].id, bool(marks) and out[-1] in tight and b < len(spots) and not spots[b].held and out[-1].ids[-1] == spots[b - 1].id
+        if not more_left and not more_right:
+            w = tight[0]
+            raise EditError(f"'{''.join(spots[at[i]].text for i in w.ids)[:12]}' {len(w.ids)}음절이 들어갈 자리가 {max(0.0, w.end - w.start):.2f}초뿐입니다. 시작점이나 앞뒤의 고정한 음절을 확인하세요.")
+        a, b = a - more_left, b + more_right
+
+
+def _windows(spots: list[Spot], a: int, b: int, walls: dict[int, float], lo: float, hi: float) -> list[Window]:
+    """순번 a부터 b 앞까지를 시작점과 고정한 음절로 나눈 창들."""
     left = spots[a - 1] if a else None
     right = spots[b] if b < len(spots) else None
     x = lo if left is None else max(lo, left.end if left.held else left.start + MIN_S)
     z = hi if right is None else min(hi, right.start)
-    walls = {k: t for k, t in marks}
     out, now, start = [], [], x
     for k in range(a, b):
         s = spots[k]
@@ -89,10 +104,7 @@ def plan(spots: list[Spot], ids, pins: dict[str, float], lo: float, hi: float) -
             now.append(s.id)
     if now:
         out.append(Window(tuple(now), start, z))
-    for w in out:
-        if w.end - w.start < MIN_S * len(w.ids):
-            raise EditError(f"'{''.join(spots[at[i]].text for i in w.ids)[:12]}' {len(w.ids)}음절이 들어갈 자리가 {max(0.0, w.end - w.start):.2f}초뿐입니다. 시작점이나 앞뒤의 고정한 음절을 확인하세요.")
-    return out, (a, b)
+    return out
 
 
 def widen(rows: list[AR.Syl], reasons, ids, held=frozenset()) -> list[str]:
@@ -108,6 +120,31 @@ def widen(rows: list[AR.Syl], reasons, ids, held=frozenset()) -> list[str]:
     while b + 1 < len(order) and order[b + 1] in risk and order[b + 1] not in held:
         b += 1
     return order[a:b + 1]
+
+
+def settle(spots: list[Spot], windows: list[Window], span: tuple[int, int], pins: dict[str, float], now: dict, found: dict, unread: set, hi: float) -> tuple[dict, tuple, tuple]:
+    """모델이 찾은 시각(found)을 자리에 놓는다. (새 시각, 찾지 못한 음절, 끝만 당긴 앞 음절). 일부만 찾은 창은 통째로 앞의 시각을 둔다 (v0.8.7부터 메인 보컬도 쓴다)."""
+    a, b = span
+    new = {k: v for k, v in found.items() if k not in unread}
+    lost = [w for w in windows if any(i not in new and i not in unread for i in w.ids)]
+    if lost and (pins or len(lost) == len(windows)):
+        raise EditError("이 구간에서 글자를 모두 찾지 못해 바꾸지 않았습니다. 앞뒤를 넓혀 고르거나 시작점을 옮겨 보세요.")
+    for w in lost:  # 일부만 놓으면 남은 음절과 순서가 뒤집힌다
+        for i in w.ids:
+            new.pop(i, None)
+    for i, t in pins.items():
+        if i in new:
+            new[i] = replace(new[i], start=t, end=max(new[i].end, t + MIN_S), start_source="user", confidence=new[i].confidence)
+        else:  # 읽을 소리를 모르는 음절. 시작만 안다
+            j = next(k for k, s in enumerate(spots) if s.id == i)
+            nxt = next((new[s.id].start for s in spots[j + 1:b] if s.id in new), spots[b].start if b < len(spots) else hi)
+            new[i] = SyllableTiming(t, max(t + MIN_S, min(nxt, t + 0.4)), None, "user", "estimated")
+    failed = tuple(i for w in lost for i in w.ids)
+    first, trimmed = next((new[s.id].start for s in spots[a:b] if s.id in new), None), ()
+    if a and first is not None and not spots[a - 1].held and spots[a - 1].end > first + 1e-6:
+        new[spots[a - 1].id] = replace(now[spots[a - 1].id], end=max(spots[a - 1].start + 0.01, first))
+        trimmed = (spots[a - 1].id,)
+    return new, failed, trimmed
 
 
 def run(inp, base, region, opt, ids, pins: dict[str, float] | None = None, over: DR.Draft | None = None, progress=None, token=None, engine=None) -> DR.Draft:
@@ -136,24 +173,7 @@ def run(inp, base, region, opt, ids, pins: dict[str, float] | None = None, over:
     clips = None if pins else [(windows[0].start, windows[-1].end)]  # 시작점이 없으면 같은 답이 다시 나온다. 그 구간만 짧게 잘라 다시 듣는다
     state = replace(st, alignment=replace(st.alignment, timings=now))
     got = VLY._align(state, inp, opt, eng, "selected", None, lambda f, m: progress(0.95 * f, m), token, windows=[(list(w.ids), w.start, w.end) for w in windows], clips=clips)  # noqa: SLF001
-    new = {k: v for k, v in got["times"].items() if k not in unread}
-    lost = [w for w in windows if any(i not in new and i not in unread for i in w.ids)]
-    if lost and (pins or len(lost) == len(windows)):
-        raise EditError("이 구간에서 글자를 모두 찾지 못해 바꾸지 않았습니다. 앞뒤를 넓혀 고르거나 시작점을 옮겨 보세요.")
-    for w in lost:  # 일부만 놓으면 남은 음절과 순서가 뒤집힌다
-        for i in w.ids:
-            new.pop(i, None)
-    for i, t in pins.items():
-        if i in new:
-            new[i] = replace(new[i], start=t, end=max(new[i].end, t + MIN_S), start_source="user", confidence=new[i].confidence)
-        else:  # 읽을 소리를 모르는 음절. 시작만 안다
-            j = next(k for k, s in enumerate(spots) if s.id == i)
-            nxt = next((new[s.id].start for s in spots[j + 1:b] if s.id in new), spots[b].start if b < len(spots) else inp.end)
-            new[i] = SyllableTiming(t, max(t + MIN_S, min(nxt, t + 0.4)), None, "user", "estimated")
-    failed = [i for w in lost for i in w.ids]
-    first = next((new[s.id].start for s in spots[a:b] if s.id in new), None)
-    if a and first is not None and not spots[a - 1].held and spots[a - 1].end > first + 1e-6:
-        new[spots[a - 1].id] = replace(now[spots[a - 1].id], end=max(spots[a - 1].start + 0.01, first))
+    new, failed, trimmed = settle(spots, windows, (a, b), pins, now, got["times"], unread, inp.end)
     times = {**moved, **new}
     items = []
     for s in st.text.syllables:
@@ -173,4 +193,4 @@ def run(inp, base, region, opt, ids, pins: dict[str, float] | None = None, over:
     return DR.new(DR.ALIGN, region_id=inp.region_id, voice_id=inp.voice_id, voice_name=inp.voice_name, start=inp.start, end=inp.end, input=inp.record(), axis=inp.axis.to_dict(), base=VLY.fingerprint(base, region),
                   lyrics=lyrics, items=tuple(items), failed=tuple(failed), reasons=tuple(sorted([*old, *fresh], key=lambda r: r["start"])), raw={"times": got["raw"], "check": got["check"], "unit": "s", "zero": "입력 파형의 첫 샘플"},
                   info={"aligner": got["model"].get("name", ""), "aligner_info": got["model"], "mode": MODE, "from": over.draft_id if over is not None else "", "range": [round(windows[0].start, 3), round(windows[-1].end, 3)],
-                        "pins": {k: round(v, 3) for k, v in pins.items()}, "changed": [s.id for s in spots if s.id in new], "elapsed_s": round(time.monotonic() - t0, 2)}, warnings=(said, *warnings))
+                        "pins": {k: round(v, 3) for k, v in pins.items()}, "changed": [s.id for s in spots if s.id in new], "elapsed_s": round(time.monotonic() - t0, 2), **({"trimmed": list(trimmed)} if trimmed else {})}, warnings=(said, *warnings))

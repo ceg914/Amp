@@ -160,6 +160,11 @@ class PcmMixer:
             s["solo"] = bool(solo)
         self.state = {**self.state, name: s}  # 통째로 바꿔 오디오 스레드가 반쯤 바뀐 상태를 보지 않게 한다
 
+    def set_over(self, name: str) -> None:
+        """솔로가 켜져 있어도 들리는 트랙으로 (구간 맞추기의 딱 소리, v0.8.7)."""
+        if name in self.state:
+            self.state = {**self.state, name: {**self.state[name], "over": True}}
+
     def set_states(self, changes: dict[str, dict]) -> None:
         """여러 트랙 상태를 한 번에 바꾼다 (A/B 전환: 오디오 스레드가 '둘 다 솔로 아님' 같은 중간 상태를 보지 않게)."""
         new = dict(self.state)
@@ -184,7 +189,7 @@ class PcmMixer:
             return False
         conv = PcmConverter(samples, self.in_rate, first.out_rate, first.out_channels, self.sample_format)
         st = {"gain": 1.0, "mute": False, "solo": False, **(state or {})}
-        self.state = {**self.state, name: {"gain": float(st["gain"]), "mute": bool(st["mute"]), "solo": bool(st["solo"])}}
+        self.state = {**self.state, name: {"gain": float(st["gain"]), "mute": bool(st["mute"]), "solo": bool(st["solo"]), **({"over": True} if st.get("over") else {})}}
         self._converters = {**self._converters, name: conv}
         return True
 
@@ -197,7 +202,7 @@ class PcmMixer:
     def audible(self) -> list[tuple[str, float]]:
         state = self.state
         solo = [n for n, s in state.items() if s["solo"]]
-        names = solo if solo else [n for n, s in state.items() if not s["mute"]]
+        names = solo + [n for n, s in state.items() if s.get("over") and not s["mute"] and n not in solo] if solo else [n for n, s in state.items() if not s["mute"]]
         return [(n, state[n]["gain"]) for n in names if state[n]["gain"] > 0]
 
     def targets(self, converters: dict | None = None) -> dict[str, float]:

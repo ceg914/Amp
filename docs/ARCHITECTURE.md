@@ -353,6 +353,7 @@ v0.8.0 위에 얹었다. 분리, F0, 메인 보컬의 F6·F7, 받아쓰기의 �
 | 모듈 | 책임 |
 |---|---|
 | `lyrics/recheck.py` | 한 줄로 뭉개진 되풀이와 덮지 못한 소리를 찾아(`places`) 쉼에서 끊은 짧은 창으로 나누고(`windows`), 다시 들은 것을 고른다(`choose`). 부른 횟수를 짐작해 늘리지 않는다. `Budget.thin`이 켜져 있을 때만 돈다 |
+| `lyrics/range_fit.py`, `app/range_fit_controller.py`, `app/widgets/range_fit_bar.py` | 피아노 롤의 구간 맞추기 (v0.8.7). 후보(`Candidate`)는 문서 밖에 있고 `apply`가 고른 음절만 한 번에 넣는다. 그사이 그 음절이 바뀌었거나 순서가 뒤집히면 넣지 않는다. 메인 보컬과 화음 성부가 같은 줄을 쓴다 |
 | `engine/harmony/range_align.py` | 의심 구간을 앞뒤의 확실한 음절 사이로 넓히고(`Range`), 직접 정한 시작점(`pins`)을 지나는 경로를 찾아 그 안의 음절만 새로 놓는다. 음절마다 자동 / 앵커를 쓴 것 / 손으로 고친 것을 적는다 |
 | `lyrics/ctc.py` · `engine/harmony/align_risk.py` | 확률표를 누그러뜨려 다시 놓기, 가사 밖의 소리를 덜 봐주기를 더해 의심 점수 하나로 합친다. 까닭을 문장으로 남긴다. 고른 시작에는 25ms를 앞당겨 적는다 |
 | `engine/harmony/lyric_leak.py` | 두 성부에 넣어 둔 가사(`known`)와 음의 겹침(`apart`)을 더 본다. 소리의 비교는 두 파형의 지문으로 보관하고, 가사를 바꾸면 글자만 다시 견준다 |

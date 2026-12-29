@@ -70,6 +70,9 @@ class LyricLane(QWidget):
     editFailed = Signal(str)
     # 메뉴 요청 (메인 창이 처리): 종류, 음절 id 목록
     actionRequested = Signal(str, list)
+    pinMoved = Signal(str, float)  # 구간 맞추기: 음절을 끌어 시작점을 찍었다 (v0.8.7). 가사는 바꾸지 않는다
+    pinRemoved = Signal(str)
+    pinToggled = Signal(str)  # 구간 맞추기: Ctrl+클릭. 넣을 음절에서 빼거나 더한다
 
     def __init__(self, doc: ProjectDocument, timeline: TimelineState, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -86,11 +89,15 @@ class LyricLane(QWidget):
         self.note_edges: list[float] = []  # 음표 경계 (붙이기용)
         self._playhead = 0.0
         self.guides: list = []
+        self.fit: tuple[float, float] | None = None  # 구간 맞추기 중이면 그 구간. 이때 끌기는 시작점을 찍는 일이다
+        self.fit_pins: dict[str, tuple[float, str]] = {}  # 음절 → (시각, 표시 글자)
+        self.fit_current = ""
         self._drag = _Drag.NONE
         self._press_x = 0.0
         self._press_sid: str | None = None
         self._orig: dict[str, tuple[float, float]] = {}
         self._preview: dict[str, tuple[float, float]] = {}
+        self._pin_drag: tuple[str, float] | None = None  # 구간 맞추기에서 끄는 중인 시작점
         self._rows: list[tuple[str, float, float]] = []  # (id, 시작, 끝) 시작 순
         self._starts: list[float] = []
         # STEP 4: 음절 아래 둘째 줄(none / pron / ipa), 음절 구간 길이 표시, 멜리스마 판정
@@ -197,6 +204,37 @@ class LyricLane(QWidget):
             self.guides = list(guides)
             self.update()
 
+    def set_fit(self, span: tuple[float, float] | None, pins: dict[str, tuple[float, str]], current: str = "") -> None:
+        """구간 맞추기의 구간·시작점·지금 고른 음절. None이면 끈다."""
+        self.fit, self.fit_pins, self.fit_current = span, dict(pins), current if span is not None else ""
+        if span is None and self._drag is not _Drag.NONE:
+            self._drag, self._preview, self.drag_info = _Drag.NONE, {}, ""
+        self.update()
+
+    def _paint_fit(self, p: QPainter, h: float) -> None:
+        """구간 밖은 흐리게, 시작점은 번호를 단 세로줄로, 지금 고른 음절은 밑줄로."""
+        a, b = (self.timeline.time_to_x(x) for x in self.fit)
+        shade = QColor(theme.BG)
+        shade.setAlpha(140)
+        p.fillRect(QRectF(0, 0, max(0.0, a - 2), h), shade)
+        p.fillRect(QRectF(b + 2, 0, max(0.0, self.width() - b - 2), h), shade)
+        p.setFont(theme.ui_font(11))
+        if self.fit_current in self.doc.lyrics.text.index and self.doc.lyrics.alignment.timing(self.fit_current).aligned:
+            xa, xb = (self.timeline.time_to_x(x) for x in self._times(self.fit_current))
+            p.fillRect(QRectF(xa, h - 4, max(3.0, xb - xa), 3), theme.TEXT)
+        for sid, (t, mark) in self.fit_pins.items():
+            x = self.timeline.time_to_x(self._pin_drag[1] if self._pin_drag is not None and self._pin_drag[0] == sid else t)
+            p.setPen(QPen(theme.LYRIC_WARN, 2.0))
+            p.drawLine(QPointF(x, 0), QPointF(x, h))
+            box = QRectF(x - 8, 0, 16, 15)
+            p.fillRect(box, theme.LYRIC_WARN)
+            p.setPen(theme.BG)
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, mark)
+        if self._pin_drag is not None and self._pin_drag[0] not in self.fit_pins:
+            x = self.timeline.time_to_x(self._pin_drag[1])
+            p.setPen(QPen(theme.LYRIC_WARN, 2.0, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x, 0), QPointF(x, h))
+
     def paintEvent(self, event) -> None:  # noqa: N802
         p = QPainter(self)
         p.fillRect(self.rect(), theme.SURFACE)
@@ -297,6 +335,8 @@ class LyricLane(QWidget):
             p.drawText(QRectF(w - fm.horizontalAdvance(msg) - 10, 0, fm.horizontalAdvance(msg) + 8, 14),
                        Qt.AlignmentFlag.AlignRight, msg)
         G.paint(p, self.timeline, h, self.guides, labels=False)
+        if self.fit is not None:
+            self._paint_fit(p, h)
         x = self.timeline.time_to_x(self._playhead)
         p.setPen(QPen(theme.PLAYHEAD, 1.5))
         p.drawLine(QPointF(x, 0), QPointF(x, h))
@@ -306,6 +346,8 @@ class LyricLane(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         x = event.position().x()
         sid, kind = self._hit(x)
+        if self.fit is not None and self._press_fit(event, x, sid):
+            return
         if event.button() == Qt.MouseButton.RightButton:
             if sid and sid not in self.selected:
                 self.select([sid])
@@ -343,6 +385,25 @@ class LyricLane(QWidget):
             if kind == _Drag.END and nxt and abs(self._times(nxt)[0] - b) < TOUCH_S:
                 self._orig[nxt] = self._times(nxt)
 
+    def _press_fit(self, event: QMouseEvent, x: float, sid: str | None) -> bool:
+        """구간 맞추기의 마우스. 음절의 시각을 바로 고치지 않고 시작점만 옮긴다."""
+        near = next((i for i, (t, _m) in self.fit_pins.items() if abs(self.timeline.time_to_x(t) - x) <= 8), None)
+        if event.button() == Qt.MouseButton.RightButton:
+            if near is not None:
+                self.pinRemoved.emit(near)
+            return near is not None
+        if event.button() != Qt.MouseButton.LeftButton or near is None and sid is None:
+            return False
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier and sid is not None:
+            self.pinToggled.emit(sid)
+            return True
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            return False  # 범위 고르기는 그대로
+        self._drag, self._press_x, self._press_sid = _Drag.START, x, near or sid
+        t = self.fit_pins[near][0] if near is not None else self._times(sid)[0]
+        self._orig = {self._press_sid: (t, t)}
+        return True
+
     def _snap(self, t: float, no_snap: bool) -> float:
         if no_snap or not self.snap_enabled or not self.note_edges:
             return t
@@ -365,6 +426,14 @@ class LyricLane(QWidget):
             return
         no_snap = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
         dt = (x - self._press_x) / self.timeline.px_per_sec
+        if self.fit is not None:
+            if self._pin_drag is not None or abs(x - self._press_x) >= 3:
+                t = max(0.0, self._snap(self._orig[self._press_sid][0] + dt, no_snap))
+                self._pin_drag = (self._press_sid, min(t, self.duration) if self.duration > 0 else t)
+                self.drag_info = f"시작점 {self._pin_drag[1]:.3f}s (놓으면 찍습니다. 가사는 아직 바뀌지 않습니다)"
+                QToolTip.showText(event.globalPosition().toPoint(), self.drag_info, self)
+                self.update()
+            return
         sid = self._press_sid
         a0, b0 = self._orig[sid]
         prev: dict[str, tuple[float, float]] = {}
@@ -430,6 +499,17 @@ class LyricLane(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if self._drag == _Drag.NONE:
+            return
+        if self.fit is not None:
+            pin, sid, t = self._pin_drag, self._press_sid, self._orig[self._press_sid][0]
+            self._drag, self._pin_drag, self.drag_info = _Drag.NONE, None, ""
+            QToolTip.hideText()
+            if pin is not None:
+                self.pinMoved.emit(*pin)
+            else:  # 누르기만 했다: 그 음절을 고르고 거기로 간다
+                self.syllablesSelected.emit([sid])
+                self.seekRequested.emit(t)
+            self.update()
             return
         changes = {s: v for s, v in self._preview.items() if abs(v[0] - self._orig[s][0]) > 1e-4
                    or abs(v[1] - self._orig[s][1]) > 1e-4}
@@ -522,6 +602,7 @@ class LyricLane(QWidget):
         can_split = one and len(ly.text.syllable(sel[0]).text) >= 2 if one else False
         add("음절 나누기", "split", can_split)
         add("음절 합치기", "merge", len(sel) >= 2)
+        add("이 구간 다시 맞추기… (Alt+F)", "range_fit", bool(sel))
         if self.can_realign:
             add("선택 음절만 다시 정렬", "realign", bool(sel))
         add("시간 지우기 (미정렬로)", "clear_times", bool(sel))

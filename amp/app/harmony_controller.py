@@ -977,6 +977,7 @@ class HarmonyController(QObject):
         lane.playFromRequested.connect(w.lyrics.play_from)
         lane.actionRequested.connect(self.on_syllable_action)
         lane.editFailed.connect(self.error)
+        w.range_fit.connect_lane(lane)
         self.splitter.addWidget(row)
         view.center_on_content()
         return row
@@ -1300,6 +1301,7 @@ class HarmonyController(QObject):
         self._refresh_protect()
         self.refresh_details()
         self.w._update_actions()
+        self.w.range_fit.sync_target()
 
     def _refresh_list(self) -> None:
         r = self.current()
@@ -1835,7 +1837,9 @@ class HarmonyController(QObject):
             self.error("음절을 먼저 고르세요.")
             return
         self._ensure_active()
-        if kind == "loop":
+        if kind == "range_fit":
+            self.w.range_fit.open(ids)
+        elif kind == "loop":
             ts = [d.lyrics.alignment.timing(i) for i in ids if d.lyrics.alignment.timing(i).aligned]
             if ts:
                 self.w.listening.loop_range(min(t.start for t in ts), max(t.end for t in ts))

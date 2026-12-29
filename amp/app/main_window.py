@@ -113,6 +113,8 @@ HELP_TEXT = """<h3>조작 방법</h3>
 <h3>가사 (오른쪽 '노래 분석 &gt; 가사' 탭, 피아노 롤 아래 가사 레인)</h3>
 <ul>
 <li>가사 인식 <b>F6</b> (Whisper, 기본으로 정렬·음표 연결까지 이어서 함), 시간 정렬 <b>F7</b>, 바뀐 부분만 다시 정렬 <b>Shift+F7</b>, 가사 표시 켜기·끄기 <b>Ctrl+L</b></li>
+<li><b>구간 다시 맞추기 Alt+F</b>: 음표나 음절을 고르고 누르면 그 구간의 가사 시각만 다시 맞춥니다. 들으면서 음절이 시작하는 순간에 <b>Alt+1</b>, <b>Alt+2</b>로 시작점을 찍고
+<b>Alt+R</b>로 맞춘 뒤 <b>Alt+B</b>로 전후를 바꿔 듣고 <b>Alt+Enter</b>로 넣습니다. 찍을 음절은 Alt+←·→, 시작점 미세 이동은 Alt+↑·↓, 의심 구간 넘기기는 Alt+Shift+←·→입니다</li>
 <li>가사 탭 편집기에서 고치고 [적용]: 바뀐 줄만 다시 나누고, 그대로인 음절의 시간·음표 연결은 남깁니다</li>
 <li>가사 레인: 음절 클릭 = 그 위치로 이동, 막대 끌기 = 시간 이동, 양 끝 끌기 = 경계 조절(맞닿은 이웃도 함께),
 더블클릭 = 그 음절부터 재생, 오른쪽 클릭 = 음표 연결·나누기·합치기·구간 반복 재생(<b>Ctrl+R</b>)</li>
@@ -307,6 +309,9 @@ class MainWindow(QMainWindow):
             act.triggered.connect(lambda _c=False, s=step: self.suggest.go(s))
             self.addAction(act)
         self.song_tabs.addTab(self.compare.panel, "악보 비교")
+        from amp.app.range_fit_controller import RangeFitController
+
+        self.range_fit = RangeFitController(self)  # v0.8.7 고른 구간의 가사 시각만 다시 맞추기
         self._build_menus()
         self._build_toolbar()
         self.listening.build_toolbar()

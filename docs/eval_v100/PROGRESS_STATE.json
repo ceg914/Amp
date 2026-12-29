@@ -58,6 +58,35 @@
     [
      "begin",
      "2026-12-29T19:40:03+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T19:57:07+00:00"
+    ]
+   ],
+   "status": "코드 완료, 로컬 커밋",
+   "evidence": [
+    "amp/lyrics/range_fit.py",
+    "amp/app/range_fit_controller.py",
+    "amp/app/widgets/range_fit_bar.py",
+    "tests/test_range_fit.py",
+    "tests/ui/test_range_fit_ui.py",
+    "docs/eval_v100/range_fit.md",
+    "docs/eval_v100/results/pins_ko_regression.json",
+    "docs/eval_v100/results/ui_tasks_v087.json"
+   ],
+   "command": "pytest tests/test_range_fit.py; pytest tests/ui/test_range_fit_ui.py; python docs/eval_v100/pins.py",
+   "exit": 0,
+   "failed": "나눠 돌린 전체 시험에서 1건: 임시 폴더를 함께 써서 서로의 파일을 셈. 임시 폴더를 나누면 통과",
+   "unverified": "사람이 써 본 시간·정확도·편의",
+   "next": "v0.9.0 화면",
+   "head": "a18eae2"
+  },
+  "v0.9.0": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T19:57:07+00:00"
     ]
    ]
   }
@@ -73,5 +102,5 @@
   "새 모델과 자료를 받지 않음"
  ],
  "timezone": "UTC",
- "updated": "2026-12-29T19:40:03+00:00"
+ "updated": "2026-12-29T19:57:07+00:00"
 }

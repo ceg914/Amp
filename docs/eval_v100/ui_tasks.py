@@ -269,8 +269,45 @@ def refit(d: Drive, w):
 
 
 def box_refit(d: Drive, w, box, a, b, x, y):
-    raise Stuck("이 판의 구간 맞추기를 모름")
-    yield  # noqa
+    """v0.8.7: 같은 일을 구간 맞추기로 한다. 첫 음절을 같은 만큼 끌어 시작점을 찍고, 맞추고, 전후를 듣고, 넣는다."""
+    st, lane, bar = w.doc.lyrics, w.lyric_lane, box.bar
+    ta, tb = st.alignment.timing(a), st.alignment.timing(b)
+    d.click(lane, QPoint(x((ta.start + ta.end) / 2), y))
+    yield 0.3
+    d.click(lane, QPoint(x((tb.start + tb.end) / 2), y), mods="shift")
+    yield 0.3
+    d.note(f"고른 음절 {len(lane.selected)}개")
+    d.key("alt+f")
+    yield (lambda: bar.isVisible()), 4
+    yield 0.5
+    d.key("alt+shift+space")
+    yield (lambda: w.player.loop_enabled), 4
+    yield 1.5
+    d.shot("lyrics_5_range")
+    d.key("space")
+    yield 0.3
+    p0 = QPoint(x((ta.start + ta.end) / 2), y)
+    d.drag(lane, p0, QPoint(p0.x() + 12, y), mods="alt")
+    yield (lambda: bool(box.pins)), 4
+    d.note(f"시작점 {1000 * (box.pins[a] - ta.start):+.0f}ms에 찍음. 이때 가사가 {'그대로' if w.doc.lyrics is st else '바뀜'}")
+    d.shot("lyrics_6_pin")
+    d.key("alt+r")
+    yield 0.5
+    yield (lambda: box.candidate is not None or box.handle is None and not w.session.busy), 120
+    if box.candidate is None:
+        raise Stuck(f"후보가 없음: {bar.note.text()[:60]}")
+    yield 0.3
+    d.shot("lyrics_7_candidate")
+    d.note(f"후보: {bar.summary.text()}")
+    d.key("alt+b")
+    yield 1.5
+    d.key("alt+b")
+    yield 1.5
+    d.shot("lyrics_8_listen")
+    d.key("alt+Return")
+    yield (lambda: box.candidate is None), 6
+    d.key("alt+f")
+    d.note("전후 비교 화면: 가사 줄에 겹쳐 보이고, 전후를 번갈아 들음. 넣기 전에는 작업본이 그대로")
 
 
 def save_task(d: Drive, w, out: Path):
