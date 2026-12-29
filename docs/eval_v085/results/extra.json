@@ -91,12 +91,13 @@
    "6f0a693",
    "1d8bc69"
   ],
-  "after_scoring": "1113b4b: 경고 규칙만 v0.8.0의 것으로 되돌림",
+  "after_scoring": "1113b4b: 경고 규칙만 v0.8.0의 것으로 되돌림. b077800: 늦게 온 초안을 버리는 조건을 더함. 점수와 상관없음",
   "tests": {
-   "without_weights": "1113b4b",
-   "with_separation_weights": "b2e1ebc"
+   "without_weights": "b077800",
+   "with_separation_weights": "b077800"
   },
-  "build": "b2e1ebc"
+  "build": "b077800",
+  "earlier_build": "b2e1ebc (같은 정렬·받아쓰기 코드. 시간, 리눅스 진단은 이 커밋에서 잼)"
  },
  "adoption": {
   "free_recognition": {
@@ -126,7 +127,27 @@
   "phonemes": {
    "verdict": "기본 채택",
    "what": "사용자가 누를 때만",
-   "why": "N-seal 주석의 음절 777/1588, ±50ms 725/777"
+   "why": "N-seal 주석의 음절 777/1588, ±50ms 725/777",
+   "by_language_on_app_alignment": {
+    "N-seal ja": {
+     "v080": [
+      40,
+      72
+     ],
+     "v085": [
+      88,
+      172
+     ]
+    },
+    "N-sealJ ja": {
+     "v080": "69.0%",
+     "v085": [
+      131,
+      207
+     ]
+    },
+    "note": "일본어의 정밀도가 낮아졌으나 95% 구간이 앞의 값을 품음. 누를 때만 잼"
+   }
   },
   "leaks": {
    "verdict": "실험 유지",
@@ -357,8 +378,16 @@
   },
   "late_registrations": {
    "target": "0",
-   "result": 0,
-   "met": true
+   "result": [
+    0,
+    18
+   ],
+   "before_fix": [
+    6,
+    18
+   ],
+   "met": true,
+   "note": "모의. tests/ui/test_late_results.py"
   },
   "sample_error_44k_48k": {
    "target": "1샘플 이내",
@@ -375,7 +404,10 @@
   "peak_vram_mb": null
  },
  "protection": {
-  "late_results_registered": 0,
+  "late_results_registered": [
+   0,
+   18
+  ],
   "text_changed": 0,
   "locks_moved": 0,
   "old_versions_round_trip": {
@@ -389,21 +421,27 @@
   "upgrade_on_wine": {
    "project_files": 246,
    "changed": 0
+  },
+  "late_results_before_fix": [
+   6,
+   18
+  ],
+  "killed_while_saving": {
+   "trials": 60,
+   "reopened": 60,
+   "mixed": 0,
+   "file": "docs/eval_v085/crash_save.txt"
   }
  },
  "regression": {
   "tests": {
-   "without_weights": {
-    "passed": 2288,
-    "skipped": 33,
-    "failed": 0
+   "without_weights": {"passed": 2310, "skipped": 33, "failed": 0, "first_run": {"passed": 2309, "failed": 1, "why": "설치 파일을 압축하는 동안 화면 멈춤 시간을 재는 시험이 447ms(한도 400ms). 단독으로 다시 돌려 통과"}},
+   "with_separation_weights": {"passed": 2338, "skipped": 5, "failed": 0},
+   "real_whisper_mms": {
+    "passed": 2,
+    "failed": 0,
+    "file": "tests/test_voice_lyrics_real.py"
    },
-   "with_separation_weights": {
-    "passed": 2316,
-    "skipped": 5,
-    "failed": 0
-   },
-   "real_whisper_mms": {"passed": 2, "failed": 0, "file": "tests/test_voice_lyrics_real.py"},
    "v080": {
     "without_weights": {
      "passed": 2210,

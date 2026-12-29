@@ -37,9 +37,9 @@
 | T123 | 사전·발음 변경 | `tests/test_phone_edges.py::test_t123_changed_reading_only_touches_that_syllable`, `tests/ui/test_phone_ui.py::test_t123_changed_reading_is_measured_again_without_any_model` | | 모의 | [phonemes.md](phonemes.md) | 통과 |
 | T124 | 경계 편집 왕복 | `tests/test_phone_edges.py`의 `t124` 2개, `tests/ui/test_phone_ui.py::test_t124_two_edges_of_one_syllable_are_shown_moved_and_undone` | `roundtrip85.py` | 구버전 열한 판의 실제 코드 ([roundtrip.txt](roundtrip.txt)) | [phonemes.md](phonemes.md) | 통과 |
 | T125 | 독립 자료의 중복 검사와 셈 | `tests/test_eval_inputs.py`의 `t125` 3개, `tests/test_eval_final.py`의 `t125` 3개 | `inputs.py`, `final.py` | 실제 자료 | [results/sources.json](results/sources.json), [final.md](final.md) | 통과 |
-| T126 | 취소와 시간 한도 | `tests/test_recheck.py::test_t126_hearing_again_stays_inside_the_same_limits`, `tests/ui/test_range_align_ui.py::test_t126_cancelling_a_refit_changes_nothing` | `timing.py --cancel 8` | 실제 Whisper | [final.md](final.md) | 통과 |
+| T126 | 취소와 시간 한도, 늦은 결과 | `tests/ui/test_late_results.py` (22개), `tests/test_recheck.py::test_t126_hearing_again_stays_inside_the_same_limits`, `tests/ui/test_range_align_ui.py::test_t126_cancelling_a_refit_changes_nothing` | `timing.py --cancel 8` | 취소와 시간은 실제 Whisper, 늦은 결과는 모의 | [final.md](final.md) | 통과. 늦게 등록된 초안 0/18 (고치기 전 6/18) |
 | T127 | MusicXML과 외부 앱 | `tests/test_score_time.py`의 `t127` 4개, `tests/ui/test_export_preview_ui.py::test_t127_score_time_is_offered_only_for_musicxml` | `scores.py` | OpenUtau의 읽기 코드, MuseScore 3.2.3. **화면은 미실행** | [scores.md](scores.md) | **부분**. 파일 읽기까지 |
-| T128 | 최종 설치와 전체 회귀 | 전체 시험 | 아래 | Linux CPU는 실제, Windows는 Wine. **실제 Windows와 CUDA는 미실행** | [final.md](final.md) | 전체 시험 실패 0, 내보내기 8,372/8,372, 분리와 F0, 메인 보컬 경로 같음. 실제 Windows가 남아 **부분** |
+| T128 | 최종 설치와 전체 회귀 | 전체 시험 | 아래 | Linux CPU는 실제, Windows는 Wine. **실제 Windows와 CUDA는 미실행** | [final.md](final.md) | 전체 시험 실패 0, 내보내기 8,372/8,372, 분리와 F0, 메인 보컬 경로 같음. 저장 도중 강제 종료 60번에 모두 다시 열림 ([crash_save.txt](crash_save.txt)). 실제 Windows가 남아 **부분** |
 
 T128의 명령:
 

@@ -1,9 +1,9 @@
-# Wine 10에서 돌린 결과. 실제 Windows가 아니다. 2026-12-29, SONATLAS-0.8.5-Setup.exe (커밋 b2e1ebc)
+# Wine 10에서 돌린 결과. 실제 Windows가 아니다. 2026-12-29, SONATLAS-0.8.5-Setup.exe (커밋 b077800)
 # Wine에는 소리 장치가 없고, PyTorch의 CPU 정보 읽기가 실패해 Whisper와 MMS_FA를 불러오지 못한다. 인식과 정렬은 미실행이다
 
 == 0.8.0 위에 덮어 설치 (한글과 띄어쓰기가 든 폴더, PyTorch와 Whisper 패키지를 넣어 둔 판) ==
-설치 0800: code 0 29초 · SONATLAS 0.8.0 (dbfb1d5) · __version__ = "0.8.0"
-설치 0850: code 0 16초 · SONATLAS 0.8.5 (b2e1ebc) · __version__ = "0.8.5"
+설치 0800: code 0 14초 · SONATLAS 0.8.0 (dbfb1d5) · __version__ = "0.8.0"
+설치 0850: code 0 17초 · SONATLAS 0.8.5 (b077800) · __version__ = "0.8.5"
 설치된 소스 350개 중 다른 것 0개
 프로젝트 246개 파일 그대로
 설정 그대로
@@ -25,7 +25,7 @@ torch 2.16.0 앱 0.8.5
 덮어 설치한 판 제거: 폴더 없어짐
 프로젝트 246개 그대로
 모델 파일 그대로
-새 설치 code 0 14초 SONATLAS 0.8.5 (b2e1ebc)
+새 설치 code 0 13초 SONATLAS 0.8.5 (b077800)
 소스 350 다른 것 0
 가중치·음원 0개 (이름이 .pth로 끝나는 작은 Python 경로 파일 하나는 가중치가 아님)
 새로 설치한 판 제거: 폴더 없어짐
@@ -63,6 +63,6 @@ MusicXML 박자 ['bars', 'clock']
 내보내기 {'text': 46, 'reading': 46} | 원문 {'multitrack.ustx': ['꽃', '같'], 'multitrack.ufdata': ['꽃', '같'], 'score.musicxml': ['꽃', '같'], 'Voice 01/Voice 01.ustx': [], 'Voice 01/Voice 01.ufdata': [], 'Voice 01/Voice 01.musicxml': [], 'Voice 02/Voice 02.ustx': ['꽃', '같'], 'Voice 02/Voice 02.ufdata': ['꽃', '같'], 'Voice 02/Voice 02.musicxml': ['꽃', '같'], 'Voice 03/Voice 03.ustx': [], 'Voice 03/Voice 03.ufdata': [], 'Voice 03
 실제 시각 우선 [('score.musicxml', 71322), ('Voice 01/Voice 01.musicxml', 24582), ('Voice 02/Voice 02.musicxml', 25748), ('Voice 03/Voice 03.musicxml', 22180), ('manifest.json', 4847)]
 원문 그대로 True
-화면 이벤트 루프가 2215ms 멈췄습니다 (진행 중: 작업 없음)
-화면 이벤트 루프가 2194ms 멈췄습니다 (진행 중: 작업 없음)
+화면 이벤트 루프가 2192ms 멈췄습니다 (진행 중: 작업 없음)
+화면 이벤트 루프가 2172ms 멈췄습니다 (진행 중: 작업 없음)
 끝

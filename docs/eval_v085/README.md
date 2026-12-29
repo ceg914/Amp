@@ -16,6 +16,7 @@ v0.8.0(`a800360`)과 같은 조건에서 견준다. 규칙은 첫 실험 전에 
 | [phonemes.md](phonemes.md) | 음소 경계 | T121~T124 |
 | [scores.md](scores.md) | MusicXML의 쉼과 시각, 받는 프로그램 | T127 |
 | [final.md](final.md) | 봉인 자료의 최종 비교, 시간, 채택 판정 | T125·T126·T128 |
+| [crash_save.txt](crash_save.txt) | 저장하는 도중 강제로 끝냈을 때 ([crash_save.py](crash_save.py)) | T128 |
 | [tests.md](tests.md) | T01~T128과 시험 함수·재현 명령 | |
 | [PROGRESS_STATE.json](PROGRESS_STATE.json) | 단계마다 파일, 명령, 결과, 채택 여부 | |
 
