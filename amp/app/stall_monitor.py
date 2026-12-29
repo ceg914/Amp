@@ -58,8 +58,15 @@ class StallMonitor(QObject):
         return self._timer.isActive()
 
     def start(self) -> None:
-        self._last = self._clock()
+        """이벤트 루프가 돌기 시작할 때부터 센다 (v0.9.5). 창을 만드는 동안(80ms 안팎, 바쁜 컴퓨터에서는 200ms)은 아직 멈출 화면이 없다.
+        전에는 그 시간이 첫 멈춤에 더해져 부하가 걸리면 250ms를 막은 것이 447ms로 적혔다."""
+        self._last = None
         self._timer.start()
+        QTimer.singleShot(0, self, self._begin)
+
+    def _begin(self) -> None:
+        if self._last is None and self._timer.isActive():
+            self._last = self._clock()
 
     def stop(self) -> None:
         self._timer.stop()

@@ -93,8 +93,11 @@ def norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def app_version() -> str:
-    return re.search(r'__version__ = "([^"]+)"', (ROOT / "amp" / "__init__.py").read_text(encoding="utf-8")).group(1)
+def app_version() -> tuple[str, str]:
+    """(숫자만 있는 버전, 화면에 보이는 이름). 정식판이 아니면 이름에 'RC1' 같은 말이 붙는다 (v0.9.9)."""
+    s = (ROOT / "amp" / "__init__.py").read_text(encoding="utf-8")
+    number, stage = (re.search(rf'^{k} = "([^"]*)"', s, re.MULTILINE).group(1) for k in ("__version__", "__stage__"))
+    return number, f"{number} {stage}".strip()
 
 
 def git(*args: str) -> str:
@@ -314,8 +317,8 @@ def compile_python(stage: Path) -> None:
                                invalidation_mode=PycInvalidationMode.CHECKED_HASH if d == "runtime/Lib" else PycInvalidationMode.UNCHECKED_HASH)
 
 
-def build_launcher(work: Path, stage: Path, version: str) -> None:
-    comma = ",".join((version.split(".") + ["0"] * 4)[:4])
+def build_launcher(work: Path, stage: Path, version: str, number: str) -> None:
+    comma = ",".join((number.split(".") + ["0"] * 4)[:4])
     rc = (HERE / "launcher.rc.in").read_text(encoding="utf-8").replace("@ICON@", ICON.as_posix())
     (work / "launcher.rc").write_text(rc.replace("@VERSION_COMMA@", comma).replace("@VERSION@", version), encoding="utf-8")
     shutil.copyfile(HERE / "launcher.manifest", work / "launcher.manifest")
@@ -347,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     out.mkdir(parents=True, exist_ok=True)
-    version = app_version()
+    number, version = app_version()
     nupkg, wheels = fetch_python(cache), fetch_wheels(cache)
     check_requirements(wheels)
     stage_runtime(nupkg, stage)
@@ -360,13 +363,13 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("설치 폴더에 빠진 파일이 있습니다 (새 파일이면 git add 하세요): " + ", ".join(lacking))
     check_dlls(stage)
     compile_python(stage)
-    build_launcher(work, stage, version)
+    build_launcher(work, stage, version, number)
     for d in sorted(stage.iterdir()):
         print(f"  {d.name}: {(tree_kb(d) if d.is_dir() else d.stat().st_size // 1024) / 1024:.1f}MB")
     if a.stage_only:
         return 0
-    exe = out / f"SONATLAS-{version}-Setup.exe"
-    defs = {"VERSION": version, "VERSION4": ".".join((version.split(".") + ["0"] * 4)[:4]), "STAGE": stage, "OUTFILE": exe, "ICON": ICON, "SIDEBAR": HERE / "sidebar.bmp",
+    exe = out / f"SONATLAS-{version.replace(' ', '-')}-Setup.exe"
+    defs = {"VERSION": version, "VERSION4": ".".join((number.split(".") + ["0"] * 4)[:4]), "STAGE": stage, "OUTFILE": exe, "ICON": ICON, "SIDEBAR": HERE / "sidebar.bmp",
             "PYMINOR": PY_MINOR, "SIZE_KB": tree_kb(stage)}
     if a.fast:
         defs["FAST"] = 1

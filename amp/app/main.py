@@ -12,7 +12,7 @@ from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from amp import APP_DISPLAY_NAME, APP_NAME, ORGANIZATION, __version__
+from amp import APP_DISPLAY_NAME, APP_NAME, ORGANIZATION, VERSION_LABEL
 from amp.core.privacy import LogFormatter
 
 log = logging.getLogger("amp")
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.setOrganizationName(ORGANIZATION)
     QApplication.setApplicationName(APP_NAME)
     QApplication.setApplicationDisplayName(APP_DISPLAY_NAME)
-    QApplication.setApplicationVersion(__version__)
+    QApplication.setApplicationVersion(VERSION_LABEL)
     set_app_user_model_id()
     app = QApplication(argv)
     app.setWindowIcon(QIcon(ICON_PATH))
@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     log_path = setup_logging()
     install_excepthook(log_path)
     apply_theme(app)
-    log.info("%s %s 시작", APP_NAME, __version__)
+    log.info("%s %s 시작", APP_NAME, VERSION_LABEL)
 
     window = MainWindow()
     window.show()

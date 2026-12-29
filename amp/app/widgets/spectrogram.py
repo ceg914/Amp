@@ -111,6 +111,13 @@ class SpectrogramView(QWidget):
         self._label = name
         self.update()
 
+    def forget(self) -> None:
+        """프로젝트를 닫을 때 소리를 놓는다 (v0.9.5). 전에는 다음 곡을 다 읽을 때까지 앞 곡(30분에 약 630MB)을 쥐고 있었다."""
+        self._holder, self._track_id = None, ""
+        self._cmp.clear()
+        self._images.clear()
+        self.update()
+
     def set_compare(self, a: tuple[str, object] | None, b: tuple[str, object] | None) -> None:
         """비교할 두 트랙 (이름, AudioData). None이면 그쪽 없음."""
         for role, src in (("a", a), ("b", b)):

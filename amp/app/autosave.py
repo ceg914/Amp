@@ -17,9 +17,10 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QLockFile, QObject, QStandardPaths, QTimer
+from PySide6.QtCore import QLockFile, QObject, QStandardPaths, QTimer, Signal
 
 from amp.app.document import ProjectDocument
+from amp.core.fileio import atomic_write_json, storage_error
 from amp.core.ids import new_id
 from amp.storage.project_file import project_to_members, write_members
 
@@ -63,6 +64,8 @@ def _remove(path: str) -> None:
 
 
 class AutosaveManager(QObject):
+    failed = Signal(str)  # 자동 저장을 하지 못한 까닭 (v0.9.5). 다음 때 다시 해 본다
+
     def __init__(
         self,
         doc: ProjectDocument,
@@ -93,22 +96,24 @@ class AutosaveManager(QObject):
             return False
         if self._saved_revision == self.doc.revision and os.path.exists(self.project_path):
             return False
-        write_members(self.project_path, project_to_members(self.doc.project, self.doc.file_path))
         meta = {
             "session_id": self.session_id,
             "original_path": self.doc.file_path,
             "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
-        with open(self.meta_path, "w", encoding="utf-8") as f:
-            json.dump(meta, f, ensure_ascii=False)
+        # 어느 프로젝트의 것인지를 먼저, 통째로 적는다 (v0.9.5). 전에는 나중에 바로 덮어 써서, 그사이에 앱이 죽거나 디스크가 차면
+        # 음표는 남아도 원래 프로젝트를 몰라 소리 없는 새 작업으로 복구됐다
+        atomic_write_json(self.meta_path, meta)
+        write_members(self.project_path, project_to_members(self.doc.project, self.doc.file_path))
         self._saved_revision = self.doc.revision
         return True
 
     def _on_timer(self) -> None:
         try:
             self.save_now()
-        except Exception:  # noqa: BLE001 - 자동 저장 실패로 편집을 막지 않는다
+        except Exception as e:  # noqa: BLE001 - 자동 저장 실패로 편집을 막지 않는다
             log.exception("자동 저장 실패")
+            self.failed.emit(str(storage_error(e, "자동 저장본") if isinstance(e, OSError) else e))
 
     def discard(self) -> None:
         _remove(self.project_path)
@@ -147,6 +152,17 @@ class AutosaveManager(QObject):
             entries.append(RecoveryEntry(sid, project_path, meta.get("original_path"), saved_at))
         entries.sort(key=lambda e: e.saved_at, reverse=True)
         return entries
+
+    @staticmethod
+    def set_aside(entry: RecoveryEntry) -> str:
+        """읽지 못한 자동 저장본을 지우지 않고 이름만 바꿔 둔다 (v0.9.5). 다음에 켤 때 다시 묻지 않는다. 바꾼 이름."""
+        to = entry.project_path + ".unreadable"
+        try:
+            os.replace(entry.project_path, to)
+        except OSError as e:
+            log.warning("읽지 못한 자동 저장본의 이름을 바꾸지 못함: %s", e)
+            return entry.project_path
+        return to
 
     @staticmethod
     def remove_entry(entry: RecoveryEntry) -> None:

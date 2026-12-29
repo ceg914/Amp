@@ -119,7 +119,9 @@ def as_shipped(path: str, data: bytes) -> bytes:
 
 
 def version_of(files: dict) -> str:
-    return re.search(rb'__version__ = "([^"]+)"', files["amp/__init__.py"][0]).group(1).decode()
+    s = files["amp/__init__.py"][0].decode("utf-8")
+    stage = re.search(r'^__stage__ = "([^"]+)"', s, re.MULTILINE)  # 정식판이 아니면 이름에 붙인다 (v0.9.9)
+    return re.search(r'^__version__ = "([^"]+)"', s, re.MULTILINE).group(1) + (f"-{stage.group(1)}" if stage else "")
 
 
 def scan(files: dict[str, bytes], words=(set(), set())) -> dict[str, list[str]]:

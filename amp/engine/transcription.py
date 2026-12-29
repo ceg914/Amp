@@ -168,14 +168,14 @@ class TranscriptionPipeline:
             stems_dir = Path(req.stems_dir) if req.stems_dir else scratch / "stems"
             if separate:
                 manifest, reused["separation"] = self._separation(req, stems_dir, prog.stage("sep"), token)
-                stems = stem_store.load(stems_dir, manifest)
+                stems = stem_store.load(stems_dir, manifest, token.raise_if_cancelled)
                 for name, a in stems.items():
                     if a.frames != req.audio.frames or a.sample_rate != req.audio.sample_rate:
                         raise AnalysisError(f"분리된 {name}의 길이·샘플레이트가 원본과 다릅니다. 다시 분리해 주세요.")
                 note = str(manifest.model_info.get("note") or "")
                 if note and not reused["separation"]:  # GPU를 못 써 CPU로 분리, GPU 메모리 부족 → CPU 재실행 등
                     warnings.append(note)
-                presence = vocal_presence(stems["vocals"].mono(), req.audio.mono(), req.audio.sample_rate)
+                presence = vocal_presence(stems["vocals"].mono(), req.audio.mono(), req.audio.sample_rate, token.raise_if_cancelled)
                 if not presence["present"]:
                     warnings.append(
                         f"보컬이 거의 없는 음원으로 보입니다 (보컬/전체 에너지 {presence['ratio_db']}dB). "

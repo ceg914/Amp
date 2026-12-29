@@ -125,6 +125,7 @@ def pause(text: str) -> None:
 
 
 CHECKS = {"g": (), "t": ("--run",), "ts": ("--run", "--separate"), "m": ("--m0tet-check",), "v": ("--separation-check",), "k": ("--lyrics-check",), "d": ("--diagnose",)}  # 점검 도구 (결과 파일 위치는 도구가 알려 준다)
+ALL = {"a": (), "aq": ("--quick",), "af": ("--full",)}  # 모두 하고 묶음 하나로 (v0.9.5)
 
 
 def menu() -> int:
@@ -136,7 +137,8 @@ def menu() -> int:
         print("  m. M0TET 점검(모델 관리에서 고른 폴더로 CPU·GPU 시간, 메모리, 취소, 오류 처리. 몇 분 걸림)")
         print("  v. 성부 음원 분리 점검(모델 관리에서 고른 두 폴더로 시간, 메모리, 연속 실행, 취소, WAV 다시 읽기. 몇 분 걸림)")
         print("  k. 성부별 가사 점검(받아 둔 Whisper·MMS_FA로 인식·시간 맞추기의 시간, 메모리, 취소. 내려받지 않음. 몇 분 걸림)")
-        print("  d. 한 번에 진단(위의 점검과 저장 실패, 손상된 모델, 오프라인, 장치 전환까지. 보고서 하나. 10~30분 걸림)   0. 끝내기")
+        print("  d. 한 번에 진단(위의 점검과 저장 실패, 손상된 모델, 오프라인, 장치 전환까지. 보고서 하나. 10~30분 걸림)")
+        print("  a. 모두 점검하고 묶음 하나로(진단, 5·30분 음원, 열고 닫기 30번. 1시간 안팎)   aq. 맛보기(10분 안팎)   af. 60분 음원까지(3시간 안팎)   0. 끝내기")
         print("번호를 입력하세요. 여러 개는 띄어 씁니다(예: 1 2). GPU 자동 감지가 틀리면 1 cu126처럼 직접 고릅니다"
               f"({'·'.join(BUILDS)}).")
         try:
@@ -147,6 +149,9 @@ def menu() -> int:
             return 0
         if text.lower() in CHECKS:
             subprocess.run([sys.executable, os.path.join(HERE, "windows_check.py"), *CHECKS[text.lower()]], check=False)
+            continue
+        if text.lower() in ALL:
+            subprocess.run([sys.executable, os.path.join(HERE, "windows_all.py"), *ALL[text.lower()]], check=False)
             continue
         choice = parse_choice(text)
         if choice is None:

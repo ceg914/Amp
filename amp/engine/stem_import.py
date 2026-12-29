@@ -74,7 +74,7 @@ def _sha256(path: str) -> str:
 
 def _match_format(a: AudioData, sample_rate: int, channels: int) -> tuple[np.ndarray, int | None]:
     """(channels, frames) float32. 리샘플했으면 원래 샘플레이트를 함께 돌려준다."""
-    x = a.samples.T.astype(np.float32)
+    x = a.samples.T.astype(np.float32, copy=False)
     if x.shape[0] == 1 and channels > 1:
         x = np.repeat(x, channels, axis=0)
     elif x.shape[0] > channels:
@@ -142,8 +142,15 @@ def _shift(x: np.ndarray, lag: int, frames: int) -> np.ndarray:
     return np.concatenate([x, np.zeros((x.shape[0], frames - x.shape[1]), dtype=x.dtype)], axis=1)
 
 
-def _db(x: np.ndarray) -> float:
-    return float(10 * np.log10(np.mean(np.square(x, dtype=np.float64)) + 1e-20))
+def _left_db(ref: np.ndarray, *taken: np.ndarray) -> float:
+    """ref에서 taken을 모두 뺀 나머지의 크기(dB). 긴 곡에서 사본을 만들지 않게 조금씩 더한다 (v0.9.5)."""
+    total, step = 0.0, 1 << 20
+    for k in range(0, ref.shape[1], step):
+        x = ref[:, k:k + step]
+        for t in taken:
+            x = x - t[:, k:k + step]
+        total += float(np.sum(np.square(x, dtype=np.float64)))
+    return float(10 * np.log10(total / max(1, ref.size) + 1e-20))
 
 
 def prepare(original: AudioData, vocals_path: str, instrumental_path: str | None = None, tool: str = "",
@@ -156,26 +163,27 @@ def prepare(original: AudioData, vocals_path: str, instrumental_path: str | None
     va = load_audio(vocals_path)
     rep.channels_from = va.channels
     v, rep.resampled_from = _match_format(va, sr, ch)
-    ia = None
+    del va  # 30분 곡이면 하나가 635MB다. 다 쓴 사본은 바로 놓는다 (v0.9.5. 전에는 원본의 9배까지 함께 들고 있었다)
+    i = None
     if instrumental_path:
         report(0.25, "반주 파일 읽는 중")
-        ia = load_audio(instrumental_path)
-        i, _ = _match_format(ia, sr, ch)
+        i, _ = _match_format(load_audio(instrumental_path), sr, ch)
     rep.length_diff_ms = (v.shape[1] - frames) / sr * 1000
     if abs(rep.length_diff_ms) > MAX_LENGTH_DIFF_S * 1000:
         raise AnalysisError(f"보컬 파일 길이가 원본과 {rep.length_diff_ms / 1000:+.1f}초 다릅니다. "
                             "같은 곡을 자르지 않고 분리한 파일인지 확인하세요.")
-    if ia is not None and abs(i.shape[1] - v.shape[1]) > MAX_LENGTH_DIFF_S * sr:
+    if i is not None and abs(i.shape[1] - v.shape[1]) > MAX_LENGTH_DIFF_S * sr:
         raise AnalysisError("보컬과 반주 파일의 길이가 크게 다릅니다. 같은 분리 결과인지 확인하세요.")
-    ref = original.samples.T.astype(np.float32)
+    ref = original.samples.T.astype(np.float32, copy=False)  # 읽기만 한다
     report(0.45, "원본과 시간 맞추는 중")
-    probe = v + i[:, : v.shape[1]] if ia is not None and i.shape[1] >= v.shape[1] else v
+    probe = v + i[:, : v.shape[1]] if i is not None and i.shape[1] >= v.shape[1] else v
     lag = find_lag(ref, probe, sr)
+    del probe
     rep.lag_ms = lag / sr * 1000
     v = _shift(v, lag, frames)
-    if ia is not None:
+    if i is not None:
         i = _shift(i, lag, frames)
-        rep.residual_db = round(_db(ref - v - i) - _db(ref), 1)
+        rep.residual_db = round(_left_db(ref, v, i) - _left_db(ref), 1)
         if rep.residual_db > RESIDUAL_MAX_DB:
             raise AnalysisError(f"보컬 + 반주가 원본과 맞지 않습니다(차이 {rep.residual_db:.1f}dB). "
                                 "다른 곡이거나 음량·효과를 바꾼 파일일 수 있습니다.")
@@ -192,8 +200,10 @@ def prepare(original: AudioData, vocals_path: str, instrumental_path: str | None
     if abs(rep.lag_ms) > 200:
         rep.warnings.append(f"원본과 {rep.lag_ms:+.0f}ms 어긋나 있어 맞췄습니다. 파일 앞에 무음이 붙었거나 잘렸을 수 있습니다.")
     report(0.7, "맞춤 완료")
-    return (AudioData(np.ascontiguousarray(v.T, dtype=np.float32), sr),
-            AudioData(np.ascontiguousarray(i.T, dtype=np.float32), sr), rep)
+    del ref
+    vocals = AudioData(np.ascontiguousarray(v.T, dtype=np.float32), sr)
+    del v
+    return vocals, AudioData(np.ascontiguousarray(i.T, dtype=np.float32), sr), rep
 
 
 def write_stems(stems_dir: str | os.PathLike, vocals: AudioData, instrumental: AudioData, source_sha256: str,

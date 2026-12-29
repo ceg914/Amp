@@ -348,6 +348,7 @@ class ProjectSession(QObject):
             token.raise_if_cancelled()
             progress(0.8, "분리 결과 저장 중")  # 기존 결과는 stems/models/<키>/에 그대로 남는다 (모델 비교에서 다시 고를 수 있음)
             manifest = stem_import.write_stems(folder.paths.stems, vocals, inst, sha, rep, vocals_path, instrumental_path)
+            del vocals, inst  # 다시 읽기 전에 놓는다. 30분 곡이면 둘이 1.3GB다 (v0.9.5)
             raw = stem_store.load(folder.paths.stems, manifest)  # 저장한 그대로(24bit) 다시 읽어 재생·분석과 같게
             eff = apply_no_vocal(raw, ranges)
             peaks = {n: WaveformPeaks.build(a.mono(), a.sample_rate) for n, a in eff.items()}

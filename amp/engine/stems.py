@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import shutil
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,7 @@ OPTIONAL_STEMS = ("bass", "drums", "guitar", "piano", "other")
 MANIFEST = "stems.json"
 SCHEMA = "sonatlas.stems"
 SCHEMA_VERSION = 1
+BLOCK = 1 << 20  # 한 번에 읽는 프레임. 48kHz에서 22초
 
 
 @dataclass(frozen=True)
@@ -226,13 +228,22 @@ def optional_path(stems_dir: str | os.PathLike, manifest: StemManifest | None, n
     return path
 
 
-def load(stems_dir: str | os.PathLike, manifest: StemManifest) -> dict[str, AudioData]:
+def load(stems_dir: str | os.PathLike, manifest: StemManifest, check: Callable[[], None] | None = None) -> dict[str, AudioData]:
+    """check: 조금 읽을 때마다 부른다. 취소됐으면 예외를 던진다. 없으면 30분 곡에서 취소가 1.4초 걸렸다 (v0.9.5)."""
     import soundfile as sf
 
     out = {}
     for name in STEM_NAMES:
-        data, sr = sf.read(str(Path(stems_dir) / manifest.files[name]["path"]), dtype="float32", always_2d=True)
-        out[name] = AudioData(np.ascontiguousarray(data), sr)
+        with sf.SoundFile(str(Path(stems_dir) / manifest.files[name]["path"])) as f:
+            data, at = np.empty((f.frames, f.channels), np.float32), 0
+            while at < f.frames:
+                if check is not None:
+                    check()
+                got = f.read(dtype="float32", always_2d=True, out=data[at:at + BLOCK]).shape[0]
+                if not got:
+                    break
+                at += got
+            out[name] = AudioData(data[:at], f.samplerate)
     return out
 
 

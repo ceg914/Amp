@@ -81,7 +81,7 @@ def _stored_vespa_dirs() -> dict[str, str]:
 
 
 def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None = None, vespa_dirs: dict | None = None) -> dict:
-    from amp import __version__
+    from amp import VERSION_LABEL
     from amp.app.lite import lite_mode
     from amp.engine import model_registry as R
     from amp.engine import profiles as P
@@ -101,7 +101,7 @@ def collect(hash_files: bool = False, probe: bool = True, m0tet_dir: str | None 
             R.save(reg_path, statuses, ctx)
         except OSError:
             pass
-    rep = {"tool": "windows_check", "sonatlas": __version__, "created": datetime.now().isoformat(timespec="seconds"),
+    rep = {"tool": "windows_check", "sonatlas": VERSION_LABEL, "created": datetime.now().isoformat(timespec="seconds"),
            "os": platform.platform(), "python": sys.version.split()[0], "lite_mode": ctx.lite,
            "models": [s.to_dict() for s in statuses],
            "profiles": {p: {fid: {"enabled": fs.enabled, "reason": fs.reason, "models": list(fs.models)}

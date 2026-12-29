@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from amp import APP_DISPLAY_NAME, __version__
+from amp import APP_DISPLAY_NAME, VERSION_LABEL
 from amp.core.install_hints import ADDONS_MENU
 from amp.core.install_hints import bundled as install_bundled
 from amp.core.install_hints import launcher as install_launcher
@@ -271,6 +271,7 @@ class MainWindow(QMainWindow):
         self.player = AudioPlayer(self)
         self.session = ProjectSession(self.doc, self.player, self.runner, self.settings, projects_root, self)
         self.autosave = AutosaveManager(self.doc, recovery_dir, autosave_interval_ms, self)
+        self.autosave.failed.connect(lambda why: self.statusBar().showMessage(f"자동 저장을 하지 못했습니다. {why} 지금 작업은 화면에 그대로 있습니다. 1분 뒤에 다시 해 봅니다.", 30_000))
         # 화면 멈춤 감시 (진단용): 이벤트 루프가 0.5초 넘게 멈추면 그때 돌던 작업과 함께 로그 파일에 남긴다.
         # 실제 곡 F6 실행 중 한 번 0.75초 멈춤이 있었고 원인을 찾지 못해, 사용자 PC 로그로 잡으려는 것
         self._stall_clock = QElapsedTimer()
@@ -789,6 +790,7 @@ class MainWindow(QMainWindow):
         self.view.notePreviewRequested.connect(self.listening.preview_pitch)
         self.view.roll.selectionChanged.connect(self.compare.show_selected)
         self.session.tracksChanged.connect(self.review.schedule)
+        self.session.closed.connect(self.spectrogram.forget)
 
         s = self.session
         s.opened.connect(self._on_session_opened)
@@ -1579,8 +1581,8 @@ class MainWindow(QMainWindow):
         try:
             recovered = load_project(entry.project_path)
         except ProjectFormatError as e:
-            self._show_error("복구하지 못했습니다", str(e))
-            AutosaveManager.remove_entry(entry)
+            kept = AutosaveManager.set_aside(entry)
+            self._show_error("복구하지 못했습니다", f"{e}\n\n자동 저장본은 지우지 않았습니다: {kept}\n프로젝트의 마지막 저장본은 그대로입니다.")
             return
         folder, notes = entry.original_path, []
         if folder and is_project_folder(folder) and self.session.open_folder(folder):
@@ -2051,7 +2053,7 @@ class MainWindow(QMainWindow):
             self._show_error("추가 기능 설치", f"설치 창을 열지 못했습니다.\n{exe}")
 
     def show_about(self) -> None:
-        QMessageBox.about(self, "정보", f"<b>{APP_DISPLAY_NAME}</b> {__version__}<br>"
+        QMessageBox.about(self, "정보", f"<b>{APP_DISPLAY_NAME}</b> {VERSION_LABEL}<br>"
                           "Python + PySide6 보컬 분리·자동 채보 편집기 (개발 중)<br><br>"
                           "글꼴: Pretendard, JetBrains Mono (SIL OFL 1.1) · 아이콘: Lucide (ISC)<br>"
                           "보컬 분리: Demucs htdemucs (MIT), Mel-Band RoFormer 계산 코드(MIT, 가중치 미포함) · 피치·BPM: librosa (ISC)<br>"

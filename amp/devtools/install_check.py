@@ -22,11 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
-from amp import __version__
+from amp import VERSION_LABEL
 from amp.devtools.m0tet_check import FAIL, MOCK, NOT_RUN, OK, REAL, Check, _env, _failure
 
 COMMAND = "python scripts/windows_check.py --diagnose"
-MANUAL = (("새로 설치", f"빈 컴퓨터나 가상 컴퓨터에서 SONATLAS-{__version__}-Setup.exe를 실행하고 앱을 켠다"), ("0.7.6 위에 덮어 설치", "설치 전에 --snapshot, 설치한 뒤에 --compare"),
+MANUAL = (("새로 설치", f"빈 컴퓨터나 가상 컴퓨터에서 SONATLAS-{VERSION_LABEL.replace(' ', '-')}-Setup.exe를 실행하고 앱을 켠다"), ("0.7.6 위에 덮어 설치", "설치 전에 --snapshot, 설치한 뒤에 --compare"),
           ("스피커로 듣기", "성부 하나를 골라 '이 소리 듣기'"))
 HOG = """
 import sys, torch
@@ -307,8 +307,6 @@ def _head(p: Path) -> str:
 
 def snapshot(projects: list[str], models: str | None = None, settings: dict | None = None) -> dict:
     """업그레이드 앞뒤로 견줄 지문. 읽기만 한다."""
-    from amp import __version__
-
     if models is None:
         from amp.app.session import app_data_dir
 
@@ -319,7 +317,7 @@ def snapshot(projects: list[str], models: str | None = None, settings: dict | No
         q = QSettings()
         settings = {k: repr(q.value(k)) for k in q.allKeys()}
     root = Path(models)
-    return {"tool": "upgrade_snapshot", "app": __version__, "settings": {_name(k): _name(v) for k, v in settings.items()},
+    return {"tool": "upgrade_snapshot", "app": VERSION_LABEL, "settings": {_name(k): _name(v) for k, v in settings.items()},
             "models": {_name(p.relative_to(root).as_posix()): _head(p) for p in sorted(root.rglob("*")) if p.is_file()} if root.is_dir() else {},
             "projects": [{_name(k): v for k, v in _tree(Path(d)).items()} for d in projects]}
 

@@ -243,3 +243,17 @@ def test_spectrogram_lane_modes_tiles_and_height(qtbot, window, song):
     w.view.zoom_time(0.05)
     assert sp.params().hop >= hop_before
     assert w.errors == []
+
+
+def test_t151_closing_lets_go_of_the_sound(qtbot, window, song):
+    """v0.9.5: 닫아도 스펙트로그램이 앞 곡의 소리를 쥐고 있어, 30분 곡이면 약 630MB가 다음 곡을 다 읽을 때까지 남았다."""
+    import gc
+    import weakref
+
+    w = window
+    create(qtbot, w, song)
+    sound = weakref.ref(w.session.audio)
+    assert w.spectrogram._holder is not None and sound() is not None
+    w.session.close()
+    gc.collect()
+    assert w.spectrogram._holder is None and sound() is None
