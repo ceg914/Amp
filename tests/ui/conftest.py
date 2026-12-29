@@ -3,12 +3,19 @@
 import numpy as np
 import pytest
 import soundfile as sf
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings
 from PySide6.QtWidgets import QMessageBox
 
 from amp.app.main_window import MainWindow
 from amp.devtools.synth import SR, sung
 
+
+@pytest.fixture(autouse=True)
+def nothing_left_to_delete():
+    """앞 시험들이 닫은 창을 이 시험이 시작하기 전에 지운다 (v0.9.9). 이벤트 루프를 돌리지 않는 시험이 이어지면 지울 창이 쌓이고,
+    다음에 루프를 처음 돌리는 시험이 그 시간을 떠안는다. 창 16개면 멈춤 시험의 250ms가 1.2초로 적혔다. 앱에서는 창이 하나라 생기지 않는다."""
+    if QCoreApplication.instance() is not None:
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture(autouse=True)
