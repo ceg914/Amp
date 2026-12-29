@@ -25,6 +25,7 @@ NEAR_MIN = 0.55  # 고른 시작 ±0.15초 안에서 시작할 확률이 이보�
 LINE_S = 0.25  # 줄만 따로 맞추거나 조건을 바꾼 시작이 이만큼 다르면 까닭에 적는다
 WEIGHTS = {"near": 1.792, "line": 0.333, "cool": 1.197, "star": 1.012}  # 개발 자료에서 맞춘 로지스틱 회귀
 BIAS = -0.939
+SCORED = False  # 아래의 점수로 짚는가. 끄면 v0.8.0의 규칙(NEAR_MIN, LINE_S)만 쓴다. 봉인한 새 노래에서 탐지가 늘지 않아(46 → 49/221) 껐다 (docs/eval_v085/warnings.md)
 LEVEL = 1.0  # 점수가 이보다 높으면 위험. 맞는 음절의 5% 안에 들게 검증 자료(N-dev)에서 정했다
 HALF = 0.3  # 이 근처에서 시작할 확률이 이보다 낮으면 다른 근거가 없어도 위험
 TWIN = 0.9  # 1초 넘게 떨어진 다른 한 자리의 확률이 고른 자리의 이만큼이면 둘 가운데 하나를 찍은 것이다
@@ -58,8 +59,9 @@ def score(c: dict, start: float, to_song) -> float:
     return BIAS + WEIGHTS["near"] * (1.0 - c["near"]) + WEIGHTS["line"] * size(line) + sum(WEIGHTS[k] * size(x) for k, x in moved.items())
 
 
-def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | None, notes: list[tuple[float, float]] = ()) -> dict[str, tuple[str, list[str]]]:
-    """음절 id → (RISK 또는 UNSURE, 근거들). 괜찮아 보이는 음절은 없다."""
+def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | None, notes: list[tuple[float, float]] = (), scored: bool | None = None) -> dict[str, tuple[str, list[str]]]:
+    """음절 id → (RISK 또는 UNSURE, 근거들). 괜찮아 보이는 음절은 없다. scored를 주지 않으면 ``SCORED``를 따른다."""
+    scored = SCORED if scored is None else scored
     out: dict[str, tuple[str, list[str]]] = {}
     rows = sorted(rows, key=lambda s: s.start)
     for j, s in enumerate(rows):
@@ -68,7 +70,7 @@ def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | No
         if s.source != "model" or near is None:
             out[s.id] = (UNSURE, ["읽을 소리를 몰라 모델로 확인하지 못했습니다" if s.source != "model" else "이 음절은 다시 확인하지 못했습니다"])
             continue
-        why, new = [], "cool" in c or "star" in c  # 옛 초안에는 다시 놓아 본 시각이 없다. 그때는 v0.8.0의 규칙으로 읽는다
+        why, new = [], scored and ("cool" in c or "star" in c)  # 옛 초안에는 다시 놓아 본 시각이 없다. 그때는 v0.8.0의 규칙으로 읽는다
         twin = near < NEAR_MIN and c.get("rival", 0.0) >= TWIN * near  # 다른 한 자리도 똑같이 그럴듯하다
         bad = new and (near < HALF or twin or score(c, s.start, to_song) > LEVEL)
         if near < NEAR_MIN:
@@ -78,7 +80,7 @@ def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | No
         if line is not None and abs(to_song(line) - s.start) > LINE_S:
             why.append(f"이 줄만 따로 맞추면 {to_song(line):.2f}초입니다 ({to_song(line) - s.start:+.2f}초)")
         move = max((abs(to_song(c[k]) - s.start) for k in ("cool", "star") if c.get(k) is not None), default=0.0)
-        if move > LINE_S:
+        if new and move > LINE_S:
             why.append(f"정렬 조건을 조금 바꾸면 {move:.2f}초 옮겨 갑니다")
         if new and not bad:
             why = []

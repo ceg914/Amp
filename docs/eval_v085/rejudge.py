@@ -2,7 +2,7 @@
 
     python docs/eval_v085/rejudge.py <작업> --split vndev --way T --tag _v085 --rule v1 --rule v2:0 --rule v2:1.0 [--out <파일.json>]
 
-v1은 v0.8.0의 규칙(조건을 바꿔 다시 놓은 시각을 읽지 않음)이다. v2 뒤의 수는 차례로 점수의 문턱(``align_risk.LEVEL``), ``HALF``, ``SOFT_NEAR``, ``TWIN`` 이다 (TWIN을 9로 주면 떨어진 다른 자리를 보지 않는다). 채점은 align_warn.py와 같다."""
+v1은 v0.8.0의 규칙(조건을 바꿔 다시 놓은 시각을 읽지 않음)이고 앱의 기본값이다. v2는 채택하지 않은 v0.8.1의 규칙이다. v2 뒤의 수는 차례로 점수의 문턱(``align_risk.LEVEL``), ``HALF``, ``SOFT_NEAR``, ``TWIN`` 이다 (TWIN을 9로 주면 떨어진 다른 자리를 보지 않는다). 채점은 align_warn.py와 같다."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def rows(a, tag: str):
 
                 def judged(old: bool, rs=rs, check=check, ev=ev, inp=inp, lead=lead):
                     c = {k: {x: y for x, y in q.items() if x not in ("cool", "star", "rival")} for k, q in check.items()} if old else check
-                    return AR.ranges(rs, AR.judge(rs, c, lambda t: inp.axis.song(t) - lead, ev))
+                    return AR.ranges(rs, AR.judge(rs, c, lambda t: inp.axis.song(t) - lead, ev, scored=not old))
 
                 sy = list(al.lyrics.text.syllables)
                 own = S.pieces([s.text for s in v.sounds], [s.text for s in sy])
@@ -113,7 +113,7 @@ def main() -> int:
                 setattr(AR, name, float(x))
             risk = [r for r in judged(rule == "v1") if r["kind"] == AR.RISK]
             AR.LEVEL, AR.HALF, AR.SOFT_NEAR, AR.TWIN = was
-            if rule == "v2":
+            if rule == ("v2" if AR.SCORED else "v1"):
                 same[0] += {i for r in risk for i in r["ids"]} == {i for r in kept for i in r["ids"]}
                 same[1] += 1
             named, warn = {i for r in risk for i in r["ids"]}, round(sum(r["end"] - r["start"] for r in risk), 3)

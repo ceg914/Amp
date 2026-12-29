@@ -151,7 +151,7 @@ def test_risk_ranges_do_not_cover_a_whole_line_by_joining():
 
 def test_t109_the_score_needs_a_real_move_and_old_drafts_keep_the_old_rule():
     """조건을 바꾸면 멀리 옮겨 가는 음절만 짚는다. 두세 프레임 흔들린 것은 같은 자리다. 근거가 없던 옛 초안은 옛 규칙으로 읽는다 (T109)."""
-    one = lambda **c: AR.judge([AR.Syl("a", "가", 0, 5.0, 5.3)], {"a": c}, lambda t: t, None).get("a", ("",))  # noqa: E731
+    one = lambda scored=True, **c: AR.judge([AR.Syl("a", "가", 0, 5.0, 5.3)], {"a": c}, lambda t: t, None, scored=scored).get("a", ("",))  # noqa: E731
     calm = {"near": 0.9, "line": 5.0}
     assert one(**calm, cool=5.06, star=5.04)[0] == ""
     far = one(**calm, cool=9.0, star=9.0)
@@ -160,6 +160,9 @@ def test_t109_the_score_needs_a_real_move_and_old_drafts_keep_the_old_rule():
     assert one(near=0.49, line=5.0, cool=5.0, star=5.0, rival=0.2)[0] == "" and one(near=0.49, line=5.0, cool=5.0, star=5.0, rival=0.47)[0] == AR.RISK  # 1초 넘게 떨어진 다른 자리가 똑같이 그럴듯하다
     assert one(near=0.54, line=5.0, cool=5.0, star=5.0)[0] == "" and one(near=0.54, line=5.0)[0] == AR.RISK
     assert one(near=0.9, line=5.0, cool=None, star=5.0)[0] == AR.RISK  # 조건을 바꾸니 놓을 자리가 없었다. 괜찮다고 하지 않는다
+    # 점수를 끄면 v0.8.0의 규칙이다. 조건을 바꾼 시각이 있어도 판정도 까닭도 그것이 없는 초안과 같다
+    for c in ({"near": 0.9, "line": 5.0}, {"near": 0.54, "line": 5.0}, {"near": 0.9, "line": 5.3}, {"near": 0.49, "line": 7.0}):
+        assert one(False, **c, cool=9.0, star=None, rival=0.5) == one(True, **c)
 
 
 def test_t111_no_confidence_is_not_high_confidence():
