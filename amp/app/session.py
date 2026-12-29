@@ -1053,7 +1053,7 @@ class ProjectSession(QObject):
             device=analysis.device, model=str(lyric_settings.get("model", "auto")),
             language=str(lyric_settings.get("language", "auto")),
             no_vocal_ranges=tuple(tuple(r) for r in analysis.no_vocal_ranges), use_cache=analysis.use_cache,
-            numba_cache_dir=app_data_dir("numba"), allow_download=bool(lyric_settings.get("allow_download", False)))
+            numba_cache_dir=app_data_dir("numba"), allow_download=bool(lyric_settings.get("allow_download", False)), alike=bool(lyric_settings.get("align_alike", False)))
 
     @staticmethod
     def _staged(progress, stage: str):

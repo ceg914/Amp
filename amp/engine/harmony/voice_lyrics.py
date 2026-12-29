@@ -57,10 +57,11 @@ class Options:
     budget: BG.Budget = BG.DEFAULT  # 인식의 시간과 되풀이 한도 (v0.7.6.1)
     recognizer: RC.Choice | None = None  # 기본 Whisper가 아닌 인식 모델 (v0.8.0)
     asr_options: dict | None = None  # 인식 조건 (v0.7.7)
+    alike: bool = False  # 실험(v0.8.8): 정렬할 때 닮은 자음을 같은 소리로 본다
 
 
 def _request(inp: VoiceInput, path: Path, opt: Options) -> LE.LyricsRequest:
-    return LE.LyricsRequest(str(path), inp.identity, opt.cache_root, opt.whisper_root, opt.mms_root, opt.device, opt.model, opt.language, (), opt.use_cache, opt.numba_cache_dir, opt.allow_download, opt.budget, opt.recognizer, opt.asr_options)
+    return LE.LyricsRequest(str(path), inp.identity, opt.cache_root, opt.whisper_root, opt.mms_root, opt.device, opt.model, opt.language, (), opt.use_cache, opt.numba_cache_dir, opt.allow_download, opt.budget, opt.recognizer, opt.asr_options, opt.alike)
 
 
 def _model_name(rec) -> str:

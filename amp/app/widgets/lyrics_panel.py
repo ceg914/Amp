@@ -213,6 +213,10 @@ class LyricsPanel(QScrollArea):
         self.align_info.setWordWrap(True)
         self.align_info.setProperty("role", "secondary")
         v.addWidget(self.align_info)
+        self.align_alike = QCheckBox("실험: 닮은 자음(ㄱㅋ, ㄷㅌ, ㅂㅍ)을 같은 소리로")
+        self.align_alike.setToolTip("정렬이 크게 어긋날 때 켜고 다시 정렬해 보세요. 화음 성부의 가사에도 쓰입니다.\n"
+                                    "시험 자료 넷 가운데 하나에서만 나아져 기본값으로 쓰지 않습니다. 결과가 못하면 Ctrl+Z로 되돌립니다.")
+        v.addWidget(self.align_alike)
         row = QHBoxLayout()
         self.models_btn = QPushButton("모델 폴더 열기")
         row.addWidget(self.models_btn)
@@ -362,7 +366,8 @@ class LyricsPanel(QScrollArea):
 
     def settings(self) -> dict:
         return {"language": self.language.currentData(), "model": self.model.currentData(),
-                "link_after": self.link_after.isChecked(), "align_after": self.align_after.isChecked()}
+                "link_after": self.link_after.isChecked(), "align_after": self.align_after.isChecked(),
+                "align_alike": self.align_alike.isChecked()}
 
     def set_settings(self, d: dict) -> None:
         for combo, key in ((self.language, "language"), (self.model, "model")):
@@ -371,6 +376,7 @@ class LyricsPanel(QScrollArea):
                 combo.setCurrentIndex(i)
         self.link_after.setChecked(bool(d.get("link_after", True)))
         self.align_after.setChecked(bool(d.get("align_after", True)))
+        self.align_alike.setChecked(bool(d.get("align_alike", False)))
 
     def set_lite(self, on: bool) -> None:
         """가벼운 모드: 자동 인식(Whisper)·자동 정렬(MMS) 상자를 숨기고 직접 연결 방법을 안내한다."""

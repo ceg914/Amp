@@ -1,0 +1,729 @@
+{
+ "split": "vnseal",
+ "opened_before": true,
+ "heard_by_a_person": 0,
+ "over1s": 183,
+ "ranges": 30,
+ "songs": 14,
+ "why": {
+  "반복 구절 이동": [
+   1,
+   1
+  ],
+  "발음 대응 실패": [
+   3,
+   49
+  ],
+  "밝히지 못함": [
+   9,
+   9
+  ],
+  "일정한 시간 오프셋": [
+   2,
+   7
+  ],
+  "주석 의심": [
+   16,
+   152
+  ],
+  "첫 진입 실패": [
+   4,
+   48
+  ],
+  "후반 누적 밀림": [
+   6,
+   55
+  ]
+ },
+ "ear": {
+  "None": [
+   9,
+   29
+  ],
+  "주석": [
+   6,
+   37
+  ],
+  "앱": [
+   14,
+   116
+  ],
+  "가르지 못함": [
+   1,
+   1
+  ]
+ },
+ "by_song": {
+  "2": [
+   5,
+   51
+  ],
+  "11": [
+   1,
+   30
+  ],
+  "1": [
+   3,
+   24
+  ],
+  "5": [
+   1,
+   22
+  ],
+  "3": [
+   2,
+   21
+  ],
+  "14": [
+   5,
+   11
+  ],
+  "8": [
+   3,
+   7
+  ],
+  "6": [
+   3,
+   6
+  ],
+  "10": [
+   1,
+   5
+  ],
+  "12": [
+   2,
+   2
+  ],
+  "4": [
+   1,
+   1
+  ],
+  "7": [
+   1,
+   1
+  ],
+  "9": [
+   1,
+   1
+  ],
+  "13": [
+   1,
+   1
+  ]
+ },
+ "score_original": {
+  "n": 638,
+  "in100": 291,
+  "over1s": 183,
+  "missing": 0
+ },
+ "score_reviewed": null,
+ "score_reviewed_why": "사람이 듣고 확인한 표본이 없다",
+ "score_without_doubted_runs": {
+  "n": 486,
+  "in100": 291,
+  "over1s": 31,
+  "missing": 0,
+  "note": "기계가 고른 의심 구간을 뺀 참고값. 정확도로 쓰지 않는다"
+ },
+ "truth_twice": {
+  "voices": 26,
+  "같은 소리를 두 번 씀": 0,
+  "같은 곡의 같은 가사": 0,
+  "시작이 같은 이웃 음절": 0,
+  "순서가 뒤집힌 이웃 음절": 0
+ },
+ "shared_with_tuning": {
+  "vndev": {
+   "같은 소리": 0,
+   "같은 곡": 0
+  },
+  "vdev": {
+   "같은 소리": 0,
+   "같은 곡": null
+  }
+ },
+ "rows": [
+  {
+   "song": 1,
+   "scene": 1,
+   "first": 7,
+   "last": 16,
+   "count": 10,
+   "of": 47,
+   "median_s": 2.53,
+   "span_s": 1.68,
+   "why": [
+    "후반 누적 밀림"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 3,
+    "발음대로": 3
+   }
+  },
+  {
+   "song": 1,
+   "scene": 1,
+   "first": 23,
+   "last": 26,
+   "count": 4,
+   "of": 47,
+   "median_s": 1.12,
+   "span_s": 0.08,
+   "why": [
+    "일정한 시간 오프셋",
+    "발음 대응 실패"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 4,
+    "발음대로": 4
+   }
+  },
+  {
+   "song": 1,
+   "scene": 1,
+   "first": 37,
+   "last": 46,
+   "count": 10,
+   "of": 47,
+   "median_s": -1.65,
+   "span_s": 0.73,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "ear": "앱",
+   "ear_n": 9,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 2,
+   "scene": 2,
+   "first": 2,
+   "last": 41,
+   "count": 40,
+   "of": 47,
+   "median_s": -3.2,
+   "span_s": 3.27,
+   "why": [
+    "주석 의심",
+    "발음 대응 실패"
+   ],
+   "ear": "앱",
+   "ear_n": 13,
+   "back_within_1s": {
+    "닮은 소리": 35,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 2,
+   "scene": 3,
+   "first": 5,
+   "last": 7,
+   "count": 3,
+   "of": 28,
+   "median_s": 1.07,
+   "span_s": 0.38,
+   "why": [
+    "주석 의심",
+    "일정한 시간 오프셋"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 2,
+   "scene": 3,
+   "first": 14,
+   "last": 14,
+   "count": 1,
+   "of": 28,
+   "median_s": -1.66,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 2,
+   "scene": 3,
+   "first": 16,
+   "last": 21,
+   "count": 6,
+   "of": 28,
+   "median_s": -1.53,
+   "span_s": 1.02,
+   "why": [
+    "주석 의심",
+    "후반 누적 밀림"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 2,
+   "scene": 3,
+   "first": 27,
+   "last": 27,
+   "count": 1,
+   "of": 28,
+   "median_s": -1.47,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 3,
+   "scene": 4,
+   "first": 0,
+   "last": 19,
+   "count": 20,
+   "of": 21,
+   "median_s": 5.97,
+   "span_s": 5.54,
+   "why": [
+    "주석 의심",
+    "첫 진입 실패"
+   ],
+   "ear": "앱",
+   "ear_n": 19,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 3,
+   "scene": 5,
+   "first": 6,
+   "last": 6,
+   "count": 1,
+   "of": 31,
+   "median_s": -1.02,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 4,
+   "scene": 7,
+   "first": 11,
+   "last": 11,
+   "count": 1,
+   "of": 19,
+   "median_s": -1.14,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 5,
+   "scene": 8,
+   "first": 0,
+   "last": 21,
+   "count": 22,
+   "of": 26,
+   "median_s": 6.53,
+   "span_s": 4.54,
+   "why": [
+    "주석 의심",
+    "첫 진입 실패",
+    "후반 누적 밀림"
+   ],
+   "ear": "앱",
+   "ear_n": 14,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 6,
+   "scene": 10,
+   "first": 7,
+   "last": 10,
+   "count": 4,
+   "of": 25,
+   "median_s": -1.84,
+   "span_s": 0.63,
+   "why": [
+    "후반 누적 밀림"
+   ],
+   "ear": "앱",
+   "ear_n": 2,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 6,
+   "scene": 11,
+   "first": 16,
+   "last": 16,
+   "count": 1,
+   "of": 52,
+   "median_s": 1.59,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 6,
+   "scene": 11,
+   "first": 45,
+   "last": 45,
+   "count": 1,
+   "of": 52,
+   "median_s": 1.19,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "주석",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 7,
+   "scene": 13,
+   "first": 18,
+   "last": 18,
+   "count": 1,
+   "of": 25,
+   "median_s": 2.43,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": "주석",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 8,
+   "scene": 14,
+   "first": 2,
+   "last": 4,
+   "count": 3,
+   "of": 13,
+   "median_s": 2.96,
+   "span_s": 4.78,
+   "why": [
+    "후반 누적 밀림"
+   ],
+   "ear": "주석",
+   "ear_n": 2,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 8,
+   "scene": 15,
+   "first": 12,
+   "last": 12,
+   "count": 1,
+   "of": 27,
+   "median_s": 1.29,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심",
+    "반복 구절 이동"
+   ],
+   "ear": "주석",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 8,
+   "scene": 15,
+   "first": 24,
+   "last": 26,
+   "count": 3,
+   "of": 27,
+   "median_s": -4.2,
+   "span_s": 0.4,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 9,
+   "scene": 16,
+   "first": 5,
+   "last": 5,
+   "count": 1,
+   "of": 16,
+   "median_s": -1.73,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 10,
+   "scene": 18,
+   "first": 0,
+   "last": 4,
+   "count": 5,
+   "of": 8,
+   "median_s": 5.55,
+   "span_s": 2.22,
+   "why": [
+    "주석 의심",
+    "첫 진입 실패",
+    "발음 대응 실패"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 4,
+    "발음대로": 4
+   }
+  },
+  {
+   "song": 11,
+   "scene": 19,
+   "first": 3,
+   "last": 32,
+   "count": 30,
+   "of": 33,
+   "median_s": -3.29,
+   "span_s": 3.53,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": "주석",
+   "ear_n": 6,
+   "back_within_1s": {
+    "닮은 소리": 2,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 12,
+   "scene": 20,
+   "first": 9,
+   "last": 9,
+   "count": 1,
+   "of": 19,
+   "median_s": -1.67,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 12,
+   "scene": 21,
+   "first": 25,
+   "last": 25,
+   "count": 1,
+   "of": 27,
+   "median_s": 1.06,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 13,
+   "scene": 23,
+   "first": 0,
+   "last": 0,
+   "count": 1,
+   "of": 13,
+   "median_s": 2.33,
+   "span_s": 0.0,
+   "why": [
+    "첫 진입 실패"
+   ],
+   "ear": "앱",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 14,
+   "scene": 24,
+   "first": 2,
+   "last": 2,
+   "count": 1,
+   "of": 22,
+   "median_s": 1.17,
+   "span_s": 0.0,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": "가르지 못함",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 14,
+   "scene": 24,
+   "first": 4,
+   "last": 7,
+   "count": 4,
+   "of": 22,
+   "median_s": -1.56,
+   "span_s": 1.1,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": "앱",
+   "ear_n": 3,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 14,
+   "scene": 24,
+   "first": 14,
+   "last": 17,
+   "count": 4,
+   "of": 22,
+   "median_s": 1.87,
+   "span_s": 1.79,
+   "why": [
+    "주석 의심"
+   ],
+   "ear": "앱",
+   "ear_n": 4,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 1
+   }
+  },
+  {
+   "song": 14,
+   "scene": 25,
+   "first": 3,
+   "last": 3,
+   "count": 1,
+   "of": 23,
+   "median_s": -1.01,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": null,
+   "ear_n": 0,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  },
+  {
+   "song": 14,
+   "scene": 25,
+   "first": 9,
+   "last": 9,
+   "count": 1,
+   "of": 23,
+   "median_s": 1.12,
+   "span_s": 0.0,
+   "why": [
+    "밝히지 못함"
+   ],
+   "ear": "주석",
+   "ear_n": 1,
+   "back_within_1s": {
+    "닮은 소리": 0,
+    "발음대로": 0
+   }
+  }
+ ]
+}

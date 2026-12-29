@@ -573,6 +573,8 @@ def cmd_ctc_align(args: dict) -> dict:
         logp = z["logp"].astype(np.float32)
         rms_db = z["rms_db"].astype(np.float64)
         dt = float(z["frame_s"])
+    if args.get("alike"):  # 실험(v0.8.8): 사용자가 켰을 때만
+        logp = ctc.alike(logp, [[mms.LABEL_INDEX[c] for c in g] for g in ctc.ALIKE])
     act = ctc.activity_mask(rms_db)
     act &= ~_ranges_mask(args.get("no_vocal_ranges"), len(act), dt)
     units = [ctc.Unit(u["id"], tuple(mms.LABEL_INDEX[c] for c in u.get("reading", "") if c in mms.LABEL_INDEX),

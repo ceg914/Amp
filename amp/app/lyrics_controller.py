@@ -101,7 +101,8 @@ class LyricsController(QObject):
         self.panel.set_settings({k: self.settings.value(f"lyrics/{k}", d) for k, d in
                                  (("language", "auto"), ("model", "auto"))}
                                 | {k: str(self.settings.value(f"lyrics/{k}", "true")) != "false"
-                                   for k in ("link_after", "align_after")})
+                                   for k in ("link_after", "align_after")}
+                                | {"align_alike": str(self.settings.value("lyrics/align_alike", "false")) == "true"})
         self.refresh_install_status()
         self.panel.set_state(self.doc.lyrics, force_editor=True)
 
@@ -150,6 +151,7 @@ class LyricsController(QObject):
         p.openModelFolderRequested.connect(self.open_models)
         p.settingsChanged.connect(self._save_settings)
         p.link_after.toggled.connect(lambda _v: self._save_settings())
+        p.align_alike.toggled.connect(lambda _v: self._save_settings())
         p.align_after.toggled.connect(lambda _v: self._save_settings())
         lane.syllablesSelected.connect(self.on_syllables_selected)
         lane.seekRequested.connect(self.w.seek)
@@ -583,6 +585,8 @@ class LyricsController(QObject):
             self._count_push(chain)
         low = sum(1 for sid in aligned if (new.alignment.timing(sid).confidence or 0) < 0.1)
         msg = f"정렬 {len(aligned)}음절 · 실패 {len(failed)}음절 · 신뢰도 낮음 {low}음절 · 장치 {out.info.get('device', '').upper()}"
+        if out.settings.get("alike"):
+            msg += " · 실험: 닮은 자음을 같은 소리로"
         if out.reused:
             msg += " · 정렬 모델 출력 재사용"
         if out.warnings:

@@ -273,6 +273,13 @@ class Track:
     work: object = None  # 이 성부의 작업본 가사 (LyricsState). 넣어 둔 가사를 근거로 쓴다
 
 
+def basis(tracks: list[Track]) -> str:
+    """무엇을 근거로 판정했는가 (v0.8.8). 가사를 넣어 두었는지와, 이 규칙을 실제 화음으로 확인했는지는 다른 일이라 따로 적는다."""
+    none = [t.name for t in tracks if not getattr(getattr(t.work, "text", None), "syllables", ())]
+    first = (f"근거: 받아쓴 말과 소리만 견줬습니다. 가사를 넣지 않은 성부: {', '.join(none)}. 가사를 넣으면 더 많이 찾습니다." if none else "근거: 모든 성부에 넣어 둔 가사와도 견줬습니다.")
+    return first + "\n이 판정은 혼자 부른 녹음을 섞은 자료로만 재 봤습니다. 실제로 함께 부른 녹음에서는 확인하지 못했습니다."
+
+
 class Review:
     """성부들을 서로 견준다. 두 성부의 짝마다 결과를 간직하므로, 한 성부의 인식 결과가 바뀌면 그 성부가 든 짝만 다시 계산한다."""
 

@@ -60,6 +60,7 @@ class LyricsRequest:
     budget: Budget | None = None  # 시간과 되풀이의 한도 (v0.7.6.1 성부 가사). 없으면 예전과 같다
     recognizer: RC.Choice | None = None  # 기본 Whisper가 아닌 인식 모델 (v0.8.0). 없으면 예전과 같다
     asr_options: dict | None = None  # 인식 조건 (v0.7.7). 없으면 예전과 같다
+    alike: bool = False  # 실험(v0.8.8): 정렬할 때 닮은 자음을 같은 소리로 본다 (ctc.alike). 끄면 예전과 같다
 
 
 @dataclass
@@ -248,12 +249,12 @@ class LyricsEngine:
             return AlignOutput(state, warnings=["다시 정렬할 음절이 없습니다."])
         em, info, reused = self.emissions(req, lambda f, m: progress(0.9 * f, m), token, clips)
         out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": anchors, "soft_anchors": soft,
-                                       "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **({"check": True} if check else {})},
+                                       "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **({"check": True} if check else {}), **({"alike": True} if req.alike else {})},
                          lambda f, m: progress(0.9 + 0.1 * f, m), token, req, ALIGN_LIMIT_S)
         model = {"name": info.get("model", "MMS_FA"), "license": info.get("license", ""),
                  "device": info.get("device", ""), "note": info.get("note", ""), "created": _now(),
                  "emissions_reused": reused, **({"stats": info["stats"]} if isinstance(info.get("stats"), dict) else {})}
-        settings = {"mode": mode, "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges]}
+        settings = {"mode": mode, "no_vocal_ranges": [list(r) for r in req.no_vocal_ranges], **({"alike": True} if req.alike else {})}
         results = out.get("results") or []
         released = set(out.get("released") or ())
         if released:  # 자리가 없어 함께 다시 정렬한 이웃 음절 (사용자가 고친 음절은 풀지 않는다)
@@ -275,7 +276,7 @@ class LyricsEngine:
         for k, (ids, a, b) in enumerate(windows):
             spans.append([len(units), len(units) + len(ids), a, b])
             units += [{"id": i, "reading": by_id[i].reading, "line": k} for i in ids]
-        out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": [], "soft_anchors": [], "no_vocal_ranges": [], "windows": spans, **({"check": True} if check else {})},
+        out = self._call("ctc_align", {"emissions": str(em), "units": units, "anchors": [], "soft_anchors": [], "no_vocal_ranges": [], "windows": spans, **({"check": True} if check else {}), **({"alike": True} if req.alike else {})},
                          lambda f, m: progress(0.9 + 0.1 * f, m), token, req, ALIGN_LIMIT_S)
         model = {"name": info.get("model", "MMS_FA"), "license": info.get("license", ""), "device": info.get("device", ""), "note": info.get("note", ""), "created": _now(),
                  "emissions_reused": reused, **({"stats": info["stats"]} if isinstance(info.get("stats"), dict) else {})}

@@ -388,7 +388,7 @@ class VoiceLyricsController(QObject):
         from amp.app.session import app_data_dir
 
         return VLY.Options(app_data_dir("models", "whisper"), app_data_dir("models", "mms"), str(ses.folder.paths.cache), p.language.currentData(), str(cfg.get("model", "auto")),
-                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then, BG.with_total(p.minutes.currentData(), p.retries.currentData(), p.second.currentData()), other)
+                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then, BG.with_total(p.minutes.currentData(), p.retries.currentData(), p.second.currentData()), other, alike=bool(cfg.get("align_alike", False)))
 
     def _say(self, text: str) -> None:
         self.page.status.setText(text)
@@ -783,7 +783,7 @@ class VoiceLyricsController(QObject):
             off = {k for k, v in self.leaks.items() if v.kind == LL.LEAK and k in self.on and k not in self.touched}
             self.on -= off
             n = {k: sum(v.kind == k for v in self.leaks.values()) for k in LL.LABELS}
-            self._show_leaks(" · ".join(f"{LL.LABELS[k]} {c}" for k, c in n.items() if c) + (f"\n의심하는 줄 {len(off)}개를 넣기에서 뺐습니다. 듣고 나서 다시 고를 수 있습니다." if off else "") + ("\n바뀐 성부가 든 것만 다시 쟀습니다." if new < len(tracks) - 1 else "") + "\n놓치는 일이 많습니다. 의심이 없어도 두 성부를 들어 보세요.")
+            self._show_leaks(" · ".join(f"{LL.LABELS[k]} {c}" for k, c in n.items() if c) + (f"\n의심하는 줄 {len(off)}개를 넣기에서 뺐습니다. 듣고 나서 다시 고를 수 있습니다." if off else "") + ("\n바뀐 성부가 든 것만 다시 쟀습니다." if new < len(tracks) - 1 else "") + "\n놓치는 일이 많습니다. 의심이 없어도 두 성부를 들어 보세요.\n" + LL.basis(tracks))
             self._show_rows()
 
         h.finished.connect(done)

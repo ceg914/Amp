@@ -114,6 +114,17 @@ def apply_activity(logp: np.ndarray, active: np.ndarray | None, blank: int, star
     return out
 
 
+ALIKE = ("gkc", "dt", "bp", "rl", "shj")  # 노래에서 자주 뭉개지는 자음
+
+
+def alike(logp: np.ndarray, columns: list[list[int]]) -> np.ndarray:
+    """닮은 자음의 확률을 합친 표 (실험, v0.8.8). 한 묶음의 글자는 어느 것이든 같은 값을 받는다. 기본값에서는 쓰지 않는다."""
+    out = logp.copy()
+    for cols in columns:
+        out[:, cols] = np.logaddexp.reduce(logp[:, cols], axis=1)[:, None]
+    return out
+
+
 def _align_window(logp: np.ndarray, units: list[Unit], f0: int, f1: int, star: int, blank: int,
                   dt: float, active: np.ndarray | None, next_start: float | None,
                   allow_coarse: bool = True) -> list[UnitResult]:
