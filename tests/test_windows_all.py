@@ -28,12 +28,12 @@ HOME = "C:\\" + "Users"  # 나눠 적는다. 소스 묶음 검사가 시험용 �
 
 def test_t149_one_zip_without_names_or_paths(tmp_path, monkeypatch):
     monkeypatch.setenv("USERNAME", "홍길동컴")
-    files = {"요약.txt": f"프로젝트 {HOME}\\홍길동컴\\Documents\\노래\\a.wav 를 열었습니다", "진단.json": json.dumps({"path": "/home/gildong/노래.wav", "n": 3}), "나쁜.log": "mail gildong@example.com"}
+    files = {"요약.txt": f"프로젝트 {HOME}\\홍길동컴\\Documents\\노래\\a.wav 를 열었습니다", "진단.json": json.dumps({"path": "/home/kim/노래.wav", "n": 3}), "나쁜.log": "mail gildong@example.com"}
     kept, dropped = WA.bundle(files, tmp_path / "a.zip")
     assert kept == ["요약.txt", "진단.json"] and list(dropped) == ["나쁜.log"] and dropped["나쁜.log"] == ["전자우편"]
     with zipfile.ZipFile(tmp_path / "a.zip") as z:
         whole = "".join(z.read(n).decode("utf-8") for n in z.namelist())
-    assert "홍길동" not in whole and "gildong" not in whole and "a.wav" not in whole and '"n": 3' in whole
+    assert "홍길동" not in whole and "gildong" not in whole and "kim" not in whole and "a.wav" not in whole and '"n": 3' in whole
     assert WA.leftovers("이 컴퓨터는 Gildong-PC", ["gildong"]) == ["이름 1"] and WA.leftovers("깨끗한 글", ["gildong"]) == []
 
 

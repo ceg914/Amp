@@ -1,0 +1,105 @@
+{
+ "old": "0.8.5",
+ "new": "0.9.9",
+ "songs": 3,
+ "compared": 12,
+ "different": [],
+ "rows": [
+  {
+   "seconds": 30.0,
+   "import": [
+    "607a67bd5705f93e",
+    "be2ce58c885c59c0",
+    -6.802721088435374,
+    null,
+    1.0
+   ],
+   "stems": [
+    "607a67bd5705f93e",
+    "be2ce58c885c59c0"
+   ],
+   "분리 없이": {
+    "notes": 24,
+    "notes_sha": "721ee018ceec6829",
+    "f0": "99845e0cf7549973",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.1443, bpm=129.21),), beats_per_bar=4, beat_unit=4)",
+    "presence": null
+   },
+   "가져온 결과": {
+    "notes": 24,
+    "notes_sha": "721ee018ceec6829",
+    "f0": "8f4e60bf5b2cdc8a",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.1443, bpm=129.21),), beats_per_bar=4, beat_unit=4)",
+    "presence": {
+     "ratio_db": -3.1,
+     "active_fraction": 1.0,
+     "present": true
+    }
+   }
+  },
+  {
+   "seconds": 20.3,
+   "import": [
+    "be0244af29d61592",
+    "90063a4d2ebda738",
+    -6.802721088435374,
+    -116.1,
+    null
+   ],
+   "stems": [
+    "be0244af29d61592",
+    "90063a4d2ebda738"
+   ],
+   "분리 없이": {
+    "notes": 36,
+    "notes_sha": "0a3880fa85f32a9b",
+    "f0": "06db4964dbe5d9e4",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.2427, bpm=166.39),), beats_per_bar=4, beat_unit=4)",
+    "presence": null
+   },
+   "가져온 결과": {
+    "notes": 36,
+    "notes_sha": "0a3880fa85f32a9b",
+    "f0": "06db4964dbe5d9e4",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.2427, bpm=166.39),), beats_per_bar=4, beat_unit=4)",
+    "presence": {
+     "ratio_db": -3.1,
+     "active_fraction": 0.812,
+     "present": true
+    }
+   }
+  },
+  {
+   "seconds": 17.2,
+   "import": [
+    "e7c99d4c75e02dbd",
+    "a94c13ff32ecb371",
+    -6.802721088435374,
+    null,
+    1.0
+   ],
+   "stems": [
+    "e7c99d4c75e02dbd",
+    "a406c4486a08602f"
+   ],
+   "분리 없이": {
+    "notes": 30,
+    "notes_sha": "e867bede2ee66d2b",
+    "f0": "eff7e4510d3ab061",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.1012, bpm=164.5),), beats_per_bar=4, beat_unit=4)",
+    "presence": null
+   },
+   "가져온 결과": {
+    "notes": 30,
+    "notes_sha": "e867bede2ee66d2b",
+    "f0": "fb981bd3053c6e3a",
+    "tempo": "TempoMap(points=(TempoPoint(time=0.1012, bpm=164.5),), beats_per_bar=4, beat_unit=4)",
+    "presence": {
+     "ratio_db": -3.1,
+     "active_fraction": 0.779,
+     "present": true
+    }
+   }
+  }
+ ]
+}
