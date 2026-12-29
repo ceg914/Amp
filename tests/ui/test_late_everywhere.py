@@ -129,13 +129,15 @@ def test_t153_a_finished_result_does_not_enter_another_project(qtbot, two, hold,
 
 def test_t153_cancel_after_the_work_but_before_the_screen(qtbot):
     """결과가 화면에 닿기 전에 취소하면 취소로 끝난다. 전에는 줄에 선 결과가 그대로 들어왔다."""
-    r = workers.TaskRunner()
+    r, queued = workers.TaskRunner(), []
+    r._startRequested.disconnect()
+    r._startRequested.connect(queued.append)  # 다음 이벤트 루프가 아니라 아래에서 바로 시작한다. 한 작업은 앱에서처럼 한 번만 돈다
     h, seen = r.submit("끝난 작업", lambda _p, _t: 1), []
     for name in ("finished", "cancelled", "ended"):
         getattr(h, name).connect(lambda *_a, n=name: seen.append(n))
     ready = threading.Event()
     h._result.connect(lambda _r: ready.set(), type=workers.Qt.ConnectionType.DirectConnection)
-    r._start(workers._Runnable(lambda _p, _t: 1, h))  # 화면 스레드가 쉬지 않는 동안 작업이 끝난다
+    r._start(queued.pop())  # 화면 스레드가 쉬지 않는 동안 작업이 끝난다
     assert ready.wait(10)
     h.cancel()
     qtbot.waitUntil(lambda: "ended" in seen, timeout=5000)
