@@ -481,8 +481,14 @@ class VoiceLyricsController(QObject):
         done = [o.draft for o in out if o.draft is not None]
         show = next((d for d in done if d.voice_id == self.ctl.voice_id), done[0] if done else None)
         self._say(head + VJ.summary(out) + ("\n건너뜀 · " + "\n건너뜀 · ".join(skipped) if skipped else ""))
-        keep = self.draft.draft_id if self.draft is not None else ""
-        self.reload(show.draft_id if show is not None else keep)
+        old, held, leak = self.draft, (self.on, self.touched, self.leaks, self.risk_at, self.pins), self.page.leak_state.text()
+        self.reload(show.draft_id if show is not None else old.draft_id if old is not None else "")
+        if show is None and old is not None and self.draft is not None and self.draft.items == old.items:
+            self.on, self.touched, self.leaks, self.risk_at, self.pins = held  # 취소했거나 실패했다. 고른 줄, 보던 의심 구간, 직접 정한 시작을 그대로 둔다
+            self._show_rows()
+            self._show_risk()
+            if self.leaks:
+                self._show_leaks(leak)
 
     # --- 초안 견주고 넣기 --------------------------------------------------------------------------
 

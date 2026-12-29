@@ -31,6 +31,17 @@ def shingles(t: str) -> set[str]:
     return {t[i:i + RUN] for i in range(max(0, len(t) - RUN + 1))}
 
 
+def longest(xs: list[str], ys: list[str]) -> int:
+    """두 묶음에서 이어서 같은 가장 긴 글자 수. 영어 12글자는 흔한 말 서너 낱말이라, 같은 노래인지는 이 길이로 본다."""
+    best = 0
+    for x in xs:
+        for y in ys:
+            n = max(RUN, best + 1)
+            while len(x) >= n and len(y) >= n and {x[i:i + n] for i in range(len(x) - n + 1)} & {y[i:i + n] for i in range(len(y) - n + 1)}:
+                best, n = n, n + 1
+    return best
+
+
 def clips(folder: Path, split: str) -> list[dict]:
     """GTSinger 조각: 곡·가수·가사의 지문."""
     out = []
@@ -51,7 +62,7 @@ def sources(a) -> None:
         for q in ks[i + 1:]:
             x, y = sets[p], sets[q]
             sy = set().union(*(shingles(r["_t"]) for r in y))
-            pairs[f"{p}·{q}"] = {"곡": len({r["song"] for r in x} & {r["song"] for r in y}), "가수": len({r["who"] for r in x} & {r["who"] for r in y}), "소리": len({r["wav"] for r in x} & {r["wav"] for r in y}), "가사가 이어서 겹치는 조각": sum(bool(shingles(r["_t"]) & sy) for r in x)}
+            pairs[f"{p}·{q}"] = {"곡": len({r["song"] for r in x} & {r["song"] for r in y}), "가수": len({r["who"] for r in x} & {r["who"] for r in y}), "소리": len({r["wav"] for r in x} & {r["wav"] for r in y}), "가사가 이어서 겹치는 조각": sum(bool(shingles(r["_t"]) & sy) for r in x), "가장 긴 겹침(글자)": longest([r["_t"] for r in x], [r["_t"] for r in y])}
     out = {"run_chars": RUN, "scripts": {f.name: h(f.read_bytes()) for f in sorted(HERE.glob("*.py"))}, "overlap": pairs,
            "sets": {k: {"clips": len(v), "songs": len({r["song"] for r in v}), "singers": len({r["who"] for r in v}), "rows": [{q: z for q, z in r.items() if q != "_t"} for r in v]} for k, v in sets.items()}}
     a.out.parent.mkdir(parents=True, exist_ok=True)

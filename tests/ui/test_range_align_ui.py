@@ -76,6 +76,45 @@ def go_on(qtbot, c):
     settle(qtbot, c.w)
 
 
+def test_t126_cancelling_a_refit_changes_nothing(qtbot, risky, monkeypatch):  # noqa: F811
+    """구간만 다시 맞추다가 취소하면 초안도 작업본도 그대로고, 늦게 끝난 결과는 들어오지 않는다. 다시 하면 된다."""
+    import threading
+
+    from amp.lyrics import engine as LE
+
+    c, ids, good = risky
+    p, h = c.page, c.ctl
+    start, go_, real = threading.Event(), threading.Event(), LE.run_worker
+
+    def slow(command, args, progress=None, token=None, numba=None):
+        start.set()
+        assert go_.wait(10)
+        token.raise_if_cancelled()
+        return real(command, args, progress, token, numba)
+
+    monkeypatch.setattr(LE, "run_worker", slow)
+    p.risk_next.click()
+    c.w.player.pause()
+    c.w.player.seek(good[2][0] + 0.02)
+    p.pin_here.click()
+    c.on = {ids[1]}
+    pins, at = dict(c.pins), c.risk_at
+    before, old, files = h.current(), c.draft, sorted(x.name for x in (c.w.session.folder.paths.harmony / VS.DRAFTS).glob("*"))
+    p.refit.click()
+    qtbot.waitUntil(start.is_set, timeout=10_000)
+    p.cancel.click()
+    go_.set()
+    go_on(qtbot, c)
+    qtbot.waitUntil(lambda: c.handle is None, timeout=5000)
+    assert h.current() is before and c.draft.draft_id == old.draft_id and c.draft.items == old.items
+    assert pins and c.pins == pins and c.risk_at == at and c.on == {ids[1]} and p.refit.isEnabled()  # 고른 것과 정한 시작이 남아 있다
+    assert sorted(x.name for x in (c.w.session.folder.paths.harmony / VS.DRAFTS).glob("*")) == files
+    monkeypatch.setattr(LE, "run_worker", real)
+    p.refit.click()
+    go_on(qtbot, c)
+    assert c.draft.info["from"] == old.draft_id
+
+
 def test_t118_start_at_the_playhead(qtbot, risky, ears):  # noqa: F811
     c, ids, good = risky
     p, h = c.page, c.ctl

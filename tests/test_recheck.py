@@ -11,6 +11,7 @@ from amp.lyrics import budget as BG
 from amp.lyrics import ctc, recheck
 
 from .test_line_check import emissions
+from .test_lyrics_budget import Clock, listen, song, tiny  # noqa: F401
 
 DT = recheck.DT
 
@@ -168,3 +169,20 @@ def test_t110_well_placed_syllables_are_not_warned(same):
 
     assert len(warned(put({}))) <= n // 20
     assert "s20" in warned(put({20: 0.2}))
+
+
+def test_t126_hearing_again_stays_inside_the_same_limits(tiny, monkeypatch):  # noqa: F811
+    """새 경로도 성부의 시간 한도 안에서 끝난다. 첫 듣기에서 시간을 다 쓰면 다시 듣지 않고, 듣지 못한 데를 적는다."""
+    clock = Clock()
+    monkeypatch.setattr(BG.time, "monotonic", clock)
+    monkeypatch.setattr(BG.Meter.__init__, "__defaults__", (clock, BG.Meter.__init__.__defaults__[1]))
+    slow = lambda: setattr(clock, "t", clock.t + 0.5)  # noqa: E731
+    b = BG.Budget(retries=0, total_s=60.0, window_s=1800.0, slow_steps=0, thin=True)
+    got, said = listen(tiny, monkeypatch, song(95), b, stall=slow)
+    s = got["stats"]["budget"]
+    assert s["timed"] and s["unfinished"] and s["elapsed_s"] < 60 + 5 and not any(w["again"] for w in s["log"])
+    assert said and max(said) <= max(b.load_s, BG.FIRST_S)
+    clock.t = 0.0  # 넉넉한 시간: 다시 들은 창까지 모두 한도 안이고 두 번을 넘지 않는다
+    got, _ = listen(tiny, monkeypatch, song(35), replace(BG.DEFAULT, thin=True, retries=1))
+    s = got["stats"]["budget"]
+    assert not s["timed"] and all(len(w["tries"]) <= 2 for w in s["log"])
