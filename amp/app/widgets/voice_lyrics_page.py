@@ -234,7 +234,8 @@ class VoiceLyricsPage(QWidget):
         self.leak_mine = button("이 성부 듣기", "고른 줄의 자리를 이 성부의 파형으로 반복합니다")
         self.leak_other = button("상대 듣기", "같은 자리를 상대 성부의 파형으로 반복합니다")
         self.leak_pick = button("넣기에서 빼기", "이 줄을 작업본에 넣을 줄에서 빼거나 다시 넣습니다. 초안의 글자는 그대로 둡니다")
-        for b in (self.leak_mine, self.leak_other, self.leak_pick):
+        self.leak_give = button("상대 가사에 더하기", "이 줄을 상대 성부의 작업본 가사에 시각과 함께 더하고, 이 성부에는 넣지 않습니다. 상대에게 이미 있는 가사는 그대로 둡니다. 실행 취소할 수 있습니다")
+        for b in (self.leak_mine, self.leak_other, self.leak_pick, self.leak_give):
             r.addWidget(b)
         q.addLayout(r)
         v.addWidget(self.leak_box)
@@ -281,7 +282,7 @@ class VoiceLyricsPage(QWidget):
         fill(t, [(v.label, v.text, names.get(v.other, "—") if v.other else "—", fmt_time(v.start)) for v in rows], [v.line for v in rows])
         for i, v in enumerate(rows):
             t.item(i, 0).setToolTip(v.why)
-        for w in (t, self.leak_why, self.leak_mine, self.leak_other, self.leak_pick):
+        for w in (t, self.leak_why, self.leak_mine, self.leak_other, self.leak_pick, self.leak_give):
             w.setVisible(bool(rows))
         t.setFixedHeight(t.horizontalHeader().sizeHint().height() + sum(t.rowHeight(i) for i in range(min(6, len(rows)))) + 6)
 

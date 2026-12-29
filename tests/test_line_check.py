@@ -147,3 +147,23 @@ def test_risk_ranges_do_not_cover_a_whole_line_by_joining():
     rs = AR.ranges(syl, {k: (AR.RISK, ["x"]) for k in "026"})
     assert [r["ids"] for r in rs] == [["0", "1", "2"], ["6"]]
     assert AR.ranges(syl, {}) == []
+
+
+def test_t109_the_score_needs_a_real_move_and_old_drafts_keep_the_old_rule():
+    """조건을 바꾸면 멀리 옮겨 가는 음절만 짚는다. 두세 프레임 흔들린 것은 같은 자리다. 근거가 없던 옛 초안은 옛 규칙으로 읽는다 (T109)."""
+    one = lambda **c: AR.judge([AR.Syl("a", "가", 0, 5.0, 5.3)], {"a": c}, lambda t: t, None).get("a", ("",))  # noqa: E731
+    calm = {"near": 0.9, "line": 5.0}
+    assert one(**calm, cool=5.06, star=5.04)[0] == ""
+    far = one(**calm, cool=9.0, star=9.0)
+    assert far[0] == AR.RISK and any("4.00초 옮겨" in w for w in far[1])
+    assert one(near=0.49, line=5.0, cool=5.0, star=5.0)[0] == AR.RISK  # 반이 안 되면 그것만으로 짚는다
+    assert one(near=0.54, line=5.0, cool=5.0, star=5.0)[0] == "" and one(near=0.54, line=5.0)[0] == AR.RISK
+    assert one(near=0.9, line=5.0, cool=None, star=5.0)[0] == AR.RISK  # 조건을 바꾸니 놓을 자리가 없었다. 괜찮다고 하지 않는다
+
+
+def test_t111_no_confidence_is_not_high_confidence():
+    """값이 하나도 없는 줄은 처음에 고르지 않는다. 하나라도 있으면 그 값으로 본다. 사용자가 시각을 정한 줄은 의심하지 않는다 (T111)."""
+    assert [(r["kind"], r["level"]) for r in LC.scores(1.0, 2.0, "사랑해", None, None)] == [(LC.BLIND, VE.HOLD)]
+    assert LC.scores(1.0, 2.0, "사랑해", 0.9, None) == [] and LC.scores(1.0, 2.0, "사랑해", None, 0.5) == []
+    assert LC.scores(1.0, 2.0, "사랑해", None, None, hand=True) == []
+    assert LC.scores(1.0, 2.0, " ", None, None) == []

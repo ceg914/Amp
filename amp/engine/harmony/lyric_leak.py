@@ -8,7 +8,10 @@
 - 다른 가사: 같은 때에 상대가 부른 말과 다르다. 같은 말이 다른 때에 있으면 되풀이로 적는다
 - 판단 보류: 근거가 갈리거나, 견줄 성부의 소리나 인식 결과가 없다
 
-여기서는 판정과 근거만 만든다. 글자를 옮기거나 지우지 않는다. 문턱은 개발 자료에서 정했다 (docs/eval_v080/leaks.md).
+두 성부에 가사를 넣어 두었으면 그것이 가장 뚜렷한 근거다 (v0.8.2). 이 성부에 넣어 둔 가사와는 맞지 않고 상대에게 넣어 둔 가사와 맞으면, 이 성부에 자기 음이 있어도 누설로 의심한다.
+넣어 둔 가사가 없으면 소리로만 판정한다. 한 사람의 목소리가 두 성부에 똑같이 들어온 때에는 글자도 소리도 양쪽이 같아 누구의 것인지 정할 수 없다. 그런 줄은 보류로 남긴다.
+
+여기서는 판정과 근거만 만든다. 글자를 옮기거나 지우지 않는다. 문턱은 개발 자료에서 정했다 (docs/eval_v080/leaks.md, docs/eval_v085/leaks.md).
 """
 
 from __future__ import annotations
@@ -24,17 +27,23 @@ from amp.engine.harmony import voice_evidence as VE
 from amp.lyrics import draft as DR
 from amp.lyrics import guard as GD
 
-VERSION = 1
+VERSION = 2
 LEAK, OWN, TOGETHER, OTHER, HOLD = "leak", "own", "together", "other", "hold"
 LABELS = {LEAK: "누설 의심", OWN: "이 성부의 가사", TOGETHER: "함께 부른 가사", OTHER: "다른 가사", HOLD: "판단 보류"}
 
 NEAR_S = 0.6  # 같은 말로 볼 두 시각의 차이. 화음이라도 성부마다 조금 앞뒤로 부르고, 인식한 시각도 흔들린다
 SAME = 0.6  # 이 줄의 글자 가운데 상대가 같은 때에 부른 글자의 비율이 이만큼이면 같은 말로 본다
+PART_S = 5.0  # 넣어 둔 가사가 다루는 때를 이만큼 넘어선 줄은 그 가사로 판정하지 않는다
 FAR = 0.35  # 이보다 적으면 다른 말로 본다. 그 사이는 갈린 것이다
 MIN_CHARS = 3  # 이보다 짧은 줄은 우연히 같을 수 있다
 QUIET_DB = 6.0  # 상대보다 이만큼 작아야 샌 소리로 의심한다
 FAINT_DB = 12.0
 COPY = 0.75  # 두 파형의 짧은 조각이 이만큼 닮으면 한쪽이 다른 쪽에서 온 것으로 본다. 두 사람이 같은 음을 불러도 이보다 낮다
+PARTIALS = (0.0, 1.0, -1.0, 1.585, -1.585, 2.0, -2.0)  # 옥타브로 잰 배음 관계. 한 목소리의 배음을 두 슬롯이 나눠 가지면 음이 이렇게 갈린다
+KNOWN = 0.5  # 넣어 둔 가사와 이만큼 맞고
+AHEAD = 0.3  # 자기 가사와 맞는 비율보다 이만큼 높으면 그 가사의 것으로 본다. 개발 자료의 정상 줄에서는 0.29가 가장 컸다
+ENOUGH = 5  # 넣어 둔 가사와 견줄 글자 수의 아래쪽 한계
+ONE_VOICE = 0.15  # 서로 다른 음이 함께 있는 때가 이보다 적으면 한 목소리가 두 성부에 들어왔거나 동음이다
 FOLLOW = 0.8  # 두 음이 거의 늘 같은 높이다. 유니즌도 그렇기 때문에 이것만으로는 의심하지 않는다
 
 
@@ -62,6 +71,8 @@ class Pair:
     own: float | None  # 이 성부에 음이 있는 시간의 비율
     follow: float | None  # 두 성부에 모두 음이 있는 때 가운데 음이 같은 비율 (±60센트)
     copy: float | None  # 두 파형의 짧은 조각 상관의 중앙값 (0~1). 1이면 한쪽이 다른 쪽의 복사다
+    apart: float | None = None  # 어느 한쪽이라도 음이 있는 때 가운데, 두 성부에 서로 다른 음이 함께 있는 비율. 옥타브·5도로만 갈린 것은 한 목소리로 본다 (v0.8.2)
+    known: float | None = None  # 상대 성부의 작업본에 넣어 둔 가사와 이어서 맞는 글자의 비율. 넣어 둔 가사가 없으면 None (v0.8.2)
 
 
 @dataclass(frozen=True)
@@ -75,6 +86,7 @@ class Verdict:
     why: str
     other: str = ""
     pairs: tuple[Pair, ...] = field(default=())
+    mine: float | None = None  # 이 성부의 작업본에 넣어 둔 가사와 이어서 맞는 글자의 비율
 
     @property
     def label(self) -> str:
@@ -126,6 +138,25 @@ def overlap(xs, ys, near: float = NEAR_S) -> float:
     return row[-1] / len(xs)
 
 
+def entered(state, a: float | None = None, b: float | None = None) -> str:
+    """작업본에 넣어 둔 가사의 읽기. [a, b]를 주면, 시각이 있는 가사가 그때를 아예 다루지 않을 때 빈 글을 준다 (가사를 일부만 넣은 성부)."""
+    at = [t for i in state.text.index if (t := state.alignment.timing(i)).aligned]
+    if a is not None and at and (b < min(t.start for t in at) - PART_S or a > max(t.end for t in at) + PART_S):
+        return ""
+    pron = state.pronunciation
+    return "".join(GD.letters((p.text if (p := pron.get(s.id)) is not None else "") or s.text) for s in state.text.syllables)
+
+
+def within(chars: str, text: str) -> float:
+    """text의 이어진 한 토막(글자 수의 1.5배)에 순서대로 들어 있는 글자의 비율. 때는 보지 않는다: 넣어 둔 가사의 시각은 아직 없거나 틀릴 수 있다."""
+    if not chars or not text:
+        return 0.0
+    size = max(1, round(1.5 * len(chars)))
+    starts = {*range(0, max(1, len(text) - size + 1), max(1, len(chars) // 4)), max(0, len(text) - size)}
+    xs = [(c, 0.0, 0.0) for c in chars]
+    return max(overlap(xs, [(c, 0.0, 0.0) for c in text[i:i + size]]) for i in starts)
+
+
 # --- 소리의 근거 -----------------------------------------------------------------------------
 
 
@@ -134,13 +165,17 @@ def sound(ev: VE.Evidence, ou: VE.Evidence, y: np.ndarray, z: np.ndarray, sr: in
     k = ev.idx(a, b)
     on = ev.sound[k] | ou.sound[k]
     if not on.any():
-        return {"gap_db": None, "own": None, "follow": None, "copy": None}
+        return {"gap_db": None, "own": None, "follow": None, "copy": None, "apart": None}
     mine, his = np.isfinite(ev.f0[k]), np.isfinite(ou.f0[k])
     both = mine & his
     with np.errstate(invalid="ignore", divide="ignore"):
-        same = np.abs(1200 * np.log2(ev.f0[k] / ou.f0[k])) < VE.SAME_CENTS
+        steps = np.log2(ev.f0[k] / ou.f0[k])
+        same = np.abs(1200 * steps) < VE.SAME_CENTS
+        split = np.abs(steps[:, None] - np.array(PARTIALS)).min(axis=1) * 1200 >= VE.SAME_CENTS
+    any_ = mine | his
     gap = np.maximum(ev.db[k], ev.low) - np.maximum(ou.db[k], ev.low)
-    return {"gap_db": round(float(np.median(gap[on])), 1), "own": round(float((mine & on).sum() / on.sum()), 3), "follow": round(float(same[both].mean()), 3) if both.sum() >= 5 else None, "copy": _copy(y, z, sr, a - ev.zero, b - ev.zero)}
+    return {"gap_db": round(float(np.median(gap[on])), 1), "own": round(float((mine & on).sum() / on.sum()), 3), "follow": round(float(same[both].mean()), 3) if both.sum() >= 5 else None, "copy": _copy(y, z, sr, a - ev.zero, b - ev.zero),
+            "apart": round(float((both & split).sum() / any_.sum()), 3) if any_.sum() >= 5 else None}
 
 
 def _copy(y: np.ndarray, z: np.ndarray, sr: int, a: float, b: float) -> float | None:
@@ -162,9 +197,20 @@ def _copy(y: np.ndarray, z: np.ndarray, sr: int, a: float, b: float) -> float | 
 # --- 판정 ------------------------------------------------------------------------------------
 
 
-def decide(chars: int, pairs: tuple[Pair, ...], missing: tuple[str, ...] = ()) -> tuple[str, str, str]:
-    """(판정, 까닭, 상대 성부 id). missing: 견줄 수 없었던 성부와 그 까닭."""
+def by_words(chars: int, pairs, mine: float | None) -> tuple[str, str, str] | None:
+    """두 성부에 넣어 둔 가사만으로 누설이 뚜렷한가. 아니면 None."""
+    told = max((x for x in pairs if x.known is not None), key=lambda x: x.known, default=None)
+    if told is None or mine is None or chars < ENOUGH or told.known < KNOWN or told.known - mine < AHEAD:
+        return None
+    tell = _tell(told)
+    return LEAK, f"'{told.other_name}'에 넣어 둔 가사와 {100 * told.known:.0f}% 맞고, 이 성부에 넣어 둔 가사와는 {100 * mine:.0f}%만 맞습니다" + (f". {tell}" if tell else ""), told.other
+
+
+def decide(chars: int, pairs: tuple[Pair, ...], missing: tuple[str, ...] = (), mine: float | None = None) -> tuple[str, str, str]:
+    """(판정, 까닭, 상대 성부 id). missing: 견줄 수 없었던 성부와 그 까닭. mine: 이 성부에 넣어 둔 가사와 맞는 비율."""
     lack = ("견주지 못한 성부: " + ", ".join(missing) + ". ") if missing else ""
+    if (got := by_words(chars, pairs, mine)) is not None:
+        return got
     if not pairs:
         return HOLD, lack or "견줄 다른 성부가 없습니다", ""
     p = max(pairs, key=lambda x: (x.same, -(x.gap_db or 0.0)))
@@ -181,6 +227,8 @@ def decide(chars: int, pairs: tuple[Pair, ...], missing: tuple[str, ...] = ()) -
             return LEAK, f"{shares}. {tell}", p.other
         if p.gap_db >= QUIET_DB and p.own >= 0.5 and borrowed:
             return OWN, f"{shares}. '{p.other_name}' 쪽이 이 소리를 받은 것으로 보입니다: {tell}", p.other
+        if p.apart is not None and p.apart < ONE_VOICE and not borrowed and (mine is None or mine < KNOWN):
+            return HOLD, f"{shares}. 두 성부에 서로 다른 음이 함께 있는 때가 {100 * p.apart:.0f}%뿐입니다. 같은 음을 함께 불렀거나 한 사람의 목소리가 두 성부에 들어온 것인데, 소리만으로는 가를 수 없습니다: {tell}", p.other
         if p.gap_db > -FAINT_DB and p.own >= 0.5 and not borrowed:
             return TOGETHER, f"{shares}. {tell}", p.other
         return HOLD, f"{shares}. 근거가 갈립니다: {tell}", p.other
@@ -206,6 +254,8 @@ def _tell(p: Pair) -> str:
         out.append(f"두 음의 높이가 같은 시간 {100 * p.follow:.0f}%")
     if p.copy is not None:
         out.append(f"두 파형이 닮은 정도 {p.copy:.2f}")
+    if p.apart is not None:
+        out.append(f"서로 다른 음이 함께 있는 시간 {100 * p.apart:.0f}%")
     return ", ".join(out)
 
 
@@ -220,6 +270,7 @@ class Track:
     axis: str = ""  # 같은 분리 결과인가. 다르면 시간축과 슬롯을 맞춰 견줄 수 없다
     load: Callable | None = None  # () → (Evidence, 파형, 표본율)
     why: str = ""  # 견줄 수 없는 까닭
+    work: object = None  # 이 성부의 작업본 가사 (LyricsState). 넣어 둔 가사를 근거로 쓴다
 
 
 class Review:
@@ -258,24 +309,35 @@ class Review:
         out = {}
         mine = [t for t in tracks if t.heard is not None and (not only or t.voice_id == only)]
         for i, a in enumerate(mine):
-            got, missing = [], []
+            got, missing, apart = [], [], []
             for b in tracks:
                 if b.voice_id == a.voice_id:
                     continue
                 check()
                 if b.heard is None or b.load is None or a.load is None or a.axis != b.axis:
                     missing.append(f"{b.name}({b.why or a.why or '다른 분리 결과에서 만든 초안입니다'})")
+                    apart.append(b)  # 소리로는 견줄 수 없지만 넣어 둔 가사와는 견줄 수 있다
                     continue
                 got.append((b, self.pair(a, b)))
             rows = []
             for lid, s, e, text in a.heard.lines:
-                n = sum(1 for c in a.heard.chars if s <= c[1] < e or c[1] == s)
-                pairs = tuple(Pair(b.voice_id, b.name, **p[lid]) for b, p in got)
-                kind, why, other = decide(n, pairs, tuple(missing))
-                rows.append(Verdict(lid, a.voice_id, s, e, text, kind, why, other, pairs))
+                said = "".join(c[0] for c in a.heard.chars if s <= c[1] < e or c[1] == s)
+                own = self._words(a, said, (s, e))
+                pairs = tuple(Pair(b.voice_id, b.name, **p[lid], known=self._words(b, said) if own is not None else None) for b, p in got)
+                more = tuple(Pair(b.voice_id, b.name, 0.0, 0.0, None, None, None, None, known=self._words(b, said)) for b in apart) if own is not None else ()
+                kind, why, other = by_words(len(said), pairs + more, own) or decide(len(said), pairs, tuple(missing), own)
+                rows.append(Verdict(lid, a.voice_id, s, e, text, kind, why, other, pairs, own))
             out[a.voice_id] = tuple(rows)
             progress((i + 1) / len(mine), f"성부 견주기 {i + 1}/{len(mine)}")
         return out
+
+    @staticmethod
+    def _words(t: Track, said: str, at: tuple = ()) -> float | None:
+        """넣어 둔 가사와 맞는 비율. at은 이 성부의 가사를 볼 때만 준다: 그 때의 가사를 아직 넣지 않았으면 '맞지 않는다'고 할 수 없다. 소리와 달리 바로 셀 수 있어 간직하지 않는다: 가사를 고쳐도 소리의 근거는 그대로 쓴다."""
+        if t.work is None or t.heard is not None and t.heard.source == "work":  # 그 가사 자신을 판정하는 것이다
+            return None
+        text = entered(t.work, *at)
+        return round(within(said, text), 3) if text else None
 
     def keep(self, tracks: list[Track]) -> dict:
         """지금 성부들의 짝만 남긴 것. 프로젝트에 적는다 (가사는 들어 있지 않다)."""
@@ -297,13 +359,13 @@ def tracks_of(region, drafts, sources, inputs: dict | None = None, first: str = 
         elif inp is not None and not inp.problem and any(v.lyrics.alignment.timing(i).aligned for i in v.lyrics.text.index):
             h, rec = heard(v.voice_id, v.name, v.lyrics, source="work"), inp.record()
         else:
-            out.append(Track(None, v.voice_id, v.name, why="인식 결과가 없습니다"))
+            out.append(Track(None, v.voice_id, v.name, why="인식 결과가 없습니다", work=v.lyrics))
             continue
         s, wave, slot = by.get(rec.get("sid")), str(rec.get("wave", "S0")), int(rec.get("slot", -1))
         if s is None or not 0 <= slot < len(s.slots):
-            out.append(Track(h, v.voice_id, v.name, why="초안을 만든 분리 결과가 없습니다"))
+            out.append(Track(h, v.voice_id, v.name, why="초안을 만든 분리 결과가 없습니다", work=v.lyrics))
             continue
-        out.append(Track(h, v.voice_id, v.name, f"{s.sid}|{wave}|{slot}|{rec.get('sha256', '')}", f"{s.sid}|{wave}", lambda s=s, k=slot: _open(s, k)))
+        out.append(Track(h, v.voice_id, v.name, f"{s.sid}|{wave}|{slot}|{rec.get('sha256', '')}", f"{s.sid}|{wave}", lambda s=s, k=slot: _open(s, k), work=v.lyrics))
     return out
 
 

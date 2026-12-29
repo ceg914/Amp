@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from amp.engine.harmony import voice_evidence as VE
 from amp.lyrics import review
 
-BROKEN, PHRASE, REPEAT, WEAK = "broken", "phrase", "repeat", "weak"
+BROKEN, PHRASE, REPEAT, WEAK, BLIND = "broken", "phrase", "repeat", "weak", "blind"
 BAD = "\ufffd"
 WORD_MIN = 0.50  # 단어 확률의 평균. v0.7.6의 값 그대로
 FIT_MIN = 0.12  # 정렬 점수의 평균. v0.7.6의 값 그대로. 단어 확률이 높으면 봐주는 규칙은 재 보고 버렸다 (맞는 줄 하나에 틀린 줄 열 개 넘게 딸려 왔다)
@@ -35,6 +35,7 @@ class Line:
     word: float | None
     fit: float | None
     syllables: int
+    hand: bool = False  # 시각을 모두 사용자가 정했다
 
 
 def broken(text: str) -> bool:
@@ -56,14 +57,16 @@ def from_model(start: float, end: float, text: str, review_reasons) -> list[dict
     return out
 
 
-def scores(start: float, end: float, text: str, word: float | None, fit: float | None) -> list[dict]:
-    """단어 확률과 정렬 점수에서 나온 까닭."""
+def scores(start: float, end: float, text: str, word: float | None, fit: float | None, hand: bool = False) -> list[dict]:
+    """단어 확률과 정렬 점수에서 나온 까닭. hand: 사용자가 시각을 정한 줄이라 모델의 값이 없는 것이 당연하다."""
     row = lambda level, why: {"kind": WEAK, "level": level, "start": start, "end": end, "text": text, "why": why}  # noqa: E731
     out = []
     if word is not None and word < WORD_MIN:
         out.append(row(VE.HOLD, f"단어 확률이 평균 {word:.2f}로 낮습니다"))
     if fit is not None and fit < FIT_MIN:
         out.append(row(VE.HOLD, f"정렬 모델이 이 소리에서 이 글자를 거의 찾지 못했습니다 (점수 평균 {fit:.2f})"))
+    if word is None and fit is None and text.strip() and not hand:  # v0.8.1: 값이 없는 것은 높은 것이 아니다
+        out.append({**row(VE.HOLD, "얼마나 확실한지 알려 주는 값이 하나도 없습니다 (단어 확률·정렬 점수). 확실한 것으로 보지 않습니다"), "kind": BLIND})
     return out
 
 

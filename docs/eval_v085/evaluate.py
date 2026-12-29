@@ -36,6 +36,7 @@ _spec.loader.exec_module(E8)
 OLD, C8 = E8.OLD, E8.cases8
 
 SPLITS = ("sdev", "sseal", "vndev", "vnseal", "vnsealj", "mndev", "mnseal", "vjdev", "vjseal")
+PUBLIC = ("dev", "final", "vdev", "vfinal", "mdev", "mfinal")  # v0.8.0까지의 자료. 다시 만들지 않고 돌리기만 한다
 PAIRS = 6  # 언어마다 짝지은 장면의 수
 CLIP_S = 90.0
 
@@ -184,7 +185,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["build", "separate", "run"])
     p.add_argument("work", type=Path)
-    p.add_argument("--split", required=True, choices=SPLITS)
+    p.add_argument("--split", required=True, choices=SPLITS + PUBLIC)
     p.add_argument("--scene", type=int, nargs="*")
     p.add_argument("--way", nargs="*")
     p.add_argument("--models", type=Path)
@@ -192,18 +193,29 @@ def main() -> int:
     p.add_argument("--jam", type=Path)
     p.add_argument("--frozen", default="")
     p.add_argument("--tag", default="")
-    p.add_argument("--budget", default="default", choices=["076", "default"])
+    p.add_argument("--budget", default="default", choices=["076", "default", "thin", "gap"], help="thin: 덜 들은 구간 다시 듣기(v0.8.1), gap: v0.8.0의 빈 곳 다시 듣기")
     p.add_argument("--recognizer", default="")
     p.add_argument("--rec-path", type=Path)
     p.add_argument("--rec-python", default="")
     p.add_argument("--quick", type=int, default=0, help="이만큼의 스레드로 이 프로세스 안에서 돌린다 (quick.py)")
     a = p.parse_args()
     if a.step == "build":
+        if a.split in PUBLIC:
+            raise SystemExit("공개 자료는 다시 만들지 않습니다.")
         build(a)
         return 0
     if "seal" in a.split and not (a.work / a.split / "FROZEN").exists():
         raise SystemExit("봉인 자료를 만든 기록이 없습니다.")
-    names(a.work, a.split)
+    if a.split in SPLITS or a.split.startswith("v"):
+        names(a.work, a.split)
+    if a.budget in ("thin", "gap"):
+        from dataclasses import replace
+
+        from amp.engine.harmony import voice_lyrics as VLY
+        from amp.lyrics import budget as BG
+
+        old = VLY.Options.__init__
+        VLY.Options.__init__ = lambda self, *x, **k: old(self, *x, **{"budget": replace(BG.DEFAULT, thin=a.budget == "thin"), **k})
     if a.quick and a.step == "run":
         from quick import Runner
 

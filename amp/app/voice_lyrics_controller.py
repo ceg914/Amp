@@ -106,6 +106,7 @@ class VoiceLyricsController(QObject):
         p.leak_mine.clicked.connect(lambda: self.hear_leak(False))
         p.leak_other.clicked.connect(lambda: self.hear_leak(True))
         p.leak_pick.clicked.connect(self.toggle_leak)
+        p.leak_give.clicked.connect(self.give_leak)
         p.keep.clicked.connect(lambda: self.open_draft(""))
         p.apply.clicked.connect(lambda: self.apply())
 
@@ -764,6 +765,7 @@ class VoiceLyricsController(QObject):
         row = self.plan.row(v.line) if v is not None and self.plan is not None and any(x.key == v.line for x in self.plan.rows) else None
         p.leak_mine.setEnabled(v is not None)
         p.leak_other.setEnabled(v is not None and bool(v.other))
+        p.leak_give.setEnabled(v is not None and v.kind in (LL.LEAK, LL.HOLD) and bool(v.other) and not p.stale.text())
         p.leak_pick.setEnabled(row is not None and row.selectable and not p.stale.text())
         p.leak_pick.setText("넣기에서 빼기" if row is None or row.key in self.on else "넣기에 고르기")
 
@@ -791,6 +793,27 @@ class VoiceLyricsController(QObject):
         self.touched.add(v.line)
         self._show_rows()
         self._show_leak()
+
+    def give_leak(self) -> None:
+        """고른 줄을 상대 성부의 가사에 더한다. 초안의 글자는 그대로 두고, 이 성부에 넣을 줄에서 뺀다."""
+        from amp.engine.harmony import lyrics_move as LM
+
+        v, d, r = self._leak(), self.draft, self.ctl.current()
+        if v is None or d is None or r is None or not v.other or r.index(v.other) < 0:
+            return
+        to = r.voice(v.other)
+        try:
+            new = r.with_voice(replace(to, lyrics=LM.give_line(d.lyrics, v.line, to.lyrics)))
+        except EditError as e:
+            self.ctl.error(str(e))
+            return
+        if not self.ctl.push(new, "다른 성부의 말로 판단한 줄 옮기기"):
+            return
+        self.on.discard(v.line)
+        self.touched.add(v.line)
+        self._show_rows()
+        self._show_leak()
+        self._say(f"'{to.name}'의 가사에 한 줄을 더했습니다. 이 초안의 글자는 그대로입니다. 실행 취소할 수 있습니다.")
 
     def _show_counts(self) -> None:
         p, r = self.page, self.ctl.current()

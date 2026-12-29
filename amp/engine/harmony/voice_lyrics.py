@@ -38,6 +38,7 @@ VERSION = 1
 CONTEXT_S = 0.5  # 구간 안의 일부만 고르면 앞뒤로 이만큼 더 들려준다. 그 자리에서 나온 말은 버린다
 SAME_WORD = 0.5  # 같은 글자의 두 단어가 이만큼 겹치면 창 경계에서 두 번 나온 것으로 본다
 FAR_S = 0.6  # 인식한 단어 시각과 정렬한 음절 시각이 이보다 멀면 알린다
+LEAD_S = 0.025  # 정렬 모델의 시작·끝은 노래 주석보다 28~50ms 늦게 치우쳐 있다. 개발 자료 셋에서 고른 값이다 (docs/eval_v085/alignment.md)
 LANGUAGES = ("ko", "ja", "en")
 
 
@@ -245,7 +246,7 @@ def _doubtful(state: LyricsState, items: list[dict]) -> list[dict]:
 
     분리한 성부에서는 인식 모델이 없는 말을 그럴듯하게 지어낸다. 인식 모델 자신의 단어 확률과, 인식 모델과 상관없는
     정렬 모델의 점수를 따로 본다. 정답일 확률이 아니다."""
-    return [r for x in _facts(state, items) for r in LC.scores(x.start, x.end, x.text, x.word, x.fit)]
+    return [r for x in _facts(state, items) for r in LC.scores(x.start, x.end, x.text, x.word, x.fit, x.hand)]
 
 
 def _facts(state: LyricsState, items: list[dict]) -> list[LC.Line]:
@@ -258,7 +259,8 @@ def _facts(state: LyricsState, items: list[dict]) -> list[LC.Line]:
         # 일본어는 띄어쓰기가 없어 items에는 한 줄이 한 덩어리다. 인식 모델이 낸 조각의 확률을 쓴다
         said = [w.probability for w in (raw[ln.asr_segment].words if ln.asr_segment in raw else ()) if w.probability is not None]
         fits = [t.confidence for s in ln.syllables if (t := state.alignment.timing(s.id)).aligned and t.start_source == "model" and t.confidence is not None]
-        out.append(LC.Line(its[0]["line_start"], its[0]["line_end"], ln.text, sum(said) / len(said) if said else None, sum(fits) / len(fits) if fits else None, len(ln.syllables)))
+        hand = bool(ln.syllables) and all((t := state.alignment.timing(s.id)).aligned and t.start_source == "user" for s in ln.syllables)
+        out.append(LC.Line(its[0]["line_start"], its[0]["line_end"], ln.text, sum(said) / len(said) if said else None, sum(fits) / len(fits) if fits else None, len(ln.syllables), hand))
     return out
 
 
@@ -354,7 +356,24 @@ def _align(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsEngi
             raw[x["id"]] = [x["start"], x["end"], x.get("detected_end")]
             times[x["id"]] = SyllableTiming(ax.song(x["start"]), ax.song(x["end"]), x.get("confidence"), str(x.get("start_source", "model")), str(x.get("end_source", "inferred")))
     failed = set(res.targets) - ok
-    return {"times": times, "raw": raw, "failed": [s.id for s in state.text.syllables if s.id in failed], "warnings": list(res.warnings), "model": res.info, "settings": {**res.settings, "zero_s": ax.zero}, "check": res.check}
+    floor = {i: w[1] for w in windows or () for i in w[0]}
+    times = _lead(state, times, floor, ax.zero, windows is not None)
+    return {"times": times, "raw": raw, "failed": [s.id for s in state.text.syllables if s.id in failed], "warnings": list(res.warnings), "model": res.info, "settings": {**res.settings, "zero_s": ax.zero, "lead_s": LEAD_S}, "check": res.check}
+
+
+def _lead(state: LyricsState, times: dict, floor: dict, zero: float, windowed: bool) -> dict:
+    """정렬 모델은 글자가 시작한 조금 뒤에 그 글자를 낸다. 모두 같은 만큼 앞당긴다 (v0.8.3). 순서는 그대로고, 고정한 음절과 찾는 범위의 시작은 넘지 않는다."""
+    out, wall = {}, zero
+    for s in state.text.syllables:
+        t = times.get(s.id)
+        if t is None:
+            o = state.alignment.timing(s.id)
+            if o.aligned and (not windowed or o.user_edited or s.id in state.guard.locks):  # 범위를 정해 맞출 때 자동으로 놓인 앞 음절의 끝은 뒤에서 맞춘다 (range_align)
+                wall = max(wall, o.end)
+            continue
+        a = min(t.start, max(wall, floor.get(s.id, zero), t.start - LEAD_S))
+        out[s.id] = replace(t, start=a, end=max(a + 0.01, t.end - LEAD_S))
+    return out
 
 
 def _rows(state: LyricsState, times: dict) -> list[AR.Syl]:
@@ -368,7 +387,7 @@ def _relisten(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsE
     got = _align(state, inp, opt, eng, "all", None, lambda f, m: progress(0.4 * f, m), token)
     fixed = {k: t for k, t in state.alignment.timings.items() if t.aligned and t.user_edited and not t.stale and k not in got["times"]}
     rows = sorted(_rows(state, {**fixed, **got["times"]}), key=lambda s: s.start)
-    groups = AR.suspects(rows, AR.judge(rows, got["check"], inp.axis.song, ev, [(n.start, n.end) for n in notes]), got["check"], frozenset(fixed))
+    groups = AR.suspects(rows, AR.judge(rows, got["check"], lambda t: inp.axis.song(t) - LEAD_S, ev, [(n.start, n.end) for n in notes]), got["check"], frozenset(fixed))
     none = {**got, "times": {}, "raw": {}, "failed": [], "check": {}, "settings": {**got["settings"], "mode": "risk"}}
     if not groups:
         return {**none, "warnings": [*got["warnings"], "크게 어긋났다고 볼 만한 구간이 없습니다. 어긋난 곳이 없다는 뜻은 아닙니다."]}
@@ -377,7 +396,7 @@ def _relisten(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsE
         lo, hi = inp.axis.zero, inp.axis.end
         if a:  # 앞의 고정점이 자동 결과면 그 끝은 옛 자리에서 정한 값이다. 시작만 지킨다
             t = base[rows[a - 1].id]
-            lo = t.end if rows[a - 1].id in fixed else t.start
+            lo = t.end if rows[a - 1].id in fixed else t.start + LEAD_S  # 모델이 그 음절을 들은 자리
             if rows[a - 1].id not in fixed:
                 base[rows[a - 1].id] = replace(t, end=min(t.end, t.start + 0.04))
         if b < len(rows):
@@ -408,7 +427,7 @@ def _relisten(state: LyricsState, inp: VoiceInput, opt: Options, eng: LE.LyricsE
 def risky(state: LyricsState, got: dict, inp: VoiceInput, ev, notes=()) -> list[dict]:
     """새로 맞춘 음절 가운데 크게 어긋났을 구간 (까닭 목록의 꼴)."""
     rows = _rows(state, got["times"])
-    return AR.ranges(rows, AR.judge(rows, got["check"], inp.axis.song, ev, [(n.start, n.end) for n in notes]))
+    return AR.ranges(rows, AR.judge(rows, got["check"], lambda t: inp.axis.song(t) - LEAD_S, ev, [(n.start, n.end) for n in notes]))
 
 
 def align(inp: VoiceInput, base: ST.Voice, region: ST.HarmonyRegion, opt: Options, mode: str = "all", ids=None, progress: ProgressFn | None = None, token: CancelToken | None = None,

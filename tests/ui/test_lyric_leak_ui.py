@@ -74,6 +74,27 @@ def test_a_leaked_line_is_shown_with_evidence_and_left_out(qtbot, win, monkeypat
     assert [x.kind for x in c.leaks.values()] == [LL.OWN]
 
 
+def test_t116_a_leaked_line_moves_only_when_the_user_asks(qtbot, win, monkeypatch):  # noqa: F811
+    c, _ears = scene(qtbot, win, monkeypatch, True)
+    go(qtbot, c, 0, 1)
+    region = c.ctl.current()
+    a, b = (v.voice_id for v in region.voices[:2])
+    find(qtbot, c, b)
+    assert c.ctl.current() is region  # 판정만으로는 아무것도 옮기지 않는다
+    line, old = next(iter(c.leaks)), region.voice(a).lyrics
+    c.page.leaks.selectRow(0)
+    assert c.page.leak_give.isEnabled()
+    c.on = {line}
+    c.page.leak_give.click()
+    now = c.ctl.current()
+    assert now.voice(a).lyrics.text.lines[-1].text == HIGH and len(now.voice(a).lyrics.text.lines) == len(old.text.lines) + 1
+    assert (now.voice(b).lyrics, now.voice(b).notes) == (region.voice(b).lyrics, region.voice(b).notes)
+    assert line not in c.on
+    assert c.draft.lyrics.text.text == HIGH
+    c.ctl.space().stack.undo()
+    assert c.ctl.current().voice(a).lyrics == old
+
+
 def test_two_voices_singing_their_own_words_and_a_missing_one(qtbot, win, monkeypatch):  # noqa: F811
     c, _ears = scene(qtbot, win, monkeypatch, False)
     ids = [v.voice_id for v in c.ctl.current().voices]

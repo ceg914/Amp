@@ -1,23 +1,32 @@
 """정렬이 크게 어긋났을 자리를 짚는다 (v0.7.6.1). Qt·모델 비의존. 시각을 고치지 않고 '확인 필요' 구간만 만든다.
 
-근거는 네 가지다. 정답 시각은 쓰지 않는다 (평가할 때만 쓴다).
+근거는 다섯 가지다. 정답 시각은 쓰지 않는다 (평가할 때만 쓴다).
 - 다른 자리에서 시작할 확률: 정렬 모델의 글자 확률로 가능한 모든 놓는 방법을 더해 잰다 (``ctc.cross_check`` 의 near)
 - 줄 하나만 따로 다시 맞춘 시각과의 차이 (line)
+- 조건을 조금 바꿔 전체를 다시 놓은 시각과의 차이 (cool, star. v0.8.1): 옳은 자리는 잘 움직이지 않는다
 - 음절 안의 무음과 이웃 음절과의 간격: 소리가 끊긴 뒤에야 다음 음절이 나오거나 두 음절이 거의 같은 때에 붙었다
 - 분리 파형의 유성 구간·음표와의 차이: 소리도 음표도 없는 자리에 놓였다
+
+앞의 세 가지는 v0.8.1부터 하나의 점수로 묶는다 (``score``). 계수와 문턱은 개발 자료 1,712음절에서 정했고 공개 회귀 자료에서 그대로 확인했다 (docs/eval_v085/warnings.md).
 
 읽을 소리가 없거나 근거를 얻지 못한 음절은 '괜찮음'이 아니라 '미확정'이다. 문턱은 개발 자료로 정했다 (docs/eval_v080/align_risk.md)."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from amp.engine.harmony import voice_evidence as VE
 
 RISK, UNSURE = "align_risk", "align_unknown"
-VERSION = 1
-NEAR_MIN = 0.55  # 고른 시작 ±0.15초 안에서 시작할 확률이 이보다 낮으면 위험
-LINE_S = 0.25  # 줄만 따로 맞춘 시작이 이만큼 다르면 위험
+VERSION = 2
+NEAR_MIN = 0.55  # 고른 시작 ±0.15초 안에서 시작할 확률이 이보다 낮으면 까닭에 적는다
+LINE_S = 0.25  # 줄만 따로 맞추거나 조건을 바꾼 시작이 이만큼 다르면 까닭에 적는다
+WEIGHTS = {"near": 1.792, "line": 0.333, "cool": 1.197, "star": 1.012}  # 개발 자료에서 맞춘 로지스틱 회귀
+BIAS = -0.939
+HALF = 0.5  # 이 근처에서 시작할 확률이 반도 안 되면 다른 근거가 없어도 위험
+STILL_S = 0.1  # 이만큼 움직인 것은 같은 자리로 본다
+FAR_S = 3.0  # 차이는 여기까지만 센다. 다시 찾지 못한 것도 이만큼으로 본다
 SOFT_NEAR = 0.65  # 아래의 약한 근거는 확률도 이보다 낮을 때만 본다
 HOLE_S = 0.35  # 줄 안에서 음절이 시작한 뒤 다음 음절 전까지의 무음
 CRAMP_S = 0.05  # 다음 음절까지의 간격
@@ -38,6 +47,14 @@ class Syl:
     source: str = "model"  # estimated면 읽을 소리가 없어 이웃 사이에서 정한 값이다
 
 
+def score(c: dict, start: float, to_song) -> float:
+    """0보다 크면 크게 어긋났을 만하다. 확률로 읽으면 안 된다 (개발 자료의 비율로 맞춘 값이다)."""
+    size = lambda x: math.log1p(min(FAR_S, max(0.0, x - STILL_S)) / 0.1)  # noqa: E731
+    line = abs(to_song(c["line"]) - start) if c.get("line") is not None else 0.0
+    moved = {k: abs(to_song(c[k]) - start) if c.get(k) is not None else FAR_S for k in ("cool", "star")}
+    return BIAS + WEIGHTS["near"] * (1.0 - c["near"]) + WEIGHTS["line"] * size(line) + sum(WEIGHTS[k] * size(x) for k, x in moved.items())
+
+
 def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | None, notes: list[tuple[float, float]] = ()) -> dict[str, tuple[str, list[str]]]:
     """음절 id → (RISK 또는 UNSURE, 근거들). 괜찮아 보이는 음절은 없다."""
     out: dict[str, tuple[str, list[str]]] = {}
@@ -48,11 +65,19 @@ def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | No
         if s.source != "model" or near is None:
             out[s.id] = (UNSURE, ["읽을 소리를 몰라 모델로 확인하지 못했습니다" if s.source != "model" else "이 음절은 다시 확인하지 못했습니다"])
             continue
-        why = []
+        why, new = [], "cool" in c or "star" in c  # 옛 초안에는 다시 놓아 본 시각이 없다. 그때는 v0.8.0의 규칙으로 읽는다
+        bad = new and (near < HALF or score(c, s.start, to_song) > 0)
         if near < NEAR_MIN:
             why.append(f"정렬 모델로 보면 이 근처에서 시작할 가능성이 {100 * near:.0f}%입니다")
         if line is not None and abs(to_song(line) - s.start) > LINE_S:
             why.append(f"이 줄만 따로 맞추면 {to_song(line):.2f}초입니다 ({to_song(line) - s.start:+.2f}초)")
+        move = max((abs(to_song(c[k]) - s.start) for k in ("cool", "star") if c.get(k) is not None), default=0.0)
+        if move > LINE_S:
+            why.append(f"정렬 조건을 조금 바꾸면 {move:.2f}초 옮겨 갑니다")
+        if new and not bad:
+            why = []
+        elif new and not why:
+            why.append("여러 근거를 합치면 어긋났을 가능성이 큽니다")
         if near < SOFT_NEAR:
             nxt = rows[j + 1] if j + 1 < len(rows) and rows[j + 1].line == s.line else None
             if nxt is not None and nxt.start - s.start < CRAMP_S:

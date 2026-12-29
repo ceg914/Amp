@@ -329,6 +329,7 @@ def activity_mask(rms_db: np.ndarray, floor_db: float = 35.0, dilate_frames: int
 
 NEAR_S = 0.15  # 고른 시작에서 이만큼 안에 있을 확률을 잰다
 COOL = 0.5  # 모델의 확신을 누르는 정도. 1이면 모델 값 그대로인데, 그러면 틀린 자리에서도 확률이 1에 붙는다
+SHAKE_KNEE = -6.0  # 전체를 다시 놓을 때 누르는 범위
 KNEE = -5.0  # 로그 확률이 이보다 낮은 글자는 누르지 않는다. 길고 조용한 곳의 아주 작은 확률이 모여 커지지 않게 한다
 
 
@@ -373,6 +374,7 @@ def cross_check(logp: np.ndarray, units: list[Unit], results: list[UnitResult], 
 
     - ``near``: 고른 시작 ±0.15초 안에서 시작할 확률 (모델의 확신을 눌러 잰 값이라 정답일 확률이 아니다)
     - ``line``: 앞뒤 줄을 빼고 그 줄만, 앞줄의 시작부터 뒷줄의 끝까지에서 다시 찾은 시작
+    - ``cool``, ``star``: 모델의 확신을 누르거나 가사가 아닌 소리로 넘기는 것을 어렵게 한 뒤 전체를 다시 놓은 시작 (v0.8.1). 조건을 조금 바꿔 크게 옮겨 가면 믿기 어렵다
     - ``gap``: 모델이 글자를 들은 프레임에서 이 가사의 글자가 가장 그럴듯한 글자보다 얼마나 못한가 (로그 확률의 평균 차이. 0이 가장 좋다)
     anchors: 고정한 음절 (순번 → (시작, 끝)). 다시 찾을 때도 넘어가지 않는다. spans: 묶음마다 찾을 범위가 정해져 있으면 [(첫 음절, 끝 음절(미포함), 시작 초, 끝 초)]"""
     anchors = anchors or {}
@@ -394,6 +396,13 @@ def cross_check(logp: np.ndarray, units: list[Unit], results: list[UnitResult], 
     best, heard = plain.max(axis=1), plain.argmax(axis=1) != blank - (star < blank)
     lp = apply_activity(logp, active, blank, star)
     cool = np.where(np.arange(logp.shape[1]) == star, lp, np.where(lp > KNEE, COOL * lp, lp - (1 - COOL) * KNEE))
+    names = np.arange(logp.shape[1])
+    held = {i: anchors[i] for i in anchors}
+    for name, turned in (("cool", np.where(names == star, logp, np.where(logp > SHAKE_KNEE, 0.5 * logp, logp - 0.5 * SHAKE_KNEE))), ("star", np.where(names == star, logp - 1.0, logp))):
+        again = align_windows(turned, units, spans, dt=dt, star=star, blank=blank, active=active)[0] if spans else align(turned, units, dt=dt, star=star, blank=blank, anchors=held, active=active)[0]
+        for r in again:
+            if r.syllable_id in out:
+                out[r.syllable_id][name] = round(r.start, 3)
     same = lambda i, j: 0 <= j < len(rows) and [u.tokens for u in units[rows[j][0]:rows[j][1]]] == [u.tokens for u in units[rows[i][0]:rows[i][1]]]  # noqa: E731
     for k, (a, b) in enumerate(rows):
         if not place[k]:

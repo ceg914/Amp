@@ -145,3 +145,109 @@ def test_word_times_are_used_when_a_syllable_has_none():
     h = LL.heard(A, "성부 1", LyricsState(t), ({"ids": ids, "start": 1.0, "end": 2.0},))
     assert {(a, b) for _c, a, b in h.chars} == {(1.0, 2.0)}  # 단어의 구간을 그대로 쓰고 음절 시각을 나누어 지어내지 않는다
 
+
+
+# --- v0.8.2: 자기 음이 있는 누설, 넣어 둔 가사, 한 목소리가 두 성부에 (T113~T116) -------------------
+
+
+def words(text, *at):
+    """넣어 둔 가사. at: (시작, 끝)을 주면 고르게 놓은 시각이 있다."""
+    t = ops.make_text(text, "ko")
+    n = len(t.syllables)
+    a, b = at or (0.0, 0.0)
+    return LyricsState(t, Alignment({s.id: SyllableTiming(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, 0.9, "model", "model") for i, s in enumerate(t.syllables)} if at else {}))
+
+
+def with_words(t, state):
+    from dataclasses import replace
+
+    return replace(t, work=state)
+
+
+def two(seed=1):
+    """두 성부가 저마다 다른 음을 낸다. 크기는 같다."""
+    return (voice(220, [(1, 3)], seed=seed), [(1, 3, 220)]), (voice(277, [(1, 3)], seed=seed + 1), [(1, 3, 277)])
+
+
+MY, YOURS = "바람은 멀리 갔는데", "노래를 함께 부른다"
+
+
+def test_t113_words_of_the_other_over_ones_own_note_are_suspected_when_both_lyrics_are_known():
+    """이 성부에 자기 음이 있고 크기도 같은데 인식한 말은 상대의 것이다. 소리로는 화음과 같아 보인다."""
+    ya, yb = two()
+    a, b = track(said(A, LINE), *ya), track(said(B, LINE), *yb)
+    assert judge(a, b)[0] == {A: [LL.TOGETHER], B: [LL.TOGETHER]}  # 넣어 둔 가사를 모르면 가를 근거가 없다
+    a, b = with_words(a, words(YOURS)), with_words(b, words(MY))
+    kinds, out = judge(a, b)
+    v = out[B][0]
+    assert kinds == {A: [LL.TOGETHER], B: [LL.LEAK]} and v.other == A
+    assert v.mine <= 0.35 and v.pairs[0].known == 1.0 and "넣어 둔 가사와 100% 맞고" in v.why and "음이 있는 시간 100%" in v.why
+
+
+def test_t113_the_other_voice_may_have_no_recognition_yet():
+    ya, yb = two()
+    b = with_words(track(said(B, LINE), *yb), words(MY))
+    kinds, out = judge(b, LL.Track(None, A, "성부 1", why="인식 결과가 없습니다", work=words(YOURS)))
+    assert kinds == {B: [LL.LEAK]} and out[B][0].other == A
+    assert judge(b, LL.Track(None, A, "성부 1", why="인식 결과가 없습니다"))[0] == {B: [LL.HOLD]}
+
+
+def test_t114_chorus_and_unison_are_never_called_leaks():
+    ya, yb = two()
+    same = words(YOURS)
+    a, b = with_words(track(said(A, LINE), *ya), same), with_words(track(said(B, LINE), *yb), same)
+    assert judge(a, b)[0] == {A: [LL.TOGETHER], B: [LL.TOGETHER]}
+    uni = with_words(track(said(B, LINE), voice(220.6, [(1, 3)], gain=0.5, seed=3), [(1, 3, 220.6)]), same)
+    kinds, out = judge(a, uni)
+    assert LL.LEAK not in sum(kinds.values(), [])
+    # 이 성부의 가사를 1절만 넣어 두었다. 2절은 넣어 둔 가사와 맞지 않는다고 할 수 없다
+    part = with_words(track(said(B, ("노래를 함께 부른다", 41.0, 43.0)), np.concatenate([np.zeros(40 * SR), yb[0]]), [(41, 43, 277)]), words(MY, 1.0, 3.0))
+    whole = with_words(track(said(A, ("노래를 함께 부른다", 41.0, 43.0)), np.concatenate([np.zeros(40 * SR), ya[0]]), [(41, 43, 220)]), words(YOURS, 41.0, 43.0))
+    assert judge(whole, part)[0][B] == [LL.TOGETHER]
+
+
+def test_t114_delayed_chorus_and_other_languages_are_not_leaks():
+    ya, yb = voice(220, [(1, 3)], seed=1), voice(277, [(3.5, 5.5)], seed=2)
+    a = with_words(track(said(A, LINE), ya, [(1, 3, 220)]), words(YOURS))
+    late = with_words(track(said(B, ("노래를 함께 부른다", 3.5, 5.5)), yb, [(3.5, 5.5, 277)]), words(YOURS))
+    assert judge(a, late)[0] == {A: [LL.OTHER], B: [LL.OTHER]}
+    p = LL.Pair(A, "성부 1", 0.0, 0.0, -1.0, 0.9, 0.0, 0.1, 0.6, 0.1)
+    assert LL.decide(12, (p,), mine=0.9)[0] == LL.OTHER  # 다른 언어를 동시에 부른다
+
+
+def test_t115_one_voice_in_both_slots_is_held_and_swapping_moves_the_verdict():
+    """한 사람의 배음을 두 성부가 나눠 가졌다. 글자도 때도 같고 음은 옥타브로만 갈린다."""
+    low, high = (voice(220, [(1, 3)], seed=1), [(1, 3, 220)]), (voice(440, [(1, 3)], seed=5), [(1, 3, 440)])
+    kinds, out = judge(track(said(A, LINE), *low), track(said(B, LINE), *high))
+    assert kinds == {A: [LL.HOLD], B: [LL.HOLD]} and out[B][0].pairs[0].apart == 0.0 and "소리만으로는 가를 수 없습니다" in out[B][0].why
+    ya, yb = two()
+    for mine, other, who in ((words(MY), words(YOURS), B), (words(YOURS), words(MY), A)):  # 성부를 맞바꿔 넣으면 의심도 따라 옮겨 간다
+        got = judge(with_words(track(said(A, LINE), *ya), other), with_words(track(said(B, LINE), *yb), mine))[0]
+        assert got[who] == [LL.LEAK] and got[A if who == B else B] == [LL.TOGETHER]
+
+
+def test_t116_short_or_uncertain_words_are_held_and_lyrics_do_not_spoil_the_sound_cache():
+    ya, yb = two()
+    p = LL.Pair(A, "성부 1", 0.0, 0.0, None, None, None, None, None, 1.0)
+    assert LL.by_words(4, (p,), 0.0) is None and LL.by_words(9, (p,), None) is None and LL.by_words(9, (p,), 0.75) is None
+    a, b = track(said(A, LINE), *ya), track(said(B, LINE), *yb)
+    r = LL.Review()
+    first = r.run([a, b])
+    kept = dict(r.kept)
+    again = r.run([with_words(a, words(YOURS)), with_words(b, words(MY))])  # 가사만 넣었다. 소리는 다시 재지 않는다
+    assert r.done == 2 and r.kept == kept and first[B][0].kind == LL.TOGETHER and again[B][0].kind == LL.LEAK
+    assert not any(k in row for pair in kept.values() for row in pair.values() for k in ("known", "text"))  # 가사는 적지 않는다
+    r.run([a, track(said(B, LINE), 0.9 * yb[0], yb[1])])
+    assert r.done == 4 and set(kept) <= set(r.kept)
+
+
+def test_a_line_is_given_to_the_other_voice_with_new_ids():
+    from amp.engine.harmony import lyrics_move as LM
+
+    src, dst = words(MY + "\n" + YOURS, 1.0, 5.0), words("먼저 있던 말", 0.0, 0.9)
+    line = src.text.lines[1]
+    got = LM.give_line(src, line.id, dst)
+    assert [ln.text for ln in got.text.lines] == ["먼저 있던 말", YOURS] and got.text.lines[0] == dst.text.lines[0]
+    assert not set(got.text.index) & set(src.text.index) and got.alignment.timing(got.text.lines[1].syllables[0].id).start == src.alignment.timing(line.syllables[0].id).start
+    with pytest.raises(Exception, match="찾지 못했습니다"):
+        LM.give_line(src, "없음", dst)

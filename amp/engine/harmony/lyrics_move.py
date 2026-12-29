@@ -3,6 +3,7 @@
 - 옮기기: 어절(LyricWord) 단위. 한 어절에 연결된 음표가 모두 옮겨질 때만 가사도 함께 옮긴다. 일부 음표만 옮기면 어절은 그대로 남고
   옮긴 음표와의 연결만 끊는다 (글자를 잘라 두 성부에 나눠 갖지 않게)
 - 메인 가사 복사: 음절 id를 새로 만들고 메인 음표와의 연결은 버린다. 자동으로 실행하지 않는다
+- 줄 하나 건네기 (v0.8.2, ``give_line``): 다른 성부의 말로 판단한 줄을 사용자가 고른 때에만 상대의 가사에 더한다
 - 성부 사이 복사 (v0.7.6, ``copy_voice``): 기본은 원문만. 시각은 같은 구간(같은 시간축)에서 사용자가 고를 때만. 연결·잠금은 가져오지 않는다
 """
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Iterable
 
+from amp.core.errors import EditError
 from amp.core.ids import new_id
 from amp.lyrics import guard as GD
 from amp.lyrics import pronunciation as P
@@ -127,6 +129,14 @@ def copy_range(main: LyricsState, start: float, end: float) -> LyricsState:
 
 
 # --- 성부 사이 복사 (v0.7.6) -----------------------------------------------------------------
+
+
+def give_line(src: LyricsState, line: str, dst: LyricsState) -> LyricsState:
+    """src의 줄 하나를 시각과 함께 dst에 더한 새 상태. dst에 있던 가사는 바꾸지 않고, src는 건드리지 않는다."""
+    one = _with_lines(src, (ln for ln in src.text.lines if ln.id == line))
+    if one.text.is_empty:
+        raise EditError("이 줄을 찾지 못했습니다.")
+    return copy_voice(GD.with_guard(one, raw=""), dst, times=True, append=True)
 
 
 def copy_voice(src: LyricsState, dst: LyricsState, *, times: bool = False, pron: bool = False, append: bool = False) -> LyricsState:
