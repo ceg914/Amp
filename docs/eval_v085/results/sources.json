@@ -1,0 +1,1978 @@
+{
+ "run_chars": 12,
+ "scripts": {
+  "cases85.py": "3e062462b7c01679d4019a714b0f301a839937adf0115e9879824a5afab48942",
+  "evaluate.py": "7aa685b5a40e37b6633dc42e64de2fa0430f0312c37613ee21425a63ebf20a25",
+  "inputs.py": "ff94c0a0f4d6bbf500ff9c1c9bb584e0fddd6f56078ab955d6f3ee4930714c65",
+  "jam_pick.py": "423d2320215d7fc1fd121e49467fb4d77930c73b0590d2c267b9993b5a22fdd2",
+  "progress.py": "3cc806b823ff43c01627b6c6548f44a2d23bbb059db84f824b4a2938ea2b4520",
+  "real_pick.py": "4b55e39ee0b16d20d41ec30493c519925bd40ab4369a0038e3a0218407ae2d7f"
+ },
+ "overlap": {
+  "V-dev·V-final": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-dev·N-dev": {
+   "곡": 0,
+   "가수": 3,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-dev·N-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-dev·N-sealJ": {
+   "곡": 0,
+   "가수": 1,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-dev·J-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-dev·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 1
+  },
+  "V-final·N-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-final·N-seal": {
+   "곡": 0,
+   "가수": 5,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-final·N-sealJ": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-final·J-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "V-final·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 2
+  },
+  "N-dev·N-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-dev·N-sealJ": {
+   "곡": 0,
+   "가수": 1,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-dev·J-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-dev·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 1
+  },
+  "N-seal·N-sealJ": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-seal·J-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-seal·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 2
+  },
+  "N-sealJ·J-dev": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "N-sealJ·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 0
+  },
+  "J-dev·J-seal": {
+   "곡": 0,
+   "가수": 0,
+   "소리": 0,
+   "가사가 이어서 겹치는 조각": 1
+  }
+ },
+ "sets": {
+  "V-dev": {
+   "clips": 30,
+   "songs": 16,
+   "singers": 3,
+   "rows": [
+    {
+     "id": "dev00",
+     "who": "KO-Soprano-1",
+     "song": "4807b7d451dc",
+     "wav": "f3305261d4ae5e24c685b7325a81f97fc723fe53f5b3f507eb30676ef02949cc",
+     "truth": "eacc586f18550ac72d7e3df8930a2b46626f26cf2ed26a932fc98dfbb64a73ac",
+     "grid": "bfd1189f3d9c767cf561e03ff6f0098cd79e229d1e9ae7e3a4dd93f3739c1d8e"
+    },
+    {
+     "id": "dev01",
+     "who": "KO-Soprano-1",
+     "song": "6c2e1db1b3a9",
+     "wav": "0498c38561784d3029c0662302e8a9278b015743259e114cc8daaa9c708e6db1",
+     "truth": "5bd7d29f229397ae8bd7e23d2bfa3e0261bae1026c2856ce764136a6d983b09f",
+     "grid": "9da23da8067d35c0aec015f50e231968c81b5d70ad86f1a7a6b6008da5fafd2d"
+    },
+    {
+     "id": "dev02",
+     "who": "KO-Soprano-1",
+     "song": "1ef3445749cb",
+     "wav": "d9043973fc379304dfedac27b0ce891881f4046f25c1c4241dfd67f0150e7225",
+     "truth": "618311ff33216953b00d0a5bab80a317060f2a4f9fd1bcebf31b8f1e0197bef9",
+     "grid": "84f13326dd4b090f1627fc70d70edbaa9d41c82b0601cb24c8ca23ceaec04e01"
+    },
+    {
+     "id": "dev03",
+     "who": "KO-Soprano-1",
+     "song": "1ef3445749cb",
+     "wav": "6915d1eda48191a9b2d46ad69ef559fb05b1a6da140dc76ec3ef38d5fe6034ea",
+     "truth": "c4f081a11b1b0a7c7a19398bb5d028a0c8f6078fcf093e7ff08ace4fde2279d8",
+     "grid": "466eaf77570f3f999deb1ddcf732511fda322d6133e3e5a805e3ff9d23219583"
+    },
+    {
+     "id": "dev04",
+     "who": "KO-Soprano-1",
+     "song": "632306fb8833",
+     "wav": "834b139cd11bee4a539fd8e4c283353d584ea5a016b6c516374d38152eddadaf",
+     "truth": "ae33bd6534c557efe597196d679fed97498af8d1110983d69afc1e9615a1d0f4",
+     "grid": "69e21d78819b918bb22dc7249ceba92dbf421f68cae5919c71e5d4fc928a40f9"
+    },
+    {
+     "id": "dev05",
+     "who": "KO-Soprano-1",
+     "song": "632306fb8833",
+     "wav": "3a25fdc8eb8522725a5bdbeb3891035db1b63c7c93086cb1154b1b3da2d8a792",
+     "truth": "c17e9c70e253719b9551a0c343e2952b5b0aac016ea3134ba129b024448fb510",
+     "grid": "0331a23921d18f949cdada755e483e9e59f8d7b2bb1b8094d8f99631da12091f"
+    },
+    {
+     "id": "dev06",
+     "who": "KO-Soprano-1",
+     "song": "238aaea9ae0c",
+     "wav": "6463812f47082ca8d2537700ac8b111ae01929408cfde4dc3d963a7acfb262a9",
+     "truth": "b4fce2d144a193c0f4781264a8d0cc36a1d4b5ca514f1c874c5ab92f034f25a0",
+     "grid": "83ceaf8cadfc2259d3bec0cf089ee213e7ba103601c41637f32eb4a4d18b8988"
+    },
+    {
+     "id": "dev07",
+     "who": "KO-Soprano-1",
+     "song": "238aaea9ae0c",
+     "wav": "997bee0a2269751adf777471e0267d73de7f0d7ff86aeeac27c200fe145b8499",
+     "truth": "24238e51526aac2110323c992e66ee03d5dccb2b8b401d6e59496cef82334328",
+     "grid": "c1c8ed4b806249802613203f1ead7cba566a381939d28a97db0d60e59bfbd398"
+    },
+    {
+     "id": "dev08",
+     "who": "KO-Soprano-1",
+     "song": "355a61ea1af2",
+     "wav": "1b64b8f5c4ab2f292fde662afd4cab46462e7071001adb5d033ebb62c3da8aba",
+     "truth": "ceb64eb1370b4efa111e8610b66be6d0121a290bb6ecfaaa468fc689e61c1ea9",
+     "grid": "9c24648eaecee7df1fab85ce8bfcfe8e7ec9ccb7c21fa934f9729619fe944965"
+    },
+    {
+     "id": "dev09",
+     "who": "KO-Soprano-1",
+     "song": "355a61ea1af2",
+     "wav": "cb75ef6d5e4a9a3719cc2b5ed2a4f79aa8447ea6e7cdeba1c8734e44d2ce7fab",
+     "truth": "bbee11b7f166137965bdfdd0b4b97358389bacb80889df08e898fd86b734c2b2",
+     "grid": "9f0de2151e6aa0f3f050184a150a03e29c3e031693117c98ec4c72b9bede83eb"
+    },
+    {
+     "id": "dev10",
+     "who": "JA-Soprano-1",
+     "song": "4a3345124991",
+     "wav": "1d1c4a4ddf825a97e5e14a307312ef38d4b3cf88ecb2eb368db28c21b8eb5c78",
+     "truth": "62c514a2a7f2020189382c31fed544eec3f97925a26c58edefa45e1f4f61f041",
+     "grid": "9038a772de925d453726c2d8f2be0dc2ea0d011d47486e800fe04b34fb9b8a5c"
+    },
+    {
+     "id": "dev11",
+     "who": "JA-Soprano-1",
+     "song": "4a3345124991",
+     "wav": "2b5bf677a79c41340ce4d549268eeb022e948678a413d6281512105fc46e76fc",
+     "truth": "639ca2d7ab9dbb49b48a4f9748d783d9c46c64a84f92f5661924afc75ec1a693",
+     "grid": "385bf68de66c921a49965b43b592ab8dbca43ab803f0ca3054ca591ade730b22"
+    },
+    {
+     "id": "dev12",
+     "who": "JA-Soprano-1",
+     "song": "c02f48a51b8a",
+     "wav": "9b0761d8c1299bc9ad877daa62d832825db217b81758af787a9575847bdb1e1b",
+     "truth": "e3a5b1e90463e94b19fa1c84fb9d826a6eb857ee5f87120ad06906674ba6c130",
+     "grid": "c4d6553bb360b467a513d1b2f60313ab7e9bc1f073f15b1f9c890f68a5dec908"
+    },
+    {
+     "id": "dev13",
+     "who": "JA-Soprano-1",
+     "song": "c02f48a51b8a",
+     "wav": "ab84111953f5be7276544431335106e17be4f249c8be8bfd8cb89a90b387c8a0",
+     "truth": "1b04d786e572e0201f7657be87ff3970dd4a4c94d6d4ecf485ba6024b775b842",
+     "grid": "dc57d3b3a093f5108dd758253e82d619cbf0e20536e4efe68eb59b35614ae65a"
+    },
+    {
+     "id": "dev14",
+     "who": "JA-Soprano-1",
+     "song": "1dd661509a9a",
+     "wav": "afb144bfe3223a4c990c069762664a1e29b9335231a06df51f3e08485d390033",
+     "truth": "a7c5f5d721100c88d38ccf3278609f7f57316ad3e31e01cac04f0d3ad95b1d84",
+     "grid": "0980cb6942ea3f5930496e8c3bd4747063791ba1d995c10e77c05218b881f678"
+    },
+    {
+     "id": "dev15",
+     "who": "JA-Soprano-1",
+     "song": "1dd661509a9a",
+     "wav": "a34ab2439f5a5fc2314fd4d96cc0c2d0695666c4f9ba4af591cb9b2d82ae07c0",
+     "truth": "e5b179dc30cd3e5c3dce02a95fb73c2a181701748ce7559d377d657b7fd9448b",
+     "grid": "259189916df783f0a26c70dcb1f4c27cc7f0de6e661c3a14af4caae8efe18e8c"
+    },
+    {
+     "id": "dev16",
+     "who": "JA-Soprano-1",
+     "song": "1a3963ffbba2",
+     "wav": "1aef6db4924c77b501c410fa0fbfd489634129b9ae06549ba82738bb64e2bc54",
+     "truth": "0cee596ecc9f7ba14ef06827953d717f7d4d51fb926fc688906f926e7d12cfdc",
+     "grid": "6ca23531e1891c2a2fe0dcff63c67c7233b9ab984e1036e5bcc08b3674d3cd4e"
+    },
+    {
+     "id": "dev17",
+     "who": "JA-Soprano-1",
+     "song": "1a3963ffbba2",
+     "wav": "b31fee47e6f3374b093c67d1c8755e6a0cb4f0ffff4ad430e8e8e41ba0a6c8f9",
+     "truth": "903f60e576f583802e2144e7e0041cdff84617ab91fc5ca2a61810dbdeb12c8e",
+     "grid": "b89ca1888926d8abe08240dd8617324dbf9af24b0f0bb2d4c289abbbe1227c56"
+    },
+    {
+     "id": "dev18",
+     "who": "JA-Soprano-1",
+     "song": "ee1b0f72285f",
+     "wav": "4bcc80181e79066fef5bf660571f117cd4bff812a010f9ac0f8926d217ea38e8",
+     "truth": "654c76349fe5bbd1f2fc28bae22fe96eba758cf49dd780f1dcae032ec18e2790",
+     "grid": "ab052e0cd44470df886f9cccb964a23532cb687fe053e67a7166775c0c92d8a7"
+    },
+    {
+     "id": "dev19",
+     "who": "JA-Soprano-1",
+     "song": "ee1b0f72285f",
+     "wav": "0e8a0c356e632f2d943475cb879c37508f3e46aec57816339c014e63a0368230",
+     "truth": "bdbbca910dc2170199644ce8e3d5ea9db7e7b768f13b32a0665cd6ac0513fca1",
+     "grid": "9691895c4463126f66476160d27c77c93d141d0179e2ced877e7c3457f58203a"
+    },
+    {
+     "id": "dev20",
+     "who": "EN-Alto-1",
+     "song": "0082ffce2447",
+     "wav": "4d13e165b86d31db335cb4f8a45d99f9cca54fe915508165b172f7c102b77956",
+     "truth": "b8a579314eaca246fce775626d59ccd2edf348ac0b8a55ef3dec2ef8710ee81f",
+     "grid": "6f85fcf9f87e7769c90f008c1dbf524fcfc79fdadd12b7d23b9cd0353c974eac"
+    },
+    {
+     "id": "dev21",
+     "who": "EN-Alto-1",
+     "song": "0082ffce2447",
+     "wav": "865f4a76495af17a61abd65073b63e787402459be36cbe9516737666d0d2aadc",
+     "truth": "3060160304b12b1df76b5d734579a1076b93fb2e9b342f29b5c170b85f63e097",
+     "grid": "2b4bae9175f33f4e693ece806df3f327390640c270d96c58c5506597af1d7132"
+    },
+    {
+     "id": "dev22",
+     "who": "EN-Alto-1",
+     "song": "1274ef076915",
+     "wav": "9cd2b81ee956efd741fcf821b5311ede23798b87d15ddb77f6d27636e12d9eb3",
+     "truth": "f863b83ae8da7f2d6728cd828d23fb9751f3af17c42c3c1255eea685c774362a",
+     "grid": "84cb8b86fea3068654af4e40301a423ef86994ec48e3f3391012afe5dc3eeb09"
+    },
+    {
+     "id": "dev23",
+     "who": "EN-Alto-1",
+     "song": "1274ef076915",
+     "wav": "84a258f96efc7e1e38e8a04726a017d9c22b215df9b20370473cbdb545f5aca7",
+     "truth": "1011b14d6a257c6ab476eecee6b42742db9adc73a2d21e8313a3c1196fff1447",
+     "grid": "64299e3fcbaf3d576caab604e5df9208fd15d096ec7c89e05df055365f6eb962"
+    },
+    {
+     "id": "dev24",
+     "who": "EN-Alto-1",
+     "song": "4f31e5aa2e21",
+     "wav": "96d684d722001051458dc30de6cdf1955448b8080cfeec5859528dab2d5cf436",
+     "truth": "66a8df3961358021b317e486957e21963a8622f277ad788ca55108a449ce677f",
+     "grid": "1b19770ae7a33c43a77e6164eabaf4776413cc5794f591bf3e53193b43ed63f7"
+    },
+    {
+     "id": "dev25",
+     "who": "EN-Alto-1",
+     "song": "4f31e5aa2e21",
+     "wav": "6f538c3088e30edb7e5929a55dc3b34cc93f54dbb736a0bfca8b162fd8e62cf5",
+     "truth": "ed992e4def46c0c8d57d6924e6bbba2b9e67636e9390aabf4a67f21c9cd2d561",
+     "grid": "866aac77fc815e6b5c6a0b383cc494bbe313c43a2921e73c1e70dbb6e30087a1"
+    },
+    {
+     "id": "dev26",
+     "who": "EN-Alto-1",
+     "song": "fcebc7610bb0",
+     "wav": "ebf78aeee6a872f21f5fa0a96498e0fb030daaf354b493d420d63e0a3bc5bb5f",
+     "truth": "ff5bf5f08e56358646a8511475bc27a91c1b72a63056f4ec9b867bb4317f6ab6",
+     "grid": "5a34a3d50b8d87b14c89dca0474d2e181739749b39908b4a1ba7cc9397593037"
+    },
+    {
+     "id": "dev27",
+     "who": "EN-Alto-1",
+     "song": "fcebc7610bb0",
+     "wav": "2ea7090da7a16dd00a953f15eb52a098eb0b781008c881f0d4e77f549c0ec745",
+     "truth": "f38c6f415ed9c80ddb253497541c4621fae1bae12ac7a64729b094e241254042",
+     "grid": "42430c771b12ff4f92b03fd411eddc62bcd98daa1c2eb7c78918cc66233ac780"
+    },
+    {
+     "id": "dev28",
+     "who": "EN-Alto-1",
+     "song": "f314a6ab500c",
+     "wav": "09d10512fb50260525c5b529e1b62eb9281dcc1904d07dec8502835a728f23e2",
+     "truth": "68d849fb2addd68aac3d114a4ffc06335870a95ff6525a4628e50c7e4ff8d32e",
+     "grid": "89ec86f1f6cb05a0740e6a3db7a89098139f63ebc68701b245a596eda1d0a102"
+    },
+    {
+     "id": "dev29",
+     "who": "EN-Alto-1",
+     "song": "f314a6ab500c",
+     "wav": "e45334632e17335191970c38f5e2663b1cf2ef7109b972953d1aa3eb319ac859",
+     "truth": "61b2220fe379f8c19bc35e541a55f4a7b7dbb140b0319a962b864b38f353f905",
+     "grid": "9595b1ae33446de141c122a5c801033f2f12f8cf5f28a3720d5fbe375a4c586b"
+    }
+   ]
+  },
+  "V-final": {
+   "clips": 51,
+   "songs": 26,
+   "singers": 5,
+   "rows": [
+    {
+     "id": "final00",
+     "who": "KO-Soprano-2",
+     "song": "2f6fc1c444d5",
+     "wav": "8fa603b0eccc5dedfcd593a21cbb34e3286a06948f2a083f562738e86a91827c",
+     "truth": "b6510754f54a33d2c285a10dcbac8848dff4ea73623bc0983a17f7b8232bae9d",
+     "grid": "3deb5f4ce3363b9ecab30171a28dab5fda42aa0364787a6d5026821187b543d8"
+    },
+    {
+     "id": "final01",
+     "who": "KO-Soprano-2",
+     "song": "2f6fc1c444d5",
+     "wav": "17a72ff6d72cd6bbc5d9641e64aaed75f299c9cf7212cdc4014a6457cb5998b4",
+     "truth": "f62fc939eb65e197ac38f37c61fc7857772c8465f8799159f32c1dfaab659369",
+     "grid": "530675ced1d4b1d804fc0f29eedfdf2ea3cefc2ea9f6896b9c77a163e8bd3f15"
+    },
+    {
+     "id": "final02",
+     "who": "KO-Soprano-2",
+     "song": "00897c8f8b29",
+     "wav": "6607ec7ce2c7b44c9820ba17d790d0a0855f393c88be2412c292f642bc341d48",
+     "truth": "bcb61bd8a09e5f2ccd3230ca5f87e5ab085bb1910e0bf68bfb267d7b4a9c5c37",
+     "grid": "09458c90974294387441356494522c92e9ad352db35a8db9de2189c322d3a9bf"
+    },
+    {
+     "id": "final03",
+     "who": "KO-Soprano-2",
+     "song": "00897c8f8b29",
+     "wav": "b978f54a909fb4d445b0aec4af5b25838c0f7ba8c703e51d5b2db70284667a77",
+     "truth": "b7a8acdecd5f632eb48a8f0f09adbfad09470a00af2a379ffb45ff6917349bab",
+     "grid": "70451b9a59f6a457f4390b02f404ca7b092f30346a9cb61a8ccd8e714bf15a20"
+    },
+    {
+     "id": "final04",
+     "who": "KO-Soprano-2",
+     "song": "c060f2bf7c3f",
+     "wav": "806c972cce29eb2ff4c28118a1f7027ed42974f7b1d16b0b09df78774fca4810",
+     "truth": "52b237180b5434125cf0ef726ba3e16f88646fb48759c081b300c9f4738661a5",
+     "grid": "7cc5a30fcd29dd57ae9795fc147e8f1eb5959f02f6badf20f1858ee914847a72"
+    },
+    {
+     "id": "final05",
+     "who": "KO-Soprano-2",
+     "song": "c060f2bf7c3f",
+     "wav": "365bd88112d7b449bd685f274654156c0af1170615d2904dd968d33d9f4e25d4",
+     "truth": "53c24276661ca07c7f1d95e75a8304220e9ef9623488ba5fdea24071b6959d1f",
+     "grid": "34ded385b93027fb8fd589f184fe47d52e8b68e7ffc1920c850c3c5aea97edba"
+    },
+    {
+     "id": "final06",
+     "who": "KO-Soprano-2",
+     "song": "97c3771c09d6",
+     "wav": "a61f5feeb788adc3bc50b4dfdbb763f75aca1a5f3f6a3424f2d202ddd9ebb2b4",
+     "truth": "9f273fa77200017ec1869ebb18f627af48ecaf8db525d29a963667b7ded71c00",
+     "grid": "cfa3c050388c236439fd7302061e55f9ff31011ae9113ebe11eefafc37a18bd3"
+    },
+    {
+     "id": "final07",
+     "who": "KO-Soprano-2",
+     "song": "97c3771c09d6",
+     "wav": "5922b278f7207dbaec3375d8eeb64faebfc6267cb5bfbe08f22eaa3b5fb246b7",
+     "truth": "3253c7bdfb58527b20797883f5ec8fd0869d15c10df0b36f0cddba5a69953b00",
+     "grid": "5cc2e92bbc9c3d39d4c3126ef61697a33134a6c97f84e3fac9272d0c4e22acd0"
+    },
+    {
+     "id": "final08",
+     "who": "KO-Soprano-2",
+     "song": "c5b84670bc69",
+     "wav": "588850057269b332d0dbe8dc87bf3594d395acf51fcf744bf62505efa735cc8e",
+     "truth": "70e75d7580c1e27c8622f967ff6506805fec3d91e63357c8b2d92e6fc3627a5c",
+     "grid": "41c38c1387a80db9005d0ce5a2f125c257d024975a30bfd4cf88c0a8ed84f9ad"
+    },
+    {
+     "id": "final09",
+     "who": "KO-Soprano-2",
+     "song": "c5b84670bc69",
+     "wav": "467dd83c16b5c4579006694e4955b710e3505e2747718bcfc8e6327eb9b60062",
+     "truth": "d0eb8e3337cbfc62327a6fc7ba98207dbfc05189b2c8f289fd98d7d72e24aeff",
+     "grid": "a753128e8049d6f6ef846961aa122ae679b7388a303ade795ba52ec4107a0f01"
+    },
+    {
+     "id": "final10",
+     "who": "KO-Tenor-1",
+     "song": "383108f3ea0e",
+     "wav": "aa747a106ecaadc61e3cda264031fbcfa162631712681f107424cf063db05619",
+     "truth": "79de58cff49e0d951012572d748d5f91d8639abe2f790985989e15c5b9e1c6e3",
+     "grid": "587b2ad9e1c6d1a3ec399ee96b416c6243e5197f37795deab13127d1aa067048"
+    },
+    {
+     "id": "final11",
+     "who": "KO-Tenor-1",
+     "song": "383108f3ea0e",
+     "wav": "85ff863b9e60a7c1f184bafa55a65841ec1fe41bb3e5e7ea239173d4acf058f3",
+     "truth": "ae57563ae0f37ddbf0ddc35306c5de191970601329f15e9b54906e0024672c2a",
+     "grid": "77f8d87768ca5e7f94cf1baca908397c9252b7f3a35f4cd2804777d41fb6ec8f"
+    },
+    {
+     "id": "final12",
+     "who": "KO-Tenor-1",
+     "song": "8873297abd4d",
+     "wav": "eba7f5029ef63a318572df36eba58958877236a5c534f9683686b2e1a2a40882",
+     "truth": "060ba9a0664d95d2d030f026f674bef68cc1f1871a8f35479d3d01e4bd07d15b",
+     "grid": "20d49de72ff95a5b22afb9c7666c5c4b88b49b11c2156fe4f6e58dcf4968ad66"
+    },
+    {
+     "id": "final13",
+     "who": "KO-Tenor-1",
+     "song": "8873297abd4d",
+     "wav": "f747cc2fe112d019ab73a14b30704a09956c1edc638769641e3adf44f0c03007",
+     "truth": "ff52a0f2fde81ff3a41cf95e2ff74a7bfa0dbec0c680350f014ac768a81b8900",
+     "grid": "2d554b7fa795ea00de38a9c6d30d6918dc09cf0490b8076b35fbd6752ef13d82"
+    },
+    {
+     "id": "final14",
+     "who": "KO-Tenor-1",
+     "song": "195a77911254",
+     "wav": "c82497344657d87b5443684e4dc16ac62be586fe3681d0027c1abc03588eacd7",
+     "truth": "52b712c12f44993477896907dd201ae088d6b1cf498c58f500a77211601127f8",
+     "grid": "694564d66289e8b3124931d086557844c3e620a78155e1e436da6ff5307d081f"
+    },
+    {
+     "id": "final15",
+     "who": "KO-Tenor-1",
+     "song": "195a77911254",
+     "wav": "8e8b08b9ec284c44268eabf98241a1cfbcd1465172df55a00dbebc34ac74b13e",
+     "truth": "3edcfc93f1a1dc558c01587ae287616f4581a48e736ca37d0fdfd37d09e1ad57",
+     "grid": "45e90ef1c9872dc1e8e686c7860dfb8792f37095f629162ac2ea0176c2465f9a"
+    },
+    {
+     "id": "final16",
+     "who": "KO-Tenor-1",
+     "song": "cb3d4ae9e02b",
+     "wav": "3518a008397c5dbad3e865f1d3883e24f18c45f4f736eb6e026183ccd96b3d36",
+     "truth": "50e73c5968f82353e1309fcd2535dc2f8d8f498905566ace5a712e7e95f3eaff",
+     "grid": "30b31ebc1708ee1c1fe2cf0b482fccb11932c97626ad01f8789049205f3c15ec"
+    },
+    {
+     "id": "final17",
+     "who": "KO-Tenor-1",
+     "song": "cb3d4ae9e02b",
+     "wav": "b3e0595f8c4897cce83b452534185415ea82cb585373006e64511e03e2b2df50",
+     "truth": "6de82d4f7776a3cd1d5d865ad3d82d195ef897ab86bffc4d8f2c473652bdc073",
+     "grid": "5c3790acbe57be26f70431789119d564b09d32f0263e63b941c3699f5fa26e73"
+    },
+    {
+     "id": "final18",
+     "who": "KO-Tenor-1",
+     "song": "cee69e3b5dc6",
+     "wav": "3f3b24c36b4c97eebfeafd78b428752fa31394dcf6e2efdf17ee436862ebe2b6",
+     "truth": "7ae199920000a42443b8545f3142cf01207f1608193abf3a2c7b36fc4f4bd677",
+     "grid": "7f5dfd3e88ceffff10dc47f9dc7b463950bdc1443da53ac32f36627ec344192c"
+    },
+    {
+     "id": "final19",
+     "who": "KO-Tenor-1",
+     "song": "cee69e3b5dc6",
+     "wav": "20b225813a0157131e6545be63a4dbfe83cc3cc237404c05886efa00eab09541",
+     "truth": "166eb45a3d41b53319636c896bf72d22a5ecc4d67268f07c7a7e1110c8355096",
+     "grid": "4bc5f6d81ca29d1b0fc8cda58891a6cd1cfff37cdcca627072bdf3a306ec031b"
+    },
+    {
+     "id": "final20",
+     "who": "JA-Tenor-1",
+     "song": "cb5815fe5c3c",
+     "wav": "6d5c3b53caef1bb84fc6d71ca2585d1152a941bb309fd04d8b7db2010aa3ac67",
+     "truth": "e4edaf82ed13b89a94632dae08bd7a2d2b3c45fcd9f8945c431f6156d13e46f4",
+     "grid": "14360b61f6428b264eaafbd9c7fe27df922dffabd426e30d585c1626bbea6194"
+    },
+    {
+     "id": "final21",
+     "who": "JA-Tenor-1",
+     "song": "cb5815fe5c3c",
+     "wav": "f54c08a002f071ee90401b4f7de2af550563d872e0ae5b74f96af77587fbd724",
+     "truth": "62ed60c039879caa2e7e65caf3d089befd9cfe5002d3c204b11f2a41d4fd35fb",
+     "grid": "36749a038c4d7ca3547493fa071986f9ce595f374a8e4603b0341b9fa3b7da62"
+    },
+    {
+     "id": "final22",
+     "who": "JA-Tenor-1",
+     "song": "985e74211ef8",
+     "wav": "91cb728e2c44eb581102a1724fce6dec6b1b36a4f548335be19a67b1f554efad",
+     "truth": "58c818862dfceca36c7637af7a33f11d09aefe8652c557a7ecbf8718fec8b579",
+     "grid": "4a814e190d899f6b8363297c5e0fee066dd4ad98d29c809a024ca1df5bd0e933"
+    },
+    {
+     "id": "final23",
+     "who": "JA-Tenor-1",
+     "song": "985e74211ef8",
+     "wav": "8d38737beb5734b30edba5de29c3df4ff8165a634283fb697404af899cb69785",
+     "truth": "fa56a2839ea95ce2f3346172e80abefdfe2748a36da2b44130e7520f59d888c4",
+     "grid": "f19018344d3625b951d04dd7998bb2bfea52c17f2e972fd22816a5b11e35e0e6"
+    },
+    {
+     "id": "final24",
+     "who": "JA-Tenor-1",
+     "song": "553d29ac4c01",
+     "wav": "44ae78c6e8ca4463fdb1ab64e70010483170850c1fd624bc2db790bfe7701990",
+     "truth": "5a3936bd487cabf96985f42246c9bf8bb0cf5b1b0de49fe3e7f8d06f87007b39",
+     "grid": "b41cbb720bd8e101f47c77bb8a96667a8e6f25a223012d7bbc2a3000a985dc3a"
+    },
+    {
+     "id": "final25",
+     "who": "JA-Tenor-1",
+     "song": "553d29ac4c01",
+     "wav": "1b37d660560de247df4fbe71044fd46a5c0ce808eeb4e8b39263af7932f655ba",
+     "truth": "0c07cac380e118708d51de072f687d52a306e9d1c5417fb84db3c7d55b1455f3",
+     "grid": "3f136158df7e99564c689b8d204c0940bc056c9bacbd95873fd68c1b59babe52"
+    },
+    {
+     "id": "final26",
+     "who": "JA-Tenor-1",
+     "song": "545bfceddea3",
+     "wav": "b6595f5fbe92c799e9d52201202bd81ca2f3eccb93af9298fc83e567a45a7c15",
+     "truth": "adbb378758497c3999dc0e2f6156f776ae8402562b761bb77cfcaa36ebb9b17e",
+     "grid": "0a71b8b3ee59f6a34fc2df4979f71377e190f90c74acc8bf6fd4cee8779ccdd3"
+    },
+    {
+     "id": "final27",
+     "who": "JA-Tenor-1",
+     "song": "545bfceddea3",
+     "wav": "b47ccc9cf1fe139121f3f1cab60099a6dbd0c95640ad58f37115356ecbf2a64b",
+     "truth": "1a4325ea99bc12f3c3fd835d0a6e5714284a04c5c3d6281e9e94101747b77b4e",
+     "grid": "40c4f4a93d62ef21a68d61a5fbf1fe374dd26e427ff3c0e8da2f8b2bd2440476"
+    },
+    {
+     "id": "final28",
+     "who": "JA-Tenor-1",
+     "song": "94d53daa7e33",
+     "wav": "5dd0ecdf12bbdff4b2747899d676547563c24f45675255a7f9cfc75abeddbdaf",
+     "truth": "5806745b2f76265cd5e7b0c600d1fb418561a5639ac8e9a96a11800193e62641",
+     "grid": "6e8f9f9993d710180ceac7900febdb938725d576858927c160a05efdf7af690e"
+    },
+    {
+     "id": "final29",
+     "who": "JA-Tenor-1",
+     "song": "94d53daa7e33",
+     "wav": "f92d9a595c5cbfb77786975963e70bf47255192d455ff7ecbacdbbc10e8488d0",
+     "truth": "2ba753b53020b8a70784a8846d3b6f12ced123ab7d5bce7c783be9c591aad99d",
+     "grid": "11f03f86478524082d09ea1b240938903300f8e7f29e7f5a9d9c1da0b92e32f4"
+    },
+    {
+     "id": "final30",
+     "who": "JA-Tenor-1",
+     "song": "cbf8ed5be7f5",
+     "wav": "fa04b6777dde74fda29911da614e9783c0bdb503102b9bbf6b2ff631f2864f28",
+     "truth": "cf32f255ad70f2630c7ad0676542a400e14a40f9264a98d7cbc709468f00727e",
+     "grid": "eef07e0d81668200a4f1aff227ff015642ffbd2441675f0b8f8572d13e630c03"
+    },
+    {
+     "id": "final31",
+     "who": "JA-Tenor-1",
+     "song": "cbf8ed5be7f5",
+     "wav": "c19a02012290ceface5ad5ea01f508d2d214b3b3c5e4c6df17a45c52413aa43a",
+     "truth": "8be3c0393a503d989f5f4fa6a0a7bd2c0380c64d395244ea7493d7bc6350bbac",
+     "grid": "2baf0abeb6c688cb7748b4376b4d2b6724ff62d13be1a53ae6117bd1f44580fc"
+    },
+    {
+     "id": "final32",
+     "who": "JA-Tenor-1",
+     "song": "b7c5737f2c68",
+     "wav": "a56433062c83b3d1177579d015da2c57154e05019873bc4ed1cc85d5d6d4eb89",
+     "truth": "e3d5642a47520614861cef8f7123259580f4389123b0f6063f0d450bb046bab7",
+     "grid": "10047198d00aa46515624d4d35b1cab8d8ec33f87f6e300c481ccdf2c1651466"
+    },
+    {
+     "id": "final33",
+     "who": "JA-Tenor-1",
+     "song": "b7c5737f2c68",
+     "wav": "fe74e3e666140c17d08fa5acc9afb857fc76222df7951e3af5500fd107144e62",
+     "truth": "3f30ff0b09134ecbaa95df7a0766f4b0f4c1b993161f4683c54abb2e51bf22eb",
+     "grid": "3b63ccbe78eeb9c231c069a1aa02fcc70abf9bb6c6b39a45665834d27c56fa6f"
+    },
+    {
+     "id": "final34",
+     "who": "JA-Tenor-1",
+     "song": "bac34ed551fa",
+     "wav": "59233a6d000af3b676984bbf1c504b82d179ccf8038bc985ada4c74b4d1cd5d9",
+     "truth": "229d094aec5a532e1597a56d1d8a9d67a2142d241cc6660cb2931464b169b3a1",
+     "grid": "ae4b6a5d597ed07968f5f9c2126b9317b1e092f8284bf1fa58989849ff3f8e1f"
+    },
+    {
+     "id": "final35",
+     "who": "EN-Alto-2",
+     "song": "d4166632cdb3",
+     "wav": "77a5baf692ff665860b393f737713f57e55fa670cc6ed49c0c4fc7017b19d22e",
+     "truth": "977352356014231c4e893e2e029729e3d6d17c1d262c06dfeaddc047355988f5",
+     "grid": "e2e4c24248ae68bed7f5067b87ed3e51e41c0fa599a8491b3878cbe17cc920e4"
+    },
+    {
+     "id": "final36",
+     "who": "EN-Alto-2",
+     "song": "d4166632cdb3",
+     "wav": "55c0996a6bb877eca17deb82a8403c1cb358150e64a46c24b44e3063dee4e65a",
+     "truth": "f38a21166a7aa255e8a980cc6c5668bf3f2a1b960a21b35d2f434e1f07ae58d7",
+     "grid": "9b8da1daf239b5309b19976724cbefd062963bdd2fcc8a1ffa0c96d919cb4191"
+    },
+    {
+     "id": "final37",
+     "who": "EN-Alto-2",
+     "song": "8df25f013129",
+     "wav": "b04120d3cadd9d705846d8517c8b7992d448092c50766d2e89722002a7ccc109",
+     "truth": "7952d0b6e7778e626784affc33826c76293bcdf2aaa2f3e8c45c55af475864af",
+     "grid": "8e909284e96ca86a6e6f21bbfc4acdddee9fe9970e33afb14281598f2c2d249d"
+    },
+    {
+     "id": "final38",
+     "who": "EN-Alto-2",
+     "song": "8df25f013129",
+     "wav": "673df7db510a6c7733db2706d0bc213e63e923c4824b36d118dbab7a1441439d",
+     "truth": "8395b94d9cfe5db5eef2a2e5e2e3fae3b39ef92d0ce42a57ecf730b389fa7e7b",
+     "grid": "c81cbafa30d88936e0c137c0afdb21be11c0dc6fb58889e14d34baee0a8febcf"
+    },
+    {
+     "id": "final39",
+     "who": "EN-Alto-2",
+     "song": "bf3533061a19",
+     "wav": "37cc855f9d5b5cbd85ae5153826639292a90a2a11e7b4817abc020574532ab3e",
+     "truth": "9d80c18e0cba976b7d298a8591900fff57fe2b82694c3b720b6351eedbec49f8",
+     "grid": "b2d86cf2739eea6ad5d385ba937151c0863332246806e4e861d9b2ed3015413f"
+    },
+    {
+     "id": "final40",
+     "who": "EN-Alto-2",
+     "song": "bf3533061a19",
+     "wav": "d8424574d5106d0c7957925db2bcfe6490084b81a992a0eb6708d0981c496c79",
+     "truth": "ee639d71fee199ce77bea65da6ef89961030fe287e09e582cd0c0eb94b0f9a1a",
+     "grid": "b9e329de08cdc9c4872040bddd8945cb6cdac0a803ea357e00a767a7f82026df"
+    },
+    {
+     "id": "final41",
+     "who": "EN-Alto-2",
+     "song": "33aa8d1be742",
+     "wav": "213d2c54b146d5ed86c592ec61608ee8a0a152d8b7ff1eea7839ee0bbe357c19",
+     "truth": "40a20debdf3bfe93a7f8d69356469422a6d3fcb5321f3b9095990acbf19dc5e1",
+     "grid": "91994fafff91e8173ffddfdf775c9b729e9ed69a9a8465ae36a3e7d4f9805ea4"
+    },
+    {
+     "id": "final42",
+     "who": "EN-Alto-2",
+     "song": "33aa8d1be742",
+     "wav": "282245c6a6f35c6cb1483de3499ff0d6454ea80a44a49bfc99023188b372482c",
+     "truth": "99c316aec02f5a068ece0477901c0768c10b529e2943659c2af1b2522b332616",
+     "grid": "f1992a7d9c38504798810f70a472b52b6890d304ffa0a6332dd23f99226b679e"
+    },
+    {
+     "id": "final43",
+     "who": "EN-Tenor-1",
+     "song": "8b3e40bbda40",
+     "wav": "7f54042e910a61948d95d66dfefa2cf0deba131b04113c3b2650867dae37956e",
+     "truth": "1f799b70524ad92edac40f310b11d912d9ac99da9cb8aecfab053bd8e27aab3f",
+     "grid": "94ff72eee09bd2cd39718aefd99ef714ab7713186217c9193af0f474c9b179c6"
+    },
+    {
+     "id": "final44",
+     "who": "EN-Tenor-1",
+     "song": "8b3e40bbda40",
+     "wav": "377a0cc946448256d7acfdb1a1e1594fbea6aa647a7f66da6e3fb4ef0fc55aa8",
+     "truth": "bc5ba1762d6c1526b3817de271956628df2c27caf97f0f835159ac43c939737f",
+     "grid": "812ad71d49776ee2e9c1ba9651d31ab4c9a91ed4fce69b1f001e4b0bd4d0bed7"
+    },
+    {
+     "id": "final45",
+     "who": "EN-Tenor-1",
+     "song": "f8d0f952f812",
+     "wav": "764ab5834b8dd38876e3fad69cce5f49c100f74134c06b6b15b424bc16a7f67d",
+     "truth": "d0c754779a711398200cc2bdcc037152cf0feeba0e8481c2f7c6d65e8db2800a",
+     "grid": "9ba3a2ffc9a54a66f298adf51fffd6d5884951ca967b3c866aad8ae64c473cee"
+    },
+    {
+     "id": "final46",
+     "who": "EN-Tenor-1",
+     "song": "f8d0f952f812",
+     "wav": "9a8ebc8bd83f596448cf2a13063a9b401edea46b433c6634d6421432ca614f16",
+     "truth": "fc5055bb90d18372a4eaa515468ae2b768e5b003a05e1559d438044bb8181a7b",
+     "grid": "426c092f207abfb313e7ee36df8b77e71ef9063275269cb10be505d2af134f70"
+    },
+    {
+     "id": "final47",
+     "who": "EN-Tenor-1",
+     "song": "0a3843213554",
+     "wav": "8a49b7f3a0736b4b5a5aaf57e7fd2202f43f550e08abee03b32b8c777738066d",
+     "truth": "e19680759aef86ae0e8bc731174d203b2a81c2a0ec474a33f96b0e3268ac94bc",
+     "grid": "414626194595be43bd5970df992e56be0f5dc6ec5cc51dbb9d05c704ed818ee2"
+    },
+    {
+     "id": "final48",
+     "who": "EN-Tenor-1",
+     "song": "0a3843213554",
+     "wav": "41814732939df540526168772c6051cb31cfe2ce0066c340a4038ce9330abba5",
+     "truth": "96809e5972a5f1ef2e2f1759ede7a7409469246590ca987fbd90bc60bde60ce1",
+     "grid": "a9219150a3943ba2229c3b15faa21349ee09fd1d14542d64f9d2c25f2a8c8010"
+    },
+    {
+     "id": "final49",
+     "who": "EN-Tenor-1",
+     "song": "c98e1ee7a8ab",
+     "wav": "1b9923c3feeeea643ebdbc75ad8e9dda0743cc2c8d8fda7586ec07adc8b47895",
+     "truth": "d88ed5c7e2585eb9093d06b753c0cf200a44cbf75fe7098412e1021f6dc6f14f",
+     "grid": "829062d3b3ecd2859b2b59fca72d23f90a6532de3aa3786f228a47b9c636e6c0"
+    },
+    {
+     "id": "final50",
+     "who": "EN-Tenor-1",
+     "song": "c98e1ee7a8ab",
+     "wav": "614e6f9f1032c3211c65acc1e6d1e8dfa8a5193b2dd59241a05779caa983bd48",
+     "truth": "45654825cec781c1a9700e69ab7645da6bd8fb152441798ad5abdc884690874f",
+     "grid": "95595fafd8153a547f835ebf38a5b3131017fd5f03205d20b17dbae8ecd9c7eb"
+    }
+   ]
+  },
+  "N-dev": {
+   "clips": 42,
+   "songs": 23,
+   "singers": 3,
+   "rows": [
+    {
+     "id": "ndev00",
+     "who": "KO-Soprano-1",
+     "song": "52890f5b5643",
+     "wav": "86fd9c1dab53d2d94688758f5f854889c6dd1e771c19ead41cbe04f89f09fc6c",
+     "truth": "617b0fd885983abb4b4e46e1093764cb84f6f87a0674ea3969a1ecd26cb5c503",
+     "grid": "fdce5854d18a46edc1c24100fea45fda158e50bc20a4508d1f00ce40c760057b"
+    },
+    {
+     "id": "ndev01",
+     "who": "KO-Soprano-1",
+     "song": "52890f5b5643",
+     "wav": "4581452cb779677adc44dd4eacca6b9f3f82e9726407c2b92511b350e12af989",
+     "truth": "06b98c58980e472fa43e84bd7c7bc10f5a212176ca5c758cbe89708788975789",
+     "grid": "7a39e3fe88a412826358745907810c44b5170155c947dd8d8c662fd18be6fb67"
+    },
+    {
+     "id": "ndev02",
+     "who": "KO-Soprano-1",
+     "song": "076a5d9ac89f",
+     "wav": "137b77500a719dffe6fe39fe2870c8ffcb744edc59b76a568cbbac5fecfaac42",
+     "truth": "538302a3e728388a36b4f9a51c854ed7ce0313abad142b71fccfe6b2a031f667",
+     "grid": "7ac083366faa06bde4bd9c8e55fe9cbc11b442e654606c8c56e10d432ce96f85"
+    },
+    {
+     "id": "ndev03",
+     "who": "KO-Soprano-1",
+     "song": "076a5d9ac89f",
+     "wav": "cf41e1d87e2028ed809f4d470e2a35839f4acb65deb20162dd1f09a1e9b933ec",
+     "truth": "7198366c77cd1ed8415a37dedf6e9cb12dae97264e57c2dd7697faf007addc28",
+     "grid": "bea2a004902a7a4654ad9de75374ac072db133d62ed0c30d8c601f2bf335fbd8"
+    },
+    {
+     "id": "ndev04",
+     "who": "KO-Soprano-1",
+     "song": "00bcc9cf3090",
+     "wav": "2969a37e8e0ab924180e3249e84a3f4885096d1dd203d89f82d2b9b202379f52",
+     "truth": "c351c137140792f2e0995347dbe9839d2527bdafc8290fd3eb8193992d493580",
+     "grid": "98d23e313034fd3557509a508209ac24ece2c2b0b3adfd8bdd07b9ccbdae3022"
+    },
+    {
+     "id": "ndev05",
+     "who": "KO-Soprano-1",
+     "song": "00bcc9cf3090",
+     "wav": "9ec4a5deaa9720cb2815abdd91c3e344e47c86acf825f94fc8a3d8f6e1cd6b82",
+     "truth": "ae74599c0f6d0d4c69071f8f28104b7587a6974c49ea8eb9137bed93f6386855",
+     "grid": "1d2afd76009af787a438a5f9af7d962651865222bc9a81702a17dec3f991eecc"
+    },
+    {
+     "id": "ndev06",
+     "who": "KO-Soprano-1",
+     "song": "d14a58bae804",
+     "wav": "71083557b540e68e4e12236d8d4f1d4e83440c84895bf3ed752abc1cd466f48f",
+     "truth": "aea41ccfff4a631659873dd97b7b27b28041629a6db4d423554afdfe1f4530ca",
+     "grid": "39cb23a02690b715912640a9e6ba2630908fe527862b8be2747ae21f5304d3ec"
+    },
+    {
+     "id": "ndev07",
+     "who": "KO-Soprano-1",
+     "song": "d14a58bae804",
+     "wav": "3901dc0df00b83741b343d7d244ee6f662fcabd611e359585440bae277a16d81",
+     "truth": "98d988e10d28156eca6996c56d2b29853df96f5600036456678763028d8bf9fc",
+     "grid": "8b293c71c47a80da6ca7c20ab4d21a3220e0607a68b66585bb15476246190018"
+    },
+    {
+     "id": "ndev08",
+     "who": "KO-Soprano-1",
+     "song": "af9d2c92ddc3",
+     "wav": "c5db4844c9315efba083c80dfd3af912119ea8f7e7450a10c5dfda6eb16f6c5f",
+     "truth": "d03abdf4dff3ea32661cf1f6db845e596e087d5bca231c89a88419be98a05967",
+     "grid": "518c6c13b10e52be9de5d5ee8aae9283444b3bafc2153fe4508595fc89d9ddec"
+    },
+    {
+     "id": "ndev09",
+     "who": "KO-Soprano-1",
+     "song": "00f6a23af8aa",
+     "wav": "2b4c09f475eeb01b998fab1052fb08b11afb562433f64def7c844bd8a9abad89",
+     "truth": "c0dbe5127ee50e0b850314dfcca9d829018adfa45aa2d9120e7e880c9b0f262b",
+     "grid": "e1976d47cc8e25e2a19d90be5b7d88ac0107ce5832bce07a0c340807c0d2f03c"
+    },
+    {
+     "id": "ndev10",
+     "who": "KO-Soprano-1",
+     "song": "00f6a23af8aa",
+     "wav": "901cda8d01aeca8c3b102cfb5abc20896b5c9ea89ed3d6236bf79e62d9941c82",
+     "truth": "bf3deb7c54f1e387493c740fc5168ee307c03b0d990c0a55a159c498dc3e149d",
+     "grid": "497322017fb72206dcd35af0a7524cd3332fe6c75caa16566329f7ae5cbeb770"
+    },
+    {
+     "id": "ndev11",
+     "who": "KO-Soprano-1",
+     "song": "bc893306d6c4",
+     "wav": "ffe369dd0d87cddb8d832c1535631b62f6c01015939878658bef85d34831d71a",
+     "truth": "30e92fa10fd7844eec5fe88bf47fdaef17d9ec379e6ad11d1fabfa40e7f2c239",
+     "grid": "1a71123fdd19f4c693de452e3fd304b2625e5d6a78913ba7878c81080062ebb8"
+    },
+    {
+     "id": "ndev12",
+     "who": "KO-Soprano-1",
+     "song": "bc893306d6c4",
+     "wav": "770fe0b010971d1df4db8a34506b0799c112875a14450274b4f15a462b81d72f",
+     "truth": "183415baf3c2814e8b873e138531af279458b036e56ae058bf66073c92319ffa",
+     "grid": "8b03fb60c5d0fb4b189c5a05f366327ef9df80a20e8b7a4d8f47cba65d54bd01"
+    },
+    {
+     "id": "ndev13",
+     "who": "KO-Soprano-1",
+     "song": "770f91b3af02",
+     "wav": "e57af890d6ac9bdad28efcf59cd89adf779ae92ecc4a68b755f941142c3a932b",
+     "truth": "e131be9013f79766825ae1268a124155e6660eead6aaa2cb53d826b4988c24bd",
+     "grid": "8e30c3fccf8ca828aa1dd28a5057bce0f77d5b18480dd9f1e5cc82a4f50a016a"
+    },
+    {
+     "id": "ndev14",
+     "who": "KO-Soprano-1",
+     "song": "4ba825be139d",
+     "wav": "acf1ff3ef3b643935e89435b3e78144f15e42ec0fc4cbdfb1a73b9f5f202caf7",
+     "truth": "b809945b6fbafe818a1c4c014ead31f1fdc40cd03e42e4ea421d4f0828ebd000",
+     "grid": "664193560eded353d7808a05cf1ec71b27d55fc09254591f877caeed1a7bd952"
+    },
+    {
+     "id": "ndev15",
+     "who": "KO-Soprano-1",
+     "song": "b74390d670c8",
+     "wav": "300be67f3c76a3931fb01b4e86e4f28356c0f1801ca07ff7110cd3f55275e676",
+     "truth": "3d1fc609baa119443290eee4ded8cd3b049382bf3e3fe936cef41e2fe3435b4c",
+     "grid": "e932df399cc3dd0d2d02db983ec39ebfb180433ea0d8e2415f097ca0ed520c0a"
+    },
+    {
+     "id": "ndev16",
+     "who": "JA-Soprano-1",
+     "song": "82c0de335d68",
+     "wav": "5ffd7e33ce9ebf6dbb9f3e3661facef78346091e52e164d79f8eeaedfcf1efe5",
+     "truth": "578919b66cbacd79b355a43b37982d8b6901932637d329d7383fd0aa03253a50",
+     "grid": "6e374e0f9548bae3ac9d0df008d11f37528eee5992fc2de8a3f4dc1ce5da98ac"
+    },
+    {
+     "id": "ndev17",
+     "who": "JA-Soprano-1",
+     "song": "82c0de335d68",
+     "wav": "27202a5e6599b4312504421afc6a5f34fe92ec60f38c478b52c3691eb9083c2a",
+     "truth": "d406f3b03e35fdb227dce1acdc278405171114a84a52e38b2ef9dcf79f1cf1c8",
+     "grid": "35ea32d0a2612f27471b6adc28598941b1f91181b21950bedf3498006788e5f1"
+    },
+    {
+     "id": "ndev18",
+     "who": "JA-Soprano-1",
+     "song": "30b8795437a0",
+     "wav": "f0791714940170dbd8e74d7811ca6aa97083b114f036d314a1bcacb5ec83b372",
+     "truth": "0bb3374a8e737f2f08dbda95339dd76eb66771d5f8a495693bb88735b5e55e4e",
+     "grid": "b899f481e9b6b94dfde611600dc9425d59a9a398a5f6d07685ad679c263322da"
+    },
+    {
+     "id": "ndev19",
+     "who": "JA-Soprano-1",
+     "song": "30b8795437a0",
+     "wav": "d35464b01b232e03424a71d6e89347b8c4423118786ebdd0aeddfbe1e4e83445",
+     "truth": "e9e87b2f2c34e940eb0fcaf0a52ace3cd43449528c1c67958a7bcc009779cf84",
+     "grid": "e064a3304a74c86c9a0b54a1e65f2a091ea4465e73cf9d308db594ab80960102"
+    },
+    {
+     "id": "ndev20",
+     "who": "JA-Soprano-1",
+     "song": "ab308e20f544",
+     "wav": "f794731e394d18ed430feef6f120aaf95b1a34ad7d8b8b5e9bf85ecb927b763a",
+     "truth": "ad539c35971b60383a441f3abeed121128a48778c3e7283a3887d0ff5f0064e1",
+     "grid": "e5afe496ccf75a9155d55166488933a285adc442d10ce51732519deef79ae785"
+    },
+    {
+     "id": "ndev21",
+     "who": "JA-Soprano-1",
+     "song": "ab308e20f544",
+     "wav": "d22515f1d83da05616961ae70bf89fb1cbca79d2ac2b3b62eb308e9d1b0b96ed",
+     "truth": "6beb094ec87281081824e415bd76b5e8f2b5e17661d8b0c97519bb4eec53e772",
+     "grid": "d11343bb6e2c5ad03060724dfe1cd239c973d660f8424768e439310189475bda"
+    },
+    {
+     "id": "ndev22",
+     "who": "JA-Soprano-1",
+     "song": "30d2b97e9668",
+     "wav": "9d3e7b5aba52b0d5ea5bfc305ca1a3b0b18cb48eab0bfa516f2eba96eb98914b",
+     "truth": "d2c4787200f23112e50fb048625569cc79390b1818ba543cffe9732c1605201e",
+     "grid": "492f6929131e493367f31866c1d1e668e6f09d515deaa89128b06df07d908234"
+    },
+    {
+     "id": "ndev23",
+     "who": "JA-Soprano-1",
+     "song": "30d2b97e9668",
+     "wav": "7f2435c8bbfc4c6a97b3cc738b418f63ef182feb55a18ceb8f2c6abc62ad06f2",
+     "truth": "290de8db2861051c1467b4912d088e7c5c121663ae2e5ff0e134d4e9c0fd14ef",
+     "grid": "061a9f9abd040c27fc7b4e3df45490f9df74116a8dfd4eed8350137de8cb8058"
+    },
+    {
+     "id": "ndev24",
+     "who": "JA-Soprano-1",
+     "song": "f6c74e37c96d",
+     "wav": "e2b00104b444be6bb02fdb6b573c34c55c92b98b4d4ebee9ddf0257a477283ca",
+     "truth": "1d77ccf971b3e6265db0e80395079eefd4eed9868fe55ba5ab8589132b25f5d5",
+     "grid": "2bb2f37a1d49ec686de934d84c4c7e9c1fbfbc0006e629a03601c788e26d53bc"
+    },
+    {
+     "id": "ndev25",
+     "who": "JA-Soprano-1",
+     "song": "f6c74e37c96d",
+     "wav": "869c2dd036801277b7d091dfaa46ac13149bcdec1f211594bd6e567cf61288b7",
+     "truth": "a3fd2a4138958bd4d91748a7d26b8e170e831f4915f02f91f4fd767d660ba974",
+     "grid": "e5459a51ffcb846f2c4dff1e4b972a6a80b6939ecbdcb68ab5a2ae78ff8e2093"
+    },
+    {
+     "id": "ndev26",
+     "who": "JA-Soprano-1",
+     "song": "763268b8dbdc",
+     "wav": "bd7de8be44ec4ddf3d7877bbed129603014ef09d29c337dc4683cdbd62c86447",
+     "truth": "10c3db192452d954141f4137ca8e137734add530e2979e9469e3e63167e28ced",
+     "grid": "8af83fe84bd94a635bb1317bb395d1ac7891fbc195c09cfa4633fc26be952999"
+    },
+    {
+     "id": "ndev27",
+     "who": "JA-Soprano-1",
+     "song": "763268b8dbdc",
+     "wav": "e224e32412d686ef831b05dd0647b09a3a3f6acf0c2f97a5839abb82f06e4ed2",
+     "truth": "b465e182894762e94d3a96644e684ca3476bd0863666bfc81ee4d5e4d78a6d9b",
+     "grid": "048efce32a23d47eb50631a5e974eea230db3c0fb66e4690db00e87706f5750a"
+    },
+    {
+     "id": "ndev28",
+     "who": "JA-Soprano-1",
+     "song": "32f9c2ddc4c9",
+     "wav": "025e49627e61e8f5854963c70ed3440b7426ef3e78021dee629584382be22df4",
+     "truth": "3772107dabf029ae4a7d5577af5ecac1702a6fdace9c7329d95298ef9cd1ccb9",
+     "grid": "cee562d71708f581a84c04b9c0c3d61ed1dd765e8cffcebd05519fce9eba63a4"
+    },
+    {
+     "id": "ndev29",
+     "who": "JA-Soprano-1",
+     "song": "32f9c2ddc4c9",
+     "wav": "a133b534b860a7f57dd23f75d7b0af91138f38ee0b89d2e9650879c691245f2d",
+     "truth": "eb3cba954ef8f3344f61cbfa44693a027572b97ffc1cb53d5e77362218a2949c",
+     "grid": "2f5d3369d05b89f598f90d7067682699ada3234050c498206bf5bc5a7d301014"
+    },
+    {
+     "id": "ndev30",
+     "who": "EN-Alto-1",
+     "song": "10d058908bcc",
+     "wav": "19500b16e634b7f02a07fae767717a37a9f4d66971a7176dd71925885247600d",
+     "truth": "1322612db3f4787c8f1c062980fb4ac53fa0ea5d1139acb2c56ccbeee28d47c5",
+     "grid": "090dc4cefa95423a39472dbf86b3e0b9324cec7a3376e045e0cbefe8a2c8e171"
+    },
+    {
+     "id": "ndev31",
+     "who": "EN-Alto-1",
+     "song": "10d058908bcc",
+     "wav": "04f607f7576ade93d8bdf42a3c4a3d1fcf762bd76e6bb46c7a3efac82b5ab679",
+     "truth": "a8dda875718219dd9a6083f196001d09e99b865e74137a21d2c37a16ff12b4c0",
+     "grid": "cce1de98b08dffcf532758b01e4198e49d70c565ebc6914cf0d29c96005e23ac"
+    },
+    {
+     "id": "ndev32",
+     "who": "EN-Alto-1",
+     "song": "b76c5ea5ce9d",
+     "wav": "7136c9b48260408ed5ba5857590b7abed79fec1d494b902458f96b516404fb79",
+     "truth": "9c8fed63c94e56678bed688ebd58c6b4357a1d5ce93c1788dcb7e173bfebc1ef",
+     "grid": "ab4dbf58253268efe96df2d19466110a7b0ed23e23702b7f35a5a21b6f113e80"
+    },
+    {
+     "id": "ndev33",
+     "who": "EN-Alto-1",
+     "song": "b76c5ea5ce9d",
+     "wav": "02e34006f7470fe6719beca7d5cfee89f112835b278391ac193af389eae62cb2",
+     "truth": "56cd7faa50a79b6baa169987ad22a4b5a7716a4e88e7b667af23913aab9564a9",
+     "grid": "18890320f708e1ccabbec6200086894ba486a63bb5213e684515824709b21196"
+    },
+    {
+     "id": "ndev34",
+     "who": "EN-Alto-1",
+     "song": "0282a135619d",
+     "wav": "10af893dc1b4938b9dac40ba17ed979434e50915fee6102b4e29ce3ee77df88b",
+     "truth": "eb566fbb4e8a1aca5a6c63f795f379b504d9f4c4f2a075955d9ca44a4a6ae2cb",
+     "grid": "c3a76e8cca143cc65df487670ee8bf99656dc8619d630b6f14576cec61e0d3df"
+    },
+    {
+     "id": "ndev35",
+     "who": "EN-Alto-1",
+     "song": "0282a135619d",
+     "wav": "6e3297f764636c7e6e7b830799c459ab6c6ece0efa883e4bd33fa7da8d6e54cb",
+     "truth": "d9100b18a6a336056d632c05164d6da77b75fe947f04d1462bbce6d04c9fa890",
+     "grid": "73d7a1bf4731d3de5a73050bd3f8e8684d9a33d8cd7a41e0ddbb23d21b1749e3"
+    },
+    {
+     "id": "ndev36",
+     "who": "EN-Alto-1",
+     "song": "7dcfa8078e2c",
+     "wav": "0daaccbebce20208755237e8b9fadd27eb0f29d383bd07e06661e5f2b93cc013",
+     "truth": "722b728a64a940a344f3be0579e1af5a77a89df38fc6fdc87281cbef83380b27",
+     "grid": "31855ac59c9802289e8605c71dfd32d0d59dcb3b969610b289a1e09e8b9b5bfe"
+    },
+    {
+     "id": "ndev37",
+     "who": "EN-Alto-1",
+     "song": "7dcfa8078e2c",
+     "wav": "73edfbc372944265d048863fce3e6bfe28bbfa3b96d20d5598f6cf5db0c1456e",
+     "truth": "be8ac189024f957761ae15d503b4403b18ba3c275be044b6540375a1aa7ac188",
+     "grid": "bfab0e06a74e6f4a3858a0b9706437105b98f73e708031cc6068f61198ab3c5c"
+    },
+    {
+     "id": "ndev38",
+     "who": "EN-Alto-1",
+     "song": "a4ca4ae2982d",
+     "wav": "f2c2ad0ad91f38f1c76d9eeab1d804a20558cb6b4a079db4a04ed3d8d550016f",
+     "truth": "5d75c975f5e4a938687d0607745683500fb64b99a95310811dd9f0d2357133aa",
+     "grid": "7aac2d1da94f485b5ea1bc2ff02a177c240509de40c602e5cd715996eb67d341"
+    },
+    {
+     "id": "ndev39",
+     "who": "EN-Alto-1",
+     "song": "a4ca4ae2982d",
+     "wav": "5184055edc1c23b2821df59403f91b14b63376f11f4dc7945665fb50ec4c18ae",
+     "truth": "b181c0a7d3e0dedd01e994df5e54675c646d90b92c58cc95c73b81a729c9b75d",
+     "grid": "da35f57200655220fc4c1322d2fd4100871b2938f1970835470f59c8ee47bc6f"
+    },
+    {
+     "id": "ndev40",
+     "who": "EN-Alto-1",
+     "song": "68abce522a3f",
+     "wav": "bd35aea0acc1fc9ec92c6d0e9c34ccd178fe24c9ed6679e66f17cc43666f5b48",
+     "truth": "acee6defd0d8016fbd53a86e7cde348294d1408b0afa96a2e2a1d484db6baa1a",
+     "grid": "4ba7644662f4c43afad79e55194567da78e9339ac6d63db8e0855f33bf91a510"
+    },
+    {
+     "id": "ndev41",
+     "who": "EN-Alto-1",
+     "song": "68abce522a3f",
+     "wav": "1277380f78f925fe1dcaff21fddf936d401fe57766d1208b5f2f47a1a8148bff",
+     "truth": "2e04b568481f686067fbcf856c00555795222057669ff886f3253aaa914cfa91",
+     "grid": "7887e09895bb4ecf12a6d80085a640d8d0b2774c17809983023872e51f75cd14"
+    }
+   ]
+  },
+  "N-seal": {
+   "clips": 64,
+   "songs": 26,
+   "singers": 5,
+   "rows": [
+    {
+     "id": "nseal00",
+     "who": "KO-Soprano-2",
+     "song": "02339ae6a106",
+     "wav": "508337e196ef907185d27b1b4f5080abb3493450b8b2c0c8f201c9f2d096288f",
+     "truth": "6d6bccad1f333f65d48d22db71826712cc8703a1db58769c820818c53d3ddc14",
+     "grid": "599bd802579a785873e9da9a65574720b26f8859d650ea201628dcedaa11fa21"
+    },
+    {
+     "id": "nseal01",
+     "who": "KO-Soprano-2",
+     "song": "02339ae6a106",
+     "wav": "82b654137eedbfadab622dc5cfd73b5ab2895393008912b7d41e0aa5ecee54a5",
+     "truth": "1f8073ca6b4a7856a551799578ee72f30b98083649ef325b4497928693f501c1",
+     "grid": "537bb76fb3d7437490aac200f758328f3c08e013d619017bc86a2c38ea8510a7"
+    },
+    {
+     "id": "nseal02",
+     "who": "KO-Soprano-2",
+     "song": "4cd8cf8e48cf",
+     "wav": "9280301c91f0fbcc320d38217673c474fac2766449a9c1967682c3df7d89fd7f",
+     "truth": "d29ea095452687f2cd12fcf5f48f4818c25872e33cca43be0e2d6e271bd9db4b",
+     "grid": "e8b434eb51b0586eb6f989225968634b363c0c1132064aa105345a6501832d77"
+    },
+    {
+     "id": "nseal03",
+     "who": "KO-Soprano-2",
+     "song": "4cd8cf8e48cf",
+     "wav": "7adf33a6db680033d466efd9d79791366fbc929261ff0fa556949fc2f74085b9",
+     "truth": "ab22b6471d366835180f7550521f503e99d43d0756a475164357b70b60cc500e",
+     "grid": "2d2f2a840be87cfa64fe57782d338fe3864f78ca3ffff58cba8fbd7f177b5823"
+    },
+    {
+     "id": "nseal04",
+     "who": "KO-Soprano-2",
+     "song": "a307f13ba1d2",
+     "wav": "8ecb9cd9f150efb02d0090e2e0b290d7c8744fd467578325b7bf1c4668238f9b",
+     "truth": "9309c2c04ea4690215867f1f44b3a2c1c44e824719f7bfef304c1cd309b3e5cb",
+     "grid": "f137b1f4777cfd9444850cb39bbb318445be8ee9f46d8c3b6a22bb7792c2c881"
+    },
+    {
+     "id": "nseal05",
+     "who": "KO-Soprano-2",
+     "song": "a307f13ba1d2",
+     "wav": "4e49486af5ad5ceacda6b45ffbe07b32b58155bb504fb63dfe8e1b2973fb8985",
+     "truth": "f59faf9d781b2c3e7d4ddfa961eac3551b08bf98524d15451782c34227cd9293",
+     "grid": "3d0117656a8a3a7f1d124bd5d004780716997d23c6b1219ca6820cb2efbb66ec"
+    },
+    {
+     "id": "nseal06",
+     "who": "KO-Soprano-2",
+     "song": "2194835ed3b2",
+     "wav": "10cf5fefdcbee26d0d7765942b5aaa65863eca237cc357041347c2bf5377b5d8",
+     "truth": "3a2dbd4e772ed66e97bc8c08bc4ca2b23526e4c2fc67ee47545c6557860f9987",
+     "grid": "58038aca0974240f1cd5b5141ffeb9dc51b0468ff8b9dc6e700e6c73135b3606"
+    },
+    {
+     "id": "nseal07",
+     "who": "KO-Soprano-2",
+     "song": "2194835ed3b2",
+     "wav": "7a42f26238cae7fb15e68bfc910f69cd8700701249172df13c8c9d18ecfd49cc",
+     "truth": "3d5456b4e3418a787c4c0a23050fddb314891e09507442f818e242d6d7efe3f5",
+     "grid": "83e848584c77a65a33ad53ba4206df1f050950f0e349f71379c9d449b36b271a"
+    },
+    {
+     "id": "nseal08",
+     "who": "KO-Soprano-2",
+     "song": "f635efec53eb",
+     "wav": "607611fbf0d658d0bf8531afdfd1dd382663b7a02fadab8c60ab518f6e1e61c2",
+     "truth": "36d6e43e1fac073881380360ad851fa45a791a2bfc2f57e1e11001ffbc474ca2",
+     "grid": "c2ee3ea51f5e4dbde69bfc619eca22225280ec41a07e2b638ca435be0c3c845f"
+    },
+    {
+     "id": "nseal09",
+     "who": "KO-Soprano-2",
+     "song": "f635efec53eb",
+     "wav": "c0e5e340dc12fcdfac6a9de1b4e5f130f403afcdef5fb2e390ff2cda2901ee39",
+     "truth": "0a88ffe758688b377f7ae3aee582909dcd4359d1f2e3a360f9ce442cdd04f05c",
+     "grid": "d635d9deafe9b2b8eaa34c0aa6ab177ac3a7ceb2e28a3c362a55ea8d660e7e72"
+    },
+    {
+     "id": "nseal10",
+     "who": "KO-Soprano-2",
+     "song": "2ebcb5c8824e",
+     "wav": "a093ec0a435123714da2ffb99d780c5eb3ea2d49e1ced28023d648bc8b10bf08",
+     "truth": "6e50ad22b7eb0b69498055e8432e5feb312ef9a49c563bc453cc2cd4228feab2",
+     "grid": "15b43629f6d1af1ca50d74a8871baf55428daecf2c4cfe8d9218638dc164bedb"
+    },
+    {
+     "id": "nseal11",
+     "who": "KO-Soprano-2",
+     "song": "2ebcb5c8824e",
+     "wav": "2141fe8398c21e7ebb2451a247ccf0c45740b62badab90e3124d47dc6b0c0535",
+     "truth": "5878f051a22ba33a3fd9a1b003eb0d4279b1f2571ffa4e3e99b65ebdaadab1bc",
+     "grid": "eedc6084c02649a8b1ae3b0fe72f22ab516b79ec1ddd2b9b6196b9d063a8df20"
+    },
+    {
+     "id": "nseal12",
+     "who": "KO-Soprano-2",
+     "song": "74c5302ca2b8",
+     "wav": "64352126539fb240452d065d8c340e46c72e9be61a02eb2ca63fd1fc01cd1a75",
+     "truth": "50ba2ecbb4134758346dd0bbeae48b6a28d7af8742666f1a469efdb1f4740da0",
+     "grid": "3d1de9c03dbf8d025deba4c6fc62f7872b8e184b2eafcd25de057a53cacb1c43"
+    },
+    {
+     "id": "nseal13",
+     "who": "KO-Soprano-2",
+     "song": "74c5302ca2b8",
+     "wav": "88fc902fba99f409665f7fe7e66d028b2136e24fce336f25a999e893384bdd4e",
+     "truth": "f29e06ed8cfbf0cd4b870f62b6320534f245a9e4f77462b54ec016c81bb1b7c0",
+     "grid": "caf6199ed76a0356c5ab7e83bc20c3ed35de68842cdf79f0caa183088e6c2378"
+    },
+    {
+     "id": "nseal14",
+     "who": "KO-Tenor-1",
+     "song": "7e649c08fe16",
+     "wav": "222f84f6412b5e2689bfb32b1ba1542c1769b66ad3f457464f82b762a24176a5",
+     "truth": "2339a90a76a2069da859cefeeedba71155dbbeff0f505d391964a19f701be8e1",
+     "grid": "02c9969e9de2993729e9d115bb89bb2dbfcc4a5be080692173101ef82183b061"
+    },
+    {
+     "id": "nseal15",
+     "who": "KO-Tenor-1",
+     "song": "7e649c08fe16",
+     "wav": "0244a9eae6e6e2fdd31b166ea0242bda118cd28742edeb5988d7d5537f95643d",
+     "truth": "307f8db5de89adfa9c4e7694f84b761706d0bdcf1f3b33501e61ef1d36b98fca",
+     "grid": "a85b683b0f2d31408d1d036e74efcfdee57f4ad6084c1c145e51ed0b9f2ea451"
+    },
+    {
+     "id": "nseal16",
+     "who": "KO-Tenor-1",
+     "song": "db338564bf39",
+     "wav": "2892ba1cd3ddaa6064c58666c61b35dc6d7892012635b21e5075fa89fbbb1d36",
+     "truth": "ac6d0e42da69717a4da9db865af04aaeef4f9644a968b1fa47ba3caa5036e0ab",
+     "grid": "c5e9b507bd834797a316ce4021dfd12bff32eb75a526fada1696f793c537ab3e"
+    },
+    {
+     "id": "nseal17",
+     "who": "KO-Tenor-1",
+     "song": "db338564bf39",
+     "wav": "073f3dc2dc0506bb35c6dda9a2187367be6e9475d3009dfcb189e8215e246901",
+     "truth": "8047ba5b45b9806d53c0d8bb8a92834759525309e5340891b683e52d3ee90a86",
+     "grid": "da530ae327b118fbb5b5bdaed1bddaed9bf3a69a9d30f9ec2ee086da4b1431d2"
+    },
+    {
+     "id": "nseal18",
+     "who": "KO-Tenor-1",
+     "song": "43859ce88036",
+     "wav": "e02f0c261c379d8b07b9f4c79c90495ae1d22bc3249513f377b6ffa5bf4e09d9",
+     "truth": "9828aa132b28db695254677cc7398cac1c323854e37b6d1149db5316cf018f2b",
+     "grid": "afdae72fddb7becb023db692d74fe1022c53dda477806504f79739c6db07e202"
+    },
+    {
+     "id": "nseal19",
+     "who": "KO-Tenor-1",
+     "song": "43859ce88036",
+     "wav": "e02f0c261c379d8b07b9f4c79c90495ae1d22bc3249513f377b6ffa5bf4e09d9",
+     "truth": "9828aa132b28db695254677cc7398cac1c323854e37b6d1149db5316cf018f2b",
+     "grid": "afdae72fddb7becb023db692d74fe1022c53dda477806504f79739c6db07e202"
+    },
+    {
+     "id": "nseal20",
+     "who": "KO-Tenor-1",
+     "song": "85135bd6dd58",
+     "wav": "0ae461c13283de42eeab8dfe2b8b1b84a479d4037d75094509d1a8e434152c52",
+     "truth": "3fdb5a60d0b5ec2b58eee2c0bf427db11755df75c4a5fa18a28d187a4feb8a6d",
+     "grid": "2675e9fd408c84299477a62d485f792b99ef3cfe2dbb98007460a45a0e38f6e1"
+    },
+    {
+     "id": "nseal21",
+     "who": "KO-Tenor-1",
+     "song": "85135bd6dd58",
+     "wav": "0ae461c13283de42eeab8dfe2b8b1b84a479d4037d75094509d1a8e434152c52",
+     "truth": "b916c26c7f4b37eb84d8c4f1ce7903a4ee8263cd7c5e92a073987dcc08c14219",
+     "grid": "06f5092c51f730dfe67dc8848b6c7c9a61ae6502b712d566c938db761d766128"
+    },
+    {
+     "id": "nseal22",
+     "who": "KO-Tenor-1",
+     "song": "8ca4fa264017",
+     "wav": "ece577ff8b8aaad50e2ac45d7aa548c6c370ca888fbe7078d387c51a70b56bd2",
+     "truth": "7650da3d08c65b9bcc442ece5302cf95b0d4bc8f8299d9d4e3713b327991d8ec",
+     "grid": "858f498ddba3d5bc5a4155c38b18ad9b9379767d5d4f9c4ca5af4afbc714e7d6"
+    },
+    {
+     "id": "nseal23",
+     "who": "KO-Tenor-1",
+     "song": "8ca4fa264017",
+     "wav": "57360e561da7f3d1905ecd86f56ce24b7eaf75d0222be8f794e294f43ad66914",
+     "truth": "400430da3784080ad1824c58f414c9b43b13aa5b32cd087c7472173213ec23c9",
+     "grid": "633e77389cba15002ab01ac60eae981003ce825d84d2dc55c44267800e07ef88"
+    },
+    {
+     "id": "nseal24",
+     "who": "KO-Tenor-1",
+     "song": "92dbb83aba3a",
+     "wav": "4d5e3af9c5f9cd0446e213b88b1044d7247ec172fa14e14e99765c73104dd8b7",
+     "truth": "6c8bbe975fa8b55ed6b903995a43714ae5b9853d82799b038b7ba2f9fe923325",
+     "grid": "ff34bf72aec34202f024446c82ec124032424633ab20f8b4fee804c079395dcd"
+    },
+    {
+     "id": "nseal25",
+     "who": "KO-Tenor-1",
+     "song": "92dbb83aba3a",
+     "wav": "3bb8b6ce27ad3a44c1ee4e79679f044b7bd572970c46c93b5aabdbd03c48b024",
+     "truth": "f14dbc6f87bd74abd2312bf0f9302d7100a24264b94a09e52c26ba304b31923a",
+     "grid": "386a292f22d2ed3eeb51f56b13208d46a145a5da2924138ff33b94c5a7c6f964"
+    },
+    {
+     "id": "nseal26",
+     "who": "KO-Tenor-1",
+     "song": "cbe5255e9d73",
+     "wav": "29952e7c240362d51c80dc73c49350e1edf30c774929bb8245e6fc450761e8e7",
+     "truth": "bf0f5b0ac70c95abab1f7f7a60029d962898265f3f8093e58a33e0c38210c444",
+     "grid": "58a77df5ab6a02f3c8f1fbcfbaf2c1ce5c9ea01433ed629a4649d938bb9ec397"
+    },
+    {
+     "id": "nseal27",
+     "who": "KO-Tenor-1",
+     "song": "cbe5255e9d73",
+     "wav": "250cb4ddacbf0fae0afb81eba6be67cfc09109b647eba63bca18160da4bdfdae",
+     "truth": "0a84a285cd76ac38eadc5399fc4a635fc3bb90a7a766ba41b353f6b9cb722eef",
+     "grid": "ef2fda57667a495322c03837d4132d23998ab90d4eab5c8a9e8ac1802f678b4e"
+    },
+    {
+     "id": "nseal28",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "d27b5e84d5611f3c775b49f4be89a7156208a78a3f3f5818d7af3b7f750bb636",
+     "truth": "744bebe0d7ff6a109858025baa3487e915827f8aca64777b483a6709048c2bfd",
+     "grid": "b3cf9c1434f50638f9571cb465b41a51de2d6347607910e23e35c19e694358b8"
+    },
+    {
+     "id": "nseal29",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "01958e9bca62c224c6271ca38fb0a22beb9f5c1536ce98456caea55cfb1fa3d2",
+     "truth": "7c0d459e259c6c8775d4b84104f9d3030e896ff15e4ccc51c42a3ead34548a4f",
+     "grid": "7d621747325d2d7747e7e99d18a82d48875af30e117f7006c3cd326a2aba91ea"
+    },
+    {
+     "id": "nseal30",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "7d04f8be6d189f62546f6de817a3035a1c4c8de6f442aeda2823cd54ac901665",
+     "truth": "0e0d6f2ca6219c39a1d669a1302c5ec9f5c89588c91abc6490f12f7f9fedccaf",
+     "grid": "8a6ff7f3609cc6599c2592bda1983d321e83fbb80127e0dc1af649d520bc69ec"
+    },
+    {
+     "id": "nseal31",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "1bcaf7f30cd6f95b6f219f6ef3a246a1312fccf5ba9917595d4d462b766897ab",
+     "truth": "ef01ce0977d7a5df0b7dd9e2cfa73bbe89e25303338ae1c7bd839c4519a71fce",
+     "grid": "151bf9a46f955a48014ab5a9ee9e448781bbd1dd95c2d199095058ff97564af9"
+    },
+    {
+     "id": "nseal32",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "7d04f8be6d189f62546f6de817a3035a1c4c8de6f442aeda2823cd54ac901665",
+     "truth": "9d55490298c99e549521cb168ee41c948ecac6578c51ba0512ede4f0cdc4d59e",
+     "grid": "c45ac96d335b1d90d472f914781d8396e3d1463907fcfd073a81c844f2a5f673"
+    },
+    {
+     "id": "nseal33",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "32ed36c7bf038eda2a832156337d06387a5435c4cb66316bf4052fd50eb9e522",
+     "truth": "92c3a313ed6a4ab3f69d0f4fbb8a485371c37df5fac9484fe657ef008442ad80",
+     "grid": "067a696ce864b184211490f4900c038ae70c5ee27e4550fa61ac7bcd422d880f"
+    },
+    {
+     "id": "nseal34",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "f9b920ca9800b5d6a3b6e822298dbe626c726c27cd487a05392bb37bcf52b5c0",
+     "truth": "c5c6d77f530085ee61fbde9e0ca6bb147dee4ba7216987c74dfe311350d9b90c",
+     "grid": "a408c7e54e4006c65402ea0bcf40de9e88a11d7aac4275fb635246a985c5ac0c"
+    },
+    {
+     "id": "nseal35",
+     "who": "JA-Tenor-1",
+     "song": "f35d03b64365",
+     "wav": "4e91faee3c9725c1617c0298a3658b25e645f1a17128a759e42d9e7d55dc9416",
+     "truth": "96a5145e9125792da13c1895c0f3dd18f9f745cab51845ed2f1e437ca629910a",
+     "grid": "62d1d75302011ff65f0ff0e83931a1c33fafce1a004e66afd993f525ca7f53a5"
+    },
+    {
+     "id": "nseal36",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "664b4c764fd7ba4189a506b39ebd3f2e88f4371df8247fc05c8716943d564f08",
+     "truth": "df0ee7f7f633fbd240a43147c36c5507eeba5ae0037e45d6f68d8264ff7097d2",
+     "grid": "bab8341fe828d7d545a6b83a3eafea651293cdd2f6df703fcd0e6df72c74a39d"
+    },
+    {
+     "id": "nseal37",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "59df55df87069e524f3c70b6f2eb2655b0331a88237f76b4866b2a0a50566c9c",
+     "truth": "f81b54e937a5dc83f0b9e871975008c918311d433d3c42531b38f805adf141ca",
+     "grid": "c52f41f4c4e309b2a7fe3d157a63d860e69a645c5aa8047837bffc05a86afee3"
+    },
+    {
+     "id": "nseal38",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "afc86f2b8f46044467683e966d667ba54ab6eec2eeb20ffefcd4f18b3c4015d1",
+     "truth": "07aed0ab6a3d5cb0af538dee368444bd36be786b44d1c76b2c7ac8afbed2c597",
+     "grid": "eb32fd7993562ba6cfaab01d9976e59c53ac02ea6ee62d0bdb7834271be9b88a"
+    },
+    {
+     "id": "nseal39",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "b144a0369fc8d29b2e32aa6dcf023204aa92ac30d7b9ae31d637c5e0d847e661",
+     "truth": "1b248e7668c778ec9bb1e6a71c431c9db82d92a517771cda5a056111b6b895d0",
+     "grid": "ba9439529f95eb316fa5031ca8d820716cb61f7195f03b073b5f5f6805ff57fd"
+    },
+    {
+     "id": "nseal40",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "db27aa15e4e268cd5124b05f9cc6cf24723558f33300062de5c7df9ad0bdb6e4",
+     "truth": "2d754c3ea2f566426cef14b7fd36fc10be9e7adf896e9c655458884ba758aa91",
+     "grid": "b7e0af9cd2492defe253ddb977a294b6d8f9ef864b388182f8e8c1d68bb78c2e"
+    },
+    {
+     "id": "nseal41",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "ebd7b9ef70426701049f5b2572c5d1ff49ed50a364fcdc57f6f09866bdac2378",
+     "truth": "abe13203b8fa6556a8af1f598a457a668afd275a9d12d5fe93385ab686153d0c",
+     "grid": "227815040277dbf2895783a0a6ed5865626a06b27a1d6056b9d81cd11c7cafc3"
+    },
+    {
+     "id": "nseal42",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "a992235c6936c588abb18b894a985849ff184d8f56712aee0762b77eb2041a15",
+     "truth": "a3b8223439864416799bf660a587b70b4cc560ae7c42ab24b8f80b11ee184c60",
+     "grid": "6df786592e57ec5863ce35d5f96932b92fa2c453c1a4c9af82eb02fcb6a3ff8e"
+    },
+    {
+     "id": "nseal43",
+     "who": "JA-Tenor-1",
+     "song": "68fd7ad3b00f",
+     "wav": "5eb2e845d2e9cf354fb64eebd8fcf27fa8ea127ed88f97662a852406cf9bf348",
+     "truth": "bbc882a202981404dc955fc1c7453678c0bd3533149031b6c344a3bc265b7ebf",
+     "grid": "3d0fb276e1d14cc74509e999e17cff1bd2b37159026c3260367b382b42dd588e"
+    },
+    {
+     "id": "nseal44",
+     "who": "EN-Alto-2",
+     "song": "6e2e80e148d5",
+     "wav": "4336e1931123ccb629722a8bd1b55c9dbe98c33fa065a58215c89f3fb21083a7",
+     "truth": "70f8f12c64c880d11de2beeb36908b545624a40dc4762ad2dfeafbd634615522",
+     "grid": "f5ab0491e8003f0d6208fc43982ec745c5e5ea7ea1a475196b5bacccb0399a2e"
+    },
+    {
+     "id": "nseal45",
+     "who": "EN-Alto-2",
+     "song": "6e2e80e148d5",
+     "wav": "386f51958e4ce71e6f3673281367b8e89c27546327f1f0bb67b4f860b16a2fe1",
+     "truth": "af10a4ac218996a8361230080e0c41f2a31f5c9e675cf2483ca1ea3e3632574c",
+     "grid": "ac22c832dd31ed87f5a039b9f77718fc3797212efe0914f5730b830a2f60ca51"
+    },
+    {
+     "id": "nseal46",
+     "who": "EN-Alto-2",
+     "song": "84c3cb51e1ad",
+     "wav": "c61f276e720b9bbfea165e80165d353f3ebf0ed13794dc5606957d6974e46c12",
+     "truth": "f2e73e0b44ddfcc38804e7d5499becbce27230c7fed644fc81943e1bfeded8ff",
+     "grid": "160ffe25925fabd75ccd486686c2066c18713f7a386c9a6c6c5238712d85e899"
+    },
+    {
+     "id": "nseal47",
+     "who": "EN-Alto-2",
+     "song": "84c3cb51e1ad",
+     "wav": "d412e85887444627fd38d97980b560d30052d24ee9cc6ac2ef691bf5d19cc939",
+     "truth": "7000571ff783b6e0c4bd11afde2446fff67ec5d48ddaa0800537645da1f70e5c",
+     "grid": "f6866d5eb183eabacade6a97ee357149c585c9478f56023c449b759acde40290"
+    },
+    {
+     "id": "nseal48",
+     "who": "EN-Alto-2",
+     "song": "d34110c9a3fa",
+     "wav": "96a5e3557d630972cb3d1ee418e619cec2c87a3139f1e5902838b7d9d6d62a19",
+     "truth": "6dc011af4f94413d7240a21a0431b6f632f24238d5f2d5ec51a8bb8507ef5341",
+     "grid": "5542debe240d48ff468968709e26c971e2c81f9b05b139a4a774825930af7749"
+    },
+    {
+     "id": "nseal49",
+     "who": "EN-Alto-2",
+     "song": "d34110c9a3fa",
+     "wav": "38909fa2d38ecbd15838bc2fb2895391844f4c548d3a2ebe1a57e83ebcfd8d0d",
+     "truth": "d34a9c3bc841f62e6e784555678dbf82f3b5249c84bcfeea28ba71a1a6645057",
+     "grid": "97a53936e4cd094c3ed1b69af8f15ce8bea17de3c224161410ecf9e4a3143681"
+    },
+    {
+     "id": "nseal50",
+     "who": "EN-Alto-2",
+     "song": "1e262cd7d110",
+     "wav": "354b415314abe082c7517d6ca0f81df3f50c607fba79da17be42136cbce49b71",
+     "truth": "6ebed8cb10df96254617fd9af28eef860f13d65fcaa2d92467ed6c2372ad1a38",
+     "grid": "8693713279c9e28f790717f47c60629b50e6d12a8875abb1200795ca4b1e0c23"
+    },
+    {
+     "id": "nseal51",
+     "who": "EN-Alto-2",
+     "song": "1e262cd7d110",
+     "wav": "0ac09abcc7e0fed5bb0176b251962ee2be128a5805e77e120b6e431d16896916",
+     "truth": "0dfe58d74f71b4d2791fef43fe1e6f3a7c0161cff9742f793dd5ac52050cb342",
+     "grid": "da29f639d2ba12d0fd75a9a2a1ea0f8365c042045440872752d6af4c52413d0f"
+    },
+    {
+     "id": "nseal52",
+     "who": "EN-Alto-2",
+     "song": "afd20c7a1168",
+     "wav": "de57653a55edeb3807d709b518178f9c117aaddc41a3faf018237986f01bd211",
+     "truth": "3d8ceac00f9b36c17b16e45746fc331e9cb07200b482777b119cdd0cd9fe2912",
+     "grid": "e4546f971f9bcdf55224c155162ec6afb893c9d947205f51862d7ae409d758ff"
+    },
+    {
+     "id": "nseal53",
+     "who": "EN-Alto-2",
+     "song": "afd20c7a1168",
+     "wav": "de57653a55edeb3807d709b518178f9c117aaddc41a3faf018237986f01bd211",
+     "truth": "d96bf96c6395638329b973aa4e10d124c9dc73a4ff538f2d46d2d3ec68cc85db",
+     "grid": "942bab4127829603876ef96b9ca26102eb2a1d1c36d090ab293db29a2181a9a4"
+    },
+    {
+     "id": "nseal54",
+     "who": "EN-Tenor-1",
+     "song": "765bcb7add87",
+     "wav": "80f7ca9d6b875684a99ba2bcdd023ad367641383b839a1b758116c46766c4665",
+     "truth": "beba95da32a2ff987ebb4a44b34ac193afacb508bc30b16094969500ea3e0ae3",
+     "grid": "322401a96d70bae46f12d9c218417ea4d4f30aa0f15b6cf9921c9b8dfb04f74c"
+    },
+    {
+     "id": "nseal55",
+     "who": "EN-Tenor-1",
+     "song": "765bcb7add87",
+     "wav": "1721c21bdf543c34f7887c45f617ef2436488ecbb37db7b5810f1a4d3ef8d6d2",
+     "truth": "73050d1e52b6da347545519b769ab3359a98dbad62f57beb91123345bf404666",
+     "grid": "ecf39575577978d8fc018a569681151e070a60dfcbdf29fd082afedda4786990"
+    },
+    {
+     "id": "nseal56",
+     "who": "EN-Tenor-1",
+     "song": "98459ff505f5",
+     "wav": "18aceef203d9507d283fbb22623e2ee37ef4e06215c81fa3286214e571e2a4c4",
+     "truth": "1d483aec1108da59dfca912634540a3c65e70bffcf4e50f9b2349ff6fd186779",
+     "grid": "ea9b2b2a804788537cb7c23dba24818e3e855ddb99acd5bf9f644c50ba4a6142"
+    },
+    {
+     "id": "nseal57",
+     "who": "EN-Tenor-1",
+     "song": "98459ff505f5",
+     "wav": "d4512806baf25eec0c4b8e9fd2c55038ca12c073d1ef65eb6b0cd587b1272fe1",
+     "truth": "e94818f9283cec208294a1f9ae4f1c06022c65ceb5fa3d3ed04d5f2931ad6f47",
+     "grid": "e3fb4ba57cfe56c57566ebead3646e5cbce46ceef67132a7dc5d4137639fc82e"
+    },
+    {
+     "id": "nseal58",
+     "who": "EN-Tenor-1",
+     "song": "93e7db8767f0",
+     "wav": "18f3a29f00796bb7b4ba047b30c189c91f29cba07f3787dd1c325a472c79b178",
+     "truth": "80f5252fb00d313641caf3db2d0effe44f432dbf99ea2b6ba2c2f4d0f3c22b22",
+     "grid": "267dc6e0b38da7f8e794ea1c2db21f2e241410ab20b5106df0a21645ab76a852"
+    },
+    {
+     "id": "nseal59",
+     "who": "EN-Tenor-1",
+     "song": "93e7db8767f0",
+     "wav": "89d6a1ff25badd52d50197ba43329a99b6e1ddfb84a0d6509f0a903d4cbc9685",
+     "truth": "dd81d5104b419dfe870abcac1f7c5d1f0af6ddac0ffd1092c7ffdd93913ebc20",
+     "grid": "dec25d2cb7ea70b26d0892d7819593100f6f3867f12073cb19bdc5d8bf967162"
+    },
+    {
+     "id": "nseal60",
+     "who": "EN-Tenor-1",
+     "song": "c48a1b0c2bb6",
+     "wav": "2046edb53f2b0242c3e204d3c3b41d363df9274628165cc91509894b6107be72",
+     "truth": "d65f7ed0bfe20f9ca8c5d281f14e49daaf9ecd19e46adb13525df1582f740e1f",
+     "grid": "282eb63e26be9df7bacd6b93be03099001259b184aa892b736e92a26b6da5fb6"
+    },
+    {
+     "id": "nseal61",
+     "who": "EN-Tenor-1",
+     "song": "c48a1b0c2bb6",
+     "wav": "d5b04e32ac9bcaab69b10d53975acb9240c787a55c589199782e346acb2195ab",
+     "truth": "21206485f34e9a6c233dc6c725a0d0b9f745729698262b6eaec7baaff420c488",
+     "grid": "9e839787f7fbafc0ee2d45b78a039e07348a77424f91aae96397e81b658256f7"
+    },
+    {
+     "id": "nseal62",
+     "who": "EN-Tenor-1",
+     "song": "1ac7d7f69ea6",
+     "wav": "cd43f60b22c4ab8f37ed7f271283ee9a909a6900e00020b2c3be6e94b7b7a524",
+     "truth": "8b53229801776c8909399e6e4ef752647cdb795683d2a4b392b5787c45c85461",
+     "grid": "b91506e7ad4123109962b5910689ac2bbd5e0ddedd73c64cd0acd1b749e15017"
+    },
+    {
+     "id": "nseal63",
+     "who": "EN-Tenor-1",
+     "song": "1ac7d7f69ea6",
+     "wav": "59c46838b7e1113fa7e45f0b3b14d9fc3ba72dd82ce0efe1b52ff630af4d3762",
+     "truth": "9bbc8be180270e2e0abc72b8caaa8165c03e789fb02e22faea5b080f3674d453",
+     "grid": "0d48578d666c33835eae8267ba06790a030416b1a02befbd3cf2131d1f62423c"
+    }
+   ]
+  },
+  "N-sealJ": {
+   "clips": 14,
+   "songs": 7,
+   "singers": 1,
+   "rows": [
+    {
+     "id": "nsealj00",
+     "who": "JA-Soprano-1",
+     "song": "7eec51f73254",
+     "wav": "c768c66ae6c9a2cda82aaaa14e68be3355be6a3603e314f1ed6e4f42ed30dbaa",
+     "truth": "f692acd629eaee54bb394b6e4599952b51db075411a354b2aee0c0943109bf3b",
+     "grid": "6caee20c31def9ef0f4702de107cb8ecef6e28771eae1980fbad01d9fea36926"
+    },
+    {
+     "id": "nsealj01",
+     "who": "JA-Soprano-1",
+     "song": "7eec51f73254",
+     "wav": "63526c77648b38454657d8f5cfbefc1f45885e8e71e3d0cbbe1c92fdf14114fb",
+     "truth": "790a9772888bd11cc9301574166f326c29a13f6bf5f502740da8b70601600a0a",
+     "grid": "eee3c047c0471737d1b846fd879ed9912e377aec02c5435770d6a03ed008a932"
+    },
+    {
+     "id": "nsealj02",
+     "who": "JA-Soprano-1",
+     "song": "f0e0b3e5323f",
+     "wav": "a7023a1518ba7c0ac6ee063d59eb40eed616d6641d8305562197249cf5fdc1ae",
+     "truth": "00e2cf2fc0d67cfff487b564a002f944561509f276b4b620b03330c75d32828e",
+     "grid": "00b4d4c52b381cbe56cbf146c9c2c1c54668f4af981438bcd2ac3e846b07abdf"
+    },
+    {
+     "id": "nsealj03",
+     "who": "JA-Soprano-1",
+     "song": "f0e0b3e5323f",
+     "wav": "b8fd9a29e644e10caf4063833acef8e8e4792c864cf843140d60b7268467d43d",
+     "truth": "037fbed6f03c9cfb8c156405d3b52eac1cb83458db4930a593cedd819ab3da73",
+     "grid": "4a08c8966d67e6f42d938611a971354b76b17913c70d9afa48700c8100c2d53f"
+    },
+    {
+     "id": "nsealj04",
+     "who": "JA-Soprano-1",
+     "song": "25960e7a8048",
+     "wav": "3b44e701664524e82f3ce5aa81487d978719e0e2642fa042db1529103cbd002c",
+     "truth": "0fee735e6f1d99eaaaaf13648d72729ca6703ed17049695d745813e0edd5ed08",
+     "grid": "544c13a4c640ceab1957aea7fd84a1e26b23ce35490e965d7a8d17b13a17b0e1"
+    },
+    {
+     "id": "nsealj05",
+     "who": "JA-Soprano-1",
+     "song": "25960e7a8048",
+     "wav": "00ce188e4f758f87a60cb66a6f7a00f5870d30753a6470944fee4f8d68ba0e81",
+     "truth": "7e1eebba3c7843a2f398fb3189cb4ac50f9777822b3d20056f3c70fcabea5eda",
+     "grid": "d6dac7c681fe4f6a68a48f603fb375c68df47f09ded160cf591731ef98f9beea"
+    },
+    {
+     "id": "nsealj06",
+     "who": "JA-Soprano-1",
+     "song": "19017a1be2a7",
+     "wav": "26a6cc2dd72a44f4d6b940b29b54468476fa733bc906de7d955f4c39c7255b58",
+     "truth": "6df129f074016a9d20e6b968439a5f866f092511c14a6124c8535d1014d38514",
+     "grid": "baac95ca693eb77ec0b51896a6f0650330cb06fbe7aacd46c15927d457362654"
+    },
+    {
+     "id": "nsealj07",
+     "who": "JA-Soprano-1",
+     "song": "19017a1be2a7",
+     "wav": "468129e6348fd465547d9ea67fcd404c2f9b122b8f450aca1e64ff30d2196c39",
+     "truth": "f85432fc89267c4a397717c90b09891f92976aa23ca5cceea99ebe7979a749dc",
+     "grid": "c08c18e638f220c6dd0f079018a521cea72ce67874d6357560f7033693fe39dd"
+    },
+    {
+     "id": "nsealj08",
+     "who": "JA-Soprano-1",
+     "song": "f04e2b6d286a",
+     "wav": "8bb5852218716fcfd614de8b1690107fae05faf7e87b6944bf5f5ea2b5cc30da",
+     "truth": "97e8766a040d8f92ce7ff4f450e15098c6c62d6cede2396174e3ef2eff87e88e",
+     "grid": "69cd5aa5bfd68e9cfcad4d631dc9b63322127b3319122ee23d6789ff5b23502a"
+    },
+    {
+     "id": "nsealj09",
+     "who": "JA-Soprano-1",
+     "song": "f04e2b6d286a",
+     "wav": "f76e39f5cb1c306781b4766c6381c69f38e2a79903696e2ab32880f850d855d5",
+     "truth": "849d9ae57ab872bd3675d05368a4549c3a86fc5752ece9dba7f286c30ef22c2b",
+     "grid": "1dc13794b5a2f8155a51150a1f14ea732d69112a6c4865cbeacdfaa8ebf5274e"
+    },
+    {
+     "id": "nsealj10",
+     "who": "JA-Soprano-1",
+     "song": "92560f5d103e",
+     "wav": "2f5940610f0e69fd407b84f61728ab0f6fe7ed914dc3f68cdf0905b2a9eb5f58",
+     "truth": "b13d94f48efe7bd9971a698dd6b2d88b3e7b310e0728b746091ef8bd8016c20c",
+     "grid": "22ec4ea0c31f9894e08a7fa9ee4fefb53ddbc9c2f87854f496991390d2a91c30"
+    },
+    {
+     "id": "nsealj11",
+     "who": "JA-Soprano-1",
+     "song": "92560f5d103e",
+     "wav": "babad9a579d4eb71894a3c47622e60bcb6a46a5e231459b3b46bfacb37abbe86",
+     "truth": "c4908d4afd5541ef703ff6ac484919db62f308e6398a0db6c11e90b582252223",
+     "grid": "65d152c39b457f85dc6e936ea67fdd14c0c6c7df4e73c2e73a49712c4c66ce01"
+    },
+    {
+     "id": "nsealj12",
+     "who": "JA-Soprano-1",
+     "song": "ecccf9e3a2ab",
+     "wav": "2e412a0490a964978aa668b3971f1c3df865032b517cdf69a586d362e8584161",
+     "truth": "0065babcd61ab2a1240ae60370418b8085a42b0de0861b5ba223e8a0816c8da1",
+     "grid": "825a093ad36080a88004fef4270d71bb55bfcdbbe086e2f78f8a361819171424"
+    },
+    {
+     "id": "nsealj13",
+     "who": "JA-Soprano-1",
+     "song": "ecccf9e3a2ab",
+     "wav": "c7b0ccec0a9755a79231de1c830a043d3f2f66012e422d9b57df82a2a0c18d37",
+     "truth": "701763ba1b87372c16eab3c30234f7d942d84e6d6f44be74a5ab77310d65a2ba",
+     "grid": "0a0b906f938dc1fe4824c1ee7e3b8cf34afa9173e54f0681604f55d78713a675"
+    }
+   ]
+  },
+  "J-dev": {
+   "clips": 6,
+   "songs": 6,
+   "singers": 6,
+   "rows": [
+    {
+     "id": "jdev00",
+     "who": "d7c4600d6efb",
+     "song": "2ec2ce6bce4d",
+     "licence": "BY-NC-ND",
+     "wav": "80281dbb9a9c311222fa3da80f0765bff8efee46758ba3ab5238b487a16b28af",
+     "truth": "65cb0f161dbf451f4823f399e91a83938efd7151fca59131c9dd28921f5e17fa",
+     "text": "edda1fa9a462f7df4d00381ea4f757ed86e93d5806e921cf63bc015c23284428"
+    },
+    {
+     "id": "jdev01",
+     "who": "c439fb70212d",
+     "song": "ec0b69f0c61f",
+     "licence": "BY-ND",
+     "wav": "c7da05309e6eb613601b427a019cd54d157df7ce93bea0924bdef906b5d99cee",
+     "truth": "54331e5500a487aa44d2a5479f565af014db01576d95322c006301a73a10fff6",
+     "text": "fe59045f2e23b9459705656e01d6fee276ec20ff4c8c75e732f77ff47aecdd3a"
+    },
+    {
+     "id": "jdev02",
+     "who": "6826e3c9bd37",
+     "song": "ae96627d12f0",
+     "licence": "BY-NC-ND",
+     "wav": "5c1db42eb4d71604d7f5f668a876193103596e1fe64a069ece0d0eea031750d8",
+     "truth": "035f7df6de2551bd7a2bc9bcd1e131c7fd7ea32c13b98198c5c0e05cdcfa7214",
+     "text": "bd484d373d08e87e9208733985ffdbd0d7a17f15fca3d0be51f335489ab94fc8"
+    },
+    {
+     "id": "jdev03",
+     "who": "b9f4b1cefd9f",
+     "song": "f6264f1f3c76",
+     "licence": "BY-ND",
+     "wav": "b5bbad56cf1f40dc36556b1f6bfa414a6c5fba6bd48058486c7600c25fb01a7d",
+     "truth": "b4183f0a04d29a30922cfdcbd4de5d9acaa8d45e51484bcaa9bd14c0a810630b",
+     "text": "5a90168fdf7038557b26a3ee4115f6b9d0c3dabbba9fd8d50e86c31be8ac53a7"
+    },
+    {
+     "id": "jdev04",
+     "who": "2daa8442c095",
+     "song": "281543575f22",
+     "licence": "BY",
+     "wav": "beefa48e4520bb290e739faa7c0a91e4e7296fb239577966b2129934ccf86b31",
+     "truth": "5f8f43dd1443b0fe53962491e9a268f13ee3a1b277a9e92d4b962c3a2d9863e4",
+     "text": "558091d2eff3db13e0167a9e72774c627cbc20ac80419a54b31536d9a64192ec"
+    },
+    {
+     "id": "jdev05",
+     "who": "7784c4a471f0",
+     "song": "d86344d50e29",
+     "licence": "BY-ND",
+     "wav": "bcfeb4d28b618b7b25c2567b0465dee01b3bd4d2e4034dcacdb88804162d3f87",
+     "truth": "701ff31f0cd3d2c433fc68ecc12661f39c058c77656834b15c5f76e496027dde",
+     "text": "8c258721320003ad7fb30391ac326e2165120ecc3060f8e1c0a1ff26b800dc9f"
+    }
+   ]
+  },
+  "J-seal": {
+   "clips": 14,
+   "songs": 14,
+   "singers": 14,
+   "rows": [
+    {
+     "id": "jseal00",
+     "who": "e775dce4d17b",
+     "song": "7cee423440cb",
+     "licence": "BY-NC-ND",
+     "wav": "8a9a09fe45f8ed9dc55432722190d7a2cad21f869c14f141b507f98aa204cae9",
+     "truth": "6ad3113a6af600aa02779e20740d098b53a53484520c81be8a2df85cb591817b",
+     "text": "5ae8ae0112a29af6013556b2d0d239e92d856fc6b354ffed2e3394a6d1144d87"
+    },
+    {
+     "id": "jseal01",
+     "who": "e616f5dbcd9c",
+     "song": "e2d02a12624c",
+     "licence": "BY-SA",
+     "wav": "84e344829620711e39f9c189f15671f7ffd184946cf03e269c23c6061c05e1eb",
+     "truth": "7f1f7744622e7dad945be9f501ce2638cfbb79cbd579e46a1dbe3e98ca5998c9",
+     "text": "b4813ae07f52d387cb581038369c31711337004c07dcc1438c5e93738e76c75b"
+    },
+    {
+     "id": "jseal02",
+     "who": "dc17f27c83d5",
+     "song": "238e2f117d5e",
+     "licence": "BY-ND",
+     "wav": "9d51450a081eb62b1d5149ff5199eb5912ba258e51709a459914da121b3dab3e",
+     "truth": "11c77799a7bde6b96e12be9f9c233d912437a6fd2f16541e031c056415c4db0b",
+     "text": "7404f250cde17f68e607838747e66687f60077f79562f26dfcafcc4ad437a0d8"
+    },
+    {
+     "id": "jseal03",
+     "who": "6f6f50378d97",
+     "song": "99ab8126db55",
+     "licence": "BY-NC-SA",
+     "wav": "dcb3a02dd11827dab6d94da5f20091321288038cd533c7e25f0a0c6b353a9ad5",
+     "truth": "b4a1dd32f42a88f6f556c7885dfc3ab6562167c4c81dfc99a33aa4f04b5db69c",
+     "text": "4c9b05419e8a651f596f911344f18d97785fc6c624cf7792f622dcac8c2b194a"
+    },
+    {
+     "id": "jseal04",
+     "who": "bd3375a33867",
+     "song": "9c4d62da3661",
+     "licence": "BY-ND",
+     "wav": "9a675e89bb3b4882a38c0571475eff6917db4bc1d96ec19e3e910995741ffe99",
+     "truth": "54a5e1c674632c936bbf43bbf1ae2058d1a00b19256aae5d6e2e7727a503dae7",
+     "text": "f05c70857132cca9a4977ee829926cee9263d9599a4d91887ec81d658a994fc6"
+    },
+    {
+     "id": "jseal05",
+     "who": "f1bd1dfa7ac8",
+     "song": "41affe431b1f",
+     "licence": "BY-NC-ND",
+     "wav": "329370ace77af31c2f4174a25c2c1125c869cf087e8c0c51c982ddef04028321",
+     "truth": "93cd78baf120a6c95de244df22d2ef5545adc486545aced8a4bcd17741889adb",
+     "text": "c1e78faa3729cc6e32985774855f36c5576d77a889f6a1818057d04952e6e049"
+    },
+    {
+     "id": "jseal06",
+     "who": "3b88da1c0856",
+     "song": "a0b1376a7994",
+     "licence": "BY-NC",
+     "wav": "bbf602cca363f7055e36ab254b97b754518a680596b0d8502d1a2d11308423a2",
+     "truth": "5dde9559436e6efbd05e1babf597bee74d0f03e5737fd6dd8722cfcd9899e4ec",
+     "text": "7e671d15210da65e0d6b2d773e11b8d73ca7d1ed2a2825d8c709bd226aeea7ff"
+    },
+    {
+     "id": "jseal07",
+     "who": "fe0ba6547538",
+     "song": "2c8a71bbca1a",
+     "licence": "BY-NC-ND",
+     "wav": "ba61876b9680783d6cb75614835645e62918ff162688fc5bbd1d1075f41809b7",
+     "truth": "3080b19986496e01cf082981042d5c550d52259614786b5dbe3c7b3dbfddd495",
+     "text": "c0b68dd23a5d5e43dd0d4638026fda7884938d0d32a4d820fe50b427d4796eb5"
+    },
+    {
+     "id": "jseal08",
+     "who": "f4982fa3722d",
+     "song": "3aa11998a897",
+     "licence": "BY",
+     "wav": "24090af9ca4886bb0551f7c1896c249af3311cce1c585092054ed5c428834d44",
+     "truth": "040bb6c15c870b2a0ce39ee8f302bf74848ec4788305daf71b5094d1a3deb3b5",
+     "text": "1a03b21b3ab66050987de7c68cc86cd597f03d5f4785d3fe13774218d6182d33"
+    },
+    {
+     "id": "jseal09",
+     "who": "391efc7c7af6",
+     "song": "099aa23db15b",
+     "licence": "BY-ND",
+     "wav": "ebef56766822631b51bada37e403ddcf9ef08d9a902e74b5ec635f7589537c1c",
+     "truth": "0c9962ef612c8f33c5fd0ad9ac5250f9a6437a4df495c45598a9f3e5f76af859",
+     "text": "f447cec1cf8d90f765172088f48cd988d53011d0a478358ee22a6360fa497158"
+    },
+    {
+     "id": "jseal10",
+     "who": "a62be2c4023b",
+     "song": "da2bfcf9ca51",
+     "licence": "BY-NC-ND",
+     "wav": "fcd934d27f95c573d2e7d448d627ade1ade4b15667693b99b7e34b455332c9ac",
+     "truth": "690e2b287c09c534bb5ee1b248a35238eaf17552ff9b91623711b2a884f0d0ef",
+     "text": "4e6a6dcddf867e6d6d0c35f0f74a164fdb7d97ca3cc0302ad6c86f0bce52b66d"
+    },
+    {
+     "id": "jseal11",
+     "who": "6fdb0cf5f9fe",
+     "song": "9bd570220eae",
+     "licence": "BY-NC-SA",
+     "wav": "82da58ddd265f00cc8c6cb137574a48e9512623814f74bdfdaded30a51ffe4eb",
+     "truth": "0feeb9c471d300cbafdcf08bd7507c7f00b1e4c4d760f19d523e33b23776909f",
+     "text": "7251dfd9c5e3361467412348116bc5f97205928a391077635565900a67d46264"
+    },
+    {
+     "id": "jseal12",
+     "who": "67603f4f5a07",
+     "song": "51d0b61ddf1f",
+     "licence": "BY-NC-ND",
+     "wav": "2172a564b8a695d566435344da37c18e37bae5da3a7ac6f5c9347288dfaa22f6",
+     "truth": "df9333cc2eec7954622285d20f4c7e70d6b1d338d3ea48c1ccec9c71200f5a37",
+     "text": "0d737e170b69751dc25add642e853b93de2f9e274c918657af4f4d6f7e114efb"
+    },
+    {
+     "id": "jseal13",
+     "who": "e987a695721a",
+     "song": "3950f2466478",
+     "licence": "BY-NC-SA",
+     "wav": "380d1f7721374359c300f992f35f2aa44f9c68552d351a4671426accc77779d9",
+     "truth": "785fb7924e4f5f95948c9443f259668c84bfc842d8019dd4b448e03a36828f0f",
+     "text": "3494ea3f1544fe6c64e4d49aceeb7b327d870759a8afb9923369c9942fae0717"
+    }
+   ]
+  }
+ }
+}

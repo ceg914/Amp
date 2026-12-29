@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "stages": {
+  "기준선": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T02:33:56Z"
+    ]
+   ],
+   "status": "진행 중",
+   "files": [
+    "docs/eval_v085/rules.md",
+    "docs/eval_v085/cases85.py",
+    "docs/eval_v085/evaluate.py",
+    "docs/eval_v085/inputs.py",
+    "docs/eval_v085/real_pick.py",
+    "docs/eval_v085/jam_pick.py",
+    "docs/eval_v085/results/sources.json",
+    "docs/eval_v085/results/inputs_dev.json",
+    "docs/eval_v085/results/setup.json"
+   ],
+   "next": "V-final의 1초 초과 99개를 구간으로 나눠 갈래를 정한다",
+   "head": "a800360"
+  }
+ },
+ "task_start": "2026-12-29T02:33:56Z",
+ "baseline": {
+  "commit": "a800360",
+  "rules": "e03f0cd",
+  "eval_code": "823ea6a",
+  "full_tests": "d6e9e1b",
+  "build": "dbfb1d5"
+ },
+ "updated": "2026-12-29T02:48:25+00:00"
+}

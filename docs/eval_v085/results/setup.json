@@ -1,0 +1,177 @@
+{
+ "baseline_commit": "a8003605180da291d15c82beee9044f0639feb65",
+ "measured_utc": "2026-12-29T02:48:16Z",
+ "env": {
+  "python": "3.13.18",
+  "torch": "2.16.0+cpu",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "demucs": "4.1.0",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "cores": 4,
+  "gpu": null,
+  "os": "Linux"
+ },
+ "seeds": {
+  "sdev": 850100,
+  "sseal": 8500900,
+  "bootstrap": 850,
+  "whisper": 0
+ },
+ "baseline_models": "docs/eval_v080과 같은 파일 (SONATLAS_V0_8_0_METRICS.json의 지문)",
+ "candidates": {
+  "echora": {
+   "repo": "hcX02/echora-mms-300m-multilingual-lyrics-forced-aligner",
+   "rev": "701595f1be1125cce835d4e32fd432358ea8ed9f",
+   "files": {
+    "README.md": {
+     "bytes": 3866,
+     "sha256": null
+    },
+    "added_tokens.json": {
+     "bytes": 30,
+     "sha256": null
+    },
+    "config.json": {
+     "bytes": 2080,
+     "sha256": null
+    },
+    "model.safetensors": {
+     "bytes": 1262070000,
+     "sha256": "ac97765319ad0f94f42e665adeae668c605ed8b119369586d2e5caaf2f4ead6d"
+    },
+    "processor_config.json": {
+     "bytes": 299,
+     "sha256": null
+    },
+    "tokenizer_config.json": {
+     "bytes": 1363,
+     "sha256": null
+    },
+    "vocab.json": {
+     "bytes": 331,
+     "sha256": null
+    }
+   },
+   "terms": "개인·비상업만, 재배포·다른 모델 훈련 금지 (모델 카드의 사용자 정의 조건)",
+   "training": "훈련 곡 목록을 밝히지 않음"
+  },
+  "espeak": {
+   "repo": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+   "rev": "2c733782da5604684829819a5eb744c193fe9398",
+   "files": {
+    "README.md": {
+     "bytes": 3043,
+     "sha256": null
+    },
+    "config.json": {
+     "bytes": 1856,
+     "sha256": null
+    },
+    "preprocessor_config.json": {
+     "bytes": 212,
+     "sha256": null
+    },
+    "pytorch_model.bin": {
+     "bytes": 1263535127,
+     "sha256": "04366b6c8d24099ef313cf02f0e58d26f5dddfda16edbfc8eb2c713d94a9f551"
+    },
+    "special_tokens_map.json": {
+     "bytes": 85,
+     "sha256": null
+    },
+    "tokenizer_config.json": {
+     "bytes": 412,
+     "sha256": null
+    },
+    "vocab.json": {
+     "bytes": 4637,
+     "sha256": null
+    }
+   },
+   "terms": "Apache-2.0",
+   "training": "읽은 말(Common Voice 등). 가창 아님"
+  },
+  "japhone": {
+   "repo": "prj-beatrice/japanese-hubert-base-phoneme-ctc-v6",
+   "rev": "bac0517db7c3a61422bbeb7738a5c00c30fb1ea6",
+   "files": {
+    "README.md": {
+     "bytes": 1266,
+     "sha256": null
+    },
+    "config.json": {
+     "bytes": 1440,
+     "sha256": null
+    },
+    "model.safetensors": {
+     "bytes": 377653776,
+     "sha256": "a2522e3381f29823e5311aba4334266432ab0f8284193e36c542c50aaeae8ba4"
+    },
+    "preprocessor_config.json": {
+     "bytes": 258,
+     "sha256": null
+    },
+    "special_tokens_map.json": {
+     "bytes": 91,
+     "sha256": null
+    },
+    "tokenizer_config.json": {
+     "bytes": 4230,
+     "sha256": null
+    },
+    "vocab.json": {
+     "bytes": 528,
+     "sha256": null
+    }
+   },
+   "terms": "Apache-2.0",
+   "training": "말소리. 가창 아님"
+  },
+  "w2vbert": {
+   "repo": "mrfakename/w2v-bert-2.0-music-lyrics-ctc",
+   "rev": "1be91455793f86de803ac0707303a0998e423ce1",
+   "files": {
+    "README.md": {
+     "bytes": 3689,
+     "sha256": null
+    },
+    "aux_heads.safetensors": {
+     "bytes": 1484504,
+     "sha256": "cf53347f8827166ca3d7b6ebe2d924e386317fb463fa1126b250cb84f374dc38"
+    },
+    "config.json": {
+     "bytes": 1863,
+     "sha256": null
+    },
+    "model.safetensors": {
+     "bytes": 2325850852,
+     "sha256": "4293e75411c7fca47d553a0237fefe37694bf004253e9e4fe6fd7c84483d5b9d"
+    },
+    "preprocessor_config.json": {
+     "bytes": 275,
+     "sha256": null
+    },
+    "special_tokens_map.json": {
+     "bytes": 53,
+     "sha256": null
+    },
+    "tokenizer_config.json": {
+     "bytes": 796,
+     "sha256": null
+    },
+    "vocab.json": {
+     "bytes": 12488,
+     "sha256": null
+    }
+   },
+   "terms": "MIT",
+   "training": "훈련 곡 목록을 밝히지 않음"
+  }
+ },
+ "data_terms": {
+  "GTSinger": "CC BY-NC-SA 4.0. 조각은 임시 폴더에만 둔다",
+  "JamendoLyrics": "곡마다 CC 조건이 다르다(sources.json). 주석은 저장소의 조건을 따른다. 임시 폴더에만 둔다"
+ },
+ "demucs": "955717e8-8726e21a.th (이미 있던 파일). 평가 중에는 HF_HUB_OFFLINE=1"
+}

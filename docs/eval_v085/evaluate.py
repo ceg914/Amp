@@ -1,0 +1,211 @@
+"""v0.8.5의 새 자료를 v0.8.0의 평가 길로 돌린다. 길의 뜻과 채점은 같고 자료만 다르다.
+
+    python docs/eval_v085/evaluate.py build <작업> --split sdev|vndev|mndev|vjdev …      [--gts <GTSinger 폴더>] [--jam <JamendoLyrics 폴더>]
+    python docs/eval_v085/evaluate.py separate <작업> --split mndev|sdev                VESPA로 나눈다 (V와 J는 나누지 않는다)
+    python docs/eval_v085/evaluate.py run <작업> --split vndev --models <폴더> [--way T C] [--tag _x] [--budget 076|default]
+
+나눔: sdev·sseal 합성(cases85.py), vndev·vnseal·vnsealj 실가창 조각 하나, mndev·mnseal 두 조각을 더한 것, vjdev·vjseal 반주가 있는 영어 노래 90초에서 htdemucs로 뽑은 보컬.
+이름이 seal로 끝나는 나눔은 코드를 고정한 커밋을 `--frozen <커밋>`으로 적어야 만든다. 그 커밋과 지금의 amp/가 다르면 멈춘다."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import pickle
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+os.environ["HF_HUB_OFFLINE"] = "1"  # demucs 4.1.0은 가중치가 이미 있어도 허깅페이스부터 찾는다. 평가 도중에는 아무것도 받지 않는다
+HERE = Path(__file__).resolve().parent
+OLDER = HERE.parent / "eval_v080"
+sys.path[:0] = [str(HERE.parents[1]), str(OLDER), str(HERE.parent / "eval_v076")]
+if str(HERE) in sys.path:  # evaluate라는 이름은 v0.7.6의 것이다. 이 폴더가 먼저 잡히지 않게 한다
+    sys.path.remove(str(HERE))
+sys.path.append(str(HERE))
+import importlib.util  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("evaluate_v080", OLDER / "evaluate.py")
+E8 = importlib.util.module_from_spec(_spec)
+sys.modules["evaluate_v080"] = E8
+_spec.loader.exec_module(E8)
+OLD, C8 = E8.OLD, E8.cases8
+
+SPLITS = ("sdev", "sseal", "vndev", "vnseal", "vnsealj", "mndev", "mnseal", "vjdev", "vjseal")
+PAIRS = 6  # 언어마다 짝지은 장면의 수
+CLIP_S = 90.0
+
+
+def names(work: Path, split: str) -> None:
+    f = work / split / "scenes.json"
+    if f.exists():
+        C8.SCENES[split] = [(x["name"], None, None) for x in json.loads(f.read_text(encoding="utf-8"))]
+        C8.LINES.setdefault(split, {})
+
+
+def frozen(a) -> str:
+    """봉인 자료는 앱의 코드가 고정된 뒤에만 연다."""
+    if "seal" not in a.split:
+        return ""
+    if not a.frozen:
+        raise SystemExit("봉인 자료입니다. 코드를 고정한 커밋을 --frozen으로 적으세요.")
+    root = HERE.parents[1]
+    r = subprocess.run(["git", "-C", str(root), "diff", "--quiet", a.frozen, "--", "amp"], check=False)
+    if r.returncode:
+        raise SystemExit(f"{a.frozen}과 지금의 amp/가 다릅니다. 봉인 자료를 열지 않았습니다.")
+    return a.frozen
+
+
+def pairs(rows: list[dict]) -> list[tuple[int, int]]:
+    """같은 언어, 다른 가수(없으면 다른 곡)의 두 조각. 자료의 순서대로 앞에서부터 짝짓는다. 곡 이름은 지문으로만 견준다."""
+    out = []
+    for lang in ("ko", "ja", "en"):
+        k = [i for i, r in enumerate(rows) if r["lang"] == lang]
+        got = 0
+        while k and got < PAIRS:
+            i = k.pop(0)
+            j = next((x for x in k if rows[x]["who"] != rows[i]["who"]), None) or next((x for x in k if rows[x]["song"] != rows[i]["song"]), None)
+            if j is None:
+                continue
+            k.remove(j)
+            out.append((i, j))
+            got += 1
+    return out
+
+
+def gts(folder: Path, part: str) -> list[dict]:
+    import hashlib
+
+    import real_scene as R
+
+    keep = R.REST
+    song = {x["id"]: hashlib.sha256(x["path"].split("/")[3].strip().lower().encode()).hexdigest()[:12] for v in json.loads((folder / "picked.json").read_text(encoding="utf-8")).values() for x in v}
+    rows = R.listing(folder / "audio", part)
+    assert keep
+    return [{**r, "song": song[r["id"]]} for r in rows]
+
+
+def jam(folder: Path, x: dict):
+    """첫 줄 2초 앞에서 90초. 그 안에서 시작하고 끝난 줄만 정답으로 쓰고, 잘린 줄이 있으면 그 앞에서 소리도 끊는다."""
+    import soundfile as sf
+    from amp.engine.dsp.separation import separate
+
+    d = folder / x["id"]
+    words = [ln.strip() for ln in (d / "words.txt").read_text(encoding="utf-8").split("\n") if ln.strip()]
+    times = [(float(r["word_start"]), float(r["word_end"])) for r in csv.DictReader((d / "words.csv").read_text(encoding="utf-8").splitlines())]
+    lines = [(float(r["start_time"]), float(r["end_time"]), r["lyrics_line"]) for r in csv.DictReader((d / "lines.csv").read_text(encoding="utf-8").splitlines())]
+    assert len(words) == len(times), (x["id"], len(words), len(times))
+    zero = max(0.0, lines[0][0] - 2.0)
+    stop = zero + CLIP_S
+    cut = [a for a, b, _t in lines if a < stop < b]
+    if cut:
+        stop = min(cut) - 0.05
+    y, sr = sf.read(d / "song.mp3", dtype="float32", always_2d=True)
+    lo, hi = round(zero * sr), min(len(y), round(stop * sr))
+    # 분리는 앞뒤 2초를 더 들려주고 잘라 낸다
+    pad = 2 * sr
+    v, _acc, _info = separate(y[max(0, lo - pad): hi + pad], sr, "htdemucs", "cpu")
+    v = v[lo - max(0, lo - pad):][: hi - lo].mean(axis=1)
+    out = C8.Voice()
+    at = 0
+    for a, b, _t in lines:
+        ws = []
+        while at < len(times) and times[at][0] < b - 1e-6 and (times[at][0] + times[at][1]) / 2 < b + 0.05:
+            if times[at][0] >= a - 0.05:
+                ws.append((words[at], *times[at]))
+            at += 1
+        if a < zero or b > stop or not ws:
+            continue
+        for w, s, e in ws:
+            out.sounds.append(C8.Sound(w, len(out.lines), s - zero, e - zero, s - zero, e - zero, [(s - zero, e - zero, 60)]))
+        out.lines.append(("en", " ".join(w for w, _s, _e in ws), ws[0][1] - zero, ws[-1][2] - zero))
+    from math import gcd
+
+    from scipy.signal import resample_poly
+
+    g = gcd(sr, C8.SR)
+    out.wave = resample_poly(v, C8.SR // g, sr // g)
+    out.wave = 0.35 * out.wave / max(1e-6, np.abs(out.wave).max())
+    return out
+
+
+def build(a) -> None:
+    import soundfile as sf
+
+    mark, meta, root = frozen(a), [], a.work / a.split
+    if a.split[0] == "s":
+        import cases85 as C
+
+        part = a.split[1:]
+        n = len(C.SCENES[part])
+        def make():
+            for k in range(n):
+                vs, mix = C.scene(part, k)
+                yield vs, mix, {"name": C.SCENES[part][k][0], "lang": vs[0].lines[0][0]}
+    elif a.split[:2] == "vj":
+        rows = json.loads((a.jam / "picked.json").read_text(encoding="utf-8"))[a.split[2:]]
+
+        def make():
+            for x in rows:
+                v = jam(a.jam, x)
+                yield [v], v.wave, {"name": x["id"], "lang": "en", "who": [x["id"]], "songs": [x["id"]], "licence": x["licence"], "overlap": x["overlap"], "polyphonic": x["polyphonic"], "nonlexical": x["nonlexical"]}
+    else:
+        import real_scene as R
+
+        part = a.split[2:]
+        rows = gts(a.gts, part)
+        groups = [(i,) for i in range(len(rows))] if a.split[0] == "v" else pairs(rows)
+
+        def make():
+            for g in groups:
+                vs = [R.voice(a.gts / "audio" / part / f"{rows[i]['id']}.wav", a.gts / "audio" / part / f"{rows[i]['id']}.json", rows[i]["lang"]) for i in g]
+                n = max(len(v.wave) for v in vs)
+                for v in vs:
+                    v.wave = np.pad(v.wave, (0, n - len(v.wave)))
+                yield vs, sum(v.wave for v in vs), {"name": "+".join(rows[i]["id"] for i in g), "lang": rows[g[0]]["lang"], "who": [rows[i]["who"] for i in g], "songs": [rows[i]["song"] for i in g], "clips": [rows[i] for i in g]}
+    for k, (vs, mix, info) in enumerate(make()):
+        d = root / f"{k:02d}"
+        d.mkdir(parents=True, exist_ok=True)
+        sf.write(d / "in.wav", np.stack([mix, mix], 1).astype(np.float32), C8.SR, subtype="FLOAT")
+        (d / "voices.pkl").write_bytes(pickle.dumps(vs))
+        meta.append({**info, "seconds": round(len(mix) / C8.SR, 2), "voices": len(vs)})
+        print(k, info["name"], meta[-1]["seconds"], [len(v.sounds) for v in vs], flush=True)
+    if mark:
+        (root / "FROZEN").write_text(mark, encoding="utf-8")
+    (root / "scenes.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(a.split, len(meta), "장면", round(sum(m["seconds"] for m in meta)), "초", {q: sum(m["lang"] == q for m in meta) for q in ("ko", "ja", "en")})
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("step", choices=["build", "separate", "run"])
+    p.add_argument("work", type=Path)
+    p.add_argument("--split", required=True, choices=SPLITS)
+    p.add_argument("--scene", type=int, nargs="*")
+    p.add_argument("--way", nargs="*")
+    p.add_argument("--models", type=Path)
+    p.add_argument("--gts", type=Path)
+    p.add_argument("--jam", type=Path)
+    p.add_argument("--frozen", default="")
+    p.add_argument("--tag", default="")
+    p.add_argument("--budget", default="default", choices=["076", "default"])
+    p.add_argument("--recognizer", default="")
+    p.add_argument("--rec-path", type=Path)
+    p.add_argument("--rec-python", default="")
+    a = p.parse_args()
+    if a.step == "build":
+        build(a)
+        return 0
+    if "seal" in a.split and not (a.work / a.split / "FROZEN").exists():
+        raise SystemExit("봉인 자료를 만든 기록이 없습니다.")
+    names(a.work, a.split)
+    {"separate": lambda a: OLD.separate(a), "run": E8.run}[a.step](a)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,1361 @@
+{
+ "splits": {
+  "mndev": {
+   "scenes": 18,
+   "voices": 36,
+   "seconds": 230.5,
+   "frozen": null,
+   "rows": [
+    {
+     "scene": 0,
+     "name": "ndev00+ndev02",
+     "seconds": 16.5,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 39,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "52890f5b5643",
+      "076a5d9ac89f"
+     ],
+     "wave_sha256": "6fe7b2c65f8a029a60c07ae35fee0e922da6958281654721ccd9fc23065dc104",
+     "truth_sha256": "83c3cb4eda8a796ff476e30c9538682e8c3e6185f64135b2d24043f889f0d8b8"
+    },
+    {
+     "scene": 1,
+     "name": "ndev01+ndev03",
+     "seconds": 11.26,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 27,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "52890f5b5643",
+      "076a5d9ac89f"
+     ],
+     "wave_sha256": "1f26dce78ee65bc884803a5b9df85ab78fb6b5a22fd5b9f90e009d42fab6f664",
+     "truth_sha256": "32e5e95425a4e0cc4a4415061d1bb18e73e4068f61a01043729f1c575d52a559"
+    },
+    {
+     "scene": 2,
+     "name": "ndev04+ndev06",
+     "seconds": 13.96,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 6,
+     "units": 48,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00bcc9cf3090",
+      "d14a58bae804"
+     ],
+     "wave_sha256": "510a0955ebaaea0cf3b2724d9c58282128c61a0a3286884bf803c498df603abb",
+     "truth_sha256": "58cee4293952649b1f7c015646c6f918683f569b2297806e6be6892ae0a97ab4"
+    },
+    {
+     "scene": 3,
+     "name": "ndev05+ndev07",
+     "seconds": 13.05,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 37,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00bcc9cf3090",
+      "d14a58bae804"
+     ],
+     "wave_sha256": "49b3cad0311f76f6d0837ebac9d7ba83eff62730e2096bb958ff9dafa5e0a996",
+     "truth_sha256": "73c52b7ce9a6f9f7161e94432d44be8b2c6db91e198838cf3e2e98e89064f22b"
+    },
+    {
+     "scene": 4,
+     "name": "ndev08+ndev09",
+     "seconds": 19.84,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 55,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "af9d2c92ddc3",
+      "00f6a23af8aa"
+     ],
+     "wave_sha256": "a56f4baf0a0cc3fbfc4fa1a8971e6fa27a2ace10b66de0cd62d02bc0c161023c",
+     "truth_sha256": "9c0654090526642c7502cbf9a26bc6a7d10d2ca7576bad5c07731e8431f59e63"
+    },
+    {
+     "scene": 5,
+     "name": "ndev10+ndev11",
+     "seconds": 16.66,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 36,
+     "who": [
+      "KO-Soprano-1",
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00f6a23af8aa",
+      "bc893306d6c4"
+     ],
+     "wave_sha256": "f9ee4ce78947ff923ddfc62cf0230ad70a5276dc9814fbdd950ae95010f4c631",
+     "truth_sha256": "52bcbb2c328765d86c90512734c19f5cd817be0cdc31b592910ebc593f660c0a"
+    },
+    {
+     "scene": 6,
+     "name": "ndev16+ndev18",
+     "seconds": 17.35,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 45,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "82c0de335d68",
+      "30b8795437a0"
+     ],
+     "wave_sha256": "62dac4a8ed7d287992633e41c5a846a197d803b355ce34e3ccd933bccb174b40",
+     "truth_sha256": "d886ca1efec096a84e1726172394ba5ea12a8490289574045bf639d568a6becb"
+    },
+    {
+     "scene": 7,
+     "name": "ndev17+ndev19",
+     "seconds": 11.49,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 34,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "82c0de335d68",
+      "30b8795437a0"
+     ],
+     "wave_sha256": "0c96c2ba3fad89ed21ee177a0061cc502be0b35a4d58690e23f3b16886a8de13",
+     "truth_sha256": "224d0f1b328b54fcfe64f23125a1e80b93c3715a7a98f50fb38ee81e0e568c46"
+    },
+    {
+     "scene": 8,
+     "name": "ndev20+ndev22",
+     "seconds": 11.8,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 2,
+     "units": 19,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "ab308e20f544",
+      "30d2b97e9668"
+     ],
+     "wave_sha256": "5f869c7bdd9b2e45d4c5b10f5703cbe57f605f88cadbee109920a8692d573040",
+     "truth_sha256": "951254bd5321b17d0b591e3fd0820346831c6dd22e5e20e84ece4963fc3913c0"
+    },
+    {
+     "scene": 9,
+     "name": "ndev21+ndev23",
+     "seconds": 12.2,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 21,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "ab308e20f544",
+      "30d2b97e9668"
+     ],
+     "wave_sha256": "46463516c493bc96de4a5eff2e2b54e34d1e16f7b9ffdf03347289f98e4420cf",
+     "truth_sha256": "5b0ad86246223108e1bfe07daafa5ef3284cd3511922b1be5da81137f7979a06"
+    },
+    {
+     "scene": 10,
+     "name": "ndev24+ndev26",
+     "seconds": 10.87,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 31,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "f6c74e37c96d",
+      "763268b8dbdc"
+     ],
+     "wave_sha256": "16e64bf089cb42cb6b53024c775cbffe3b0d2d71a2f19076e4bd13149e34308d",
+     "truth_sha256": "819f7d025581f68869df4984206a3483f5a16077c8d1fabb7983e472a528f807"
+    },
+    {
+     "scene": 11,
+     "name": "ndev25+ndev27",
+     "seconds": 10.34,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 33,
+     "who": [
+      "JA-Soprano-1",
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "f6c74e37c96d",
+      "763268b8dbdc"
+     ],
+     "wave_sha256": "833f7af542b98bb38603ff1eb50dac3213f454553f3ba186f9a6361c273f27ee",
+     "truth_sha256": "d5e97bf190092acbbfdade68106e61d8db418a7736f1fa82a45616307c0135dc"
+    },
+    {
+     "scene": 12,
+     "name": "ndev30+ndev32",
+     "seconds": 8.1,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 25,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "10d058908bcc",
+      "b76c5ea5ce9d"
+     ],
+     "wave_sha256": "16ad3c4102440e1acf098b837260a5c0ad06e64650fed469395ae4636da84179",
+     "truth_sha256": "2c6c7a2789f4d47c53a2dbfa41dcb2df0a8a900a220fd82e5d12b4b65b6981ad"
+    },
+    {
+     "scene": 13,
+     "name": "ndev31+ndev33",
+     "seconds": 12.17,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 34,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "10d058908bcc",
+      "b76c5ea5ce9d"
+     ],
+     "wave_sha256": "babbcd9a291cb07094aba3a120e50ddb8a035b61a65af34dbc432092d8322d85",
+     "truth_sha256": "afdddab6f150ba33a23cc52fb3c6318aecb6cc70089af426b02c7e5bf00d69ac"
+    },
+    {
+     "scene": 14,
+     "name": "ndev34+ndev36",
+     "seconds": 6.87,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 22,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "0282a135619d",
+      "7dcfa8078e2c"
+     ],
+     "wave_sha256": "aeda38af54d56ca8a4eae01ad64d61893b5e2ddea79428b06820a32442031dc1",
+     "truth_sha256": "ce6643e0f9725ee3bde4a686994884e35de8eb3fcf8e3a2639ef4787854c99e4"
+    },
+    {
+     "scene": 15,
+     "name": "ndev35+ndev37",
+     "seconds": 8.19,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 21,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "0282a135619d",
+      "7dcfa8078e2c"
+     ],
+     "wave_sha256": "19299dd3f8e1d0495491166295932827a6b9d7b5a1342d5651653739669f5d0f",
+     "truth_sha256": "5bd7430d812f3ac383e1ea1ac7b4d226f7de990cba4f4b6d798a810c24a500fe"
+    },
+    {
+     "scene": 16,
+     "name": "ndev38+ndev40",
+     "seconds": 13.76,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 42,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "a4ca4ae2982d",
+      "68abce522a3f"
+     ],
+     "wave_sha256": "8644f1683d3271033fc96564c57a39b83c3f670ae510cad66b6cdfbe7ef714d6",
+     "truth_sha256": "7a2df9403d411dff22a6d1a96a714ea7078fdce63da0ee2a7883a1a6efd5b4e8"
+    },
+    {
+     "scene": 17,
+     "name": "ndev39+ndev41",
+     "seconds": 16.09,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 47,
+     "who": [
+      "EN-Alto-1",
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "a4ca4ae2982d",
+      "68abce522a3f"
+     ],
+     "wave_sha256": "6ca93c0daeac27cfe43ddee90a4ba8f6584cebd9824dd11a7e05f7a7f1039309",
+     "truth_sha256": "ef75633edc8024a901d7d5f83429ed1e0a34e8eb687d08ad7ae25e9f790a3c73"
+    }
+   ]
+  },
+  "sdev": {
+   "scenes": 12,
+   "voices": 21,
+   "seconds": 267.9,
+   "frozen": null,
+   "rows": [
+    {
+     "scene": 0,
+     "name": "일본어 되풀이 독창",
+     "seconds": 40.39,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 7,
+     "units": 65,
+     "wave_sha256": "c5cb2b505e06a58c38da87a1f7f2b25c203bdacfab1ebc0814f4142bcbaeb07f",
+     "truth_sha256": "6337c17c53e27983175261d8fe7d5f605904b00c60d974c82bc8896125494dac"
+    },
+    {
+     "scene": 1,
+     "name": "한국어 되풀이 독창",
+     "seconds": 42.01,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 7,
+     "units": 67,
+     "wave_sha256": "8c95f9dccd7c551428afd427de95c226110870991869271af2afb16133f5e33f",
+     "truth_sha256": "795a6c90a16f67e8a8b168c1ec45d6f8d4d5e05af56e728c6eabe7cc03cb4340"
+    },
+    {
+     "scene": 2,
+     "name": "일본어 긴 멜리스마",
+     "seconds": 49.92,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 6,
+     "units": 56,
+     "wave_sha256": "72406c0519acf7f187d3da1763e79cbc81b93a51df90eec60d6582dc9402c970",
+     "truth_sha256": "87a25f76da7b860d8e5d65a40eec482a526756ac32df000d1298065cde00d2ca"
+    },
+    {
+     "scene": 3,
+     "name": "한국어 다른 가사",
+     "seconds": 15.98,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 6,
+     "units": 53,
+     "wave_sha256": "8e324454da19065c812e39678598eb9f6f49fcf89e7e18ce3aa594f5c084e676",
+     "truth_sha256": "dd9a44164ba467d7ab533dd49335001dc0322eec1fa0775bc8d35219ed3e9ed2"
+    },
+    {
+     "scene": 4,
+     "name": "일본어 다른 가사",
+     "seconds": 12.49,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 39,
+     "wave_sha256": "333a38515cdb2d834fb94c254b785356f9ffa2cecdc013730f46f1d004ab650d",
+     "truth_sha256": "48987a10efbec749413bba5dba6dacd41c1db92e2450402c92c3cbfc5023c5ae"
+    },
+    {
+     "scene": 5,
+     "name": "영어 다른 가사",
+     "seconds": 12.31,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 26,
+     "wave_sha256": "3acb57483cd6ae29ab698484f4022873d305ed603b5a313c25bf98348260db67",
+     "truth_sha256": "1c644d674f50a8d6ae35a06d2bc7e3f373d3951b9e659046e200003f8bdbbb71"
+    },
+    {
+     "scene": 6,
+     "name": "한국어와 일본어를 따로",
+     "seconds": 11.77,
+     "langs": [
+      "ja",
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 34,
+     "wave_sha256": "80f17499558c441363b93c8f8302c4028dfccb7fde93114143b057d38a032cb8",
+     "truth_sha256": "26ceadc88a84e2fd0ff8d8ed37935e0e172645630e6b3ffc4d0654381c4b55d2"
+    },
+    {
+     "scene": 7,
+     "name": "한국어 유니즌",
+     "seconds": 16.7,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 6,
+     "units": 50,
+     "wave_sha256": "d1c0222c5df9fff91963405df1adecf08188c5ce7bd338ec99ae96893a58fc2c",
+     "truth_sha256": "099e24d1e6f69d48a7ef56c9ca2f7a9140c115606f3cf2071ccc1c417f6d0921"
+    },
+    {
+     "scene": 8,
+     "name": "일본어 같은 가사",
+     "seconds": 12.58,
+     "langs": [
+      "ja"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 38,
+     "wave_sha256": "dfa902e6ff2933e9795f4c2e2b19d8e124d59ad46ac70a150b8976df70a036e5",
+     "truth_sha256": "8e6dd36bccc60455835dc4174ffe139ac74b062bed32109d67caec405d09e31c"
+    },
+    {
+     "scene": 9,
+     "name": "영어 돌림노래",
+     "seconds": 13.85,
+     "langs": [
+      "en"
+     ],
+     "voices": 2,
+     "lines": 4,
+     "units": 26,
+     "wave_sha256": "fdc234544d8b6fff9dfe003f160c960a2ecb3885d3f39c9492fcfa6df044433c",
+     "truth_sha256": "b578162b8fe48681ed88c5696198a14787efc15e356abb08e390f0ef7c9e71db"
+    },
+    {
+     "scene": 10,
+     "name": "한국어 한 줄만 부르는 성부",
+     "seconds": 22.62,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 5,
+     "units": 45,
+     "wave_sha256": "6db8482aa0e7f3440046217b054a10f2ddc8a6ff9e42df2ff42e14e9f4aae518",
+     "truth_sha256": "9ef0aa37f9908910f733c6eb2e812a73f0a51c2ea45c30c0c6286ad13d87234a"
+    },
+    {
+     "scene": 11,
+     "name": "자막 같은 가사와 허밍",
+     "seconds": 17.24,
+     "langs": [
+      "ko"
+     ],
+     "voices": 2,
+     "lines": 3,
+     "units": 27,
+     "wave_sha256": "5e1f225939511ea2b3b31dcc75cd3e7f4d07f9e9a62cb9ab74401ec75355365d",
+     "truth_sha256": "2ceb099d4a9176bd5dc3d8570303fa24d01675f609e871b90eb06e956a9f345b"
+    }
+   ]
+  },
+  "vndev": {
+   "scenes": 42,
+   "voices": 42,
+   "seconds": 475.7,
+   "frozen": null,
+   "rows": [
+    {
+     "scene": 0,
+     "name": "ndev00",
+     "seconds": 16.5,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 25,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "52890f5b5643"
+     ],
+     "wave_sha256": "03b6b10ff7e4b571c945b4ae4fd949bd7e04bd1a99c0632270b47a6f2f938ba1",
+     "truth_sha256": "4155397e05c9c120e69d15d37de6175600c42a67a9a38025cfc7f71ce1d156c7"
+    },
+    {
+     "scene": 1,
+     "name": "ndev01",
+     "seconds": 11.26,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 15,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "52890f5b5643"
+     ],
+     "wave_sha256": "5fffcaefb648aa86d691597fb1bcd30cbed23bef291feacb824a020114916c44",
+     "truth_sha256": "a56869d5722af05a36064851347e62f36d27e1289bb878db5aa90afc3dd95a21"
+    },
+    {
+     "scene": 2,
+     "name": "ndev02",
+     "seconds": 13.46,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 14,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "076a5d9ac89f"
+     ],
+     "wave_sha256": "f9c80c78139ffad2dd39ab30414fcf0248b5107470f500f5cd82e452937c30a3",
+     "truth_sha256": "0a6d10e22b39dd67337485d11619efe4494dd219d7188aba3d8d4d196f9678d3"
+    },
+    {
+     "scene": 3,
+     "name": "ndev03",
+     "seconds": 8.59,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 12,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "076a5d9ac89f"
+     ],
+     "wave_sha256": "aeab891afbfa83f117081f1f933b240cdb19d4ad6759d6fd0b3ba8d69ccfa3ab",
+     "truth_sha256": "6e68b0834913b7774ead6818a83522cc17701ba596cb038718bf4570461c8125"
+    },
+    {
+     "scene": 4,
+     "name": "ndev04",
+     "seconds": 10.93,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 14,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00bcc9cf3090"
+     ],
+     "wave_sha256": "12641414b376d45c4f58782c0d67253c001bcef1dd25083897dfc6ea471df9bc",
+     "truth_sha256": "5bd72324cd1b74bed33963880f3b21f9bffd7f79122302ee64c281efd8ad426b"
+    },
+    {
+     "scene": 5,
+     "name": "ndev05",
+     "seconds": 13.05,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 3,
+     "units": 18,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00bcc9cf3090"
+     ],
+     "wave_sha256": "2fd15510ab04addda8a3e986c59cdda04b68a7429cd96e9de9cc08027cf5f9dd",
+     "truth_sha256": "25545ba11174a3eba2d31641f8561af44015031002840dfc25fb38e159795994"
+    },
+    {
+     "scene": 6,
+     "name": "ndev06",
+     "seconds": 13.96,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 4,
+     "units": 34,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "d14a58bae804"
+     ],
+     "wave_sha256": "c0eb304876357943fbf31a2eaeb7dda7d7c35e37bb27db560f5ca14128aebcc2",
+     "truth_sha256": "c07f2b34c0e3bd46da047ee557c5de9c3f8f9b7ed104cbb01107002a17e8ec84"
+    },
+    {
+     "scene": 7,
+     "name": "ndev07",
+     "seconds": 10.0,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 19,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "d14a58bae804"
+     ],
+     "wave_sha256": "476937e1102f04c595228d05df599d478cf4aeddd70a192fbde58653509f637e",
+     "truth_sha256": "23524c886f041f2498c580fd8a923b63e32f23b0a7a9e37d1079de5b03f5ae74"
+    },
+    {
+     "scene": 8,
+     "name": "ndev08",
+     "seconds": 19.84,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 3,
+     "units": 36,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "af9d2c92ddc3"
+     ],
+     "wave_sha256": "c0a4fe40d276012df31aef2510be0246088fe9716b91a85fb15c37d1b3950955",
+     "truth_sha256": "43bffae51fe90313cb26779d93c9903e3f2e0227c5f42521c422cbc951535252"
+    },
+    {
+     "scene": 9,
+     "name": "ndev09",
+     "seconds": 10.35,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 19,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00f6a23af8aa"
+     ],
+     "wave_sha256": "dabe843f078d38a1be44ebc42738a966df3f300551e05697d66275fa59ef16b2",
+     "truth_sha256": "8d0403b80a88fcc918b9cf0f0f14e33644a0422f677dbe290d3129c3a0bf1926"
+    },
+    {
+     "scene": 10,
+     "name": "ndev10",
+     "seconds": 8.87,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 21,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "00f6a23af8aa"
+     ],
+     "wave_sha256": "204cf058aa4deabfb74e0dc85912184a8a4750794d72ea2faa9a79fd039c8c1a",
+     "truth_sha256": "dfc7ec2626c3aebb6bdacd1c0a68017afe5ecf109f71a6166cd11e1e9e5cdb88"
+    },
+    {
+     "scene": 11,
+     "name": "ndev11",
+     "seconds": 16.66,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 15,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "bc893306d6c4"
+     ],
+     "wave_sha256": "d551991f535f145f021213d78385b1a7f5bd052acd5d57666fedcd8020c2974f",
+     "truth_sha256": "b56e86be214947b4e9a98995ca9d7dee620388ef802f99a1b9996711f5140cdd"
+    },
+    {
+     "scene": 12,
+     "name": "ndev12",
+     "seconds": 12.41,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 17,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "bc893306d6c4"
+     ],
+     "wave_sha256": "96ad18ca9be18edf3987280fbc9d176fa95fce4ceff104126d8c2b8faa4aeeac",
+     "truth_sha256": "2089101ca6b7c85d74b5314ecac863a981c1ecd76f69c49185e8b247c2d683b3"
+    },
+    {
+     "scene": 13,
+     "name": "ndev13",
+     "seconds": 21.1,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 5,
+     "units": 47,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "770f91b3af02"
+     ],
+     "wave_sha256": "5ac20a1c2df80ea1d706593049fe26706a6abaebb7b3ed2e234e542456045be2",
+     "truth_sha256": "cb3b1a5b6a99ed838c947247bcf9a5528c32155d243e6dbcf0b22340abe7c2f8"
+    },
+    {
+     "scene": 14,
+     "name": "ndev14",
+     "seconds": 17.34,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 4,
+     "units": 36,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "4ba825be139d"
+     ],
+     "wave_sha256": "e70eaef0c44e1024fef1bdcccd7d618789d181e4f85612dfe348e7160ee1ea0f",
+     "truth_sha256": "c7300864524dc63cc3fdf066eeff77ebc7ce88673ce1304c293bb99dc23de464"
+    },
+    {
+     "scene": 15,
+     "name": "ndev15",
+     "seconds": 11.87,
+     "langs": [
+      "ko"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 22,
+     "who": [
+      "KO-Soprano-1"
+     ],
+     "songs": [
+      "b74390d670c8"
+     ],
+     "wave_sha256": "2e27955095311e96248394387510fda40798827fecc5c1c2b4237f56fde0f086",
+     "truth_sha256": "b043d0cf7044cfd22f1afe90480dd7d438d7776d975b7c474642cc894a92924e"
+    },
+    {
+     "scene": 16,
+     "name": "ndev16",
+     "seconds": 11.11,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 17,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "82c0de335d68"
+     ],
+     "wave_sha256": "a9bef93e6df905723abf2ad7e2b2be72fbd10ad37b1a18f148c1c1ace1d016ee",
+     "truth_sha256": "eadc8339eb41cb9cc37414324b64db8524f703f77ab179ee83aa2829b77ef913"
+    },
+    {
+     "scene": 17,
+     "name": "ndev17",
+     "seconds": 11.49,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 21,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "82c0de335d68"
+     ],
+     "wave_sha256": "b008c902ab2cd47d3478cffef472b428fb8e3c379b4a9651c734383872135f37",
+     "truth_sha256": "28003012772974150fa34ba56d125c340f409f96727b72b07818165f55c9b1e8"
+    },
+    {
+     "scene": 18,
+     "name": "ndev18",
+     "seconds": 17.35,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 3,
+     "units": 28,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "30b8795437a0"
+     ],
+     "wave_sha256": "56fb305df2078d97ea1c44f386cfd83b91a26b7730c938763a5590c2547792e7",
+     "truth_sha256": "d2d29a1ac4c5c54fced98ce06d553184b69bf77d3fc3bab1a258d37e73c0b174"
+    },
+    {
+     "scene": 19,
+     "name": "ndev19",
+     "seconds": 8.87,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 13,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "30b8795437a0"
+     ],
+     "wave_sha256": "9650bfb841a6d7fe01bdb63b74382b91bb3821dc53c5318b4faecd077dee5692",
+     "truth_sha256": "3d81fed952a78fcb7365115f50b92c2ee3b4d680efd8958e1dbbbc7cf081107d"
+    },
+    {
+     "scene": 20,
+     "name": "ndev20",
+     "seconds": 10.55,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 12,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "ab308e20f544"
+     ],
+     "wave_sha256": "70b396db6645852302da82e4f93669cae2b92c4fc2908fcbb22f14e6124f22f8",
+     "truth_sha256": "52a94cabb6351898eca73465dab454f2dac3e6995a430e695d0539ea8a432080"
+    },
+    {
+     "scene": 21,
+     "name": "ndev21",
+     "seconds": 12.2,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 10,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "ab308e20f544"
+     ],
+     "wave_sha256": "38676f083bc3dbb4b9a25f843ffeeec8950a00e2a9d071984bf88624f46a0b53",
+     "truth_sha256": "d89bb1fdbe810004d4ce465604893bd7e8128374e31e2f59668c03276a00e92d"
+    },
+    {
+     "scene": 22,
+     "name": "ndev22",
+     "seconds": 11.8,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 7,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "30d2b97e9668"
+     ],
+     "wave_sha256": "00e20361f9926e5ea3856dddc10ed32e5586d59ab04c6315c0560f1b611f325b",
+     "truth_sha256": "2d49a67cf40b2969f3c45be934f38f487e8b91237df85040c2660bd0d634b80f"
+    },
+    {
+     "scene": 23,
+     "name": "ndev23",
+     "seconds": 9.08,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 11,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "30d2b97e9668"
+     ],
+     "wave_sha256": "3d57e6492b6e2380c8cc49510a07bcff1365a9f385e80129b865ab1b73997576",
+     "truth_sha256": "b16617f1bd79c48dffdd7850248db085cc6cb14f1ef339b06beb9fcc23701651"
+    },
+    {
+     "scene": 24,
+     "name": "ndev24",
+     "seconds": 10.87,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 21,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "f6c74e37c96d"
+     ],
+     "wave_sha256": "05833628f5f4583a0f03dc58cee52b81f9b692cb657d6780f5ea057c87ef5183",
+     "truth_sha256": "6a79f75a9666583fe7eee29d4cabbd953b2286115c7b99abc6934988f073f411"
+    },
+    {
+     "scene": 25,
+     "name": "ndev25",
+     "seconds": 10.34,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 18,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "f6c74e37c96d"
+     ],
+     "wave_sha256": "e41c4f7a29c68d7c25603acc45f0ec055c6dc9ad74551f3d16a3fcfcdda55461",
+     "truth_sha256": "d1e07042422828a5a8f6c7ce7a8ce42afb1f7798c977db8afca4a816d01cbb4e"
+    },
+    {
+     "scene": 26,
+     "name": "ndev26",
+     "seconds": 9.44,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 10,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "763268b8dbdc"
+     ],
+     "wave_sha256": "b4716bb28c763c72b6eea9dad7129317b7a785e84ee355c73c13b0b42e8aa8fb",
+     "truth_sha256": "2d7044df36402c541a3adf51c6cce0345e49fa55c6f133cd2a93314f81b1e8a9"
+    },
+    {
+     "scene": 27,
+     "name": "ndev27",
+     "seconds": 8.56,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 15,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "763268b8dbdc"
+     ],
+     "wave_sha256": "3209c34b9dfdaf55022b393b3b3809cf6711556188ab984bad57447bb70b48a4",
+     "truth_sha256": "4278b2aa560001be21ba20808cef8b8ad3fdf250aeb1c0073c2cddb4d6ad6865"
+    },
+    {
+     "scene": 28,
+     "name": "ndev28",
+     "seconds": 8.03,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 10,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "32f9c2ddc4c9"
+     ],
+     "wave_sha256": "7bcb448602a6e0b7eab5bf1a8f1fdbe45cfa62e56d618cec449e07344d1fed30",
+     "truth_sha256": "ec233f2a0cc2fb86cc48d3363bbd44df63d7aab9d81202019ffe0fbee0a6d9ce"
+    },
+    {
+     "scene": 29,
+     "name": "ndev29",
+     "seconds": 7.75,
+     "langs": [
+      "ja"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 17,
+     "who": [
+      "JA-Soprano-1"
+     ],
+     "songs": [
+      "32f9c2ddc4c9"
+     ],
+     "wave_sha256": "2db514f8c94ed84cb0ccf574c91198bbb0ea300173d5a545f65f17c860c31554",
+     "truth_sha256": "c8d95291b58c4f4758d0c7dcc0c3a29e1e9d1af9b52a1d7622507c33f637defc"
+    },
+    {
+     "scene": 30,
+     "name": "ndev30",
+     "seconds": 6.9,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 10,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "10d058908bcc"
+     ],
+     "wave_sha256": "a374f6f5d8bac9ebd7f7d7580aaba7cc24f6343e67be340c34fc6270498ed7ab",
+     "truth_sha256": "3d381a8592a1a4f8b497115a79bfc53558acc1dc9b6084ec6e6e73607380e8c1"
+    },
+    {
+     "scene": 31,
+     "name": "ndev31",
+     "seconds": 6.75,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 1,
+     "units": 9,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "10d058908bcc"
+     ],
+     "wave_sha256": "e695d57947f7a8a85aa7dc26cb3e14df7f5ca41de469f6b3ef2f134f64d83916",
+     "truth_sha256": "70f970494f3b9900c75aa8d509c1c26b6eb46d6fb9ff9e5260590eb67b6ca2e9"
+    },
+    {
+     "scene": 32,
+     "name": "ndev32",
+     "seconds": 8.1,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 15,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "b76c5ea5ce9d"
+     ],
+     "wave_sha256": "41c0addf2e283d70c10c441abb0eb497993db7f271ebfc0d28da1669b47092d1",
+     "truth_sha256": "2fe2e934477dd6775cda6747618089aa7b137fc35f6b608b259736065363b318"
+    },
+    {
+     "scene": 33,
+     "name": "ndev33",
+     "seconds": 12.17,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 25,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "b76c5ea5ce9d"
+     ],
+     "wave_sha256": "0e494c3098ee7fc689691f3c4421ce6d924435900f5e611e17736c751efbc6ff",
+     "truth_sha256": "57783ae6f5ffb4d2adffc712b969ebf8a287ebc2c6a36b4508fc56a497da826c"
+    },
+    {
+     "scene": 34,
+     "name": "ndev34",
+     "seconds": 6.53,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 9,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "0282a135619d"
+     ],
+     "wave_sha256": "7084f12d89b8d5517e17d4ca92135655b19b27a45899085bbd4a97414c4015e8",
+     "truth_sha256": "f6abb733b28d430dac7df0e88754b63c04d3f99b7f8eb61dcdcd12cda7659ced"
+    },
+    {
+     "scene": 35,
+     "name": "ndev35",
+     "seconds": 8.19,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 12,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "0282a135619d"
+     ],
+     "wave_sha256": "def117aeff182a985258aee3658899e0f7ca59c7858bfe0b5dacb7f085d105bb",
+     "truth_sha256": "3d8fdf699c6589cb40a2d45df7f813f65d753b8cc364c5962deb7494f31697c0"
+    },
+    {
+     "scene": 36,
+     "name": "ndev36",
+     "seconds": 6.87,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 13,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "7dcfa8078e2c"
+     ],
+     "wave_sha256": "d2e05f9671f1c4898b3adee9418a02b517e9f5ba7388acf7185d20c00b366deb",
+     "truth_sha256": "b36a19ef49f4081ea563fbf991eb832aa33eba5cda8a9329efbb6e618c3ce5f5"
+    },
+    {
+     "scene": 37,
+     "name": "ndev37",
+     "seconds": 7.51,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 9,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "7dcfa8078e2c"
+     ],
+     "wave_sha256": "79162d4844012f20b45fb1101854b46ce698d544c5b26e38666d9d37c7e4f633",
+     "truth_sha256": "691fd576f66a761f843c88959f48c5b322954ee03224033498c36c575e6bfc31"
+    },
+    {
+     "scene": 38,
+     "name": "ndev38",
+     "seconds": 8.27,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 18,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "a4ca4ae2982d"
+     ],
+     "wave_sha256": "1a8070e7e4be6291e3e5522d6ea829a8809444c157d3ad944d22f636c2ee7b97",
+     "truth_sha256": "26d400bab263f608caf0d9189188a9e521a05444a02a98404901b19ed23f17ee"
+    },
+    {
+     "scene": 39,
+     "name": "ndev39",
+     "seconds": 10.94,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 3,
+     "units": 24,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "a4ca4ae2982d"
+     ],
+     "wave_sha256": "75d3f940c293aeb742b9507ee356826c8afdaf60e6f52b98efef59ea01fb3659",
+     "truth_sha256": "04c82c3fa8048b6d0090c9a8368226280ca25dab14631261cf7640127e7568d7"
+    },
+    {
+     "scene": 40,
+     "name": "ndev40",
+     "seconds": 13.76,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 3,
+     "units": 24,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "68abce522a3f"
+     ],
+     "wave_sha256": "ea18b6eacfe98ced070b5aca3401d46b8adee87b84f928b9bfb1295c3942d7fa",
+     "truth_sha256": "078b65cc1a097f0a2e18eb4998894b87d63da28fb1aadc60e55aaf5fffa1ee40"
+    },
+    {
+     "scene": 41,
+     "name": "ndev41",
+     "seconds": 16.09,
+     "langs": [
+      "en"
+     ],
+     "voices": 1,
+     "lines": 2,
+     "units": 23,
+     "who": [
+      "EN-Alto-1"
+     ],
+     "songs": [
+      "68abce522a3f"
+     ],
+     "wave_sha256": "72f9d8ef00b043ae8eda7152fd064fc19ab1c89120bb2611608198c9d4c867ad",
+     "truth_sha256": "519de83cf881c237e632cc4ab0b30ada0a49cb60bc6dd2ab66112c5ef3108bd3"
+    }
+   ]
+  }
+ }
+}
