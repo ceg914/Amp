@@ -66,6 +66,31 @@ def rows(a, tag: str):
                 yield got, sum(y - x for _l, _t, x, y in v.lines), judged, [r for r in al.reasons if r["kind"] == AR.RISK]
 
 
+def by_song(old: list[dict], new: list[dict], scenes: list[dict]) -> dict:
+    """앞 규칙과 뒤 규칙의 차이 (%p)를 곡 단위로 되뽑는다. 묶음과 씨앗은 final.py와 같다."""
+    import final as F
+    import numpy as np
+
+    group, out = F.clusters(scenes), {}
+    rng = np.random.default_rng(F.SEED)
+    for name, pick, hit in (("탐지", lambda r: abs(r["err"]) > 1.0, lambda r: r["inside"] and r["warn_s"] <= F.WHOLE * r["sung"]), ("오경보", lambda r: abs(r["err"]) <= 0.1, lambda r: r["inside"])):
+        sums: dict = {}
+        for x, y in zip(old, new, strict=True):
+            if x["err"] is None or not pick(x):
+                continue
+            c = sums.setdefault(group[int(x["scene"])], [0, 0, 0])
+            c[0] += hit(x)
+            c[1] += hit(y)
+            c[2] += 1
+        t = np.array(list(sums.values()), float)
+        row = {"a": [int(t[:, 0].sum()), int(t[:, 2].sum())], "b": [int(t[:, 1].sum()), int(t[:, 2].sum())], "units": len(t)}
+        if len(t) >= F.FEW:
+            p = t[rng.integers(0, len(t), (F.ROUNDS, len(t)))].sum(1)
+            row["ci_pp"] = [round(float(q), 2) for q in np.percentile(100 * (p[:, 1] - p[:, 0]) / p[:, 2], [2.5, 97.5])]
+        out[name] = row
+    return out
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("work", type=Path)
@@ -73,6 +98,7 @@ def main() -> int:
     p.add_argument("--way", nargs="+", default=["T"])
     p.add_argument("--tag", default="")
     p.add_argument("--rule", action="append", required=True)
+    p.add_argument("--scenes", type=Path, help="장면마다의 곡 (scenes.json). 주면 첫 규칙과 마지막 규칙의 차이를 곡 단위로 되뽑는다")
     p.add_argument("--out", type=Path)
     a = p.parse_args()
     import align_warn as W
@@ -99,6 +125,9 @@ def main() -> int:
         print(f"{a.split:8s} {rule:8s} {json.dumps(done[rule], ensure_ascii=False)}")
     if same[1]:
         print(f"  지금 규칙으로 다시 매긴 것이 저장된 경고와 같은 성부: {same[0]}/{same[1]}")
+    if a.scenes:
+        done["곡 단위"] = {"from": a.rule[0], "to": a.rule[-1], **by_song(out[a.rule[0]], out[a.rule[-1]], json.loads(a.scenes.read_text(encoding="utf-8")))}
+        print("  곡 단위", json.dumps(done["곡 단위"], ensure_ascii=False))
     if a.out:
         a.out.write_text(json.dumps({"rules": done, "rows": out}, ensure_ascii=False) + "\n", encoding="utf-8")
     return 0
