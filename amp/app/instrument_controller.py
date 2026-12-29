@@ -341,7 +341,7 @@ class InstrumentController(QObject):
         if v is None:
             return
         w = self.w
-        path, label = str(v.path), f"{I.INSTRUMENTS[name]} · {v.model_label}"
+        path, label, folder = str(v.path), f"{I.INSTRUMENTS[name]} · {v.model_label}", w.session.folder
 
         def job(progress, token):
             import soundfile as sf
@@ -352,6 +352,8 @@ class InstrumentController(QObject):
             return AudioData(np.ascontiguousarray(data), sr)
 
         def done(audio):
+            if w.session.folder is not folder:  # 그사이 다른 프로젝트를 열었다 (v0.9.9)
+                return
             if getattr(w.listening, "lane_mode", "") not in ("spec", "both", "spec_curve"):
                 w.listening.set_lane_mode("both")
             w.spectrogram.set_source(label, audio)
@@ -394,7 +396,11 @@ class InstrumentController(QObject):
                 out[p] = vocal_share_files(p, ref).to_dict()
             return out
 
+        folder = self.w.session.folder
+
         def done(out):
+            if self.w.session.folder is not folder:
+                return
             self.shares.update(out)
             self._fill_compare()
             self.panel.message.setText(f"악기 파일 {len(out)}개의 보컬 유사 성분을 쟀습니다 (기준: {ref.parent.name}의 보컬). "

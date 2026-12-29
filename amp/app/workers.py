@@ -32,6 +32,7 @@ class TaskHandle(QObject):
     failed = Signal(str, str)  # 사용자용 메시지, 상세(traceback)
     cancelled = Signal()
     ended = Signal()  # 성공·실패·취소 어느 경우든 마지막에 한 번
+    _result = Signal(object)  # 작업 스레드가 낸 결과. 화면 스레드에서 취소를 한 번 더 보고 finished나 cancelled로 바꾼다
     _released = Signal()  # ended를 모든 연결에 다 보낸 뒤. 핸들은 이때 지운다 (실행기만 쓴다)
 
     def __init__(self, name: str, parent: QObject | None = None) -> None:
@@ -40,9 +41,19 @@ class TaskHandle(QObject):
         self.token = CancelToken()
         self.done = False
         self.error_code = ""  # 실패했을 때 작업 프로세스가 알린 코드 (failed를 보내기 전에 채운다)
+        self._result.connect(self._deliver)
 
     def cancel(self) -> None:
         self.token.cancel()
+
+    @Slot(object)
+    def _deliver(self, result) -> None:
+        """작업이 끝나고 결과가 화면에 닿기 전에 취소했으면(다른 프로젝트를 열어도 취소한다) 결과를 내지 않는다 (v0.9.9).
+        전에는 그 결과가 새로 연 프로젝트에 들어갈 수 있었다."""
+        if self.token.cancelled:
+            self.cancelled.emit()
+        else:
+            self.finished.emit(result)
 
 
 class _Runnable(QRunnable):
@@ -80,7 +91,7 @@ class _Runnable(QRunnable):
             if h.token.cancelled:
                 h.cancelled.emit()
             else:
-                h.finished.emit(result)
+                h._result.emit(result)
         finally:
             h.ended.emit()
             h._released.emit()

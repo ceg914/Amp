@@ -229,7 +229,7 @@ def test_cpu_retry_waits_until_the_failed_run_is_released(qtbot, window, song, m
     create(qtbot, w, song)
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     h = w.model_compare.run([ModelSpec("_oom", device="auto")])
-    h.finished.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)  # 작업 스레드를 신호와 해제 사이에 붙잡는다
+    h._result.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)  # 작업 스레드를 신호와 해제 사이에 붙잡는다
     qtbot.waitUntil(lambda: not w.session.busy and len(w.session.model_store().entries()) == 1, timeout=20_000)
 
 

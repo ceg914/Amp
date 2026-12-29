@@ -3,8 +3,14 @@
 MP3·WAV에서 보컬을 분리하고, 음높이·음 길이·BPM을 분석해 통합형 피아노 롤에서 자동 채보 결과를 검토·편집하는
 Windows용 데스크톱 프로그램입니다. Python과 PySide6로 만들고 있습니다. 저장소 이름은 `Amp`, 파이썬 패키지 이름은 `amp`입니다.
 
-**현재 버전: 0.8.5** — 입력한 가사의 음절이 크게 어긋났을 구간을 하나씩 넘기며 듣고, 그 구간만 다시 맞추고, 시작점을 한두 개 직접 정할 수 있습니다. 재는 음소 경계가 늘었고, 넣어 둔 가사로 성부 사이의 누설을 살피며, MusicXML을 실제 시각에 맞춰 내보낼 수 있습니다.
-가사 받아쓰기는 여전히 자주 틀리고, 크게 어긋난 정렬의 대부분은 표시 없이 지나갑니다. 수치와 한계는 [릴리스 노트](RELEASE_NOTES_v0.8.5.md)와 [보고서](SONATLAS_V0_8_1_TO_V0_8_5_IMPLEMENTATION_REPORT.md)에 있습니다. 실제 Windows와 NVIDIA GPU, OpenUtau·VOX Factory 화면에서는 아직 확인하지 못했습니다.
+**현재 버전: 0.9.9 RC1 (시험용)** — 처음 여는 사람이 노래 열기, 분석, 듣고 고치기, 저장, 내보내기까지 화면만 보고 갈 수 있게 안내를 넣었고, 긴 노래와 저장 실패를 견디게 고쳤습니다.
+실제 Windows와 NVIDIA GPU에서는 아직 확인하지 못해 정식판이 아닙니다. 가사 받아쓰기는 여전히 자주 틀리고, 크게 어긋난 정렬의 대부분은 표시 없이 지나갑니다. 확인한 것과 남은 위험은 [릴리스 노트](RELEASE_NOTES_v0.9.9-RC1.md)와 [출시 준비 상태](SONATLAS_RELEASE_READINESS.md)에 있습니다.
+
+<details>
+<summary>지난 버전에서 달라진 것</summary>
+
+0.8.5에서는 입력한 가사의 음절이 크게 어긋났을 구간을 하나씩 넘기며 듣고, 그 구간만 다시 맞추고, 시작점을 한두 개 직접 정할 수 있습니다. 재는 음소 경계가 늘었고, 넣어 둔 가사로 성부 사이의 누설을 살피며, MusicXML을 실제 시각에 맞춰 내보낼 수 있습니다.
+([릴리스 노트](RELEASE_NOTES_v0.8.5.md), [SONATLAS_V0_8_1_TO_V0_8_5_IMPLEMENTATION_REPORT.md](SONATLAS_V0_8_1_TO_V0_8_5_IMPLEMENTATION_REPORT.md)).
 0.8.0에서는 성부별 가사의 인식이 끝없이 길어지던 문제를 막고, 부르지 않은 말과 깨진 글자에 까닭을 붙였습니다. 음소 줄, 누설 확인, 다른 인식 모델 고르기(실험)도 이때 들어갔습니다
 ([SONATLAS_V0_7_6_1_TO_V0_8_0_IMPLEMENTATION_REPORT.md](SONATLAS_V0_7_6_1_TO_V0_8_0_IMPLEMENTATION_REPORT.md)).
 0.7.6 "Linguistic Precision"에서는 화음 구간에서 성부를 하나 골라, 그 성부만 분리해 둔 소리로 가사를 받아쓰거나 있는 가사의 시간만 맞추게 했습니다. 결과는 초안으로 남고 고른 줄만 작업본에 들어갑니다. 모델 없이 직접 입력하고 음표에 잇고 내보내는 일도 됩니다
@@ -45,6 +51,8 @@ v0.6 결과는 [SONATLAS_V0_6_0_IMPLEMENTATION_REPORT.md](SONATLAS_V0_6_0_IMPLEM
 STEP 3 구현·검증 결과는 [STEP_3_IMPLEMENTATION_REPORT.md](STEP_3_IMPLEMENTATION_REPORT.md), 그 뒤 사용자 보고 4건의 수정은 [STEP_3_FOLLOWUP_REPORT.md](STEP_3_FOLLOWUP_REPORT.md),
 STEP 2.5 검증 결과는 [STEP_2_5_VALIDATION_REPORT.md](STEP_2_5_VALIDATION_REPORT.md)에 있습니다.
 실제 곡 4개(분리·같은 음 반복·잔향·Windows/GPU·악보 대비 오차) 평가는 [REAL_SONG_EVALUATION_REPORT.md](REAL_SONG_EVALUATION_REPORT.md)에 정리했습니다.
+
+</details>
 
 ## 구현 현황
 
@@ -135,6 +143,7 @@ STEP 2.5 검증 결과는 [STEP_2_5_VALIDATION_REPORT.md](STEP_2_5_VALIDATION_RE
 | MusicXML을 실제 시각에 맞추기 (v0.8.5) | 구현 (고를 때만) | 처음 값은 예전처럼 마디에 맞춘 악보. '실제 시각 우선'은 첫 빠르기 하나와 64분음표 격자로 적어 짧은 쉼과 시각을 지킴 ([결과](docs/eval_v085/scores.md)) |
 | MusicXML로 잃는 것 미리 알리기, 잘게 적기 (v0.9.2) | 구현 | 사라지는 쉼, 어긋나는 시각, OpenUtau에서 밀리는 시각을 저장 전에 보이고 다른 두 방식의 값도 함께 보임. 처음 값과 기본 파일은 그대로 ([결과](docs/eval_v100/exports.md)) |
 | 피아노 롤에서 구간 다시 맞추기 (v0.8.7) | 구현 (모의로만 잼. 사람이 써 본 시간과 정확도는 모름) | 음표나 음절을 고르고 Alt+F. 반복해 들으며 시작점을 두 개까지 찍고, 그 구간의 가사 시각만 다시 맞춰 전후를 견준 뒤 고른 음절만 넣음. 넣기 전에는 작업본이 그대로이고 넣은 뒤에는 Ctrl+Z 한 번으로 되돌림. 가사 원문·잠금·확정한 연결을 지키고 Whisper를 부르지 않음 ([결과](docs/eval_v100/range_fit.md)) |
+| 긴 노래와 저장 실패 (v0.9.5) | 구현 (리눅스에서 잼. 실제 Windows는 미검증) | 60분 노래의 열기, 재생, 편집, 취소. 분리 결과를 가져올 때 드는 메모리를 줄임. 자동 저장이 실패하면 까닭을 알리고, 읽지 못한 자동 저장본을 지우지 않음 ([결과](docs/eval_v100/stability.md)) |
 
 **정확도에 관한 주의:** 자동 테스트는 합성 신호(포먼트 합성 목소리 + 합성 반주, 클릭 트랙)로만 했습니다.
 실제 MP3 4곡은 분리부터 음표 검출·저장·재검출까지 오류 없이 처리되는 것과 처리 시간·메모리를 확인했습니다. 다만 정답 악보와 청취 확인이 없어
@@ -196,7 +205,7 @@ SONATLAS Projects/
 
 ### Setup.exe로 설치 (권장)
 
-1. `SONATLAS-0.8.5-Setup.exe`를 실행합니다. Python을 따로 설치하지 않아도 되고 관리자 권한도 필요 없습니다.
+1. `SONATLAS-0.9.9-RC1-Setup.exe`를 실행합니다. Python을 따로 설치하지 않아도 되고 관리자 권한도 필요 없습니다.
    서명하지 않은 파일이라 Windows가 "PC를 보호했습니다"를 띄울 수 있습니다. **추가 정보 > 실행**을 누르세요.
 2. 구성 요소에서 **보컬 분리**와 **가사 인식**을 켜 두면(처음 설치할 때 기본) 이어서 검은 창이 열리고 PyTorch 등을 인터넷에서 받습니다.
    NVIDIA GPU에 맞는 판을 고르며 0.6~2.6GB입니다. 나중에 하려면 끄세요.
@@ -659,6 +668,12 @@ windows_check.bat --lyrics-check
 
 ```bash
 windows_check.bat --diagnose
+```
+
+Windows에서 할 점검을 모두 하고 결과를 zip 하나로 묶기 (v0.9.5). 위의 진단에 5분과 30분 음원, 프로젝트 30번 여닫기, 10분 이어서 쓰기를 더합니다. 1시간 안팎 걸립니다. `--quick`은 10분 안팎, `--full`은 60분 음원까지 3시간 안팎입니다. 설치한 판에서는 `a`, `aq`, `af`를 입력합니다. 경로와 이름을 지운 뒤 묶고, 어디로도 보내지 않습니다. 절차는 [docs/eval_v100/windows.md](docs/eval_v100/windows.md)에 있습니다:
+
+```bash
+windows_all.bat
 ```
 
 실제 보컬로 화음 분석 방식 견주기 (v0.7.4.5). 음원은 내 컴퓨터에만 둡니다. 등록 형식은 [docs/eval_v0745/real_vocal.md](docs/eval_v0745/real_vocal.md)에 있습니다:

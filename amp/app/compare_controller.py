@@ -218,7 +218,7 @@ class CompareController(QObject):
                 return
         w.settings.setValue("import_score_dir", os.path.dirname(path))
         handle = w.runner.submit("악보 읽기", lambda p, t: read_score(path))
-        handle.finished.connect(lambda r: self._choose_part(path, *r))
+        handle.finished.connect(lambda r: self._choose_part(path, *r) if w.session.folder is folder else None)  # 그사이 연 다른 프로젝트에 넣지 않는다
 
     def _choose_part(self, path: str, parsed, data: bytes) -> None:
         from amp.app.dialogs import ScoreImportDialog
@@ -269,13 +269,17 @@ class CompareController(QObject):
         if ref is None or an is None or an.pitch_curve is None:
             self.w.statusBar().showMessage("자동 정렬에는 참조 악보와 피치 분석 결과가 필요합니다.", 4000)
             return
-        notes, curve, dur = list(ref.notes), an.pitch_curve, an.duration
+        notes, curve, dur, folder = list(ref.notes), an.pitch_curve, an.duration, self.w.session.folder
         self.panel.align_info.setText("자동 정렬 중…")
         handle = self.w.runner.submit("악보 자동 정렬", lambda p, t: auto_align(notes, curve, dur))
 
         def done(al: ScoreAlignment) -> None:
             cur = self.ref
-            if cur is None or cur.source_sha256 != ref.source_sha256 or cur.part_id != ref.part_id:
+            if self.w.session.folder is not folder or cur is None or cur.source_sha256 != ref.source_sha256 or cur.part_id != ref.part_id:
+                return
+            if cur.alignment != ref.alignment:  # 계산하는 사이 손으로 맞췄다. 덮어쓰지 않는다 (v0.9.9)
+                self.w.statusBar().showMessage("자동 정렬 결과를 쓰지 않았습니다. 그사이 정렬을 바꿔서 지금 정렬을 그대로 둡니다. 다시 하려면 '자동 정렬'을 누르세요.", 8000)
+                self._sync_panel()
                 return
             self.w.doc.set_reference(cur.with_alignment(al), "악보 자동 정렬 (미리보기)")
 
@@ -335,6 +339,7 @@ class CompareController(QObject):
     def recompute(self) -> None:
         ref = self.ref
         an = self.w.doc.project.analysis
+        self._seq += 1  # 견줄 것이 없어도 앞서 시작한 비교는 버린다 (v0.9.9. 전에는 다른 프로젝트의 비교표가 뜰 수 있었다)
         if ref is None or an is None or an.pitch_curve is None:
             self.report = None
             self._show_report()
@@ -343,7 +348,6 @@ class CompareController(QObject):
         prec = getattr(self.w, "precision", None)
         alt = prec.check.purpose_curve("intonation") if prec is not None else None  # v0.7.2 목적별 피치 소스
         curve, dur = alt if alt is not None else an.pitch_curve, an.duration
-        self._seq += 1
         seq = self._seq
         handle = self.w.runner.submit("음정 비교", lambda p, t: INT.analyse(ref, curve, notes, dur))
 

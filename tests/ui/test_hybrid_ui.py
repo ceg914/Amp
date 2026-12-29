@@ -154,7 +154,7 @@ def test_use_continues_after_the_render_is_released(hybrid, qtbot, monkeypatch):
     hc.on_action("split")
     hc.set_model([hc.plan.segments[1].segment_id], keys["_half"])
     hc.on_action("use")
-    w.session.analysis_handle.finished.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)
+    w.session.analysis_handle._result.connect(lambda _r: time.sleep(0.4), Qt.ConnectionType.DirectConnection)
     qtbot.waitUntil(lambda: w.session.manifest is not None and w.session.manifest.model == H.HYBRID, timeout=20_000)
 
 
