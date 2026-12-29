@@ -59,7 +59,7 @@ class VoiceLyricsController(QObject):
         self._hearing: tuple | None = None
         self._busy = False
         self._filling = False
-        for c, key in ((self.page.minutes, "voice_lyrics/minutes"), (self.page.retries, "voice_lyrics/retries")):
+        for c, key in ((self.page.minutes, "voice_lyrics/minutes"), (self.page.retries, "voice_lyrics/retries"), (self.page.second, "voice_lyrics/second")):
             try:
                 at = c.findData(int(self.w.settings.value(key, c.currentData())))
             except (TypeError, ValueError):
@@ -227,7 +227,7 @@ class VoiceLyricsController(QObject):
         kind = p.job.currentData()
         p.job_hint.setText(VP.JOB_HINTS[kind])
         p.form.setRowVisible(p.target, kind == DR.ALIGN)
-        for row in (p.language, p.model_row, p.minutes, p.retries):
+        for row in (p.language, p.model_row, p.minutes, p.retries, p.second):
             p.form.setRowVisible(row, kind == DR.ASR)
         if inp is None:
             p.detail.setText("화음 구간을 먼저 만드세요.")
@@ -392,7 +392,7 @@ class VoiceLyricsController(QObject):
         from amp.app.session import app_data_dir
 
         return VLY.Options(app_data_dir("models", "whisper"), app_data_dir("models", "mms"), str(ses.folder.paths.cache), p.language.currentData(), str(cfg.get("model", "auto")),
-                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then, BG.with_total(p.minutes.currentData(), p.retries.currentData()), other)
+                           self.w.inspector.analysis.settings().device, allow, True, app_data_dir("numba"), then, BG.with_total(p.minutes.currentData(), p.retries.currentData(), p.second.currentData()), other)
 
     def _say(self, text: str) -> None:
         self.page.status.setText(text)

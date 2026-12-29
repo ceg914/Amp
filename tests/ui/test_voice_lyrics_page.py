@@ -357,3 +357,16 @@ def test_t75_two_drafts_side_by_side_change_nothing(qtbot, vl, monkeypatch):
     (cells, result, n), = seen
     assert n == 1 and HIGH in cells and LOW in cells and "≠ 다름" in cells and "판단하지 않습니다" in result
     assert snapshot(c.w) == before and c.ctl.current() is region
+
+
+def test_t112_where_to_listen_again_is_the_users_choice(qtbot, vl, ears):
+    """빠진 데 다시 듣기 (v0.8.1): 고른 값이 작업까지 가고, 고르지 않으면 앱의 기본을 따른다."""
+    from amp.lyrics import budget as BG
+
+    c, p = vl, vl.page
+    sure(c)
+    assert bool(p.second.currentData()) == BG.DEFAULT.thin and c.options(DR.ASR).budget.thin == BG.DEFAULT.thin
+    assert c.w.settings.value("voice_lyrics/second") is None  # 고르지 않은 값은 적어 두지 않는다
+    p.second.setCurrentIndex(p.second.findData(int(not BG.DEFAULT.thin)))
+    p.second.activated.emit(p.second.currentIndex())
+    assert c.options(DR.ASR).budget.thin is not BG.DEFAULT.thin and int(c.w.settings.value("voice_lyrics/second")) == int(not BG.DEFAULT.thin)

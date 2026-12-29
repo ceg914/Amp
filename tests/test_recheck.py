@@ -149,6 +149,7 @@ def test_t112_the_whole_path_hears_again_at_most_twice(scripted):
 
 
 def test_t112_the_cache_tells_the_two_ways_apart():
+    assert BG.with_total(0, None, True).thin and not BG.with_total(0, None, False).thin and BG.with_total(3).thin == BG.DEFAULT.thin
     on, off = replace(BG.DEFAULT, thin=True), replace(BG.DEFAULT, thin=False)
     assert on.key() != off.key() and "thin" not in off.key()  # 끈 때의 열쇠는 v0.8.0과 같다: 옛 결과를 다시 쓴다
 

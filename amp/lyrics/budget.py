@@ -270,7 +270,7 @@ def join(gaps: list[tuple[float, float]], longest: float = 28.0, apart: float = 
     return out
 
 
-def with_total(minutes: float, retries: int | None = None) -> Budget:
+def with_total(minutes: float, retries: int | None = None, thin: bool | None = None) -> Budget:
     """화면에서 고른 값. 0분은 자동."""
-    b = replace(DEFAULT, total_s=float(minutes) * 60.0)
+    b = replace(DEFAULT, total_s=float(minutes) * 60.0, **({} if thin is None else {"thin": bool(thin)}))
     return b if retries is None else replace(b, retries=int(retries))

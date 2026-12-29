@@ -89,7 +89,7 @@ class VoiceLyricsPage(QWidget):
         r.addWidget(self.choose_model)
         self.model_row = r
         f.addRow("인식 모델", r)
-        self.minutes, self.retries = QComboBox(), QComboBox()
+        self.minutes, self.retries, self.second = QComboBox(), QComboBox(), QComboBox()
         for k, label in MINUTES.items():
             self.minutes.addItem(label, k)
         for k in range(BG.RANGES["retries"][0], BG.RANGES["retries"][1] + 1):
@@ -99,6 +99,12 @@ class VoiceLyricsPage(QWidget):
         self.retries.setToolTip("확신이 낮은 창을 다시 듣는 횟수. 같은 말만 되풀이한 시도는 세지 않습니다. 늘리면 오래 걸리고, 말이 더 나온다고 맞는 것은 아닙니다")
         f.addRow("최대 시간", self.minutes)
         f.addRow("창마다 다시 듣기", self.retries)
+        for on, label in ((0, "글자가 없는 구간만"), (1, "되풀이해 부른 자리와 짧은 줄까지")):  # v0.8.1
+            self.second.addItem(label + (" (기본)" if bool(on) == BG.DEFAULT.thin else ""), on)
+        self.second.setCurrentIndex(self.second.findData(int(BG.DEFAULT.thin)))
+        self.second.setToolTip("받아쓴 뒤 한 번 더 들을 자리.\n글자가 없는 구간만: 0.8.0과 같습니다.\n되풀이해 부른 자리와 짧은 줄까지: 소리는 긴데 글자가 몇 없는 줄과 어떤 낱말도 맡지 못한 소리를 "
+                               "소절마다 짧게 끊어 다시 듣습니다. 같은 구절을 여러 번 부른 노래에서 빠진 줄이 줄지만, 그만큼 오래 걸리고 틀린 글자가 더해질 수 있습니다")
+        f.addRow("빠진 데 다시 듣기", self.second)
         v.addLayout(f)
         self.job_hint = hint("")
         v.addWidget(self.job_hint)
