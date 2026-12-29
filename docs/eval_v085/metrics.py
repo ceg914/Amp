@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 GROUPS = {"seal_": "final_comparison", "public_": "public_regression", "warn_": "warnings", "false_": "false_words", "windows_": "repeats_and_windows", "leaks_": "leaks", "align_": "alignment", "pins_": "user_anchors",
-          "phones_": "phonemes", "free_ctc_": "recognizer_candidates", "time_": "time", "errors_": "large_error_causes"}
+          "phones_": "phonemes", "links_": "links", "free_ctc_": "recognizer_candidates", "time_": "time", "errors_": "large_error_causes"}
 SKIP = {"sources", "setup", "inputs_dev", "extra"}
 
 

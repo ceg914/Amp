@@ -1,13 +1,14 @@
 """정렬이 크게 어긋났을 자리를 짚는다 (v0.7.6.1). Qt·모델 비의존. 시각을 고치지 않고 '확인 필요' 구간만 만든다.
 
-근거는 다섯 가지다. 정답 시각은 쓰지 않는다 (평가할 때만 쓴다).
+근거는 여섯 가지다. 정답 시각은 쓰지 않는다 (평가할 때만 쓴다).
 - 다른 자리에서 시작할 확률: 정렬 모델의 글자 확률로 가능한 모든 놓는 방법을 더해 잰다 (``ctc.cross_check`` 의 near)
+- 1초 넘게 떨어진 다른 자리가 똑같이 그럴듯함 (rival. v0.8.5)
 - 줄 하나만 따로 다시 맞춘 시각과의 차이 (line)
 - 조건을 조금 바꿔 전체를 다시 놓은 시각과의 차이 (cool, star. v0.8.1): 옳은 자리는 잘 움직이지 않는다
 - 음절 안의 무음과 이웃 음절과의 간격: 소리가 끊긴 뒤에야 다음 음절이 나오거나 두 음절이 거의 같은 때에 붙었다
 - 분리 파형의 유성 구간·음표와의 차이: 소리도 음표도 없는 자리에 놓였다
 
-앞의 세 가지는 v0.8.1부터 하나의 점수로 묶는다 (``score``). 계수는 개발 자료 1,712음절에서, 문턱은 새 곡 42조각(N-dev)에서 정했고 공개 회귀 자료에서 그대로 확인했다 (docs/eval_v085/warnings.md).
+near, line, cool·star는 v0.8.1부터 하나의 점수로 묶는다 (``score``). 계수는 개발 자료 1,712음절에서, 문턱은 새 곡 42조각(N-dev)에서 정했고 공개 회귀 자료에서 그대로 확인했다 (docs/eval_v085/warnings.md).
 
 읽을 소리가 없거나 근거를 얻지 못한 음절은 '괜찮음'이 아니라 '미확정'이다. 문턱은 개발 자료로 정했다 (docs/eval_v080/align_risk.md)."""
 
@@ -26,6 +27,7 @@ WEIGHTS = {"near": 1.792, "line": 0.333, "cool": 1.197, "star": 1.012}  # 개발
 BIAS = -0.939
 LEVEL = 1.0  # 점수가 이보다 높으면 위험. 맞는 음절의 5% 안에 들게 검증 자료(N-dev)에서 정했다
 HALF = 0.3  # 이 근처에서 시작할 확률이 이보다 낮으면 다른 근거가 없어도 위험
+TWIN = 0.9  # 1초 넘게 떨어진 다른 한 자리의 확률이 고른 자리의 이만큼이면 둘 가운데 하나를 찍은 것이다
 STILL_S = 0.1  # 이만큼 움직인 것은 같은 자리로 본다
 FAR_S = 3.0  # 차이는 여기까지만 센다. 다시 찾지 못한 것도 이만큼으로 본다
 SOFT_NEAR = 0.65  # 아래의 약한 근거는 확률도 이보다 낮을 때만 본다
@@ -67,9 +69,12 @@ def judge(rows: list[Syl], check: dict[str, dict], to_song, ev: VE.Evidence | No
             out[s.id] = (UNSURE, ["읽을 소리를 몰라 모델로 확인하지 못했습니다" if s.source != "model" else "이 음절은 다시 확인하지 못했습니다"])
             continue
         why, new = [], "cool" in c or "star" in c  # 옛 초안에는 다시 놓아 본 시각이 없다. 그때는 v0.8.0의 규칙으로 읽는다
-        bad = new and (near < HALF or score(c, s.start, to_song) > LEVEL)
+        twin = near < NEAR_MIN and c.get("rival", 0.0) >= TWIN * near  # 다른 한 자리도 똑같이 그럴듯하다
+        bad = new and (near < HALF or twin or score(c, s.start, to_song) > LEVEL)
         if near < NEAR_MIN:
             why.append(f"정렬 모델로 보면 이 근처에서 시작할 가능성이 {100 * near:.0f}%입니다")
+        if new and twin:
+            why.append(f"1초 넘게 떨어진 다른 자리도 {100 * c['rival']:.0f}%로 비슷합니다")
         if line is not None and abs(to_song(line) - s.start) > LINE_S:
             why.append(f"이 줄만 따로 맞추면 {to_song(line):.2f}초입니다 ({to_song(line) - s.start:+.2f}초)")
         move = max((abs(to_song(c[k]) - s.start) for k in ("cool", "star") if c.get(k) is not None), default=0.0)

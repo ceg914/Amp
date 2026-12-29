@@ -156,7 +156,8 @@ def test_t109_the_score_needs_a_real_move_and_old_drafts_keep_the_old_rule():
     assert one(**calm, cool=5.06, star=5.04)[0] == ""
     far = one(**calm, cool=9.0, star=9.0)
     assert far[0] == AR.RISK and any("4.00초 옮겨" in w for w in far[1])
-    assert one(near=0.49, line=5.0, cool=5.0, star=5.0)[0] == AR.RISK  # 반이 안 되면 그것만으로 짚는다
+    assert one(near=0.29, line=5.0, cool=5.0, star=5.0)[0] == AR.RISK  # 열에 셋이 안 되면 그것만으로 짚는다
+    assert one(near=0.49, line=5.0, cool=5.0, star=5.0, rival=0.2)[0] == "" and one(near=0.49, line=5.0, cool=5.0, star=5.0, rival=0.47)[0] == AR.RISK  # 1초 넘게 떨어진 다른 자리가 똑같이 그럴듯하다
     assert one(near=0.54, line=5.0, cool=5.0, star=5.0)[0] == "" and one(near=0.54, line=5.0)[0] == AR.RISK
     assert one(near=0.9, line=5.0, cool=None, star=5.0)[0] == AR.RISK  # 조건을 바꾸니 놓을 자리가 없었다. 괜찮다고 하지 않는다
 

@@ -327,6 +327,7 @@ def activity_mask(rms_db: np.ndarray, floor_db: float = 35.0, dilate_frames: int
 
 # --- 정렬이 얼마나 확실한가 (v0.7.6.1) ----------------------------------------------------------
 
+FAR_S = 1.0  # 크게 어긋났다고 보는 거리
 NEAR_S = 0.15  # 고른 시작에서 이만큼 안에 있을 확률을 잰다
 COOL = 0.5  # 모델의 확신을 누르는 정도. 1이면 모델 값 그대로인데, 그러면 틀린 자리에서도 확률이 1에 붙는다
 SHAKE_KNEE = -6.0  # 전체를 다시 놓을 때 누르는 범위
@@ -368,11 +369,19 @@ def start_posterior(logp: np.ndarray, tokens: np.ndarray, blank: int = 0) -> np.
     return out
 
 
+def _elsewhere(q: np.ndarray, c: int, far: int, w: int) -> float:
+    """c에서 far 프레임 넘게 떨어진 한 곳(너비 2w+1)에 든 확률의 최댓값."""
+    s = np.concatenate([[0.0], np.cumsum(q)])
+    best = lambda a, b: float((s[np.minimum(np.arange(a, b) + 2 * w + 1, b)] - s[a:b]).max()) if b > a else 0.0  # noqa: E731
+    return max(best(0, c - far), best(c + far + 1, len(q)))
+
+
 def cross_check(logp: np.ndarray, units: list[Unit], results: list[UnitResult], *, dt: float, star: int, blank: int = 0, active: np.ndarray | None = None,
                 anchors: dict[int, tuple[float, float]] | None = None, spans: list[tuple[int, int, float, float]] | None = None) -> dict[str, dict]:
     """음절마다 그 시작을 얼마나 믿을 수 있는지의 근거. 결과의 시각은 고치지 않는다.
 
     - ``near``: 고른 시작 ±0.15초 안에서 시작할 확률 (모델의 확신을 눌러 잰 값이라 정답일 확률이 아니다)
+    - ``rival``: 1초 넘게 떨어진 다른 한 곳(너비 0.3초)에서 시작할 확률 가운데 가장 큰 것 (v0.8.5). near만 하면 두 자리가 똑같이 그럴듯하다
     - ``line``: 앞뒤 줄을 빼고 그 줄만, 앞줄의 시작부터 뒷줄의 끝까지에서 다시 찾은 시작
     - ``cool``, ``star``: 모델의 확신을 누르거나 가사가 아닌 소리로 넘기는 것을 어렵게 한 뒤 전체를 다시 놓은 시작 (v0.8.1). 조건을 조금 바꿔 크게 옮겨 가면 믿기 어렵다
     - ``gap``: 모델이 글자를 들은 프레임에서 이 가사의 글자가 가장 그럴듯한 글자보다 얼마나 못한가 (로그 확률의 평균 차이. 0이 가장 좋다)
@@ -448,5 +457,7 @@ def cross_check(logp: np.ndarray, units: list[Unit], results: list[UnitResult], 
         for r in place[k]:
             if r.syllable_id in first:
                 c, w = int(round(r.start / dt)) - f0, int(round(NEAR_S / dt))
-                out[r.syllable_id]["near"] = round(float(p[first[r.syllable_id], max(0, c - w): c + w + 1].sum()), 3)
+                q = p[first[r.syllable_id]]
+                out[r.syllable_id]["near"] = round(float(q[max(0, c - w): c + w + 1].sum()), 3)
+                out[r.syllable_id]["rival"] = round(_elsewhere(q, c, int(round(FAR_S / dt)), w), 3)
     return out
