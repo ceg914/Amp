@@ -21,6 +21,7 @@ from amp.audio.data import AudioData
 from amp.audio.decoder import load_audio
 from amp.audio.peaks import WaveformPeaks
 from amp.audio.mask import apply_no_vocal
+from amp.core import reading
 from amp.core.errors import AmpError, AnalysisError, SaveConflictError
 from amp import __version__
 from amp.engine import stems as stem_store
@@ -201,7 +202,8 @@ class ProjectSession(QObject):
         self.close()
         self._lock = lock
         self.folder = folder
-        self.doc.reset(project, str(root_p))
+        with reading.once():  # 여러 화면이 같은 분리 결과 목록을 저마다 읽는다
+            self.doc.reset(project, str(root_p))
         warnings = rep.warnings + rep2.warnings
         if warnings:
             self.notice.emit("프로젝트 복구 안내", "\n".join(warnings))
@@ -272,7 +274,8 @@ class ProjectSession(QObject):
                 o = self.folder.meta.original
                 o.duration, o.sample_rate, o.channels = self.audio.duration, self.audio.sample_rate, self.audio.channels
                 self.doc.project.audio = self.folder.audio_ref(self.original)
-            self.audioReady.emit()
+            with reading.once():
+                self.audioReady.emit()
             self.message.emit(f"{Path(path).name} — {self.audio.duration:.1f}초, {self.audio.sample_rate}Hz, "
                               f"{self.audio.channels}채널", 8000)
             self.load_stems()
@@ -327,7 +330,8 @@ class ProjectSession(QObject):
         for name in ("vocals", "instrumental"):
             self.peaks.pop(name, None)
         self.peaks.update(peaks or {})
-        self.tracksChanged.emit()
+        with reading.once():
+            self.tracksChanged.emit()
         if self.raw_stems and self._applied_mask != self.mask_ranges:
             self._remask()  # 작업 중에 구간이 바뀌었다
 
@@ -1215,9 +1219,6 @@ class ProjectSession(QObject):
         if self.folder is not None:
             self.folder.clear_cache()
             self.message.emit("캐시를 비웠습니다. 원본·분리 결과·분석 결과·내보낸 파일은 그대로입니다.", 6000)
-
-    def cache_size(self) -> int | None:
-        return self.folder.cache().size_bytes() if self.folder else None
 
     def probe(self) -> TaskHandle:
         return self._submit("GPU 확인", lambda p, t: run_worker("probe", {}, p, t))

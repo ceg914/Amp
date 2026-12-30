@@ -25,6 +25,7 @@ import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from amp.core import reading
 from amp.core.fileio import atomic_write_json
 from amp.engine import stems as stem_store
 
@@ -50,6 +51,10 @@ def file_sha256(path: str) -> str:
 
 
 def package_version(name: str) -> str:
+    return reading.remember(("package", name), lambda: _package_version(name))
+
+
+def _package_version(name: str) -> str:
     try:
         from importlib.metadata import version
 
@@ -130,6 +135,10 @@ class ModelStore:
         return None if m is None else m.model_info.get(POINTER)
 
     def entries(self) -> list[StoreEntry]:
+        """쓸 수 있는 보관 결과 전부. reading.once() 안에서는 한 번만 읽는다. 목록은 부를 때마다 새것이라 고쳐도 된다."""
+        return list(reading.remember(("entries", str(self.stems_dir), self.source_sha256), self._read_entries))
+
+    def _read_entries(self) -> list[StoreEntry]:
         out = []
         if not self.root.is_dir():
             return out
@@ -186,7 +195,10 @@ class ModelStore:
         info_path.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
         key = store_key(identity)
         dest = self.root / key
-        stem_store.commit(tmp, dest, self.source_sha256, settings)  # 목록을 먼저 지우고 파일을 옮긴 뒤 새 목록
+        try:
+            stem_store.commit(tmp, dest, self.source_sha256, settings)  # 목록을 먼저 지우고 파일을 옮긴 뒤 새 목록
+        finally:
+            reading.changed()
         return self.entry(key)
 
     def add_stem(self, key: str, name: str, src: Path, extra: dict | None = None) -> StoreEntry:
@@ -215,6 +227,7 @@ class ModelStore:
                                             "added": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                             **extra}}
         atomic_write_json(e.path / stem_store.MANIFEST, replace(e.manifest, files=files).to_dict())
+        reading.changed()
         if self.active_key() == key:
             self.activate(key)  # 위쪽 목록에도 베이스 경로를 넣는다 (보컬·반주 항목은 같음)
         return self.entry(key)
@@ -233,6 +246,7 @@ class ModelStore:
         if m is None:
             raise FileNotFoundError(f"분리 결과 {key}가 없습니다.")
         atomic_write_json(self.stems_dir / stem_store.MANIFEST, m.to_dict())
+        reading.changed()
         return m
 
     def migrate_legacy(self) -> str | None:
@@ -258,6 +272,7 @@ class ModelStore:
             files[name] = {**v, "path": Path(v["path"]).name}
         entry = replace(m, files=files, model_info={**info, "identity": ident, "migrated_from": "stems/"})
         atomic_write_json(dest / stem_store.MANIFEST, entry.to_dict())
+        reading.changed()
         self.activate(key)
         return key
 
@@ -266,4 +281,7 @@ class ModelStore:
             raise ValueError("지금 분석에 쓰는 분리 결과는 지울 수 없습니다. 다른 결과를 먼저 고르세요.")
         d = self.root / key
         if d.is_dir() and d.parent == self.root:
-            shutil.rmtree(d)
+            try:
+                shutil.rmtree(d)
+            finally:
+                reading.changed()

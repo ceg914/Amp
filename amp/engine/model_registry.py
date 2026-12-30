@@ -21,6 +21,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from amp.core import reading
+
 SCHEMA = "sonatlas.model_registry"
 SCHEMA_VERSION = 1
 FILE_NAME = "model_registry.json"
@@ -157,6 +159,10 @@ class RegistryContext:
 
 
 def _dist_version(dist: str) -> str:
+    return reading.remember(("dist", dist), lambda: _read_dist_version(dist))
+
+
+def _read_dist_version(dist: str) -> str:
     try:
         return metadata.version(dist)
     except metadata.PackageNotFoundError:

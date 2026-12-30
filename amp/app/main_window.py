@@ -40,6 +40,7 @@ from amp.core.install_hints import launcher as install_launcher
 from amp.core.install_hints import script as install_script
 from amp.app import model_consent, theme
 from amp.app.autosave import AutosaveManager, RecoveryEntry
+from amp.app.cache_meter import CacheMeter
 from amp.app.dialogs import (
     ExportDialog,
     NewProjectDialog,
@@ -270,6 +271,8 @@ class MainWindow(QMainWindow):
         self.runner = TaskRunner(self, max_threads=3)
         self.player = AudioPlayer(self)
         self.session = ProjectSession(self.doc, self.player, self.runner, self.settings, projects_root, self)
+        self.cache_meter = CacheMeter(self)
+        self.runner.activeCountChanged.connect(lambda _n: self.cache_meter.soon())  # 작업이 캐시를 늘렸을 수 있다
         self.autosave = AutosaveManager(self.doc, recovery_dir, autosave_interval_ms, self)
         self.autosave.failed.connect(lambda why: self.statusBar().showMessage(f"자동 저장을 하지 못했습니다. {why} 지금 작업은 화면에 그대로 있습니다. 1분 뒤에 다시 해 봅니다.", 30_000))
         # 화면 멈춤 감시 (진단용): 이벤트 루프가 0.5초 넘게 멈추면 그때 돌던 작업과 함께 로그 파일에 남긴다.
@@ -822,6 +825,7 @@ class MainWindow(QMainWindow):
         a.redetectRequested.connect(self.redetect_notes)
         a.reseparateRequested.connect(self.reseparate)
         a.clearCacheRequested.connect(self.clear_cache)
+        self.cache_meter.changed.connect(a.set_cache_size)
         a.probeRequested.connect(self.probe_gpu)
         a.noVocalEditRequested.connect(self.edit_no_vocal_ranges)
         a.pitchRegionsEditRequested.connect(self.edit_pitch_regions)
@@ -957,7 +961,7 @@ class MainWindow(QMainWindow):
         panel.redetect.setEnabled(self.act_redetect.isEnabled())
         panel.reseparate.setEnabled(self.act_reseparate.isEnabled())
         panel.clear_cache.setEnabled(is_open)
-        panel.set_cache_size(self.session.cache_size())
+        self.cache_meter.watch(self.session.folder.paths.cache if is_open else None)  # 용량은 화면 밖에서 잰다
         if hasattr(self, "lyrics"):
             self.lyrics.update_actions()
         if hasattr(self, "instruments"):
@@ -1996,6 +2000,7 @@ class MainWindow(QMainWindow):
                                       "그대로입니다. 다음 분석은 피치 추출을 다시 계산합니다. 계속할까요?")
         if answer == QMessageBox.StandardButton.Yes:
             self.session.clear_cache()
+            self.cache_meter.soon()
             self._update_actions()
 
     def probe_gpu(self) -> None:
