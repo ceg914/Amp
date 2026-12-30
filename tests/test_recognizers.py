@@ -42,6 +42,8 @@ def tiny(tmp_path):
 
     torch.manual_seed(1)
     m = whisper.model.Whisper(ModelDimensions(**DIMS))
+    torch.nn.init.normal_(m.decoder.positional_embedding, std=0.02)  # Whisper는 이 값을 채우지 않고 만든다. 그 메모리에 NaN이 있으면 같은 모델끼리도 다르다고 나온다
+    assert all(torch.isfinite(p).all() for p in m.parameters())
     state = {k: v.detach().numpy() for k, v in m.state_dict().items() if "alignment" not in k and "mask" not in k}
     d = tmp_path / "노래 모델"
     d.mkdir()
