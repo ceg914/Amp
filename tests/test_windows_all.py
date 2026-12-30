@@ -138,6 +138,37 @@ def test_t150_mock_after_a_gpu_error_the_same_app_can_run_again(monkeypatch):
     assert [r[0] for r in runs] == ["cpu", "cuda", "cpu", "cuda"] and [r[1] for r in runs][0] and len({r[2] for r in runs}) == 1
 
 
+def test_t150_mock_the_lyrics_model_that_does_not_fit_falls_back_to_the_cpu(monkeypatch, tmp_path):
+    """모의. 정렬 모델을 GPU에 올리는 도중에 모자라면 'internal' 오류로 끝났다 (2026-12-30에 찾음). 계산하다 모자란 때와 같이 CPU로 끝내고 알린다. 다른 오류는 그대로 낸다."""
+    torch = pytest.importorskip("torch")
+    from amp.engine import worker as W
+    from amp.engine.dsp import separation as SEP
+    from amp.lyrics import mms
+
+    loads, error = [], [torch.cuda.OutOfMemoryError("CUDA out of memory. Tried to allocate 20.00 MiB")]
+
+    def load(_dir, device):
+        loads.append(device)
+        if device == "cuda" and error[0] is not None:
+            raise error[0]
+        return torch.nn.Identity()
+    monkeypatch.setattr(mms, "load", load)
+    monkeypatch.setattr(mms, "is_downloaded", lambda _d: True)
+    monkeypatch.setattr(mms, "emissions", lambda model, y, device, tell: np.zeros((50, len(mms.LABELS)), np.float32))
+    monkeypatch.setattr(W, "_vocals_16k", lambda _p: np.zeros(16000, np.float32))
+    monkeypatch.setattr(SEP, "choose_device", lambda _d: ("cuda", ""))
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    args = {"input": "", "model_dir": "", "out_dir": str(tmp_path), "device": "cuda"}
+    first = W.cmd_emissions(args)
+    error[0] = None
+    again = W.cmd_emissions(args)
+    assert loads == ["cuda", "cpu", "cuda"]
+    assert first["device"] == "cpu" and "메모리가 부족" in first["note"] and again["device"] == "cuda" and again["note"] == ""
+    error[0] = RuntimeError("size mismatch")
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        W.cmd_emissions(args)
+
+
 # --- T151 긴 음원 ------------------------------------------------------------------------------------
 
 def test_t151_the_long_run_tool_drives_the_real_window(tmp_path):
@@ -152,8 +183,28 @@ def test_t151_the_long_run_tool_drives_the_real_window(tmp_path):
     assert s["edits_restored"] and s["save"]["ok"] and s["close"]["files_held"] == 0 and len(s["cancel"]) == 4 and all(c.get("children_after", 0) == 0 for c in s["cancel"]) and s["notes"] == 10
     assert d["reopen"]["times"] == 4 and d["reopen"]["files_held"] == 0 and d["soak"]["notes_unchanged"] and d["soak"]["slow"] == [] and d["app_errors"] == [] and d["failed"] == []
     assert s["ui_seek"]["n"] >= 20 and s["ui_edit"]["n"] >= 10  # 동작마다 잰다. 실제 Windows에서 찾아가기 스무 번이 멈춤 하나로 합쳐졌다 (2026-12-30)
+    assert isinstance(d["stalls"], list) and not any("write_song" in json.dumps(r["where"]) for r in d["stalls"])  # 도구가 음원을 만드는 동안은 앱의 멈춤이 아니다
     assert str(tmp_path) not in out.read_text(encoding="utf-8")  # 경로를 적지 않는다
     assert "긴 음원과 오래 쓰기" in p.stdout and "0.1분" in LR.text(d)
+
+
+def test_t151_a_long_stall_names_the_function_it_was_in():
+    """0.3초를 막으면 그 함수의 이름이 남고, 도구가 스스로 멈춘 동안(quiet)은 남지 않는다."""
+    import time
+
+    bench = type("B", (), {"_last": time.perf_counter(), "t0": time.perf_counter()})()
+    w = LR.Watch(bench)
+    w.start()
+
+    def slow_part():
+        time.sleep(0.35)
+    for quiet in (False, True):
+        w.quiet, since = quiet, bench._last
+        slow_part()
+        bench._last = time.perf_counter()
+        w.note((bench._last - since) * 1000, since)
+    w.done.set()
+    assert len(w.rows) == 1 and w.rows[0]["ms"] >= 340 and "slow_part" in w.rows[0]["where"][0]["stack"] and "/" not in w.rows[0]["where"][0]["stack"].split(" < ")[0]
 
 
 def test_t151_cancel_is_heard_while_reading_long_stems(tmp_path):

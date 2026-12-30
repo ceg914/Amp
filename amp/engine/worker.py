@@ -522,8 +522,20 @@ def cmd_emissions(args: dict) -> dict:
         mms.download(model_dir, lambda f, m: _progress(0.02 + 0.3 * f, m))
     import time
 
-    t0 = time.monotonic()
-    model = mms.load(model_dir, actual)
+    from amp.lyrics.asr import is_oom
+
+    t0, model = time.monotonic(), None
+    try:
+        model = mms.load(model_dir, actual)
+    except Exception as e:  # noqa: BLE001
+        if not (actual == "cuda" and is_oom(e)):
+            raise
+    if model is None:  # v0.9.9: 올리는 도중에 모자라면 'internal' 오류로 끝났다. 계산하다 모자란 때와 같게 한다
+        import torch
+
+        torch.cuda.empty_cache()
+        actual, note = "cpu", "GPU 메모리가 부족해 CPU로 다시 계산했습니다."
+        model = mms.load(model_dir, actual)
     load_s = time.monotonic() - t0
     t1 = time.monotonic()
     if actual == "cpu":

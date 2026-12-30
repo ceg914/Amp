@@ -9,6 +9,7 @@
 - 음원은 스스로 만든 합성음이고 임시 폴더에만 둔다. 설정·복구·프로젝트 폴더도 임시로 바꾼다. 사용자의 설정과 프로젝트를 읽거나 쓰지 않는다. 내려받지 않는다
 - 화면 지연은 10ms마다 울리는 타이머가 늦은 만큼이다. 사람이 느끼는 지연과 같지 않다
 - 메모리 추세는 앞의 4분의 1(많아야 10분)을 버리고 직선을 맞춘 기울기다. 판정하지 않고 값만 적는다
+- 화면이 0.25초 넘게 멈추면 그때 돌던 함수의 이름을 적는다 (stalls)
 - 결과에는 이름과 경로를 적지 않는다"""
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import Counter, deque
 from pathlib import Path
 
 import numpy as np
@@ -148,6 +150,45 @@ class Slow(Exception):
     """정한 시간 안에 끝나지 않았다."""
 
 
+class Watch(threading.Thread):
+    """화면이 오래 멈추면 그동안 메인 스레드가 어디에 있었는지 적는다 (v0.9.9). 파일 이름과 함수 이름만 적고 값은 적지 않는다.
+
+    멈춘 길이는 Bench의 시계가 잰 것을 받는다. 이 스레드는 그 사이에 본 자리만 댄다. 멈춘 까닭을 좁히는 단서다.
+    파이썬이 잠금을 쥔 채 멈추면 들여다볼 수 없어 '보지 못함'으로 남고, Qt 안에서 멈추면 Qt를 부른 자리까지만 보인다."""
+
+    EVERY, OVER_MS, KEEP = 0.04, 250.0, 60
+
+    def __init__(self, bench) -> None:
+        super().__init__(daemon=True)
+        self.bench, self.main, self.rows, self.done = bench, threading.get_ident(), [], threading.Event()
+        self.seen: deque = deque(maxlen=2000)
+        self.quiet = False  # 음원을 만드는 동안. 앱이 멈춘 것이 아니다
+
+    def run(self) -> None:
+        while not self.done.wait(self.EVERY):
+            now = time.perf_counter()
+            if not self.quiet and now - self.bench._last > 2 * self.EVERY:  # noqa: SLF001
+                self.seen.append((now, self.where()))
+
+    def where(self) -> str:
+        f, out = sys._current_frames().get(self.main), []  # noqa: SLF001
+        while f is not None:
+            name = f.f_code.co_filename.replace("\\", "/")
+            if "/amp/" in name or not out:
+                out.append(f"{name.rsplit('/amp/', 1)[1] if '/amp/' in name else name.rsplit('/', 1)[-1]}:{f.f_code.co_name}")
+            f = f.f_back
+        return " < ".join(out[:6])
+
+    def note(self, ms: float, since: float) -> None:
+        """시계가 ms만큼 늦었다. since는 그 앞에 울린 때."""
+        got = Counter(where for t, where in list(self.seen) if t > since)
+        self.seen.clear()
+        if ms < self.OVER_MS or self.quiet:
+            return
+        self.rows.append({"ms": round(ms, 1), "at_s": round(time.perf_counter() - self.bench.t0, 1), "where": [{"stack": k, "seen": n} for k, n in got.most_common(3)] or "보지 못함"})
+        self.rows = sorted(self.rows, key=lambda r: -r["ms"])[:self.KEEP]
+
+
 class Bench:
     def __init__(self, work: Path, play: bool, log=print) -> None:
         from PySide6.QtCore import QSettings, Qt, QTimer
@@ -185,16 +226,21 @@ class Bench:
         self.gaps: list[float] = []
         self.series: list[dict] = []
         self.t0 = self._last = time.perf_counter()
+        self.watch = Watch(self)
         self.timer = QTimer()
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.setInterval(TICK_MS)
         self.timer.timeout.connect(self._tick)
         self.timer.start()
+        self.watch.start()
 
     def _tick(self) -> None:
         now = time.perf_counter()
-        self.gaps.append(max(0.0, (now - self._last) * 1000 - TICK_MS))
+        late, since = max(0.0, (now - self._last) * 1000 - TICK_MS), self._last
+        self.gaps.append(late)
         self._last = now
+        if late >= 2 * TICK_MS:
+            self.watch.note(late, since)
 
     def _late(self) -> None:
         """화면이 방금 돌았는데 시계가 아직 울리지 못했으면 지금 적는다. 실제 Windows에서 짧은 기다림 안에 시계가 울리지 못해 음표 고치기 열 번이 멈춤 하나로 합쳐졌다 (v0.9.9)."""
@@ -330,9 +376,11 @@ def one_song(b: Bench, minutes: float, full: bool, log) -> tuple[dict, Path]:
 
     d, rng = {"minutes": minutes}, _rng(int(minutes * 10))
     src = Path(tempfile.mkdtemp(prefix="song ", dir=b.work))
+    b.watch.quiet = True
     mix, vocal, inst, dur = write_song(src, minutes)
     b.wait(0.2)  # 음원을 만드느라 이 도구가 멈춘 시간은 앱의 지연이 아니다
     b.take_gaps()
+    b.watch.quiet = False
     d["create_ms"] = round(b.create(mix, f"곡 {minutes:g}분"), 1)
     root = b.w.session.folder.root
     d["after_create"], d["ui_create"] = b.sample("만듦"), b.take_gaps()
@@ -548,7 +596,8 @@ def run(minutes: list[float], opens: int, soak_min: float, out: Path | None, pla
             keep()
         if roots and soak_min:
             rep["soak"] = soak(b, roots[max(roots)], soak_min, log)
-        rep["app_errors"], rep["series"] = list(b.errors), b.series
+        b.watch.done.set()
+        rep["app_errors"], rep["stalls"], rep["series"] = list(b.errors), b.watch.rows, b.series
         keep()
         b.w.doc.mark_saved(b.w.doc.file_path or "")
         t = time.perf_counter()
@@ -568,6 +617,9 @@ def text(rep: dict) -> str:
         out.append(f"- 열고 닫기 {r['times']}번: 닫은 뒤 메모리 {r.get('rss_mb')}, 스레드 {r.get('threads')}, 잡고 있는 파일 {r['files_held']}개")
     if s := rep.get("soak"):
         out.append(f"- 이어서 {s['done_min']}분 (목표 {s['asked_min']:g}분): 메모리 {s['rss_mb']}, 자식 프로세스 최대 {s['children_max']}개, 10분마다 지연 P95 {[w['p95_ms'] for w in s['windows_10min']]}ms, 최대 {max(w['max_ms'] for w in s['windows_10min'])}ms, 늦은 동작 {len(s['slow'])}번, 분석 취소 {len(s['cancel'])}번 최대 {max((c.get('cancel_ms', 0) for c in s['cancel']), default=0)}ms")
+    if w := rep.get("stalls"):
+        first = w[0]["where"] if isinstance(w[0]["where"], str) else w[0]["where"][0]["stack"]
+        out.append(f"- 화면이 0.25초 넘게 멈춘 것 {len(w)}{'번 이상' if len(w) >= Watch.KEEP else '번'}. 가장 긴 것 {w[0]['ms']:.0f}ms, 그때 있던 자리: {first}")
     out += [f"- 끝내지 못한 것: {f['minutes']:g}분 ({f['why']})" for f in rep["failed"]]
     return "\n".join(out)
 

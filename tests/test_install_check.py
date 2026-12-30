@@ -1,7 +1,9 @@
 """설치 환경 점검 (install_check.py, T91). 모델이 필요한 항목은 여기서 돌리지 않는다. 실제 Windows의 결과가 아니다."""
 
 import json
+import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -37,10 +39,39 @@ def test_a_missing_whisper_is_not_a_failure(tmp_path, monkeypatch):
     assert by["손상된 모델 파일: 가사 인식"]["status"] == IC.NOT_RUN and "openai-whisper" in by["손상된 모델 파일: 가사 인식"]["detail"]
 
 
+def test_a_gpu_shortage_is_judged_by_what_the_app_should_do():
+    """시간 맞추기는 CPU로 끝내고 알리는 것이 정한 동작이라 oom_gpu를 내지 않는다. 앞의 도구는 그것만 기다려 어느 쪽으로 끝나도 실패로 적었다 (2026-12-30).
+    CUDA에서 끝나면 모자라지 않은 것이다. 통과로 적지 않는다."""
+    note = "GPU 메모리가 부족해 CPU로 다시 계산했습니다."
+    for args, want in ((("", "oom_gpu", "", ""), IC.OK), (("시간 맞추기", "", "cpu", note), IC.OK), (("시간 맞추기", "", "cuda", ""), IC.NOT_RUN), (("", "internal", "", ""), IC.FAIL),
+                       (("시간 맞추기", "", "cpu", ""), IC.FAIL), (("인식", "", "cpu", note), IC.FAIL), (("시간 맞추기", "", "", note), IC.FAIL)):
+        assert IC.shortage(*args)[0] == want, args
+
+
+def test_after_a_shortage_the_next_run_must_be_on_the_gpu(tmp_path, monkeypatch):
+    """모의: 작업을 꾸민다. 모자랄 때 무엇을 했는지와, 비운 뒤에 정말 CUDA에서 돌았는지를 함께 본다."""
+    monkeypatch.delenv("PYTORCH_CUDA_ALLOC_CONF", raising=False)
+    note, seen = "GPU 메모리가 부족해 CPU로 다시 계산했습니다.", []
+
+    def job(back):
+        def go(work, device, name, **k):
+            conf = os.environ.get("PYTORCH_CUDA_ALLOC_CONF", "")
+            seen.append(conf)
+            info = {"device": "cpu", "note": note} if conf else {"device": back, "note": ""}
+            return "시간 맞추기", 1.0, {}, SimpleNamespace(info={"aligner_info": info})
+        return go
+    for back, want in (("cuda", IC.OK), ("cpu", IC.FAIL)):
+        c = IC.InstallCheck("", "", "turbo", {"asr": False, "mms": True}, ("cuda",), lambda *a: None)
+        monkeypatch.setattr(c, "_job", job(back))
+        c.short(tmp_path, "한도", IC.MOCK, "한도", IC.capped(8192))
+        assert [(x["status"], x["how"]) for x in c.checks] == [(want, IC.MOCK)] and c.checks[0]["detail"].startswith("한도 400MB: 메모리 부족을 알리고 CPU로 끝냄"), c.checks
+    assert seen == ["per_process_memory_fraction:0.0488", ""] * 2 and "PYTORCH_CUDA_ALLOC_CONF" not in os.environ
+
+
 def test_choosing_the_cpu_is_not_called_a_missing_gpu(tmp_path):
     c = IC.InstallCheck("", "", "turbo", {}, ("cpu",), lambda *a: None)
     c.switch(tmp_path, "이번에는 CPU만 골랐음")
-    assert [(x["status"], x["detail"]) for x in c.checks] == [(IC.NOT_RUN, "이번에는 CPU만 골랐음")] * 2
+    assert [(x["status"], x["detail"]) for x in c.checks] == [(IC.NOT_RUN, "이번에는 CPU만 골랐음")] * 3  # 한도를 낮춘 점검이 하나 늘었다
 
 
 def test_snapshot_keeps_no_names_and_finds_what_changed(tmp_path):

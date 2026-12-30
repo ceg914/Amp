@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -28,6 +29,8 @@ from amp.devtools.m0tet_check import FAIL, MOCK, NOT_RUN, OK, REAL, Check, _env,
 COMMAND = "python scripts/windows_check.py --diagnose"
 MANUAL = (("새로 설치", f"빈 컴퓨터나 가상 컴퓨터에서 SONATLAS-{VERSION_LABEL.replace(' ', '-')}-Setup.exe를 실행하고 앱을 켠다"), ("0.7.6 위에 덮어 설치", "설치 전에 --snapshot, 설치한 뒤에 --compare"),
           ("스피커로 듣기", "성부 하나를 골라 '이 소리 듣기'"))
+CAP_MB = 400  # 시간 맞추기 모델은 1.4GB를 쓴다. 올리는 도중에 모자란다
+CAPPED = "GPU 할당 한도를 낮춘 메모리 부족 뒤 다시 실행"  # Windows에서는 드라이버가 컴퓨터 메모리를 빌려 주어 위의 방법으로 모자라지 않을 수 있다
 HOG = """
 import sys, torch
 free, total = torch.cuda.mem_get_info()
@@ -35,6 +38,54 @@ x = torch.empty(max(0, free - int(sys.argv[1]) * 2**20), dtype=torch.uint8, devi
 print('ready', torch.cuda.mem_get_info()[0] // 2**20, flush=True)
 sys.stdin.read()
 """
+
+
+def where(d) -> tuple[str, str]:
+    """작업이 실제로 돈 장치와 알림. 인식은 장치를 바로 적고 시간 맞추기는 정렬 모델의 정보에 적는다."""
+    a = d.info.get("aligner_info") or {}
+    return str(d.info.get("device") or a.get("device") or ""), str(a.get("note") or "")
+
+
+def shortage(kind: str, code: str, device: str, note: str) -> tuple[str, str]:
+    """GPU 메모리를 모자라게 하고 돌린 결과 → (상태, 말). 앱이 정한 대로인지 본다: 인식은 멈추고 알리며, 시간 맞추기는 CPU로 끝내고 알린다."""
+    if code == "oom_gpu":
+        return OK, "메모리 부족을 알리고 멈춤"
+    if code:
+        return FAIL, f"메모리 부족으로 알리지 않음: {code}"
+    if device == "cuda":  # 확인하지 못한 것이지 통과나 실패가 아니다
+        return NOT_RUN, "메모리 부족이 일어나지 않음. CUDA에서 끝까지 돎"
+    if device == "cpu" and kind == "시간 맞추기" and "메모리가 부족" in note:
+        return OK, "메모리 부족을 알리고 CPU로 끝냄"
+    return FAIL, f"메모리 부족으로 알리지 않음: {device or '장치를 알 수 없음'}에서 끝까지 돎"
+
+
+@contextlib.contextmanager
+def hogged(left: int = 500):
+    """다른 프로세스가 GPU 메모리를 거의 다 차지하게 한다."""
+    p = subprocess.Popen([sys.executable, "-c", HOG, str(left)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        said = p.stdout.readline().strip()
+        if not said.startswith("ready"):
+            raise RuntimeError("GPU 메모리를 채우지 못함")
+        yield f"남은 {said.split()[-1]}MB"
+    finally:
+        p.stdin.close()
+        p.wait(60)
+
+
+@contextlib.contextmanager
+def capped(total_mb: float, mb: int = CAP_MB):
+    """이 안에서 띄우는 작업 프로세스는 GPU 메모리를 mb까지만 쓴다. 넘으면 PyTorch가 실제로 메모리 부족을 낸다 (PyTorch 2.10부터)."""
+    key = "PYTORCH_CUDA_ALLOC_CONF"
+    old = os.environ.get(key)
+    os.environ[key] = f"per_process_memory_fraction:{mb / total_mb:.4f}"
+    try:
+        yield f"한도 {mb}MB"
+    finally:
+        if old is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = old
 
 
 def _tone(path: Path, seconds: float = 3.0, sr: int = 44100) -> None:
@@ -218,42 +269,53 @@ class InstallCheck(Check):
         if "cuda" not in self.devices:
             self.add("장치 전환 CPU → CUDA → CPU", REAL, NOT_RUN, why)
             self.add("GPU 메모리 부족 뒤 다시 실행", REAL, NOT_RUN, why)
+            self.add(CAPPED, MOCK, NOT_RUN, why)
             return
         from amp.devtools.gpu_check import gpu_used_mb
 
         def go():
             before, out = gpu_used_mb(), []
-            for n, d in enumerate(("cpu", "cuda", "cpu", "cuda")):
-                kind, sec, info, _d = self._job(work, d, f"전환 {n}")
-                out.append(f"{d.upper()} {sec:.1f}초" + (f"/{info.get('gpu_peak_mb')}MB" if d == "cuda" else ""))
+            for n, want in enumerate(("cpu", "cuda", "cpu", "cuda")):
+                _kind, sec, info, d = self._job(work, want, f"전환 {n}")
+                if (ran := where(d)[0]) != want:
+                    raise RuntimeError(f"{want.upper()}를 골랐는데 {ran.upper() or '알 수 없는 장치'}에서 돎")
+                out.append(f"{want.upper()} {sec:.1f}초" + (f"/{info.get('gpu_peak_mb')}MB" if want == "cuda" else ""))
             after = gpu_used_mb()
             left = "" if None in (before, after) else f". 끝난 뒤 GPU 사용량 {after - before:+.0f}MB"
             if left and after - before > 300:
                 raise RuntimeError("끝난 뒤에도 GPU 메모리가 남음" + left)
             return " → ".join(out) + left
         self.run("장치 전환 CPU → CUDA → CPU → CUDA", REAL, go)
+        self.short(work, "GPU 메모리 부족 뒤 다시 실행", REAL, "부족", hogged())
+        import torch
 
-        def oom():
-            """다른 프로세스가 GPU 메모리를 거의 다 차지하게 한 뒤 실제로 모자라게 한다."""
-            p = subprocess.Popen([sys.executable, "-c", HOG, "500"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-            try:
-                said = p.stdout.readline().strip()
-                if not said.startswith("ready"):
-                    raise RuntimeError("GPU 메모리를 채우지 못함")
+        if tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2]) < (2, 10):
+            self.add(CAPPED, MOCK, NOT_RUN, "PyTorch 2.10부터 한도를 밖에서 정할 수 있음")
+        else:
+            self.short(work, CAPPED, MOCK, "한도", capped(torch.cuda.get_device_properties(0).total_memory / 2**20))
+
+    def short(self, work: Path, name: str, how: str, label: str, squeeze) -> None:
+        """GPU 메모리를 모자라게 하고 돌린 뒤, 풀고 다시 돌린다. 다시 돌린 것은 CUDA에서 끝나야 한다."""
+        t = time.perf_counter()
+        try:
+            with squeeze as left:
                 try:
-                    self._job(work, "cuda", "부족")
+                    kind, _sec, _info, d = self._job(work, "cuda", label)
+                    code, (ran, note) = "", where(d)
                 except Exception as e:  # noqa: BLE001
-                    code = _failure(e)["error"]
+                    kind, code, ran, note = "", _failure(e)["error"], "", ""
+            status, said = shortage(kind, code, ran, note)
+            if status == OK:
+                _kind, sec, _info, d = self._job(work, "cuda", f"{label} 뒤")
+                if (ran := where(d)[0]) != "cuda":
+                    status, said = FAIL, f"{said}. 메모리를 비운 뒤에도 {ran or '알 수 없는 장치'}에서 돎"
                 else:
-                    code = ""
-            finally:
-                p.stdin.close()
-                p.wait(60)
-            if code != "oom_gpu":
-                raise RuntimeError(f"남은 {said.split()[-1]}MB에서 메모리 부족으로 알리지 않음: {code or '끝까지 돎'}")
-            _k, sec, _i, _d = self._job(work, "cuda", "부족 뒤")
-            return f"남은 {said.split()[-1]}MB에서 메모리 부족을 알리고, 비운 뒤 다시 실행 {sec:.1f}초"
-        self.run("GPU 메모리 부족 뒤 다시 실행", REAL, oom)
+                    said += f". 메모리를 비운 뒤에는 CUDA에서 {sec:.1f}초"
+            more = {}
+        except Exception as e:  # noqa: BLE001 - 항목 하나의 실패로 점검을 멈추지 않는다
+            f = _failure(e)
+            status, left, said, more = FAIL, "", f["message"] or f["error"], {k: f[k] for k in ("error", "exit_code")}
+        self.add(name, how, status, f"{left}: {said}" if left else said, seconds=round(time.perf_counter() - t, 2), **more)
 
 
 def run_all(models_dir: str = "", device: str = "both", model: str = "turbo", log=print) -> dict:
