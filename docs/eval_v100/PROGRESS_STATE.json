@@ -261,12 +261,13 @@
     "68266a9",
     "12afa5c",
     "553e24a",
-    "e631797"
+    "e631797",
+    "3457d72"
    ],
    "frozen": {
-    "app": "12afa5c",
-    "installer": "e631797",
-    "tests": "e631797"
+    "app": "3457d72",
+    "installer": "3457d72",
+    "tests": "3457d72"
    },
    "evidence": [
     "docs/eval_v100/final.md",
@@ -280,12 +281,12 @@
     {
      "cmd": "전체 시험, 가중치 없이",
      "exit": 0,
-     "result": "2,580 통과, 43 건너뜀, 0 실패"
+     "result": "2,589 통과, 43 건너뜀, 0 실패"
     },
     {
      "cmd": "전체 시험, 실제 가중치",
      "exit": 0,
-     "result": "2,620 통과, 3 건너뜀, 0 실패"
+     "result": "2,620 통과, 12 건너뜀, 0 실패. 소리 장치가 꺼져 건너뛴 9개는 따로 돌려 통과"
     },
     {
      "cmd": "scripts/export_compare.py --old <v0.8.5>",
@@ -310,7 +311,7 @@
     {
      "cmd": "windows_all.py --quick (Wine)",
      "exit": 1,
-     "result": "진단 통과 37, 실패 2 (Wine에서 PyTorch가 죽음)"
+     "result": "진단 통과 37, 실패 2 (Wine에서 PyTorch가 죽음). 강제 종료 10번에 어긋난 것 0"
     },
     {
      "cmd": "python -m amp.devtools.long_run --opens 30 --soak 60",

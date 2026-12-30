@@ -1,19 +1,19 @@
 {
  "measured_at": {
-  "전체 시험, 새 환경, 설치 파일, Wine": "e631797",
+  "전체 시험, 새 환경, 설치 파일, Wine": "3457d72",
   "긴 음원, 강제 종료, 디스크 가득, 내보내기 비교, 분석 비교, 구버전": "12afa5c",
-  "note": "두 커밋 사이에 amp와 scripts는 같다. 설치 파일 만드는 코드와 시험만 다르다",
-  "실제 Windows (2026-12-30)": "0.9.9 RC1 소스 묶음. 앱 코드는 12afa5c와 같음"
+  "note": "두 커밋 사이에 바뀐 앱 코드는 amp/engine/worker.py의 cmd_emissions 하나다. 가사 정렬 모델을 GPU에 올리다 메모리가 모자란 때의 처리",
+  "실제 Windows (2026-12-30)": "0.9.9 RC1의 앞 소스 묶음. 앱 코드는 12afa5c와 같음"
  },
  "version": "0.9.9",
  "label": "0.9.9 RC1",
  "build": {
   "setup": "SONATLAS-0.9.9-RC1-Setup.exe",
-  "bytes": 106407040,
-  "sha256": "17578945e14103f331ad35c83d8e9f1c18bf0d47ace2a5b42f22094616af62f3",
+  "bytes": 106418362,
+  "sha256": "73979f762fb7ba7902d98a269f574cd9321c7ab2ba29d62048bf423c0a9e73f1",
   "python": "3.13",
   "tool": "installer/build_windows.py, NSIS",
-  "commit": "e631797",
+  "commit": "3457d72",
   "note": "리눅스에서 지음. 코드 서명 없음"
  },
  "environments": {
@@ -23,24 +23,30 @@
   "실제 CUDA": "같은 컴퓨터의 RTX 3070 Ti 8GB, 드라이버 621.47"
  },
  "tests": {
-  "commit": "e631797",
+  "commit": "3457d72",
   "without_weights": {
-   "passed": 2580,
+   "passed": 2589,
    "skipped": 43,
    "failed": 0,
-   "seconds": 317.21
+   "seconds": 318.42
   },
   "with_weights": {
    "passed": 2620,
-   "skipped": 3,
+   "skipped": 12,
    "failed": 0,
-   "seconds": 660.94
+   "seconds": 748.51,
+   "skipped_then_run_apart": {
+    "why": "가상 소리 장치가 꺼져 있었음",
+    "tests": 9,
+    "files_passed": 37,
+    "failed": 0
+   }
   },
   "clean_bundle_no_torch_offline": {
-   "passed": 2331,
-   "skipped": 96,
+   "passed": 2338,
+   "skipped": 98,
    "failed": 0,
-   "seconds": 484.15,
+   "seconds": 415.96,
    "first_try_failed": 15
   },
   "note": "시험 수가 는 것은 정확도가 나아졌다는 뜻이 아니다",
@@ -95,16 +101,6 @@
     "why": "다른 작업 셋과 함께 돌려 메모리 16GB가 모자라 시스템이 시험 프로세스를 끝냄. 혼자 다시 돌려 0 실패"
    }
   ],
-  "after_tool_fix": {
-   "commit": "42ff166",
-   "without_weights": {
-    "passed": 2585,
-    "skipped": 43,
-    "failed": 0,
-    "seconds": 336.57
-   },
-   "note": "점검 도구와 그 시험만 바뀜. 실제 가중치로는 다시 돌리지 않음"
-  },
   "v085": {
    "without_weights": {
     "passed": 2310,
@@ -114,7 +110,34 @@
     "passed": 2338,
     "skipped": 5
    }
-  }
+  },
+  "before": [
+   {
+    "commit": "e631797",
+    "without_weights": {
+     "passed": 2580,
+     "skipped": 43,
+     "failed": 0,
+     "seconds": 317.21
+    },
+    "with_weights": {
+     "passed": 2620,
+     "skipped": 3,
+     "failed": 0,
+     "seconds": 660.94
+    }
+   },
+   {
+    "commit": "42ff166",
+    "without_weights": {
+     "passed": 2585,
+     "skipped": 43,
+     "failed": 0,
+     "seconds": 336.57
+    },
+    "note": "점검 도구와 그 시험만 바뀜. 실제 가중치로는 다시 돌리지 않음"
+   }
+  ]
  },
  "exports_same": [
   8372,
@@ -125,13 +148,13 @@
   24
  ],
  "wine": {
-  "commit": "e631797",
+  "commit": "3457d72",
   "env": "Wine 10. 실제 Windows가 아니다",
-  "upgrade_seconds": 36,
-  "fresh_seconds": 13,
+  "upgrade_seconds": 14,
+  "fresh_seconds": 14,
   "sources_same": [
-   369,
-   369
+   370,
+   370
   ],
   "projects_same": [
    246,
@@ -142,14 +165,15 @@
    16009
   ],
   "windows_all_quick": {
-   "minutes": 6.8,
+   "minutes": 7.7,
    "diagnose": {
     "통과": 37,
     "건너뜀": 5,
     "실패": 2,
     "미실행": 26
    },
-   "failed_why": "PyTorch가 CPU 정보를 읽다가 죽음(0xC0000005). v0.8.5 때도 같음"
+   "failed_why": "PyTorch가 CPU 정보를 읽다가 죽음(0xC0000005). v0.8.5 때도 같음",
+   "killed_while_saving": "10번, 어긋난 것 0"
   },
   "offline_flow": true
  },
@@ -214,5 +238,5 @@
   "cost": "기록에 금액이 없음",
   "cuda_oom": "GPU 메모리를 499MB만 남겼지만 메모리 부족이 일어나지 않음. 할당 한도를 낮춘 점검은 3457d72에서 넣었고 아직 돌리지 않음"
  },
- "commit": "e631797"
+ "commit": "3457d72"
 }
