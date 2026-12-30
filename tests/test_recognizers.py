@@ -214,6 +214,7 @@ def test_windows_are_cut_at_rests_and_cover_every_sound():
 
 def test_qwen_names_the_package_that_is_missing(monkeypatch):
     """고른 환경에 패키지가 없으면 이름을 말하고 멈춘다. 앱의 환경에는 이 패키지들이 없다."""
+    pytest.importorskip("torch")
     from amp.lyrics import qwen_asr as Q
 
     monkeypatch.setitem(sys.modules, "transformers", None)

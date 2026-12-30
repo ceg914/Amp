@@ -165,6 +165,7 @@ def test_result_meta_roundtrip_and_stale():
 
 def test_windows_check_report_without_probe(tmp_path, monkeypatch):
     """점검 도구: 등록 정보·프로필을 글로 적는다 (여기서는 torch 확인 없이)."""
+    pytest.importorskip("torch")
     from amp.devtools import windows_check as W
 
     monkeypatch.setattr(W, "_stored_model_files", lambda: {"checkpoint": str(tmp_path / "없는 모델.ckpt")})

@@ -656,6 +656,7 @@ def test_encoder_is_reused_only_for_the_same_window():
 
 
 def test_no_download_without_consent(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
     import urllib.request
 
     from amp.engine import worker

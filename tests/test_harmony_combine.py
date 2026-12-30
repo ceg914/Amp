@@ -85,6 +85,7 @@ def test_the_app_does_not_offer_the_experiments():
 
 
 def test_a_and_b_work_without_m0tet(monkeypatch):
+    pytest.importorskip("torch")
     monkeypatch.delenv("SONATLAS_M0TET_DIR", raising=False)
     from amp.devtools import m0tet_local as ML
 
@@ -111,6 +112,7 @@ def test_comparison_uses_paired_cases_and_counts():
 
 
 def test_result_file_says_which_code_and_settings_made_it():
+    pytest.importorskip("torch")
     p = X.provenance(["harmonic_v2", "m0tet+paths+octave"])
     assert len(p["commit"].split()[0]) == 40 and p["columns"][1]["octave"] == X.SETTINGS and p["versions"]["m0tet+paths+octave"]["weights"] == M.WEIGHTS_SHA256[:16] and p["links"]
 

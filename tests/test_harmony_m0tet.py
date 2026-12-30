@@ -191,6 +191,7 @@ def test_damaged_files_are_told_apart(tmp_path):
 
 
 def test_registry_never_calls_it_usable(tmp_path):
+    pytest.importorskip("torch")
     before = {"torch", "m0tet", "huggingface_hub"} & set(sys.modules)
     for folder, state in (("", R.NOT_CONNECTED), (str(fake_folder(tmp_path / "ok")), R.NOT_CONNECTED), (str(tmp_path / "gone"), R.FILE_MISSING),
                           (str(fake_folder(tmp_path / "bad", body=b"")), R.INVALID)):

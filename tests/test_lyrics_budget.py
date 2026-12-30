@@ -261,8 +261,9 @@ def test_without_a_budget_nothing_changes(tiny, monkeypatch):
 
 def fake_worker(tmp_path, body):
     """진행률은 계속 보내면서 돌아오지 않는 작업 프로세스."""
-    p = tmp_path / "py"
-    p.write_text(f"#!{sys.executable}\nimport json, sys, time, os\ndef say(**k):\n    print(json.dumps(k), flush=True)\n" + body, encoding="utf-8")
+    p, code = tmp_path / "py", tmp_path / "worker.py"
+    code.write_text("import json, sys, time, os\ndef say(**k):\n    print(json.dumps(k), flush=True)\n" + body, encoding="utf-8")
+    p.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{code}" "$@"\n', encoding="utf-8")  # 셔뱅에 바로 적으면 띄어쓰기가 든 폴더에서 못 띄운다
     p.chmod(0o755)
     return str(p)
 

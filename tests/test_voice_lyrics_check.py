@@ -39,6 +39,7 @@ def models(root: Path) -> Path:
 
 
 def test_runs_every_item_and_marks_cuda_as_not_run(env, tmp_path):
+    pytest.importorskip("torch")
     rep = LC.run_all(str(models(tmp_path)), seconds=(10,), repeat=1, log=lambda *_a: None)
     done = [r for r in rep["rows"] if r["device"] == "cpu"]
     assert [r["job"] for r in done] == ["인식", "시간 맞추기"] and all("first_s" in r and not r.get("message") for r in done), done

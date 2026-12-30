@@ -139,6 +139,7 @@ def test_extract_disabled_without_separation(qtbot, window, song, monkeypatch):
 
 def test_extract_from_vocal_analysis_instrumental(qtbot, window, song, six, monkeypatch):
     """v0.6.7: 보컬 분석을 했으면 기본은 그 반주에서 분리하고, 결과는 그 분리 결과에 더한다 (새 결과를 만들지 않음)."""
+    pytest.importorskip("torch")
     from amp.engine.model_store import ModelStore
     from amp.engine.transcription import TranscriptionPipeline
 
@@ -171,6 +172,7 @@ def test_extract_from_vocal_analysis_instrumental(qtbot, window, song, six, monk
 
 def test_group_mute_buttons(qtbot, window, song, six):
     """v0.6.7 트랙 창의 전부 음소거·묶음 음소거: 켜면 그 묶음이 들리지 않고(솔로도 끔), 다시 누르면 전 상태로."""
+    pytest.importorskip("torch")
     from amp.audio.pcm import PcmMixer
 
     w = window

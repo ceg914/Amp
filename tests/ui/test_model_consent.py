@@ -62,6 +62,7 @@ def test_question_shows_size_terms_and_defaults_to_no(window, monkeypatch):
 
 
 def test_separation_asks_and_request_carries_answer(window, song, monkeypatch, asked):
+    pytest.importorskip("torch")
     seen, answer = asked
     w = window
     w.session.create_from_audio(str(song))

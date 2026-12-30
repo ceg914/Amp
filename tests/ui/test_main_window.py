@@ -599,6 +599,7 @@ def test_roformer_model_file_choice_check_and_analysis(qtbot, window, song, monk
 
 
 def test_roformer_bad_model_file_shows_reason(qtbot, window, tmp_path):
+    pytest.importorskip("torch")
     bad = tmp_path / "bad.ckpt"
     bad.write_bytes(b"not a checkpoint")
     window._set_model_files({"checkpoint": str(bad), "config": ""}, "확인 중…")

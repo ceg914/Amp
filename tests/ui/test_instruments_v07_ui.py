@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from amp.app.main_window import overlap_notice
 from tests.ui.test_instruments_ui import six  # noqa: F401 - 픽스처
@@ -28,6 +29,7 @@ def test_overlap_notice_only_when_instrument_tracks_join_original_or_instrumenta
 
 
 def test_compare_lists_both_inputs_switches_track_and_measures(qtbot, window, song, six, monkeypatch):  # noqa: F811
+    pytest.importorskip("torch")
     from amp.engine.transcription import TranscriptionPipeline
 
     class HalfPipeline(TranscriptionPipeline):
