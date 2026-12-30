@@ -2,20 +2,20 @@
  "schema": 3,
  "version": "0.9.9",
  "label": "0.9.9 RC1",
- "commit": "3457d72",
+ "commit": "bce75b1",
  "measured_at": {
-  "전체 시험, 새 환경, 설치 파일, Wine": "3457d72",
+  "전체 시험, 새 환경, 설치 파일, Wine": "bce75b1",
   "긴 음원, 강제 종료, 디스크 가득, 내보내기 비교, 분석 비교, 구버전": "12afa5c",
-  "note": "두 커밋 사이에 바뀐 앱 코드는 amp/engine/worker.py의 cmd_emissions 하나다. 가사 정렬 모델을 GPU에 올리다 메모리가 모자란 때의 처리",
+  "note": "12afa5c 뒤에 바뀐 앱 코드: amp/engine/worker.py의 cmd_emissions(3457d72), 캐시 용량과 분리 결과 목록을 읽는 때(bce75b1)",
   "실제 Windows (2026-12-30)": "0.9.9 RC1의 앞 소스 묶음. 앱 코드는 12afa5c와 같음"
  },
  "build": {
   "setup": "SONATLAS-0.9.9-RC1-Setup.exe",
-  "bytes": 106418362,
-  "sha256": "73979f762fb7ba7902d98a269f574cd9321c7ab2ba29d62048bf423c0a9e73f1",
+  "bytes": 106428054,
+  "sha256": "83d5033db0ad213dc8a6985a5175ff51f61997d0127e5ff9d57268fa5cb109f3",
   "python": "3.13",
   "tool": "installer/build_windows.py, NSIS",
-  "commit": "3457d72",
+  "commit": "bce75b1",
   "note": "리눅스에서 지음. 코드 서명 없음"
  },
  "environments": {
@@ -31,30 +31,24 @@
   "regression": "이미 열어 본 자료의 회귀 비교다. 개선의 독립 근거가 아니다"
  },
  "tests": {
-  "commit": "3457d72",
+  "commit": "bce75b1",
   "without_weights": {
-   "passed": 2589,
+   "passed": 2598,
    "skipped": 43,
    "failed": 0,
-   "seconds": 318.42
+   "seconds": 321.85
   },
   "with_weights": {
-   "passed": 2620,
-   "skipped": 12,
+   "passed": 2638,
+   "skipped": 3,
    "failed": 0,
-   "seconds": 748.51,
-   "skipped_then_run_apart": {
-    "why": "가상 소리 장치가 꺼져 있었음",
-    "tests": 9,
-    "files_passed": 37,
-    "failed": 0
-   }
+   "seconds": 761.12
   },
   "clean_bundle_no_torch_offline": {
-   "passed": 2338,
+   "passed": 2347,
    "skipped": 98,
    "failed": 0,
-   "seconds": 415.96,
+   "seconds": 423.24,
    "first_try_failed": 15
   },
   "note": "시험 수가 는 것은 정확도가 나아졌다는 뜻이 아니다",
@@ -144,6 +138,27 @@
      "seconds": 336.57
     },
     "note": "점검 도구와 그 시험만 바뀜. 실제 가중치로는 다시 돌리지 않음"
+   },
+   {
+    "commit": "3457d72",
+    "without_weights": {
+     "passed": 2589,
+     "skipped": 43,
+     "failed": 0,
+     "seconds": 318.42
+    },
+    "with_weights": {
+     "passed": 2620,
+     "skipped": 12,
+     "failed": 0,
+     "seconds": 748.51,
+     "skipped_then_run_apart": {
+      "why": "가상 소리 장치가 꺼져 있었음",
+      "tests": 9,
+      "files_passed": 37,
+      "failed": 0
+     }
+    }
    }
   ]
  },
@@ -4850,13 +4865,13 @@
   }
  },
  "wine": {
-  "commit": "3457d72",
+  "commit": "bce75b1",
   "env": "Wine 10. 실제 Windows가 아니다",
-  "upgrade_seconds": 14,
-  "fresh_seconds": 14,
+  "upgrade_seconds": 17,
+  "fresh_seconds": 13,
   "sources_same": [
-   370,
-   370
+   372,
+   372
   ],
   "projects_same": [
    246,
@@ -4867,7 +4882,7 @@
    16009
   ],
   "windows_all_quick": {
-   "minutes": 7.7,
+   "minutes": 8.0,
    "diagnose": {
     "통과": 37,
     "건너뜀": 5,
@@ -4875,7 +4890,9 @@
     "미실행": 26
    },
    "failed_why": "PyTorch가 CPU 정보를 읽다가 죽음(0xC0000005). v0.8.5 때도 같음",
-   "killed_while_saving": "10번, 어긋난 것 0"
+   "killed_while_saving": "10번, 어긋난 것 0",
+   "stalls_over_250ms": 0,
+   "stalls_over_250ms_before": 5
   },
   "offline_flow": true
  },

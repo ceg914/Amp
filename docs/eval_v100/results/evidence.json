@@ -1,6 +1,6 @@
 {
  "version": "0.9.9 RC1",
- "commit": "3457d72",
+ "commit": "bce75b1",
  "rows": [
   {
    "id": "install_fresh",
@@ -39,7 +39,7 @@
    "what": "전체 시험, 가중치 없이와 실제 가중치로",
    "env": "리눅스",
    "status": "통과",
-   "detail": "2,589 통과 0 실패, 2,620 통과 0 실패. 뒤에서 건너뛴 소리 재생 9개는 따로 돌려 통과",
+   "detail": "2,598 통과 0 실패, 2,638 통과 0 실패",
    "source": "docs/eval_v100/final.md"
   },
   {
