@@ -56,4 +56,4 @@
 
 ## 바꾼 것
 
-없음.
+- 2026-12-30: `verdict.py`가 읽는 것을 `SONATLAS_V1_0_CANDIDATE_METRICS.json`에서 `results/evidence.json`으로 바꿨다. 앞의 파일은 판정까지 담는 결과물이라 자기를 다시 읽게 된다. 조건과 기준은 그대로다.

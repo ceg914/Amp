@@ -1,0 +1,41 @@
+{
+ "env": "리눅스, 격리한 폴더의 시험용 프로젝트. 실제 Windows에서는 하지 않았다",
+ "disk_full": {
+  "commit": "12afa5c",
+  "kind": "실제. 8MB tmpfs를 0바이트까지 채움",
+  "checks": [
+   10,
+   10
+  ],
+  "command": "python docs/eval_v100/save_faults.py full --small <작은 파일 시스템의 빈 폴더>"
+ },
+ "crash_autosave": {
+  "commit": "12afa5c",
+  "kind": "실제 SIGKILL",
+  "trials": 60,
+  "project_intact": [
+   60,
+   60
+  ],
+  "found": {
+   "마지막 자동 저장": 56,
+   "쓰던 자동 저장": 4
+  },
+  "command": "python docs/eval_v100/save_faults.py kill --trials 60"
+ },
+ "crash_save": {
+  "commit": "12afa5c",
+  "kind": "실제 SIGKILL",
+  "trials": 60,
+  "reopened": [
+   60,
+   60
+  ],
+  "found": {
+   "마지막으로 마친 저장": 45,
+   "그다음 저장": 15
+  },
+  "temp_files_left": 16,
+  "command": "python docs/eval_v085/crash_save.py --trials 60"
+ }
+}

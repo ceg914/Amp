@@ -6,6 +6,10 @@
     [
      "begin",
      "2026-12-29T19:05:29+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T19:06:30+00:00"
     ]
    ],
    "status": "완료",
@@ -186,8 +190,149 @@
     [
      "begin",
      "2026-12-29T21:16:00+00:00"
+    ],
+    [
+     "end",
+     "2026-12-29T21:48:07+00:00"
     ]
-   ]
+   ],
+   "status": "구현 완료, 로컬 커밋. 긴 음원의 최종 값은 v0.9.9에서 다시 잼",
+   "version": "0.9.5~0.9.8을 한 번에",
+   "evidence": [
+    "docs/eval_v100/stability.md",
+    "docs/eval_v100/windows.md",
+    "docs/eval_v100/results/faults.json",
+    "docs/eval_v100/results/stall_load.json",
+    "tests/test_windows_all.py"
+   ],
+   "commands": [
+    {
+     "cmd": "docs/eval_v100/save_faults.py kill --trials 60",
+     "exit": 0,
+     "result": "저장본 60번 모두 그대로"
+    },
+    {
+     "cmd": "docs/eval_v085/crash_save.py --trials 60",
+     "exit": 0,
+     "result": "60번 다시 열림"
+    },
+    {
+     "cmd": "docs/eval_v100/save_faults.py full",
+     "exit": 0,
+     "result": "확인 10/10"
+    },
+    {
+     "cmd": "docs/eval_v100/stall_load.py --fresh --sync --load 0 4 12 --times 40",
+     "exit": 0,
+     "result": "고친 뒤 한도 밖 0/120"
+    }
+   ],
+   "failures": [
+    "400ms 지연 시험이 부하에서 한도를 넘음 → 창을 만드는 시간을 멈춤으로 센 앱의 결함"
+   ],
+   "unverified": [
+    "실제 Windows CPU",
+    "실제 Windows CUDA와 비디오 메모리",
+    "실제 스피커 재생",
+    "전원 차단"
+   ],
+   "next": "v0.9.9 출시 후보",
+   "head": "553e24a"
+  },
+  "v0.9.9": {
+   "times": [
+    [
+     "begin",
+     "2026-12-29T21:29:13+00:00"
+    ],
+    [
+     "end",
+     "2026-12-30T04:25:29+00:00"
+    ]
+   ],
+   "status": "출시 후보. 로컬 커밋만",
+   "version": "0.9.9 RC1",
+   "commits": [
+    "60e0a06",
+    "068d3e0",
+    "a31386f",
+    "bbe41f7",
+    "9b35822",
+    "68266a9",
+    "12afa5c",
+    "553e24a"
+   ],
+   "frozen": {
+    "app": "12afa5c",
+    "tests": "553e24a"
+   },
+   "evidence": [
+    "docs/eval_v100/final.md",
+    "docs/eval_v100/stability.md",
+    "docs/eval_v100/results/evidence.json",
+    "docs/eval_v100/results/verdict.json",
+    "docs/eval_v100/results/long_run.json",
+    "docs/eval_v100/results/same_analysis.json"
+   ],
+   "commands": [
+    {
+     "cmd": "전체 시험, 가중치 없이",
+     "exit": 0,
+     "result": "2,578 통과, 44 건너뜀, 0 실패"
+    },
+    {
+     "cmd": "전체 시험, 실제 가중치",
+     "exit": 0,
+     "result": "2,618 통과, 4 건너뜀, 0 실패"
+    },
+    {
+     "cmd": "scripts/export_compare.py --old <v0.8.5>",
+     "exit": 0,
+     "result": "8,372/8,372 같음"
+    },
+    {
+     "cmd": "docs/eval_v100/same_analysis.py <v0.8.5>",
+     "exit": 0,
+     "result": "12/12 같음, 다른 곡으로 한 번 더 12/12"
+    },
+    {
+     "cmd": "docs/eval_v085/roundtrip85.py",
+     "exit": 0,
+     "result": "구버전 여덟 판 24/24"
+    },
+    {
+     "cmd": "installer/build_windows.py",
+     "exit": 0,
+     "result": "SONATLAS-0.9.9-RC1-Setup.exe"
+    },
+    {
+     "cmd": "windows_all.py --quick (Wine)",
+     "exit": 1,
+     "result": "진단 통과 37, 실패 2 (Wine에서 PyTorch가 죽음)"
+    },
+    {
+     "cmd": "python -m amp.devtools.long_run --opens 30 --soak 60",
+     "exit": 0,
+     "result": "60.03분 이어 쓰기, 열고 닫기 30번. 기울기 +70.3MB/시간, 취소 최대 15ms"
+    }
+   ],
+   "failures": [
+    "068d3e0: 400ms 지연 시험 411ms",
+    "a31386f: T118과 T153",
+    "9b35822: 직접 고른 Whisper 폴더 읽기",
+    "68266a9: 60분 이어 쓰기에서 취소 7~17초, 메모리 기울기 100.3MB/시간. 모두 원인을 고치고 처음부터 다시 돌림",
+    "소스 묶음을 새 환경에 풀어 돌린 시험 전체에서 15개 실패 → PyTorch가 없을 때 건너뛰지 않던 12개, 띄어쓰기 폴더 2개, 임시 폴더를 함께 쓴 1개. 시험의 준비를 고침"
+   ],
+   "unverified": [
+    "실제 Windows CPU",
+    "실제 Windows CUDA",
+    "VOX Factory 화면",
+    "OpenUtau의 Windows 배포판",
+    "처음 쓰는 사람의 관찰",
+    "독립 한국어 자료"
+   ],
+   "next": "실제 Windows에서 windows_all.bat. v1.0.0은 만들지 않음",
+   "head": "553e24a"
   }
  },
  "spec": "SONATLAS v0.8.6 → v1.0.0 통합 구현 및 출시 판정 지시서",
@@ -201,5 +346,5 @@
   "새 모델과 자료를 받지 않음"
  ],
  "timezone": "UTC",
- "updated": "2026-12-29T21:16:01+00:00"
+ "updated": "2026-12-30T04:25:29+00:00"
 }

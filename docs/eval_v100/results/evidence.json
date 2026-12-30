@@ -1,0 +1,206 @@
+{
+ "version": "0.9.9 RC1",
+ "commit": "12afa5c",
+ "rows": [
+  {
+   "id": "install_fresh",
+   "what": "새 설치, 덮어 설치, 제거",
+   "env": "Wine",
+   "status": "통과",
+   "detail": "새 설치와 덮어 설치 모두 종료 코드 0. 덮어 설치한 뒤 프로젝트 파일 246개, 설정, 추가 기능 파일 16,009개, 모델이 그대로. 실제 Windows가 아님",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "app_flows",
+   "what": "인터넷을 끊은 설치본에서 열기, 가사, 음소, 내보내기, 저장, 다시 열기",
+   "env": "Wine",
+   "status": "통과",
+   "detail": "인터넷 없이 끝까지. PyTorch가 있어야 하는 모델은 Wine에서 돌리지 못함",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "package_scan",
+   "what": "설치 파일과 소스 묶음에 음원, 가중치, 이력, 개인 폴더, 열쇠, 가사 조각이 없음",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "세 파일에 금지 자료 0건",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "package_reopen",
+   "what": "배포물을 다시 열어 판 번호와 필수 파일 확인",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "세 파일의 판 번호가 0.9.9 RC1. 빠진 필수 파일 없음. 내용이 커밋과 같음",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "full_tests",
+   "what": "전체 시험, 가중치 없이와 실제 가중치로",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "2,578 통과 0 실패, 2,618 통과 0 실패",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "core_tasks",
+   "what": "다섯 과제: 가져오기, 분석, 가사 맞추기, 음표 고치기, 저장과 내보내기",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "1366×768에서 5/5. 스크립트가 누름. 처음 쓰는 사람의 관찰은 하지 않음",
+   "source": "SONATLAS_UI_UX_AUDIT.md"
+  },
+  {
+   "id": "crash_save",
+   "what": "저장하는 도중 강제로 끝냄",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "60번 가운데 60번 다시 열림. 직전이나 그다음 저장이 온전히 남음",
+   "source": "docs/eval_v100/results/faults.json"
+  },
+  {
+   "id": "crash_autosave",
+   "what": "자동 저장하는 도중 강제로 끝냄",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "60번 모두 저장본이 그대로이고 원래 프로젝트를 찾음",
+   "source": "docs/eval_v100/results/faults.json"
+  },
+  {
+   "id": "disk_full",
+   "what": "디스크를 실제로 0바이트까지 채우고 저장",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "확인 10/10. 마지막 저장본이 한 바이트도 달라지지 않음",
+   "source": "docs/eval_v100/results/faults.json"
+  },
+  {
+   "id": "old_versions",
+   "what": "구버전 여덟 판으로 저장한 프로젝트를 열고 고치고 저장",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "24/24",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "words_unchanged",
+   "what": "고른 구간 다시 맞추기에서 가사 글자가 바뀐 것",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "0",
+   "source": "docs/eval_v100/range_fit.md"
+  },
+  {
+   "id": "late_results",
+   "what": "늦게 온 결과가 다른 프로젝트나 손으로 고친 것을 덮음",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "0. 앞 판의 코드에서는 시험 3개가 실패",
+   "source": "tests/ui/test_late_everywhere.py"
+  },
+  {
+   "id": "exports_same",
+   "what": "기본 내보내기가 v0.8.5와 같음",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "8,372/8,372",
+   "source": "docs/eval_v100/final.md"
+  },
+  {
+   "id": "analysis_same",
+   "what": "메인 보컬 분석이 v0.8.5와 같음",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "곡 3개, 12/12",
+   "source": "docs/eval_v100/results/same_analysis.json"
+  },
+  {
+   "id": "windows_install",
+   "what": "실제 Windows에서 설치, 덮어 설치, 제거",
+   "env": "실제 Windows",
+   "status": "미실행",
+   "detail": "연결된 컴퓨터가 없음. windows_all.bat을 돌리면 채워짐",
+   "source": "docs/eval_v100/windows.md"
+  },
+  {
+   "id": "windows_recovery",
+   "what": "실제 Windows에서 강제 종료와 복구",
+   "env": "실제 Windows",
+   "status": "미실행",
+   "detail": "위와 같음",
+   "source": "docs/eval_v100/windows.md"
+  },
+  {
+   "id": "windows_cuda",
+   "what": "실제 CUDA에서 분리, 정렬, 메모리 부족",
+   "env": "실제 CUDA",
+   "status": "미실행",
+   "detail": "장치가 없음",
+   "source": "docs/eval_v100/windows.md"
+  },
+  {
+   "id": "cuda_faults",
+   "what": "CUDA 오류를 흉내 냄",
+   "env": "모의",
+   "status": "통과",
+   "detail": "CPU로 바꿔 끝남. 실제 결과로 세지 않음",
+   "source": "tests/test_windows_all.py"
+  },
+  {
+   "id": "songs_long",
+   "what": "18초, 5분, 30분, 60분 곡",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "네 곡 모두 끝까지. 찾아가기 P95 1.3~1.5ms, 분석 취소 140ms 안, 닫은 뒤 잡고 있는 파일 0",
+   "source": "docs/eval_v100/results/long_run.json"
+  },
+  {
+   "id": "reopen_30",
+   "what": "열고 닫기 30번",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "메모리 628.9MB → 629.4MB, 스레드 10 → 10, 잡고 있는 파일 0",
+   "source": "docs/eval_v100/results/long_run.json"
+  },
+  {
+   "id": "soak_60",
+   "what": "60분 이어서 쓰기",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "60.0분 완주. 기울기 한 시간에 70.3MB(기준 100), 화면 지연 P95 0.9~1.7ms, 최대 402ms, 취소 10~15ms, 음표 그대로. 커밋 68266a9에서 돌린 첫 시험은 100.3MB와 취소 17초로 미달이었고 원인을 고침",
+   "source": "docs/eval_v100/results/long_run.json"
+  },
+  {
+   "id": "licenses",
+   "what": "앱이 부르거나 담는 것의 이용 조건",
+   "env": "검토",
+   "status": "부분",
+   "detail": "표는 만들었음. htdemucs 가중치에 따로 적힌 조건을 찾지 못함. 법률 검토 아님",
+   "source": "docs/THIRD_PARTY.md"
+  },
+  {
+   "id": "repo_license",
+   "what": "SONATLAS 자신의 이용 조건",
+   "env": "검토",
+   "status": "미실행",
+   "detail": "LICENSE 파일이 없음. 주인이 정할 일",
+   "source": "docs/THIRD_PARTY.md"
+  },
+  {
+   "id": "history_clean",
+   "what": "과거 공개 이력에 남은 위험",
+   "env": "리눅스",
+   "status": "실패",
+   "detail": "문서 여섯 개의 옛 판에 Windows 사용자 폴더 이름 하나",
+   "source": "docs/eval_v100/history.md"
+  },
+  {
+   "id": "tree_scan",
+   "what": "지금 파일에 금지 자료가 없음",
+   "env": "리눅스",
+   "status": "통과",
+   "detail": "음원, 가중치, 열쇠, 가사 조각, 개인 폴더 없음",
+   "source": "docs/eval_v100/history.md"
+  }
+ ]
+}
