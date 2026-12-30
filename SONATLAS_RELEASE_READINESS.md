@@ -3,7 +3,7 @@
 | 판정 | 결과 | 까닭 |
 |---|---|---|
 | 시험용 빌드 | **만든다** | 격리한 Wine과 리눅스에서 설치하고 끝까지 돌아감. 배포물에 사용자 자료 없음 |
-| 안정판 후보 | **해당하지 않는다** | 실제 Windows에서 설치와 복구를 확인하지 못함 |
+| 안정판 후보 | **해당하지 않는다** | 실제 Windows에서 돌아가는 것은 확인했지만 Setup.exe 설치와 강제 종료 뒤 복구는 아직 하지 않음 |
 | v1.0.0 로컬 빌드 | **만들지 않는다** | 안정판 후보가 아니고, htdemucs 가중치의 이용 조건을 확인하지 못함 |
 | 저장소 공개 | **공개를 미룬다** | 과거 이력의 폴더 이름과 LICENSE를 주인이 정해야 함 |
 
@@ -26,7 +26,7 @@ python docs/eval_v100/verdict.py
 | 안정판 후보 | 데이터 유실 0건 | 충족 | crash_save: 리눅스 통과. 60번 가운데 60번 다시 열림. 직전이나 그다음 저장이 온전히 남음<br>crash_autosave: 리눅스 통과. 60번 모두 저장본이 그대로이고 원래 프로젝트를 찾음<br>disk_full: 리눅스 통과. 확인 10/10. 마지막 저장본이 한 바이트도 달라지지 않음<br>old_versions: 리눅스 통과. 24/24 |
 | 안정판 후보 | 승인 없이 바꾼 것 0건 | 충족 | words_unchanged: 리눅스 통과. 0<br>late_results: 리눅스 통과. 0. 앞 판의 코드에서는 시험 3개가 실패 |
 | 안정판 후보 | 치명적 회귀 0건 | 충족 | full_tests: 리눅스 통과. 2,580 통과 0 실패, 2,620 통과 0 실패<br>exports_same: 리눅스 통과. 8,372/8,372<br>analysis_same: 리눅스 통과. 곡 3개, 12/12 |
-| 안정판 후보 | 실제 지원 Windows에서 설치와 복구 | 미확인 | windows_install: 미실행. 연결된 컴퓨터가 없음. windows_all.bat을 돌리면 채워짐<br>windows_recovery: 미실행. 위와 같음 |
+| 안정판 후보 | 실제 지원 Windows에서 설치와 복구 | 미확인 | windows_install: 미실행. 아직 하지 않음. 2026-12-30의 두 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음<br>windows_recovery: 미실행. 아직 하지 않음. 그때의 점검 묶음에 강제 종료 시험이 없었음. 42ff166에서 넣음 |
 | 안정판 후보 | 장시간 시험 | 충족 | songs_long: 리눅스 통과. 네 곡 모두 끝까지. 찾아가기 P95 1.3~1.5ms, 분석 취소 140ms 안, 닫은 뒤 잡고 있는 파일 0<br>reopen_30: 리눅스 통과. 메모리 628.9MB → 629.4MB, 스레드 10 → 10, 잡고 있는 파일 0<br>soak_60: 리눅스 통과. 60.0분 완주. 기울기 한 시간에 70.3MB(기준 100), 화면 지연 P95 0.9~1.7ms, 최대 402ms, 취소 10~15ms, 음표 그대로. 커밋 68266a9에서 돌린 첫 시험은 100.3MB와 취소 17초로 미달이었고 원인을 고침 |
 | 안정판 후보 | 배포물 검사 | 충족 | package_scan: 리눅스 통과. 세 파일에 금지 자료 0건<br>package_reopen: 리눅스 통과. 세 파일의 판 번호가 0.9.9 RC1. 빠진 필수 파일 없음. 내용이 커밋과 같음 |
 | v1.0.0 로컬 빌드 | 안정판 후보 조건을 모두 채움 | 미충족 | 안정판 후보: 해당하지 않는다 |
@@ -42,7 +42,8 @@ python docs/eval_v100/verdict.py
 | 환경 | 설치 | 열기·편집·저장·내보내기 | 모델 (분리, 가사) | 긴 음원 | 표시 |
 |---|---|---|---|---|---|
 | 리눅스 x64, Python 3.13, CPU | 소스 묶음 | 실제 창에서 확인 | 확인 | 60분까지 확인 | **지원** |
-| 실제 Windows 10/11 x64, CPU | 미실행 | 미실행 | 미실행 | 미실행 | **이 판에서 미확인** |
+| 실제 Windows 10 x64, Python 3.14, CPU | 소스 폴더에서 돌림. Setup.exe는 미실행 | 도구가 확인. 사람이 쓴 것은 아님 | 가사 시간 맞추기만 확인 | 30분까지 확인 | **일부 확인** |
+| 실제 Windows 11 x64 | 미실행 | 미실행 | 미실행 | 미실행 | 미확인 |
 | 실제 Windows, RTX 3070 Ti 8GB (CUDA) | 미실행 | 미실행 | 미실행 | 미실행 | **이 판에서 미확인** |
 | Wine 10 (실제 Windows 아님) | 새로, 덮어, 제거 확인 | 확인 | PyTorch가 CPU 정보를 읽다 죽어 못 함 | 18초 곡만 | 참고 |
 | Chromebook의 리눅스 | 소스 묶음은 확인 | 실제 Chromebook에서는 미실행 | 미실행 | 미실행 | 미확인 |
@@ -53,6 +54,8 @@ python docs/eval_v100/verdict.py
 | OpenUtau의 Windows 배포판 | | | 미확인 |
 | VOX Factory | | | **미확인**. 파일이 형식 규칙에 맞는 것까지만 봄 |
 | MuseScore 3.2.3 | 명령 줄로 읽어 다시 씀 | MusicXML의 음표와 가사가 남음 | 파일 읽기만 확인 |
+
+2026-12-30에 실제 Windows 10에서 두 번 돌렸습니다. 둘째 번의 진단은 통과 30, 실패 1이고, 실패는 점검 도구의 결함이라 고쳤습니다. 30분 곡까지 앱 오류 없이 끝났지만 화면이 0.4초 넘게 멈춘 때가 리눅스보다 많았습니다. 값은 [stability.md](docs/eval_v100/stability.md#실제-windows에서-잰-값)에 있습니다.
 
 Windows에서 할 일은 명령 하나로 모았습니다. 결과는 zip 하나로 나오고 어디로도 보내지 않습니다. 절차는 [windows.md](docs/eval_v100/windows.md)에 있습니다.
 
@@ -139,10 +142,10 @@ windows_all.bat --device cuda
 | T146 | 자동 저장 복구 | `tests/ui/test_edit_loop_ui.py::test_t146_…`, `save_faults.py kill` | 리눅스. 실제 SIGKILL | [stability.md](docs/eval_v100/stability.md) | 통과. 전원 차단은 미실행 |
 | T147 | MusicXML | `tests/test_score_loss.py`, `tests/ui/test_edit_loop_ui.py`의 `t147` 5개 | 리눅스 | 알린 손실과 파일의 손실이 같음 | 통과 |
 | T148 | 외부 앱 가져오기 | `tests/test_score_loss.py::test_t148_…`, `openutau_screen.py` | OpenUtau를 소스에서 지어 리눅스 화면으로 확인 | [exports.md](docs/eval_v100/exports.md) | **부분**. **VOX Factory와 Windows의 OpenUtau는 미실행** |
-| T149 | 설치·업그레이드 | `tests/test_windows_all.py`의 `t149` 4개, Setup.exe | Wine 10 | [final.md](docs/eval_v100/final.md) | **부분**. **실제 Windows 미실행** |
+| T149 | 설치·업그레이드 | `tests/test_windows_all.py`의 `t149` 6개, Setup.exe | Wine 10. 점검 묶음은 실제 Windows 10에서도 돌림 | [final.md](docs/eval_v100/final.md), [windows.md](docs/eval_v100/windows.md) | **부분**. **실제 Windows에서 Setup.exe 미실행** |
 | T150 | CUDA 오류 복구 | `tests/test_windows_all.py::test_t150_mock_…` | **모의** | [windows.md](docs/eval_v100/windows.md) | **부분**. 모의만 통과. **실제 CUDA 미실행** |
-| T151 | 긴 음원 | `t151` 7개 (`tests/test_windows_all.py`, `tests/test_long_song_work.py`, `tests/ui/test_listening_ui.py`), `python -m amp.devtools.long_run` | 리눅스 xcb, null 소리 장치 | [stability.md](docs/eval_v100/stability.md) | 통과. 18초·5분·30분·60분 곡. **실제 Windows와 스피커는 미실행** |
-| T152 | 장시간 메모리·응답성 | `t152` 8개, `long_run --soak 60`, `stall_load.py`, `save_faults.py` | 리눅스 | [stability.md](docs/eval_v100/stability.md) | 통과. 60분 완주. 기울기 한 시간에 70MB(기준 100MB). **VRAM은 미실행** |
+| T151 | 긴 음원 | `t151` 7개 (`tests/test_windows_all.py`, `tests/test_long_song_work.py`, `tests/ui/test_listening_ui.py`), `python -m amp.devtools.long_run` | 리눅스 xcb, null 소리 장치. 실제 Windows 10 | [stability.md](docs/eval_v100/stability.md) | 통과. 리눅스에서 18초·5분·30분·60분 곡, 실제 Windows에서 30분 곡까지. **실제 Windows의 60분 곡은 미실행** |
+| T152 | 장시간 메모리·응답성 | `t152` 8개, `long_run --soak 60`, `stall_load.py`, `save_faults.py` | 리눅스 | [stability.md](docs/eval_v100/stability.md) | 통과. 리눅스에서 60분 완주. 기울기 한 시간에 70MB(기준 100MB). 실제 Windows에서는 10분만. **VRAM은 미실행** |
 | T153 | 늦은 결과 폐기 | `tests/ui/test_late_everywhere.py`의 `t153` 3종 7개, `tests/ui/test_late_results.py` 22개 | 리눅스. 모의 작업 | v0.8.5의 코드로 돌리면 3개가 실패 | 통과 |
 | T154 | 전체 출력 비교 | `python scripts/export_compare.py --old <v0.8.5>`, `same_analysis.py` | 리눅스 | 8,372/8,372, 분석 12/12 같음 | 통과 |
 | T155 | 깨끗한 배포본 재설치 | 소스 묶음을 풀어 새 가상 환경에 깔고 `no_models.py`와 시험 전체, Setup.exe 새 설치 | 리눅스, Wine 10 | [final.md](docs/eval_v100/final.md) | 통과. 새 폴더, 새 가상 환경, 인터넷 없이. 전체 시험 2,331 통과, 96 건너뜀, 0 실패. **새 Windows에서의 재설치는 미실행** |

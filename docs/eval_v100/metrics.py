@@ -2,7 +2,7 @@
 
     python docs/eval_v100/metrics.py            SONATLAS_V1_0_CANDIDATE_METRICS.json을 다시 쓴다
 
-- 환경을 섞지 않는다. 값마다 어디서 쟀는지 적고, 실제 Windows와 CUDA처럼 재지 못한 것은 null과 까닭을 적는다
+- 환경을 섞지 않는다. 값마다 어디서 쟀는지 적고, CUDA처럼 재지 못한 것은 null과 까닭을 적는다
 - 분자와 분모가 있는 값은 [분자, 분모]다
 - 사람이 적는 값(시험 수, 빌드, 커밋)은 results/final.json에만 있다"""
 
@@ -44,7 +44,7 @@ def main() -> int:
         "user_anchors": {"env": linux, "kind": "모의 시작점. 사람이 찍은 것이 아니다", **pins},
         "ui": {"env": f"{linux}, 스크립트가 누름. 사람이 걸린 시간이 아니다", "tasks_before": tasks("ui_tasks_v085"), "tasks_after": tasks("ui_tasks_v090"), "screens_before": fits("fit_v085"), "screens_after": fits("fit_v090")},
         "stability": {"env": linux, "long_run": {k: v for k, v in long_run.items() if k != "series"} | {"series": "docs/eval_v100/results/long_run.json"} if long_run else None, "stall_test": stall, "faults": faults},
-        "wine": final["wine"], "windows_cpu": None, "windows_cuda": None,
+        "wine": final["wine"], "windows_cpu": load("windows_real"), "windows_cuda": None,
         "carried": final["carried"], "adoption": final["adoption"], "verdicts": {k: {"ok": v["ok"], "text": v["text"], "open": [c["condition"] for c in v["conditions"] if c["state"] != "충족"]} for k, v in verdict["verdicts"].items()},
         "not_run": final["not_run"], "unmeasured": dict.fromkeys(final["not_run"]),
     }

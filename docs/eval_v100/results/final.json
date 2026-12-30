@@ -2,7 +2,8 @@
  "measured_at": {
   "전체 시험, 새 환경, 설치 파일, Wine": "e631797",
   "긴 음원, 강제 종료, 디스크 가득, 내보내기 비교, 분석 비교, 구버전": "12afa5c",
-  "note": "두 커밋 사이에 amp와 scripts는 같다. 설치 파일 만드는 코드와 시험만 다르다"
+  "note": "두 커밋 사이에 amp와 scripts는 같다. 설치 파일 만드는 코드와 시험만 다르다",
+  "실제 Windows (2026-12-30)": "0.9.9 RC1 소스 묶음. 앱 코드는 12afa5c와 같음"
  },
  "version": "0.9.9",
  "label": "0.9.9 RC1",
@@ -18,7 +19,7 @@
  "environments": {
   "리눅스": "x86_64 컨테이너, CPU 4코어, 메모리 16GB, Python 3.13.18, PyTorch 2.16.0+cpu, GPU 없음",
   "Wine": "Wine 10.0, Windows 10 19043으로 보임, 인터넷 끊음",
-  "실제 Windows": null,
+  "실제 Windows": "Windows 10 19045, CPU 12개, Python 3.14.6 소스 폴더, PyTorch 2.16.0+cu132. RTX 3070 Ti가 있지만 CPU로만 돌림",
   "실제 CUDA": null
  },
  "tests": {
@@ -41,16 +42,6 @@
    "failed": 0,
    "seconds": 484.15,
    "first_try_failed": 15
-  },
-  "v085": {
-   "without_weights": {
-    "passed": 2310,
-    "skipped": 33
-   },
-   "with_weights": {
-    "passed": 2338,
-    "skipped": 5
-   }
   },
   "note": "시험 수가 는 것은 정확도가 나아졌다는 뜻이 아니다",
   "failed_before_freeze": [
@@ -103,7 +94,27 @@
     "at": "tests/ui/test_separation_real_ui.py::test_a_long_span_joined_both_ways_is_heard_exported_and_reopened",
     "why": "다른 작업 셋과 함께 돌려 메모리 16GB가 모자라 시스템이 시험 프로세스를 끝냄. 혼자 다시 돌려 0 실패"
    }
-  ]
+  ],
+  "after_tool_fix": {
+   "commit": "42ff166",
+   "without_weights": {
+    "passed": 2585,
+    "skipped": 43,
+    "failed": 0,
+    "seconds": 336.57
+   },
+   "note": "점검 도구와 그 시험만 바뀜. 실제 가중치로는 다시 돌리지 않음"
+  },
+  "v085": {
+   "without_weights": {
+    "passed": 2310,
+    "skipped": 33
+   },
+   "with_weights": {
+    "passed": 2338,
+    "skipped": 5
+   }
+  }
  },
  "exports_same": [
   8372,
@@ -184,10 +195,14 @@
   }
  },
  "not_run": {
-  "windows_cpu": "연결된 컴퓨터가 없음. windows_all.bat",
-  "windows_cuda": "장치가 없음. windows_all.bat --device cuda",
-  "vram": "장치가 없음",
-  "speaker_playback": "소리 장치가 없음. 재생기가 장치에 넘길 때까지만 잼",
+  "windows_install": "Setup.exe의 새 설치, 덮어 설치, 제거를 실제 Windows에서 하지 않음",
+  "windows_recovery": "저장 도중 강제 종료를 실제 Windows에서 하지 않음. 42ff166에서 점검 묶음에 넣음",
+  "windows_60min": "60분 곡과 60분 이어 쓰기. windows_all.bat --full",
+  "windows_tests": "전체 시험. pytest가 없었음",
+  "windows_cuda": "컴퓨터는 있지만 CPU로만 돌림. windows_all.bat --device cuda",
+  "windows_asr": "Whisper 가중치와 openai-whisper가 없었음",
+  "vram": "CUDA로 돌리지 않음",
+  "speaker_playback": "실제 Windows의 소리 장치에서 2초가 2.04초 만에 나아간 것까지. 사람이 들은 답이 없음",
   "vox_factory_screen": "프로그램이 없음",
   "openutau_windows": "리눅스용으로 지은 것만 확인",
   "first_time_users": "관찰할 사람이 없음. 스크립트가 누른 값만 있음",

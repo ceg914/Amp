@@ -72,8 +72,8 @@
      "condition": "실제 지원 Windows에서 설치와 복구",
      "state": "미확인",
      "why": [
-      "windows_install: 미실행. 연결된 컴퓨터가 없음. windows_all.bat을 돌리면 채워짐",
-      "windows_recovery: 미실행. 위와 같음"
+      "windows_install: 미실행. 아직 하지 않음. 2026-12-30의 두 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음",
+      "windows_recovery: 미실행. 아직 하지 않음. 그때의 점검 묶음에 강제 종료 시험이 없었음. 42ff166에서 넣음"
      ]
     },
     {

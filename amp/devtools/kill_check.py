@@ -15,6 +15,7 @@ import json
 import os
 import random
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -57,7 +58,7 @@ def tree(root: Path) -> dict[str, str]:
 def child(kind: str, root: Path, work: Path) -> None:
     b = bench(work)
     b.open(root, False)
-    print("READY", flush=True)
+    print(f"READY {os.getpid()}", flush=True)
     for k in range(1, 100_000):
         b.w.doc.move_notes(["n0"], 0.0, 1 if k % 2 else -1)
         b.w.doc.move_notes(["n1"], 0.0, 1 if (k // 2) % 2 else -1)
@@ -106,7 +107,7 @@ def once(kind: str, made: Path, was: list, d: Path, n: int, rnd: random.Random) 
         p.wait()
         return "", ["앱이 뜨지 않음"]
     time.sleep(rnd.uniform(0.0, 0.5))
-    p.kill()
+    os.kill(int(line.split()[1]), getattr(signal, "SIGKILL", signal.SIGTERM))  # Windows의 .venv는 python.exe가 진짜 파이썬을 따로 띄운다. 앱인 쪽을 끝낸다. Windows에서는 TerminateProcess다
     rest = [x.split() for x in p.stdout.read().splitlines() if x.startswith("SAVED ")]
     p.wait()
     done = int(rest[-1][1]) if rest else 0

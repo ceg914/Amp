@@ -1,12 +1,14 @@
 # 최종 회귀와 설치 (v0.9.9 RC1, T149·T154·T155)
 
-앱 코드는 커밋 `12afa5c`에 고정했다. 긴 음원과 출력 비교는 이 커밋에서 돌렸다. 그 뒤에 시험의 준비를 고친 `553e24a`와 설치 파일 만드는 코드를 고친 `e631797`가 있다. 전체 시험, 설치 파일, Wine은 `e631797`에서 다시 돌렸다. 나머지는 문서와 결과뿐이다. 아래 두 명령이 아무것도 내지 않는 것으로 확인한다.
+앱 코드는 커밋 `12afa5c`에 고정했다. 긴 음원과 출력 비교는 이 커밋에서 돌렸다. 그 뒤에 시험의 준비를 고친 `553e24a`와 설치 파일 만드는 코드를 고친 `e631797`가 있다. 전체 시험, 설치 파일, Wine은 `e631797`에서 다시 돌렸다. 그 뒤에 바뀐 코드는 둘이다. `14aa26f`는 소스 묶음을 만드는 스크립트고, `42ff166`은 점검 도구(`amp/devtools`)와 그 시험이다. 사용자가 쓰는 앱의 코드는 그대로다. 아래 명령이 아무것도 내지 않는 것으로 확인한다.
+
+**Setup.exe는 다시 짓지 않았다.** 안에 든 점검 도구는 고치기 전의 것이라 강제 종료 점검이 없고, openai-whisper가 없으면 손상된 모델 점검이 실패로 나온다. 앱의 동작은 같다.
 
 ```bash
-git diff --stat 12afa5c HEAD -- amp scripts requirements.txt requirements-lyrics.txt requirements-dev.txt
+git diff --stat 12afa5c HEAD -- amp ':!amp/devtools' scripts ':!scripts/source_bundle.py' requirements.txt requirements-lyrics.txt requirements-dev.txt
 ```
 ```bash
-git diff --stat e631797 HEAD -- amp scripts installer tests
+git diff --stat e631797 HEAD -- installer
 ```
 
 고정하기까지 전체 시험을 여러 번 돌렸고, 그때마다 드물게 나는 실패를 하나씩 찾았다. 모두 원인을 고치고 처음부터 다시 돌렸다. 시험을 지우거나 한도를 바꾸지 않았다.
@@ -29,6 +31,7 @@ git diff --stat e631797 HEAD -- amp scripts installer tests
 |---|---|---|---|---|
 | 가중치 없이, 4개로 나눠 | 2,580 | 43 | 0 | 317초 |
 | 실제 가중치, 가상 소리 장치, OpenUtau 소스, 2개로 나눠 | 2,620 | 3 | 0 | 661초 |
+| 점검 도구를 고친 `42ff166`, 가중치 없이, 4개로 나눠 | 2,585 | 43 | 0 | 337초 |
 
 - 실제 가중치 시험은 두 번 돌렸다. 첫 번에는 설치 파일을 풀고 Wine과 새 환경 시험까지 함께 돌려 메모리 16GB가 모자랐고, 시스템이 시험 프로세스 하나를 끝내 1개가 실패로 적혔다(종료 코드 1, 2,620 통과). 표는 혼자 다시 돌린 값이다.
 - 가중치 없이 건너뛴 것은 가중치, 소리 장치, OpenUtau 소스가 있어야 하는 시험이다. 둘째 줄에서는 모두 갖추고 돌렸다.
