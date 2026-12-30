@@ -2,7 +2,7 @@
 
     python docs/eval_v100/windows_real.py <묶음.zip> [<묶음.zip> …]        results/windows_real.json을 다시 쓴다
 
-- 정해 둔 항목만 옮긴다: 숫자, 점검의 이름과 상태, 실패한 까닭, 장치 이름. 자유로운 글, 로그, 파일 이름, 경로는 옮기지 않는다
+- 정해 둔 항목만 옮긴다: 숫자, 점검의 이름과 상태, 흉내 낸 오류인지, 실패한 까닭, 장치를 바꾼 시간, 장치 이름. 자유로운 글, 로그, 파일 이름, 경로는 옮기지 않는다
 - 다 쓴 뒤에 폴더 경로나 전자우편이 남았는지 다시 찾아보고, 있으면 쓰지 않는다
 - Wine에서 만든 묶음은 받지 않는다"""
 
@@ -38,7 +38,7 @@ def one(path: Path) -> dict:
         "version": rep["version"], "plan": rep["plan"], "started": rep["started"], "minutes": rep["minutes"], "python": dia.get("python"),
         "system": pick(s, ("system", "release", "build", "cpus", "wine", "install", "device")) | {"gpu": pick(s["gpu"] or {}, ("name", "driver", "total_mb", "torch", "cuda"))},
         "steps": [pick(r, ("name", "code", "seconds", "why")) for r in rep["steps"]],
-        "checks": {st: [{"part": k, "name": c["name"], **({"detail": c.get("detail", "")} if st == "실패" else {})} for k, c in rows if c["status"] == st] for st in dict.fromkeys(c["status"] for _k, c in rows)},
+        "checks": {st: [{"part": k, "name": c["name"], **({"detail": c.get("detail", "")} if st == "실패" or (k == "install_check" and "CUDA" in c["name"]) else {}), **({"how": "모의"} if c.get("how") == "모의" else {})} for k, c in rows if c["status"] == st] for st in dict.fromkeys(c["status"] for _k, c in rows)},
         "lyrics_time": [pick(r, JOB) for r in (dia.get("lyrics_check") or {}).get("rows", ())],
         "songs": [pick(x, SONG) | {k: v for k, v in x.items() if k.startswith("ui_")} | {"cancel_ms": [c["cancel_ms"] for k in ("cancel", "cancel_again") for c in x.get(k, ())],
                   "peak_mb": x["close"]["peak_mb"], "after_close_mb": x["close"]["rss_mb"], "files_held": x["close"]["files_held"]} for x in lr.get("songs", ())],

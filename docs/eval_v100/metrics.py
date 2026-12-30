@@ -30,6 +30,13 @@ def fits(name: str) -> dict:
     return {"fits": [sum(bool(r["fits"]) for r in rows), len(rows)], "not_fitting": [f"{r['screen']} {r['scale']}%" for r in rows if not r["fits"]]}
 
 
+def windows(cuda: bool) -> dict | None:
+    """실제 Windows의 결과를 CUDA로 돌린 것과 아닌 것으로 나눈다. CUDA로 돌린 묶음에도 GPU를 쓰지 않는 점검이 섞여 있다."""
+    d = load("windows_real")
+    runs = [r for r in (d or {}).get("runs", ()) if (r["system"]["device"] == "cuda") == cuda]
+    return {k: v for k, v in d.items() if k != "runs"} | {"runs": runs} if runs else None
+
+
 def main() -> int:
     final, long_run, stall, errors, align, pins, same, verdict, faults = (load(n) for n in (
         "final", "long_run", "stall_load", "ko_errors", "ko_align", "pins_ko_regression", "same_analysis", "verdict", "faults"))
@@ -44,7 +51,7 @@ def main() -> int:
         "user_anchors": {"env": linux, "kind": "모의 시작점. 사람이 찍은 것이 아니다", **pins},
         "ui": {"env": f"{linux}, 스크립트가 누름. 사람이 걸린 시간이 아니다", "tasks_before": tasks("ui_tasks_v085"), "tasks_after": tasks("ui_tasks_v090"), "screens_before": fits("fit_v085"), "screens_after": fits("fit_v090")},
         "stability": {"env": linux, "long_run": {k: v for k, v in long_run.items() if k != "series"} | {"series": "docs/eval_v100/results/long_run.json"} if long_run else None, "stall_test": stall, "faults": faults},
-        "wine": final["wine"], "windows_cpu": load("windows_real"), "windows_cuda": None,
+        "wine": final["wine"], "windows_cpu": windows(False), "windows_cuda": windows(True),
         "carried": final["carried"], "adoption": final["adoption"], "verdicts": {k: {"ok": v["ok"], "text": v["text"], "open": [c["condition"] for c in v["conditions"] if c["state"] != "충족"]} for k, v in verdict["verdicts"].items()},
         "not_run": final["not_run"], "unmeasured": dict.fromkeys(final["not_run"]),
     }

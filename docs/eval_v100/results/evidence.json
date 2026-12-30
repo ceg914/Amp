@@ -119,7 +119,7 @@
    "what": "실제 Windows에서 설치, 덮어 설치, 제거",
    "env": "실제 Windows",
    "status": "미실행",
-   "detail": "아직 하지 않음. 2026-12-30의 두 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음",
+   "detail": "아직 하지 않음. 2026-12-30의 세 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음",
    "source": "docs/eval_v100/windows.md"
   },
   {
@@ -127,16 +127,16 @@
    "what": "실제 Windows에서 강제 종료와 복구",
    "env": "실제 Windows",
    "status": "미실행",
-   "detail": "아직 하지 않음. 그때의 점검 묶음에 강제 종료 시험이 없었음. 42ff166에서 넣음",
+   "detail": "아직 하지 않음. 2026-12-30의 세 번은 강제 종료 시험이 없는 도구로 돌림. 42ff166에서 넣음",
    "source": "docs/eval_v100/windows.md"
   },
   {
    "id": "windows_cuda",
    "what": "실제 CUDA에서 분리, 정렬, 메모리 부족",
    "env": "실제 CUDA",
-   "status": "미실행",
-   "detail": "아직 하지 않음. RTX 3070 Ti가 있는 컴퓨터지만 한 번은 PyTorch 없이, 한 번은 CPU를 골라 돌림",
-   "source": "docs/eval_v100/windows.md"
+   "status": "부분",
+   "detail": "RTX 3070 Ti. 가사 시간 맞추기, 취소 뒤 다시 실행, 장치 전환, 프록시를 막은 실행은 통과. 메모리 부족은 일어나지 않아 확인하지 못함(점검은 실패로 적힘). 분리, 가사 인식은 미실행",
+   "source": "docs/eval_v100/results/windows_real.json"
   },
   {
    "id": "windows_features",
@@ -151,7 +151,7 @@
    "what": "실제 Windows에서 18초, 5분, 30분 곡, 열고 닫기 30번, 10분 이어서 쓰기",
    "env": "실제 Windows",
    "status": "부분",
-   "detail": "모두 끝까지. 앱 오류 0, 닫은 뒤 잡고 있는 파일 0, 음표 그대로. 60분 곡과 60분 이어 쓰기는 미실행. 프로젝트를 열 때의 화면 멈춤이 리눅스보다 김",
+   "detail": "두 번 모두 끝까지. 앱 오류 0, 닫은 뒤 잡고 있는 파일 0, 음표 그대로. 60분 곡과 60분 이어 쓰기는 미실행. 프로젝트를 열 때의 화면 멈춤이 리눅스보다 김(최대 927ms). 10분 이어 쓰기에서 1,421ms 멈춤이 한 번, 까닭을 모름",
    "source": "docs/eval_v100/results/windows_real.json"
   },
   {
@@ -159,7 +159,7 @@
    "what": "CUDA 오류를 흉내 냄",
    "env": "모의",
    "status": "통과",
-   "detail": "CPU로 바꿔 끝남. 실제 결과로 세지 않음",
+   "detail": "CPU로 바꿔 끝남. 계산하다 모자란 때와 정렬 모델을 올리다 모자란 때. 실제 결과로 세지 않음",
    "source": "tests/test_windows_all.py"
   },
   {

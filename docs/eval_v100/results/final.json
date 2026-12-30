@@ -19,8 +19,8 @@
  "environments": {
   "리눅스": "x86_64 컨테이너, CPU 4코어, 메모리 16GB, Python 3.13.18, PyTorch 2.16.0+cpu, GPU 없음",
   "Wine": "Wine 10.0, Windows 10 19043으로 보임, 인터넷 끊음",
-  "실제 Windows": "Windows 10 19045, CPU 12개, Python 3.14.6 소스 폴더, PyTorch 2.16.0+cu132. RTX 3070 Ti가 있지만 CPU로만 돌림",
-  "실제 CUDA": null
+  "실제 Windows": "Windows 10 19045, CPU 12개, Python 3.14.6 소스 폴더, PyTorch 2.16.0+cu132",
+  "실제 CUDA": "같은 컴퓨터의 RTX 3070 Ti 8GB, 드라이버 621.47"
  },
  "tests": {
   "commit": "e631797",
@@ -199,9 +199,9 @@
   "windows_recovery": "저장 도중 강제 종료를 실제 Windows에서 하지 않음. 42ff166에서 점검 묶음에 넣음",
   "windows_60min": "60분 곡과 60분 이어 쓰기. windows_all.bat --full",
   "windows_tests": "전체 시험. pytest가 없었음",
-  "windows_cuda": "컴퓨터는 있지만 CPU로만 돌림. windows_all.bat --device cuda",
+  "windows_cuda": "가사 인식, htdemucs, M0TET, VESPA, RoFormer를 CUDA로 돌리지 않음. 가사 시간 맞추기는 돌림",
   "windows_asr": "Whisper 가중치와 openai-whisper가 없었음",
-  "vram": "CUDA로 돌리지 않음",
+  "vram": "시간 맞추기의 최대값(1,392~1,610MB)만 있음. 다른 모델은 재지 않음",
   "speaker_playback": "실제 Windows의 소리 장치에서 2초가 2.04초 만에 나아간 것까지. 사람이 들은 답이 없음",
   "vox_factory_screen": "프로그램이 없음",
   "openutau_windows": "리눅스용으로 지은 것만 확인",
@@ -211,7 +211,8 @@
   "power_loss": "전원을 끊을 수 없음",
   "screen_reader": "화면 낭독기를 돌리지 않음",
   "tempo_changes_in_score": "박자표가 바뀌는 노래를 앱이 담지 못함",
-  "cost": "기록에 금액이 없음"
+  "cost": "기록에 금액이 없음",
+  "cuda_oom": "GPU 메모리를 499MB만 남겼지만 메모리 부족이 일어나지 않음. 할당 한도를 낮춘 점검은 3457d72에서 넣었고 아직 돌리지 않음"
  },
  "commit": "e631797"
 }
