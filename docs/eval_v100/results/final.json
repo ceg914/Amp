@@ -3,10 +3,11 @@
  "label": "0.9.9 RC1",
  "build": {
   "setup": "SONATLAS-0.9.9-RC1-Setup.exe",
-  "bytes": 106405538,
-  "sha256": "62e7952fe9b123c0e09d40c8b5aa3fe87d457b9f0cf630afd2a1e897cdd66110",
+  "bytes": 106407040,
+  "sha256": "17578945e14103f331ad35c83d8e9f1c18bf0d47ace2a5b42f22094616af62f3",
   "python": "3.13",
   "tool": "installer/build_windows.py, NSIS",
+  "commit": "e631797",
   "note": "리눅스에서 지음. 코드 서명 없음"
  },
  "environments": {
@@ -16,24 +17,24 @@
   "실제 CUDA": null
  },
  "tests": {
-  "commit": "553e24a",
+  "commit": "e631797",
   "without_weights": {
-   "passed": 2578,
-   "skipped": 44,
+   "passed": 2580,
+   "skipped": 43,
    "failed": 0,
-   "seconds": 312.99
+   "seconds": 317.21
   },
   "with_weights": {
-   "passed": 2618,
-   "skipped": 4,
+   "passed": 2620,
+   "skipped": 3,
    "failed": 0,
-   "seconds": 802.1
+   "seconds": 660.94
   },
   "clean_bundle_no_torch_offline": {
-   "passed": 2330,
+   "passed": 2331,
    "skipped": 96,
    "failed": 0,
-   "seconds": 477.11,
+   "seconds": 484.15,
    "first_try_failed": 15
   },
   "v085": {
@@ -86,7 +87,7 @@
  ],
  "wine": {
   "env": "Wine 10. 실제 Windows가 아니다",
-  "upgrade_seconds": 15,
+  "upgrade_seconds": 36,
   "fresh_seconds": 13,
   "sources_same": [
    369,
@@ -101,7 +102,7 @@
    16009
   ],
   "windows_all_quick": {
-   "minutes": 6.0,
+   "minutes": 6.8,
    "diagnose": {
     "통과": 37,
     "건너뜀": 5,
