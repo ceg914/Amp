@@ -26,6 +26,7 @@ from amp.app import theme
 from amp.app.widgets.link_box import LinkBox
 from amp.app.widgets.rows import pick_row
 from amp.compare import review as R
+from amp.engine.context import CancelToken
 
 COLUMNS = ("상태", "심각도", "유형", "시작", "끝", "대상", "사유")
 STATUS_MARK = {"open": "●", "checked": "✓", "fixed": "✔", "ignored": "–", "recheck": "↻"}
@@ -212,6 +213,7 @@ class ReviewController(QObject):
         self._timer.setInterval(500)
         self._timer.timeout.connect(self.refresh)
         self._seq = 0
+        self._token = CancelToken()  # 돌고 있는 검토의 것
         self.panel.rowActivated.connect(self._on_row)
         self.panel.actionRequested.connect(self.on_action)
         for w in (self.panel.category, self.panel.severity):
@@ -243,6 +245,7 @@ class ReviewController(QObject):
         stems = dict(getattr(w.session, "raw_stems", {}) or {})
         self._seq += 1
         seq = self._seq
+        self._token.cancel()  # 앞서 시작한 검토는 멈춘다. 전에는 긴 곡을 고칠 때마다 쌓여 작업 자리 셋을 모두 차지했다 (v0.9.9)
 
         def job(progress, token):
             items = R.note_rules(notes, analysis, ranges, split, original)
@@ -250,10 +253,11 @@ class ReviewController(QObject):
             items += R.vocal_rules(lyrics, groups)
             v, i = stems.get("vocals"), stems.get("instrumental")
             if v is not None and i is not None:
-                items += R.separation_leak_rules(notes, v.mono(), i.mono(), v.sample_rate)
+                items += R.separation_leak_rules(notes, v.mono, i.mono, v.sample_rate, token.raise_if_cancelled)
             return items
 
         handle = w.runner.submit("분석 오류 검토", job)
+        self._token = handle.token
 
         def done(items) -> None:
             if seq != self._seq:

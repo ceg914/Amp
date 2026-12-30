@@ -222,9 +222,10 @@ class TranscriptionPipeline:
         curve = build_curve(frames.f0_hz, frames.voiced_prob, frames.rms, frames.frame_rate, frames.start_time,
                             rms_fine=frames.rms_fine)
         params = dataclasses.replace(st.note_params(), syllable_starts=tuple(req.syllable_starts))
+        token.raise_if_cancelled()
         artic = articulation_envelope(frames.onset, frames.rms, frames.frame_rate, rms_fine=frames.rms_fine,
                                       voiced_prob=frames.voiced_prob, f0_hz=frames.f0_hz)
-        notes = detect_notes(curve, artic, params)
+        notes = detect_notes(curve, artic, params, token.raise_if_cancelled)
         notes_report(1.0, f"음표 {len(notes)}개 검출")
         if not separate and (w := unseparated_sparse_warning(notes, req.audio.duration)):
             warnings.append(w)
@@ -490,12 +491,12 @@ def unseparated_sparse_warning(notes, duration: float) -> str | None:
             "분석 설정의 보컬 분리를 Demucs나 RoFormer로 바꾸거나, 분석 > 외부 분리 결과 가져오기를 쓰세요.")
 
 
-def redetect_notes(result: AnalysisResult, settings: AnalysisSettings, syllable_starts=()) -> AnalysisResult:
-    """보컬 분리·피치 추출 결과는 그대로 두고 음표 검출만 다시 한다."""
+def redetect_notes(result: AnalysisResult, settings: AnalysisSettings, syllable_starts=(), check: Callable[[], None] = lambda: None) -> AnalysisResult:
+    """보컬 분리·피치 추출 결과는 그대로 두고 음표 검출만 다시 한다. check: 취소를 본다 (notes.detect_notes)."""
     if result.pitch_curve is None:
         raise AnalysisError("피치 곡선이 없어 음표를 다시 검출할 수 없습니다. 먼저 분석을 실행하세요.")
     params = dataclasses.replace(settings.note_params(), syllable_starts=tuple(syllable_starts))
-    notes = detect_notes(result.pitch_curve, result.onset_envelope, params)
+    notes = detect_notes(result.pitch_curve, result.onset_envelope, params, check)
     models = dict(result.models)
     models["notes"] = ModelInfo("segment", NOTES_VERSION, params=dataclasses.asdict(params))
     merged = dict(result.settings)

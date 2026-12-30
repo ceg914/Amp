@@ -42,12 +42,14 @@ class AudioData:
     def duration(self) -> float:
         return self.frames / self.sample_rate
 
-    def mono(self) -> np.ndarray:
+    def mono(self, part: slice = slice(None)) -> np.ndarray:
+        """part만 합칠 수도 있다. 60분 곡 전체를 합친 사본은 635MB다."""
+        x = self.samples[part]
         if self.channels == 1:
-            return self.samples[:, 0]
+            return x[:, 0]
         # mean(axis=1)은 행마다 줄이는 방식이라 느리다(5분 스테레오 약 0.22초). 열을 차례로 더해 나누면 값은 같고 약 7배 빠르다
-        out = self.samples[:, 0].astype(np.float32, copy=True)
+        out = x[:, 0].astype(np.float32, copy=True)
         for c in range(1, self.channels):
-            out += self.samples[:, c]
+            out += x[:, c]
         out /= np.float32(self.channels)
         return out

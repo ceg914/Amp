@@ -22,6 +22,7 @@ from amp.audio.data import AudioData
 from amp.audio.spectrogram import RESOLUTION_LABELS
 from amp.audio.stretch import SPEEDS, StretchCache
 from amp.audio.synth import render_track
+from amp.engine.context import CancelToken
 
 log = logging.getLogger(__name__)
 MIDI_TRACK = "midi"
@@ -42,6 +43,7 @@ class ListeningController(QObject):
         self.midi_on = False
         self.midi_gain = 0.6
         self._midi_dirty = True
+        self._midi_token = CancelToken()  # 만들고 있는 음표 소리의 것
         self._midi_timer = QTimer(self)
         self._midi_timer.setSingleShot(True)
         self._midi_timer.setInterval(350)
@@ -351,7 +353,9 @@ class ListeningController(QObject):
             return  # 느린 재생 중에 바꾸면 다시 늘려야 하므로 멈춘 뒤 반영한다 (_on_player_state)
         notes = list(self.w.doc.score.notes())
         sr, frames, ch = audio.sample_rate, audio.frames, min(audio.channels, 2)
+        self._midi_token.cancel()  # 앞서 시작한 것은 옛 음표로 만든 소리다
         handle = self.w.runner.submit("음표 소리 만들기", lambda p, t: render_track(notes, frames, sr, ch))
+        self._midi_token = handle.token
 
         def done(arr) -> None:
             if not self.midi_on or self.player._audio is not audio:

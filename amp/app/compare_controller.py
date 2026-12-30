@@ -33,6 +33,7 @@ from amp.compare.align import auto_align
 from amp.compare.reference import ScoreAlignment
 from amp.compare.score_io import build_reference, guess_vocal_part, read_score, sha256_bytes
 from amp.core.pitch import note_name
+from amp.engine.context import CancelToken
 
 MODES = {"auto": "자동 채보만", "ref": "참조 악보만", "both": "둘 다", "diff": "차이 강조"}
 SCORE_FILTER = "악보 (*.mid *.midi *.musicxml *.xml *.mxl);;MIDI (*.mid *.midi);;MusicXML (*.musicxml *.xml *.mxl)"
@@ -162,6 +163,7 @@ class CompareController(QObject):
         self.report: INT.IntonationReport | None = None
         self.mode = "both"
         self._seq = 0
+        self._token = CancelToken()  # 돌고 있는 비교의 것
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(300)
@@ -339,6 +341,7 @@ class CompareController(QObject):
     def recompute(self) -> None:
         ref = self.ref
         an = self.w.doc.project.analysis
+        self._token.cancel()  # 차례를 기다리는 앞의 비교는 시작하지 않는다
         self._seq += 1  # 견줄 것이 없어도 앞서 시작한 비교는 버린다 (v0.9.9. 전에는 다른 프로젝트의 비교표가 뜰 수 있었다)
         if ref is None or an is None or an.pitch_curve is None:
             self.report = None
@@ -350,6 +353,7 @@ class CompareController(QObject):
         curve, dur = alt if alt is not None else an.pitch_curve, an.duration
         seq = self._seq
         handle = self.w.runner.submit("음정 비교", lambda p, t: INT.analyse(ref, curve, notes, dur))
+        self._token = handle.token
 
         def done(rep) -> None:
             if seq == self._seq:

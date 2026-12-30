@@ -7,12 +7,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 
 BASE_BUCKET = 32  # 가장 세밀한 레벨에서 버킷 하나가 묶는 샘플 수
 LEVEL_FACTOR = 4
+STEP = 1 << 18  # 가장 세밀한 레벨을 한 번에 이만큼의 버킷씩 만든다
 MIN_BUCKETS = 64  # 버킷이 이보다 적어지면 더 거친 레벨을 만들지 않는다
 
 
@@ -32,18 +34,24 @@ class WaveformPeaks:
         self.levels = levels
 
     @classmethod
-    def build(cls, mono: np.ndarray, sample_rate: int) -> "WaveformPeaks":
+    def build(cls, mono: np.ndarray, sample_rate: int, check: Callable[[], None] = lambda: None) -> "WaveformPeaks":
+        """check: 조금 볼 때마다 부른다. 취소됐으면 예외를 던진다."""
+        check()
         mono = np.asarray(mono, dtype=np.float32)
         n = mono.shape[0]
         if n == 0:
             empty = np.zeros(0, dtype=np.float32)
             return cls(sample_rate, 0, [PeakLevel(BASE_BUCKET, empty, empty)])
         n_buckets = -(-n // BASE_BUCKET)
-        padded = np.empty(n_buckets * BASE_BUCKET, dtype=np.float32)
-        padded[:n] = mono
-        padded[n:] = mono[-1]  # 마지막 값으로 채워 min/max가 왜곡되지 않게 한다
-        blocks = padded.reshape(n_buckets, BASE_BUCKET)
-        levels = [PeakLevel(BASE_BUCKET, blocks.min(axis=1), blocks.max(axis=1))]
+        lows, highs = np.empty(n_buckets, dtype=np.float32), np.empty(n_buckets, dtype=np.float32)
+        for a in range(0, n_buckets, STEP):  # 한꺼번에 하면 60분 곡에서 취소를 보지 못하는 동안이 길고 소리만 한 메모리를 한 벌 더 쓴다
+            check()
+            block = mono[a * BASE_BUCKET:(a + STEP) * BASE_BUCKET]
+            if len(block) % BASE_BUCKET:  # 마지막 값으로 채워 min/max가 왜곡되지 않게 한다
+                block = np.concatenate([block, np.full(-len(block) % BASE_BUCKET, mono[-1], dtype=np.float32)])
+            block = block.reshape(-1, BASE_BUCKET)
+            lows[a:a + STEP], highs[a:a + STEP] = block.min(axis=1), block.max(axis=1)
+        levels = [PeakLevel(BASE_BUCKET, lows, highs)]
         while levels[-1].mins.shape[0] // LEVEL_FACTOR >= MIN_BUCKETS:
             prev = levels[-1]
             m = prev.mins.shape[0]

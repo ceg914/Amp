@@ -937,8 +937,9 @@ class ProjectSession(QObject):
             out = TranscriptionPipeline().run(req, progress, token)
             # 파형 요약은 작업 스레드에서 만든다. 화면 스레드에서 만들면 5분 곡 스템 둘에 0.7초쯤 화면이 멈췄다
             # (사용자 Windows 로그: 분석 실행 직후 0.65~1.05초 멈춤)
+            token.raise_if_cancelled()
             eff = apply_no_vocal(out.stems, ranges) if out.stems else {}
-            return out, eff, {name: WaveformPeaks.build(a.mono(), a.sample_rate) for name, a in eff.items()}
+            return out, eff, {name: WaveformPeaks.build(a.mono(), a.sample_rate, token.raise_if_cancelled) for name, a in eff.items()}
 
         handle = self._submit("보컬 분석", job)
         self._track_analysis(handle)
@@ -971,7 +972,7 @@ class ProjectSession(QObject):
 
         def job(progress, token):
             t0 = time.perf_counter()
-            new = redetect_notes(result, settings, starts)
+            new = redetect_notes(result, settings, starts, token.raise_if_cancelled)
             return new, time.perf_counter() - t0
 
         handle = self._submit("음표 다시 검출", job)

@@ -71,8 +71,13 @@ class _Runnable(QRunnable):
 
     def run(self) -> None:
         h = self._handle
+        # 아주 빨리 끝난 작업은 스레드 풀에 넘기는 도중에 끝나, 이 객체가 지워지지 않고 남을 때가 있다 (600개에 6~14개).
+        # 작업이 쥔 소리(60분 곡이면 2.4GB)까지 남지 않게 여기서 놓는다 (v0.9.9)
+        fn, self._fn = self._fn, None
         try:
-            result = self._fn(self._progress, h.token)
+            if h.token.cancelled:  # 차례를 기다리는 동안 취소됐다. 시작하지 않는다 (v0.9.9)
+                raise AnalysisCancelled
+            result = fn(self._progress, h.token)
         except AnalysisCancelled:
             h.cancelled.emit()
         except AmpError as e:

@@ -13,7 +13,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Iterable, Mapping
+from typing import Callable, Iterable, Mapping
 
 import numpy as np
 
@@ -361,11 +361,13 @@ def vocal_rules(state, groups: Mapping) -> list[ReviewItem]:
     return out
 
 
-def separation_leak_rules(notes: list, vocals: np.ndarray | None, instrumental: np.ndarray | None, sr: int) -> list[ReviewItem]:
+def separation_leak_rules(notes: list, vocals, instrumental, sr: int, check: Callable[[], None] = lambda: None) -> list[ReviewItem]:
     """음표 음높이의 배음 1~8에서 보컬 트랙 에너지 ÷ 반주 트랙 에너지 (dB). 반주가 훨씬 크면 분리 결과에 반주가 섞였을 수 있다.
-    분리 품질을 판정하는 점수가 아니라, 직접 들어 볼 곳을 고르는 기준이다."""
+    분리 품질을 판정하는 점수가 아니라, 직접 들어 볼 곳을 고르는 기준이다.
+    vocals, instrumental: 한 채널 배열이거나 slice를 받아 그 자리의 한 채널을 주는 함수. check: 음표마다 부른다. 취소됐으면 예외를 던진다."""
     if vocals is None or instrumental is None:
         return []
+    voc, ins = (x if callable(x) else x.__getitem__ for x in (vocals, instrumental))
     out = []
     n_fft = 4096
     win = np.hanning(n_fft)
@@ -374,20 +376,17 @@ def separation_leak_rules(notes: list, vocals: np.ndarray | None, instrumental: 
         a, b = int(n.start * sr), int(n.end * sr)
         if b - a < n_fft // 2:
             continue
+        check()
         f0 = 440.0 * 2 ** ((n.pitch - 69) / 12)
+        bands = [(freqs > f0 * h * 0.97) & (freqs < f0 * h * 1.03) for h in range(1, 9) if f0 * h <= 8000]
         ev = ei = 0.0
         for s in range(a, max(a + 1, b - n_fft), n_fft // 2):
-            v = vocals[s:s + n_fft]
-            i = instrumental[s:s + n_fft]
+            v, i = voc(slice(s, s + n_fft)), ins(slice(s, s + n_fft))
             if len(v) < n_fft:
                 break
             fv = np.abs(np.fft.rfft(v * win)) ** 2
             fi = np.abs(np.fft.rfft(i * win)) ** 2
-            for h in range(1, 9):
-                fh = f0 * h
-                if fh > 8000:
-                    break
-                band = (freqs > fh * 0.97) & (freqs < fh * 1.03)
+            for band in bands:
                 ev += fv[band].sum()
                 ei += fi[band].sum()
         if ev + ei <= 0:

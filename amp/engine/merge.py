@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass
+from itertools import accumulate
 
 from amp.core.model import AnalysisResult, Note, Project, Score
 from amp.core.tempo import TempoMap
@@ -47,6 +49,19 @@ def summarize(project: Project) -> ScoreSummary:
 
 def _overlap(a: Note, b: Note) -> float:
     return max(0.0, min(a.end, b.end) - max(a.start, b.start))
+
+
+def _nearby(notes: list[Note]):
+    """음표 하나와 시간이 겹치는 것만 돌려주는 함수. 모두와 견주면 60분 곡(음표 7,198개)에서 화면이 1~2초 멈췄다 (v0.9.9)."""
+    order = sorted(notes, key=lambda n: n.start)
+    starts, far = [n.start for n in order], list(accumulate((n.end for n in order), max))  # far: 여기까지의 가장 늦은 끝
+
+    def near(n: Note):
+        k = bisect_left(starts, n.end) - 1
+        while k >= 0 and far[k] > n.start:
+            yield order[k]
+            k -= 1
+    return near
 
 
 CARRY_TOL_S = 1e-6
@@ -101,8 +116,9 @@ def plan_reanalysis(project: Project, new: AnalysisResult, mode: str = KEEP_EDIT
     protected = [n for n in current if project.note_status(n) != "original"]
     removable = [n for n in current if project.note_status(n) == "original"]
     added, dropped = [], []
+    near = _nearby(protected)
     for n in fresh:
-        if any(_overlap(n, p) > OVERLAP_LIMIT * n.duration for p in protected):
+        if any(_overlap(n, p) > OVERLAP_LIMIT * n.duration for p in near(n)):
             dropped.append(n)
         else:
             added.append(n)

@@ -38,6 +38,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -192,7 +193,8 @@ def _vibrato(filled: np.ndarray, center: np.ndarray, s: int, e: int, fr: float) 
     return None
 
 
-def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetectionParams) -> list[Note]:
+def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetectionParams, check: Callable[[], None] = lambda: None) -> list[Note]:
+    """check: 조금 볼 때마다 부른다. 취소됐으면 예외를 던진다. 없으면 60분 곡에서 취소가 17초까지 걸렸다 (v0.9.9)."""
     fr = curve.frame_rate
     midi = curve.midi().astype(np.float64)
     conf = np.asarray(curve.confidence, dtype=np.float64)
@@ -208,9 +210,9 @@ def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetect
         if b - a < island:
             voiced[a:b] = False
 
-    onset_ok = None
+    onset_ok = o = None
     if onset is not None and params.split_strength is not None and len(onset) == n:
-        o = np.asarray(onset, dtype=np.float64)
+        o = np.asarray(onset, dtype=np.float64)  # 아래의 줄마다 다시 바꾸면 곡의 길이의 제곱으로 느려진다
         peak = np.r_[False, (o[1:-1] >= o[:-2]) & (o[1:-1] >= o[2:]), False] if n >= 3 else np.zeros(n, bool)
         onset_ok = peak & (o >= params.split_strength)
 
@@ -232,6 +234,7 @@ def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetect
     segs: list[_Seg] = []
     region_of: list[int] = []
     for r_idx, (a, b) in enumerate(voiced_runs(bridged)):
+        check()
         size = min(win, b - a) | 1
         c = median_filter(filled[a:b], size=size, mode="nearest")
         center[a:b] = c
@@ -240,11 +243,11 @@ def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetect
         region_onset = onset_ok is not None and bool(onset_ok[max(0, a - GAP_ONSET_BEFORE):a + GAP_ONSET_AFTER].any())
         snapped = [False] * len(bounds)
         if onset_ok is not None:
-            bounds, snapped = _snap_to_onsets(bounds, a, np.asarray(onset, dtype=np.float64), onset_ok, fr)
+            bounds, snapped = _snap_to_onsets(bounds, a, o, onset_ok, fr)
         for i_b, (s, e) in enumerate(zip(bounds, bounds[1:])):
             pieces = [(a + s, a + e, False)]
             if onset_ok is not None:
-                pieces = _split_on_onsets(a + s, a + e, np.asarray(onset, dtype=np.float64), onset_ok, min_len)
+                pieces = _split_on_onsets(a + s, a + e, o, onset_ok, min_len)
             for ps, pe, onset_start in pieces:
                 first = ps == a + s
                 articulated = onset_start or (first and snapped[i_b]) or (ps == a and region_onset)
@@ -252,15 +255,20 @@ def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetect
                 region_of.append(r_idx)
 
     for seg in segs:
+        check()
         _evaluate(seg, midi, filled, center, conf, voiced)
     orn_len = max(2, int(round(params.ornament_min_s * fr))) if params.ornament_min_s else None
     detect = max(0.5, params.change_semitones - DETECT_TOLERANCE)
-    segs, region_of = _absorb_short(segs, region_of, min_len, midi, filled, center, conf, voiced, orn_len, detect)
+    segs, region_of = _absorb_short(segs, region_of, min_len, midi, filled, center, conf, voiced, orn_len, detect, check)
+    check()
     segs, region_of = _absorb_glides(segs, region_of, fr, midi, filled, center, conf, voiced)
+    check()
     segs = _merge_same_pitch(segs, region_of, int(round(params.merge_gap_s * fr)), midi, filled, center, conf, voiced,
                              blocked)
+    check()
     if params.ornament_min_s:
         segs = _carve_ornaments(segs, params, fr, min_len, midi, filled, center, conf, voiced)
+    check()
     if params.merge_approach and onset is not None and len(onset) == n:
         syl = np.sort(np.asarray([(t - curve.start_time) * fr for t in params.syllable_starts], dtype=np.float64))
         segs = _absorb_approaches(segs, np.asarray(onset, dtype=np.float64), fr, midi, filled, center, conf, voiced,
@@ -268,6 +276,7 @@ def detect_notes(curve: PitchCurve, onset: np.ndarray | None, params: NoteDetect
 
     notes = []
     for seg in segs:
+        check()
         if not (params.pitch_low <= seg.pitch <= params.pitch_high):
             continue
         if voiced[seg.s:seg.e].mean() < MIN_VOICED_FRACTION:
@@ -327,7 +336,7 @@ def _split_on_onsets(s: int, e: int, onset: np.ndarray, ok: np.ndarray, min_len:
     return [(edges[i], edges[i + 1], i > 0) for i in range(len(edges) - 1)]
 
 
-def _absorb_short(segs, region_of, min_len, midi, filled, center, conf, voiced, orn_len=None, detect=0.7):
+def _absorb_short(segs, region_of, min_len, midi, filled, center, conf, voiced, orn_len=None, detect=0.7, check=lambda: None):
     """최소 길이보다 짧은 조각을 가까운 높이의 이웃에 합치거나, 이웃이 없으면 버린다.
 
     orn_len이 있으면(표준·정밀) 합칠 이웃과의 경계가 뚜렷한 재발음이고, 길이가 orn_len 이상이며,
@@ -336,6 +345,7 @@ def _absorb_short(segs, region_of, min_len, midi, filled, center, conf, voiced, 
     segs = list(segs)
     region_of = list(region_of)
     while True:
+        check()
         short = [i for i, g in enumerate(segs) if (g.e - g.s) < min_len and not g.ornament]
         if not short:
             break

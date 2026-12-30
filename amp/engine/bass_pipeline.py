@@ -142,7 +142,7 @@ class BassPipeline:
                 lambda d: _load_pitch(d, expected), pitch_report, warnings)
         token.raise_if_cancelled()
         report(0.96, "베이스 음표 검출 중")
-        notes, curve, _art = detect_bass_notes(frames, req.options)
+        notes, curve, _art = detect_bass_notes(frames, req.options, token.raise_if_cancelled)
         report(1.0, f"베이스 음표 {len(notes)}개")
         pmeta = {**{k: meta.get(k) for k in ("fmin", "fmax", "frame_rate")}, "notes_version": BASS_NOTES_VERSION,
                  "warnings": warnings}

@@ -390,6 +390,11 @@ def one_song(b: Bench, minutes: float, full: bool, log) -> tuple[dict, Path]:
         b.wait(1.0)
         d["analysis_after_cancel"] = {"seconds": round(time.perf_counter() - t, 1), "notes": len(b.w.doc.project.analysis.notes) if b.w.doc.project.analysis else 0}
         d["ui_analysis"] = b.take_gaps()
+        # 앞서 분석한 곡은 피치를 다시 재지 않아 분리 결과 읽기, 음표 찾기, 파형 준비에 바로 닿는다. 그 자리마다 취소해 본다
+        d["cancel_again"] = [b.cancel_analysis(round(k * minutes, 2)) for k in (0.02, 0.05, 0.08, 0.11, 0.14)]
+        b.wait(1.0)
+        d["after_again"] = resources()
+        d["ui_again"] = b.take_gaps()
     b.w.save()
     d["close"] = b.close()
     log(f"{minutes:g}분: 만들기 {d['create_ms'] / 1000:.1f}초, 찾아가기 P95 {d['seek_ms']['p95']}ms, 취소 {[c.get('cancel_ms') for c in d['cancel']]}ms, 닫은 뒤 {d['close'].get('rss_mb')}MB")
@@ -548,7 +553,7 @@ def text(rep: dict) -> str:
     out = [f"긴 음원과 오래 쓰기: SONATLAS {rep['version']}, {rep['system']}{' (Wine, 실제 Windows 아님)' if rep.get('wine') else ''}, CPU {rep['cpus']}개"]
     for s in rep["songs"]:
         out.append(f"- {s['minutes']:g}분 (음표 {s['notes']}개): 만들기 {s['create_ms'] / 1000:.1f}초 · 찾아가기 P95 {s['seek_ms']['p95']}ms · 확대·이동 중 지연 P95 {s['ui_zoom']['p95_ms']}ms, 최대 {s['ui_zoom']['max_ms']}ms · "
-                   f"저장 {s['save']['ms']:.0f}ms · 분석 취소 {'·'.join(str(c.get('cancel_ms', '끝난 뒤')) for c in s['cancel'])}ms · 최대 메모리 {max(s[k].get('peak_mb', 0) for k in ('after_create', 'after_stems', 'close')):.0f}MB · 닫은 뒤 {s['close'].get('rss_mb')}MB, 잡고 있는 파일 {s['close']['files_held']}개")
+                   f"저장 {s['save']['ms']:.0f}ms · 분석 취소 {'·'.join(str(c.get('cancel_ms', '끝난 뒤')) for c in s['cancel'] + s.get('cancel_again', []))}ms · 최대 메모리 {max(s[k].get('peak_mb', 0) for k in ('after_create', 'after_stems', 'close')):.0f}MB · 닫은 뒤 {s['close'].get('rss_mb')}MB, 잡고 있는 파일 {s['close']['files_held']}개")
     if r := rep.get("reopen"):
         out.append(f"- 열고 닫기 {r['times']}번: 닫은 뒤 메모리 {r.get('rss_mb')}, 스레드 {r.get('threads')}, 잡고 있는 파일 {r['files_held']}개")
     if s := rep.get("soak"):

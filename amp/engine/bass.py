@@ -206,8 +206,8 @@ def snap_starts_to_onsets(notes: list[Note], onsets: list[float], max_shift_s: f
     return out
 
 
-def detect_bass_notes(frames, options: BassOptions) -> tuple[list[Note], object, np.ndarray]:
-    """피치 결과(PitchFrames) → (베이스 음표, 피치 곡선, 재발음 지표). 피치 곡선은 바꾸지 않는다."""
+def detect_bass_notes(frames, options: BassOptions, check=lambda: None) -> tuple[list[Note], object, np.ndarray]:
+    """피치 결과(PitchFrames) → (베이스 음표, 피치 곡선, 재발음 지표). 피치 곡선은 바꾸지 않는다. check: 취소를 본다 (notes.detect_notes)."""
     from amp.engine.notes import detect_notes
     from amp.engine.pitch_post import articulation_envelope, build_curve
     from amp.engine.settings import AnalysisSettings
@@ -220,7 +220,7 @@ def detect_bass_notes(frames, options: BassOptions) -> tuple[list[Note], object,
     st = AnalysisSettings(sensitivity="standard", min_note_ms=80.0, pitch_change_semitones=1.0,
                           pitch_low=max(0, lo - 1), pitch_high=min(127, hi + 1))
     params = dataclasses.replace(st.note_params(), merge_approach=False)  # 베이스에는 끌어올림 흡수가 맞지 않는다
-    notes = detect_notes(curve, art, params)
+    notes = detect_notes(curve, art, params, check)
     onsets = [t + frames.start_time for t in pluck_onsets(frames.rms_fine, frames.frame_rate, options.split_rise_db)]
     return snap_starts_to_onsets(split_at_onsets(notes, onsets), onsets), curve, art
 
