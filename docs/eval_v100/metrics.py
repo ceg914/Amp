@@ -35,7 +35,7 @@ def main() -> int:
         "final", "long_run", "stall_load", "ko_errors", "ko_align", "pins_ko_regression", "same_analysis", "verdict", "faults"))
     linux = "리눅스 CPU 4코어, 메모리 16GB, 가상 화면"
     out = {
-        "schema": 3, "version": final["version"], "label": final["label"], "commit": final["commit"], "build": final["build"], "environments": final["environments"],
+        "schema": 3, "version": final["version"], "label": final["label"], "commit": final["commit"], "measured_at": final["measured_at"], "build": final["build"], "environments": final["environments"],
         "definitions": {"counts": "[분자, 분모]. 정렬하지 못한 음절은 분모에 남긴다", "null": "재지 않았다. 까닭은 not_run", "carried": "v0.8.5의 보고값이다. 관련 코드가 같음을 확인했고 다시 재지 않았다",
                         "regression": "이미 열어 본 자료의 회귀 비교다. 개선의 독립 근거가 아니다"},
         "tests": final["tests"],

@@ -1,4 +1,9 @@
 {
+ "measured_at": {
+  "전체 시험, 새 환경, 설치 파일, Wine": "e631797",
+  "긴 음원, 강제 종료, 디스크 가득, 내보내기 비교, 분석 비교, 구버전": "12afa5c",
+  "note": "두 커밋 사이에 amp와 scripts는 같다. 설치 파일 만드는 코드와 시험만 다르다"
+ },
  "version": "0.9.9",
  "label": "0.9.9 RC1",
  "build": {
@@ -74,6 +79,29 @@
      17177.4
     ],
     "rss_mb_per_hour": 100.28
+   },
+   {
+    "commit": "12afa5c",
+    "test": "새 환경에 푼 소스 묶음의 시험 전체",
+    "failed": 15,
+    "why": "PyTorch가 없을 때 건너뛰지 않음 12, 띄어쓰기가 든 폴더 2, 임시 폴더를 함께 씀 1"
+   },
+   {
+    "commit": "553e24a",
+    "test": "설치 파일을 풀어 본 검사",
+    "files": 34,
+    "why": "direct_url.json에 빌드 폴더의 경로"
+   }
+  ],
+  "failed_after_freeze": [
+   {
+    "commit": "e631797",
+    "test": "전체 시험, 실제 가중치, 첫 번",
+    "exit": 1,
+    "passed": 2620,
+    "failed": 1,
+    "at": "tests/ui/test_separation_real_ui.py::test_a_long_span_joined_both_ways_is_heard_exported_and_reopened",
+    "why": "다른 작업 셋과 함께 돌려 메모리 16GB가 모자라 시스템이 시험 프로세스를 끝냄. 혼자 다시 돌려 0 실패"
    }
   ]
  },
@@ -86,6 +114,7 @@
   24
  ],
  "wine": {
+  "commit": "e631797",
   "env": "Wine 10. 실제 Windows가 아니다",
   "upgrade_seconds": 36,
   "fresh_seconds": 13,
@@ -169,5 +198,5 @@
   "tempo_changes_in_score": "박자표가 바뀌는 노래를 앱이 담지 못함",
   "cost": "기록에 금액이 없음"
  },
- "commit": "12afa5c"
+ "commit": "e631797"
 }
