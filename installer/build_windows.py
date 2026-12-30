@@ -27,6 +27,7 @@ import zipfile
 from email.parser import Parser
 from itertools import chain
 from pathlib import Path
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -207,6 +208,35 @@ def stage_lib(wheels: list[Path], stage: Path) -> None:
     # .pyi는 지우지 않는다: librosa가 실행 중에 __init__.pyi를 읽어 하위 모듈을 찾는다 (lazy_loader.attach_stub)
     for p in chain(dst.rglob("*.lib"), dst.rglob("*.pdb")):
         p.unlink()
+    drop_direct_urls(dst)
+
+
+def drop_direct_urls(lib: Path) -> int:
+    """pip은 파일로 설치한 패키지마다 그 파일이 있던 폴더를 direct_url.json에 적는다. 본인 PC에서 지으면 사용자 이름이 배포된다. 지운 수를 돌려준다."""
+    found = sorted(lib.glob("*.dist-info/direct_url.json"))
+    for p in found:
+        p.unlink()
+        record = p.with_name("RECORD")
+        if record.is_file():
+            lines = record.read_text(encoding="utf-8").splitlines(keepends=True)
+            record.write_text("".join(ln for ln in lines if not ln.startswith(f"{p.parent.name}/direct_url.json,")), encoding="utf-8", newline="")
+    return len(found)
+
+
+def check_no_build_paths(stage: Path, folders: list[Path]) -> None:
+    """설치 폴더의 어느 파일에도 지은 컴퓨터의 폴더 경로가 없어야 한다. 있으면 멈춘다. 경로는 화면에 옮기지 않고 파일 이름만 적는다."""
+    needles = set()
+    for d in folders:
+        for text in (str(d), d.as_posix(), str(d).replace("\\", "\\\\"), quote(d.as_posix(), safe="/:")):
+            needles |= {text.encode("utf-8"), text.encode("utf-16-le")}
+    bad = []
+    for p in sorted(stage.rglob("*")):
+        if p.is_file():
+            data = p.read_bytes()
+            if any(n in data for n in needles):
+                bad.append(p.relative_to(stage).as_posix())
+    if bad:
+        raise SystemExit("지은 컴퓨터의 폴더 경로가 들어간 파일이 있습니다: " + ", ".join(bad[:10]) + (f" 밖 {len(bad) - 10}개" if len(bad) > 10 else ""))
 
 
 def pe_imports(path: Path) -> set[str]:
@@ -364,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
     check_dlls(stage)
     compile_python(stage)
     build_launcher(work, stage, version, number)
+    check_no_build_paths(stage, [cache, work, ROOT])
     for d in sorted(stage.iterdir()):
         print(f"  {d.name}: {(tree_kb(d) if d.is_dir() else d.stat().st_size // 1024) / 1024:.1f}MB")
     if a.stage_only:

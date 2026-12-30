@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,6 +70,28 @@ def test_build_requires_files_the_app_needs_at_run_time():
     for f in build.MUST_HAVE:
         if f.startswith("app/") and f != "app/bundled.txt":
             assert (ROOT / f[4:]).is_file(), f
+
+
+def test_build_folder_paths_do_not_ship(tmp_path):
+    """pip이 direct_url.json에 적는 휠의 폴더 (본인 PC에서 지으면 Windows 사용자 이름)가 설치 파일에 들어가지 않는다."""
+    home = tmp_path / "사용자 홍길동" / "cache"
+    stage = tmp_path / "stage"
+    info = stage / "lib" / "mido-1.3.3.dist-info"
+    info.mkdir(parents=True)
+    url = (home / "wheels" / "mido-1.3.3-py3-none-any.whl").as_uri()
+    (info / "direct_url.json").write_text(json.dumps({"url": url}), encoding="utf-8")
+    (info / "METADATA").write_text("Name: mido\n", encoding="utf-8")
+    keep = "mido/__init__.py,sha256=aa,10\nmido-1.3.3.dist-info/METADATA,sha256=bb,11\n"
+    (info / "RECORD").write_text(keep + "mido-1.3.3.dist-info/direct_url.json,sha256=cc,99\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as e:  # 지우기 전에는 검사가 막는다 (퍼센트로 바뀐 한글 경로도)
+        build.check_no_build_paths(stage, [home])
+    assert "lib/mido-1.3.3.dist-info/direct_url.json" in str(e.value) and "홍길동" not in str(e.value)
+    assert build.drop_direct_urls(stage / "lib") == 1
+    assert not (info / "direct_url.json").exists() and (info / "RECORD").read_text(encoding="utf-8") == keep
+    build.check_no_build_paths(stage, [home])
+    (stage / "launcher.exe").write_bytes(b"MZ\0" + str(home).encode("utf-16-le"))  # 실행 파일 안의 넓은 글자도 본다
+    with pytest.raises(SystemExit):
+        build.check_no_build_paths(stage, [home])
 
 
 def test_names_match_between_launcher_app_and_setup():
