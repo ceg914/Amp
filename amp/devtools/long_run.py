@@ -197,7 +197,7 @@ class Bench:
         self._last = now
 
     def _late(self) -> None:
-        """화면이 방금 돌았는데 시계가 아직 울리지 못했으면 지금 적는다. 짧은 동작이 이어지면 Windows에서 시계가 끼어들지 못해 스무 번의 찾아가기가 멈춤 하나로 합쳐졌다 (v0.9.9)."""
+        """화면이 방금 돌았는데 시계가 아직 울리지 못했으면 지금 적는다. 실제 Windows에서 짧은 기다림 안에 시계가 울리지 못해 음표 고치기 열 번이 멈춤 하나로 합쳐졌다 (v0.9.9)."""
         if time.perf_counter() - self._last > TICK_MS / 1000:
             self._tick()
 

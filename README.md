@@ -670,7 +670,7 @@ windows_check.bat --lyrics-check
 windows_check.bat --diagnose
 ```
 
-Windows에서 할 점검을 모두 하고 결과를 zip 하나로 묶기 (v0.9.5). 위의 진단에 5분과 30분 음원, 프로젝트 30번 여닫기, 10분 이어서 쓰기, 저장 도중 강제 종료를 더합니다. 1시간 안팎 걸립니다. `--quick`은 10분 안팎, `--full`은 60분 음원까지 3시간 안팎입니다. 설치한 판에서는 `a`, `aq`, `af`를 입력합니다. 경로와 이름을 지운 뒤 묶고, 어디로도 보내지 않습니다. 절차는 [docs/eval_v100/windows.md](docs/eval_v100/windows.md)에 있습니다:
+Windows에서 할 점검을 모두 하고 결과를 zip 하나로 묶기 (v0.9.5). 위의 진단에 5분과 30분 음원, 프로젝트 30번 여닫기, 10분 이어서 쓰기, 저장 도중 강제 종료를 더합니다. 1시간 안팎 걸립니다. `--quick`은 10분 안팎, `--full`은 60분 음원까지 3시간 안팎입니다. 설치한 판에서는 `a`, `aq`, `af`를 입력합니다. 저장 도중 강제 종료는 소스 폴더에서만 됩니다. 0.9.9 RC1의 Setup.exe에는 이 점검이 아직 없습니다. 경로와 이름을 지운 뒤 묶고, 어디로도 보내지 않습니다. 절차는 [docs/eval_v100/windows.md](docs/eval_v100/windows.md)에 있습니다:
 
 ```bash
 windows_all.bat
