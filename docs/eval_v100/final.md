@@ -2,7 +2,7 @@
 
 앱 코드는 커밋 `3457d72`에 고정했다. 전체 시험, 설치 파일, Wine, 새 환경의 소스 묶음은 이 커밋에서 돌렸다.
 
-앞서 `12afa5c`에 고정했다가 한 곳을 고쳤다. 실제 Windows의 CUDA 결과를 읽다가 찾은 결함이다. 가사 정렬 모델을 GPU에 올리는 도중에 메모리가 모자라면 'internal' 오류로 끝났고, 이제 CPU로 끝내고 알린다. 긴 음원, 강제 종료, 내보내기와 분석의 비교, 구버전은 `12afa5c`의 값이다. 이 결함과 상관없는 코드라 다시 돌리지 않았다. 그 사이에 바뀐 앱 코드가 `amp/engine/worker.py` 하나인 것은 첫 명령으로, 고정한 뒤에 바뀐 코드가 없는 것은 둘째 명령으로 확인한다.
+앞서 `12afa5c`에 고정했다가 한 곳을 고쳤다. 실제 Windows의 CUDA 결과를 읽다가 찾은 결함이다. 가사 정렬 모델을 GPU에 올리는 도중에 메모리가 모자라면 'internal' 오류로 끝났고, 이제 CPU로 끝내고 알린다. 고친 것은 모의 시험으로만 확인했다. 실제 CUDA 결과는 고치기 전의 앱에서 나온 것이고, 그때 메모리 부족은 일어나지 않았다. 긴 음원, 강제 종료, 내보내기와 분석의 비교, 구버전은 `12afa5c`의 값이다. 이 결함과 상관없는 코드라 다시 돌리지 않았다. 그 사이에 바뀐 앱 코드가 `amp/engine/worker.py` 하나인 것은 첫 명령으로, 고정한 뒤에 바뀐 코드가 없는 것은 둘째 명령으로 확인한다.
 
 ```bash
 git diff --stat 12afa5c HEAD -- amp ':!amp/devtools' scripts ':!scripts/source_bundle.py' requirements.txt requirements-lyrics.txt requirements-dev.txt
