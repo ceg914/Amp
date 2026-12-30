@@ -196,12 +196,18 @@ class Bench:
         self.gaps.append(max(0.0, (now - self._last) * 1000 - TICK_MS))
         self._last = now
 
+    def _late(self) -> None:
+        """화면이 방금 돌았는데 시계가 아직 울리지 못했으면 지금 적는다. 짧은 동작이 이어지면 Windows에서 시계가 끼어들지 못해 스무 번의 찾아가기가 멈춤 하나로 합쳐졌다 (v0.9.9)."""
+        if time.perf_counter() - self._last > TICK_MS / 1000:
+            self._tick()
+
     def wait(self, seconds: float) -> None:
         from PySide6.QtCore import QEventLoop, QTimer
 
         loop = QEventLoop()
         QTimer.singleShot(int(seconds * 1000), loop.quit)
         loop.exec()
+        self._late()
 
     def until(self, ok, timeout: float, what: str) -> float:
         """ok()가 참이 될 때까지 걸린 ms."""
@@ -214,6 +220,7 @@ class Bench:
             timer.start()
             loop.exec()
             timer.stop()
+            self._late()
         if not ok():
             raise Slow(f"{what}: {timeout:.0f}초 안에 끝나지 않음")
         return (time.perf_counter() - t) * 1000
@@ -349,7 +356,10 @@ def one_song(b: Bench, minutes: float, full: bool, log) -> tuple[dict, Path]:
         p.play()
         b.until(lambda: p.position() > 0.01, 15, "재생 시작")
         d["play_start_ms"] = round((time.perf_counter() - t) * 1000, 1)
-    seeks = [b.seek(float(x), b.play) or 0.0 for x in rng.uniform(0, max(0.5, dur - 4), 20)]
+    seeks = []
+    for x in rng.uniform(0, max(0.5, dur - 4), 20):
+        seeks.append(b.seek(float(x), b.play) or 0.0)
+        b.wait(0.02)  # 사람이 누르는 것처럼 사이에 화면이 돈다. 없으면 스무 번이 멈춤 하나로 재어진다
     d["seek_ms"] = {"p50": round(float(np.percentile(seeks, 50)), 1), "p95": round(float(np.percentile(seeks, 95)), 1), "max": round(max(seeks), 1)}
     d["ui_seek"] = b.take_gaps()
     if b.play:

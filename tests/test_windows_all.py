@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from amp.core.model import Note
+from amp.devtools import kill_check as KC
 from amp.devtools import long_run as LR
 from amp.devtools import windows_all as WA
 from amp.engine.dsp import separation as sep
@@ -51,8 +53,8 @@ def test_t149_a_dead_step_does_not_stop_the_rest(tmp_path, monkeypatch):
     monkeypatch.setattr(WA, "_run", fake)
     said = []
     rep, to = WA.run("quick", tmp_path, tests=False, play=False, log=said.append)
-    assert [n for n, _a in ran] == ["진단", "긴 음원과 오래 쓰기"] and "--diagnose" in ran[0][1] and all("--no-play" in a for _n, a in ran)
-    assert [r["code"] for r in rep["steps"]] == [0xC0000005, 0, None]
+    assert [n for n, _a in ran] == ["진단", "긴 음원과 오래 쓰기", "강제 종료와 복구"] and "--diagnose" in ran[0][1] and all("--no-play" in a for _n, a in ran[:2])
+    assert [r["code"] for r in rep["steps"]] == [0xC0000005, 0, 0, None]
     with zipfile.ZipFile(to) as z:
         t = z.read("요약.txt").decode("utf-8")
         assert {"요약.txt", "요약.json", "사람이 할 것.txt", "긴 음원.json", "진단.log"} <= set(z.namelist())
@@ -87,6 +89,27 @@ def test_t149_the_release_name_and_the_number_in_projects():
     head = '__version__ = "0.9.9"\n__stage__ = "{}"  # 말\n'
     assert source_bundle.version_of({"amp/__init__.py": (head.format("RC1").encode(), False, 0)}) == "0.9.9-RC1"
     assert source_bundle.version_of({"amp/__init__.py": (head.format("").encode(), False, 0)}) == "0.9.9"
+
+
+def test_t149_killed_while_saving_the_project_still_opens(tmp_path):
+    """저장과 자동 저장 도중에 실제로 끝낸다. 여기서는 두 번씩만 하고, 많이 하는 것은 windows_all이나 kill_check --trials 60으로 한다."""
+    out = tmp_path / "r.json"
+    p = subprocess.run([sys.executable, "-m", "amp.devtools.kill_check", "--trials", "2", "--out", str(out)], cwd=ROOT, env=os.environ | {"QT_QPA_PLATFORM": "offscreen", "PYTHONIOENCODING": "utf-8"},
+                       capture_output=True, text=True, encoding="utf-8", timeout=240, check=False)
+    assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-1500:]
+    d = json.loads(out.read_text(encoding="utf-8"))
+    assert {k: (r["trials"], sum(r["found"].values()), r["bad"]) for k, r in d["kinds"].items()} == {"save": (2, 2, []), "autosave": (2, 2, [])}
+    assert str(tmp_path) not in out.read_text(encoding="utf-8") and len(KC.lines(d)) == 2
+
+
+def test_t149_the_kill_check_sees_a_broken_save():
+    """어긋난 저장을 통과로 세지 않는다: 두 값이 다른 저장의 것, 옮기지 않은 음표가 바뀜, 음표가 빠짐."""
+    was = [Note(f"n{k}", 0.05 * k, 0.05 * k + 0.04, 60) for k in range(5)]
+    st = KC.states(6)
+    left = lambda a, c, drop=0, other=60: [Note(n.id, n.start, n.end, {"n0": a, "n1": c}.get(n.id, other)) for n in was[: len(was) - drop]]  # noqa: E731
+    assert KC.judge(left(*st[5]), was, 5) == "마지막으로 마친 것" and KC.judge(left(*st[6]), was, 5) == "쓰던 것"
+    assert KC.judge(left(st[5][0], st[6][1] + 1), was, 5) == KC.judge(left(*st[5], drop=1), was, 5) == KC.judge(left(*st[5], other=61), was, 5) == KC.judge(left(*st[3]), was, 5) == ""
+    assert "어긋난 것 1개: 3: 다시 열리지 않음" in KC.line("save", {"trials": 4, "found": {"쓰던 것": 3}, "bad": ["3: 다시 열리지 않음"]})
 
 
 # --- T150 GPU 오류 뒤 다시 실행 (모의) -----------------------------------------------------------------
@@ -128,6 +151,7 @@ def test_t151_the_long_run_tool_drives_the_real_window(tmp_path):
     s = d["songs"][0]
     assert s["edits_restored"] and s["save"]["ok"] and s["close"]["files_held"] == 0 and len(s["cancel"]) == 4 and all(c.get("children_after", 0) == 0 for c in s["cancel"]) and s["notes"] == 10
     assert d["reopen"]["times"] == 4 and d["reopen"]["files_held"] == 0 and d["soak"]["notes_unchanged"] and d["soak"]["slow"] == [] and d["app_errors"] == [] and d["failed"] == []
+    assert s["ui_seek"]["n"] >= 20 and s["ui_edit"]["n"] >= 10  # 동작마다 잰다. 실제 Windows에서 찾아가기 스무 번이 멈춤 하나로 합쳐졌다 (2026-12-30)
     assert str(tmp_path) not in out.read_text(encoding="utf-8")  # 경로를 적지 않는다
     assert "긴 음원과 오래 쓰기" in p.stdout and "0.1분" in LR.text(d)
 

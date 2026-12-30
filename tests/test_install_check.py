@@ -1,6 +1,7 @@
 """설치 환경 점검 (install_check.py, T91). 모델이 필요한 항목은 여기서 돌리지 않는다. 실제 Windows의 결과가 아니다."""
 
 import json
+import sys
 
 import pytest
 
@@ -23,6 +24,23 @@ def test_without_models_the_rest_runs_and_the_missing_is_not_a_pass(none):
         assert by[n]["status"] == IC.NOT_RUN, by[n]
     t = IC.text(rep)
     assert t.index("실제로 돌린 항목") < t.index("한글·공백") < t.index("모의로 일으킨 오류") < t.index("디스크가 가득 찬 저장")
+
+
+def test_a_missing_whisper_is_not_a_failure(tmp_path, monkeypatch):
+    """실제 Windows에서 PyTorch와 MMS_FA만 있는 컴퓨터가 'No module named whisper'로 실패를 냈다 (2026-12-30). 볼 수 있는 시간 맞추기는 보고, 인식은 미실행으로 적는다."""
+    pytest.importorskip("torch")
+    monkeypatch.setitem(sys.modules, "whisper", None)
+    c = IC.InstallCheck(str(tmp_path), str(tmp_path), "turbo", {"asr": False, "mms": True}, ("cpu",), lambda *a: None)
+    c.damaged(tmp_path)
+    by = {x["name"]: x for x in c.checks}
+    assert by["손상된 모델 파일"]["status"] == IC.OK and "시간 맞추기가 결과를 내지 않고 멈춤" in by["손상된 모델 파일"]["detail"], by
+    assert by["손상된 모델 파일: 가사 인식"]["status"] == IC.NOT_RUN and "openai-whisper" in by["손상된 모델 파일: 가사 인식"]["detail"]
+
+
+def test_choosing_the_cpu_is_not_called_a_missing_gpu(tmp_path):
+    c = IC.InstallCheck("", "", "turbo", {}, ("cpu",), lambda *a: None)
+    c.switch(tmp_path, "이번에는 CPU만 골랐음")
+    assert [(x["status"], x["detail"]) for x in c.checks] == [(IC.NOT_RUN, "이번에는 CPU만 골랐음")] * 2
 
 
 def test_snapshot_keeps_no_names_and_finds_what_changed(tmp_path):

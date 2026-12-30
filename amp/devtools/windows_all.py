@@ -5,7 +5,7 @@
     windows_all.bat --full          60분 곡까지, 이어서 60분. 3시간 안팎. 빈 자리 6GB가 필요하다
 
 설치한 판에서는 '도움말 > 추가 기능 설치…'에서 a를 고른다. 순서는 ① 장치와 기능 진단(windows_check --diagnose) ② 긴 음원과 오래 쓰기(long_run)
-③ 시험(소스 묶음에 tests가 있고 pytest가 있을 때만) ④ 묶기다. 하나가 실패해도 다음을 이어서 한다.
+③ 저장 도중 강제 종료와 복구(kill_check) ④ 시험(소스 묶음에 tests가 있고 pytest가 있을 때만) ⑤ 묶기다. 하나가 실패해도 다음을 이어서 한다.
 
 - 모델을 내려받지 않는다. 설정, 프로젝트, 설치한 판을 바꾸지 않는다. 모두 합성음과 임시 폴더에서 한다
 - 묶기 전에 경로, 사용자 이름, 컴퓨터 이름을 지우고, 지운 뒤에 한 번 더 찾아본다. 남아 있으면 그 파일을 묶지 않는다
@@ -27,10 +27,10 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLANS = {  # 진단의 구간 길이·반복, 곡 길이(분), 열고 닫기, 이어서 쓰기(분)
-    "quick": (["10"], "1", ["0.3"], "5", "2"),
-    "normal": (["10", "30"], "3", ["0.3", "5", "30"], "30", "10"),
-    "full": (["10", "30"], "3", ["0.3", "5", "30", "60"], "30", "60"),
+PLANS = {  # 진단의 구간 길이·반복, 곡 길이(분), 열고 닫기, 이어서 쓰기(분), 저장 도중 강제 종료(번, 저장과 자동 저장 따로)
+    "quick": (["10"], "1", ["0.3"], "5", "2", "5"),
+    "normal": (["10", "30"], "3", ["0.3", "5", "30"], "30", "10", "30"),
+    "full": (["10", "30"], "3", ["0.3", "5", "30", "60"], "30", "60", "60"),
 }
 BY_HAND = """사람이 할 것 (묶음의 '사람이 할 것.txt'에 답을 적어 함께 전해 주세요)
 
@@ -130,10 +130,11 @@ def _tests(work: Path, log, limit: float) -> dict:
 
 def run(plan: str, out: Path, tests: bool = True, play: bool = True, note: str = "", device: str = "auto", log=print) -> tuple[dict, Path]:
     from amp import VERSION_LABEL
+    from amp.devtools import kill_check as KC
     from amp.devtools.feature_check import environment
 
     env, t0 = environment(), time.monotonic()
-    seconds, repeat, minutes, opens, soak = PLANS[plan]
+    seconds, repeat, minutes, opens, soak, kills = PLANS[plan]
     rep: dict = {"schema": "sonatlas.windows_all", "version": VERSION_LABEL, "plan": plan, "note": note, "started": datetime.now().astimezone().isoformat(timespec="seconds"),
                  "system": {"system": platform.system(), "release": platform.release() if os.name == "nt" else "", "build": platform.version() if os.name == "nt" else "", "cpus": os.cpu_count(),
                             "wine": env["wine"], "install": env["install"], "device": device, "gpu": None}, "steps": []}
@@ -158,6 +159,11 @@ def run(plan: str, out: Path, tests: bool = True, play: bool = True, note: str =
         if lr.is_file():
             files["긴 음원.json"] = lr.read_text(encoding="utf-8")
             rep["long_run"] = json.loads(files["긴 음원.json"])
+        kc = d / "강제 종료와 복구.json"
+        rep["steps"].append(_run("강제 종료와 복구", ["-m", "amp.devtools.kill_check", "--trials", kills, "--out", str(kc)], d, log, 3600))
+        if kc.is_file():
+            files[kc.name] = kc.read_text(encoding="utf-8")
+            rep["steps"][-1]["lines"] = KC.lines(json.loads(files[kc.name]))
         rep["steps"].append(_tests(d, log, 5400) if tests else {"name": "시험", "code": None, "why": "--no-tests"})
         for r in rep["steps"]:
             files[f"{r['name']}.log"] = "\n".join(r.pop("tail", []))

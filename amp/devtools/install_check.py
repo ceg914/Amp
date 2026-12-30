@@ -169,17 +169,22 @@ class InstallCheck(Check):
     def damaged(self, work: Path) -> None:
         from amp.core.errors import AmpError
 
-        def go():
+        try:
             import whisper
+        except ImportError:  # PyTorch와 MMS_FA만 있는 컴퓨터. 시간 맞추기는 볼 수 있다 (v0.9.9)
+            whisper = None
+        kinds = (True, False) if whisper else (False,)
 
+        def go():
             from amp.lyrics import mms
 
             bad = work / "손상된 모델"
             bad.mkdir()
-            (bad / os.path.basename(whisper._MODELS[self.model])).write_bytes(b"not a model" * 1000)  # noqa: SLF001
+            if whisper:
+                (bad / os.path.basename(whisper._MODELS[self.model])).write_bytes(b"not a model" * 1000)  # noqa: SLF001
             Path(mms.model_path(str(bad))).write_bytes(b"not a model" * 1000)
             was, said = _tree(bad), []
-            for kind in (True, False):
+            for kind in kinds:
                 try:
                     self._job(work, "cpu", f"손상 {kind}", whisper=str(bad), mms=str(bad), asr=kind)
                 except AmpError as e:
@@ -188,8 +193,10 @@ class InstallCheck(Check):
                     raise RuntimeError("손상된 파일로 결과를 냄")
             if _tree(bad) != was:
                 raise RuntimeError("손상된 파일을 바꾸거나 새로 받음")
-            return "두 작업 모두 결과를 내지 않고 멈춤, 파일은 그대로 (" + ", ".join(said) + ")"
+            return f"{'두 작업 모두' if whisper else '시간 맞추기가'} 결과를 내지 않고 멈춤, 파일은 그대로 (" + ", ".join(said) + ")"
         self.run("손상된 모델 파일", REAL, go)
+        if not whisper:
+            self.add("손상된 모델 파일: 가사 인식", REAL, NOT_RUN, "openai-whisper가 설치되어 있지 않음")
 
     def offline(self, work: Path, device: str) -> None:
         """작업 프로세스가 바깥으로 나가는 길을 막고 실제 모델을 돌린다."""
@@ -207,10 +214,10 @@ class InstallCheck(Check):
             return f"{kind} {sec:.1f}초. 프록시를 닫힌 자리로 돌림. 랜선을 뽑은 확인은 아님"
         self.run(f"바깥 연결 없이 실행 ({device.upper()})", REAL, go)
 
-    def switch(self, work: Path) -> None:
+    def switch(self, work: Path, why: str = "CUDA를 쓸 수 없음") -> None:
         if "cuda" not in self.devices:
-            self.add("장치 전환 CPU → CUDA → CPU", REAL, NOT_RUN, "CUDA를 쓸 수 없음")
-            self.add("GPU 메모리 부족 뒤 다시 실행", REAL, NOT_RUN, "CUDA를 쓸 수 없음")
+            self.add("장치 전환 CPU → CUDA → CPU", REAL, NOT_RUN, why)
+            self.add("GPU 메모리 부족 뒤 다시 실행", REAL, NOT_RUN, why)
             return
         from amp.devtools.gpu_check import gpu_used_mb
 
@@ -269,7 +276,7 @@ def run_all(models_dir: str = "", device: str = "both", model: str = "turbo", lo
             c.damaged(work)
             for d in todo:
                 c.offline(work, d)
-            c.switch(work)
+            c.switch(work, "이번에는 CPU만 골랐음. --device cuda로 돌리면 잼" if env["cuda"] else "CUDA를 쓸 수 없음")
         else:
             why = "PyTorch가 없음" if not env["torch"] else "받아 둔 Whisper와 MMS_FA가 없음"
             for n in ("손상된 모델 파일", "바깥 연결 없이 실행", "장치 전환 CPU → CUDA → CPU", "GPU 메모리 부족 뒤 다시 실행"):
