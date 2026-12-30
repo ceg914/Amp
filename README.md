@@ -222,7 +222,7 @@ SONATLAS Projects/
 Setup.exe 만들기(리눅스): `installer/build_windows.py` 첫머리에 준비물과 명령이 있습니다. 넣는 패키지는 `installer/windows-lock.txt`에
 버전과 해시로 고정돼 있습니다. PyTorch와 모델 파일은 넣지 않습니다.
 
-아래는 소스 폴더에서 직접 실행하는 방법입니다.
+아래는 소스 폴더에서 직접 실행하는 방법입니다. 릴리스의 소스 묶음에는 보고서와 평가 문서를 넣지 않았습니다. 그런 글로 가는 링크는 GitHub에서 열립니다.
 
 [python.org](https://www.python.org/downloads/windows/)에서 Windows용 Python 3.10 이상 64비트를 설치합니다(개발은 3.13, 사용자 Windows PC에서 3.14 + RTX 3070 Ti로 확인).
 MSYS2·Cygwin에 들어 있는 Python은 쓸 수 없습니다. 설치된 공식 Python 목록은 아래 명령으로 볼 수 있습니다.

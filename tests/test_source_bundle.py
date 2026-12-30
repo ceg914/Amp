@@ -38,7 +38,7 @@ def repo(tmp_path):
     (d / "amp/__init__.py").write_text('__version__ = "9.9.9"\n')
     (d / "run.bat").write_bytes(b"@echo off\necho hi\n")
     (d / "run.sh").write_bytes(b"#!/bin/sh\necho hi\n")
-    (d / "docs/a.md").write_text("설명\n", encoding="utf-8")
+    (d / "docs/THIRD_PARTY.md").write_text("설명\n", encoding="utf-8")
     git(d, "init", "-q", "-b", "main")
     git(d, "add", "-A")
     git(d, "update-index", "--chmod=+x", "run.sh")
@@ -95,6 +95,23 @@ def test_refuses_without_quoting(repo, tmp_path, rel, data, why):
         assert secret not in text
 
 
+def test_reports_stay_out_and_their_links_go_to_the_site(repo, tmp_path):
+    """v0.9.9: 보고서와 평가 문서는 넣지 않는다. 남긴 글의 링크는 끊기지 않고, 시험이 읽는 자료는 남는다."""
+    readme = "[판정](SONATLAS_X_REPORT.md) [잰 값](docs/eval_v100/긴 글.md) [값](docs/eval_v100/값.md#둘째) [조건](docs/THIRD_PARTY.md) [밖](https://example.com/a.md) [칸](#설치) [키](Ctrl+B)\n"
+    for rel, text in {"README.md": readme, "SONATLAS_X_REPORT.md": "보고", "METRICS.json": "{}", "RELEASE_NOTES_v9.9.8.md": "앞", "RELEASE_NOTES_v9.9.9.md": "이번", "docs/eval_v100/값.md": "값",
+                      "docs/eval_v100/windows.md": "[값](값.md) [조건](../THIRD_PARTY.md)", "docs/eval_v100/verdict.py": "x = 1\n", "tests/a.json": "{}"}.items():
+        commit(repo, rel, text.encode())
+    r = B.make(tmp_path / "out", "HEAD", root=repo)
+    assert r["problems"] == {} and r["left_out"] == []
+    assert r["reports"] == sorted(["SONATLAS_X_REPORT.md", "METRICS.json", "RELEASE_NOTES_v9.9.8.md", "docs/eval_v100/값.md"])
+    with zipfile.ZipFile(tmp_path / "out/SONATLAS-9.9.9-windows.zip") as z:
+        got = {n.partition("/")[2]: z.read(n).decode() for n in z.namelist()}
+    assert set(got) == {"README.md", "RELEASE_NOTES_v9.9.9.md", "amp/__init__.py", "run.bat", "run.sh", "docs/THIRD_PARTY.md", "docs/eval_v100/windows.md", "docs/eval_v100/verdict.py", "tests/a.json"}
+    value = B.SITE + "docs/eval_v100/%EA%B0%92.md"
+    assert got["README.md"] == readme.replace("(SONATLAS_X", f"({B.SITE}SONATLAS_X").replace("(docs/eval_v100/값.md#", f"({value}#")
+    assert got["docs/eval_v100/windows.md"] == f"[값]({value}) [조건](../THIRD_PARTY.md)"
+
+
 def test_check_finds_what_was_added_later(repo, tmp_path):
     B.make(tmp_path / "out", "HEAD", root=repo)
     p = tmp_path / "out/SONATLAS-9.9.9-windows.zip"
@@ -112,6 +129,7 @@ def test_this_repository_passes():
     src = B.committed("HEAD", ROOT)
     assert sorted(p for p in src if not B.allowed(p)) == []
     assert B.scan({p: B.as_shipped(p, v[0]) for p, v in src.items()}) == {}
+    assert B.DOCS <= src.keys()  # 이름이 바뀌거나 지워진 것이 목록에 남지 않는다
 
 
 def test_history_scan_is_read_only_and_quiet(repo, tmp_path):

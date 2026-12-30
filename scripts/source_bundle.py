@@ -4,9 +4,10 @@
     python scripts/source_bundle.py check dist/SONATLAS-<판>-windows.zip [--words 가사목록.txt]
 
 - **허용 목록에 있는 것만** 넣는다. 커밋된 파일이라도 목록에 없으면 빼고, 뺀 경로를 알린다. 새 종류의 파일을 넣으려면 ALLOW를 고쳐야 한다
+- **보고서와 평가 문서는 넣지 않는다** (v0.9.9). 맨 위의 글은 README와 이 판의 릴리스 노트만, docs는 DOCS에 적은 것만 넣는다. 뺀 글로 가는 링크는 GitHub 주소로 바꾼다
 - 저장소의 이력(.git)은 넣지 않는다. 커밋하지 않은 파일도 들어가지 않는다
-- 파일마다 음원·모델·압축·사전의 내용, 개인 폴더 경로, 열쇠 모양의 글, (--words를 주면) 가사 조각을 찾는다. 하나라도 있으면 묶음을 만들지 않는다
-- 다 만든 뒤 압축을 풀어 같은 검사를 다시 하고, 파일 하나하나가 커밋의 내용과 같은지 본다
+- 파일마다 음원·모델·압축·사전의 내용, 개인 폴더 경로, 열쇠 모양의 글, (--words를 주면) 가사 조각을 찾는다. 하나라도 있으면 묶음을 만들지 않는다. 뺀 보고서도 훑는다
+- 다 만든 뒤 압축을 풀어 같은 검사를 다시 하고, 파일 하나하나가 커밋의 내용과 같은지 본다 (.bat·.sh의 줄바꿈과 위의 링크만 다르다)
 - 걸린 글은 보이지 않는다. 경로와 까닭, 개수만 적는다"""
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import posixpath
 import re
 import subprocess
 import sys
@@ -22,6 +24,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {".py", ".md", ".txt", ".json", ".toml", ".bat", ".sh", ".svg", ".tsv", ".csv"}
@@ -34,6 +37,18 @@ ALLOW = {  # 맨 위 폴더 → 넣어도 되는 확장자
     "tests": {".py", ".txt", ".json", ".csv"},
 }
 ALLOW_NAMES = {".gitignore", ".gitattributes"}
+DOCS = {f"docs/{p}" for p in (
+    "THIRD_PARTY.md", "eval_v100/windows.md",  # 쓰는 사람이 읽는다: 이용 조건, Windows 점검 절차
+    # 아래는 시험이 읽는다. 하나라도 빠지면 묶음을 푼 폴더에서 시험이 실패한다
+    "eval_v075/parity.json",
+    "eval_v076/cases.py", "eval_v076/evaluate.py", "eval_v076/real.py", "eval_v076/score.py",
+    "eval_v080/cases8.py", "eval_v080/evaluate.py", "eval_v080/register.py", "eval_v080/score8.py", "eval_v080/external/Program.cs", "eval_v080/external/probe.csproj",
+    "eval_v085/final.py", "eval_v085/inputs.py", "eval_v085/results/sources.json",
+    "eval_v100/history.py", "eval_v100/ko_align.py", "eval_v100/ko_errors.py", "eval_v100/no_models.py", "eval_v100/verdict.py",
+    "eval_v100/results/evidence.json", "eval_v100/results/ko_align.json", "eval_v100/results/ko_errors.json", "eval_v100/results/verdict.json",
+)}
+SITE = "https://github.com/ceg914/Amp/blob/HEAD/"  # 뺀 글을 볼 곳
+LINK = re.compile(r"(?<=\]\()([^)\s#]+)(?=(?:#[^)\s]*)?\))")
 BINARY_OK = {".ico", ".otf", ".ttf", ".bmp"}
 MAX_BYTES = 4_000_000
 MAGIC = ((b"RIFF", "음원"), (b"fLaC", "음원"), (b"OggS", "음원"), (b"ID3", "음원"), (b"PK\x03\x04", "압축"), (b"\x1f\x8b", "압축"), (b"7z\xbc\xaf", "압축"),
@@ -53,6 +68,21 @@ def allowed(path: str) -> bool:
     if len(p.parts) == 1 and p.name in ALLOW_NAMES:
         return True
     return p.suffix.lower() in ALLOW.get(p.parts[0] if len(p.parts) > 1 else "", ())
+
+
+def is_report(path: str, version: str) -> bool:
+    """묶음에 넣지 않는 글: 지난 판의 릴리스 노트, 보고서, 수치, 평가 문서."""
+    if path.startswith("docs/"):
+        return path not in DOCS
+    return "/" not in path and path.endswith((".md", ".json")) and path not in ("README.md", f"RELEASE_NOTES_v{version}.md")
+
+
+def to_site(path: str, data: bytes, gone: set[str]) -> bytes:
+    """뺀 글로 가는 상대 링크를 GitHub 주소로 바꾼다. 다른 링크는 그대로 둔다."""
+    def one(m: re.Match) -> str:
+        p = posixpath.normpath(posixpath.join(posixpath.dirname(path), m.group(1)))
+        return SITE + quote(p) if p in gone else m.group(1)
+    return LINK.sub(one, data.decode("utf-8")).encode("utf-8") if path.endswith(".md") else data
 
 
 def word_pieces(text: str) -> tuple[set, set]:
@@ -131,11 +161,14 @@ def scan(files: dict[str, bytes], words=(set(), set())) -> dict[str, list[str]]:
 def make(out: Path, rev: str = "HEAD", words=(set(), set()), root: Path = ROOT) -> dict:
     src = committed(rev, root)
     left = sorted(p for p in src if not allowed(p))
-    ship = {p: (as_shipped(p, d), x, t) for p, (d, x, t) in src.items() if allowed(p)}
-    bad = scan({p: v[0] for p, v in ship.items()}, words)
+    ship, version = {p: (as_shipped(p, d), x, t) for p, (d, x, t) in src.items() if allowed(p)}, version_of(src)
+    reports = sorted(p for p in ship if is_report(p, version))
+    bad = scan({p: v[0] for p, v in ship.items()}, words)  # 뺄 보고서까지 본다. 저장소에는 있는 글이다
     if bad:
-        return {"made": [], "left_out": left, "problems": bad}
-    top = f"SONATLAS-{version_of(src)}"
+        return {"made": [], "left_out": left, "reports": reports, "problems": bad}
+    gone = set(reports)
+    ship = {p: (to_site(p, d, gone), x, t) for p, (d, x, t) in ship.items() if p not in gone}
+    top = f"SONATLAS-{version}"
     out.mkdir(parents=True, exist_ok=True)
     zp, tp = out / f"{top}-windows.zip", out / f"{top}-chromebook-linux.tar.gz"
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z, tarfile.open(tp, "w:gz") as t:
@@ -148,7 +181,7 @@ def make(out: Path, rev: str = "HEAD", words=(set(), set()), root: Path = ROOT) 
             t.addfile(ti, io.BytesIO(d))
     want = {p: v[0] for p, v in ship.items()}
     rows = [check(f, words, want) for f in (zp, tp)]
-    return {"made": rows, "left_out": left, "problems": {f"{r['name']}: {k}": v for r in rows for k, v in r["problems"].items()}}
+    return {"made": rows, "left_out": left, "reports": reports, "problems": {f"{r['name']}: {k}": v for r in rows for k, v in r["problems"].items()}}
 
 
 def check(archive: Path, words=(set(), set()), want: dict[str, bytes] | None = None) -> dict:
@@ -199,6 +232,8 @@ def main() -> int:
         print(f"{row['sha256']}  {row['name']}  파일 {row['files']}개  {row['bytes']}바이트")
     for p in r["left_out"]:
         print("뺌 (허용 목록에 없음):", p)
+    if r.get("reports"):
+        print(f"보고서와 평가 문서 {len(r['reports'])}개는 넣지 않음 (GitHub에서 봄)")
     for p, why in r["problems"].items():
         print("문제:", p, "·", ", ".join(why))
     print("가사 조각 검사:", "함" if x.words else "하지 않음 (--words를 주지 않음)")
