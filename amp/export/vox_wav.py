@@ -155,6 +155,12 @@ def _open(lyric: str) -> bool:
     return i % 28 not in _CLOSED if i is not None else bool(lyric) and "ぁ" <= lyric[-1] <= "ヺ"
 
 
+def _hums(lyric: str) -> bool:
+    """목소리로 끝나는 한글 받침(ㄴㄹㅁㅇ)이 있다."""
+    i = _hangul(lyric[-1:])
+    return i is not None and i % 28 not in _CLOSED | {0}
+
+
 def _vowel(lyric: str) -> int:
     i = _hangul(lyric[-1:])
     return i % 588 // 28 if i is not None else -1
@@ -353,15 +359,17 @@ def soften_ends(o: np.ndarray, sr: int, notes: Sequence[Note], syllable: Sequenc
     done = 0
     for j, (t0, t1) in enumerate(spans):
         after = next((a for a, b in spans[j + 1:] if b - a > 0.07), None)
-        if (after is not None and after - t1 <= 0.14) or not any(notes[i].end - 0.25 < t1 < notes[i].end + 0.15 and t0 < notes[i].end - 0.1 for i in last):
+        mine = [i for i in last if notes[i].end - 0.25 < t1 < notes[i].end + 0.15 and t0 < notes[i].end - 0.1]
+        if (after is not None and after - t1 <= 0.14) or not mine:
             continue
         w = np.arange(max(0, int((t1 - 0.3) / H)), min(len(whole), int((t1 + 0.05) / H)))
         if len(w) < 10:
             continue
-        loud = w[whole[w] >= np.percentile(whole[w[:40]], 60) - 2.5]
+        drop = 14.0 if _hums(syllable[mine[-1]]) else 2.5  # 모음보다 작은 ㄴ·ㅁ·ㅇ·ㄹ 받침을 모음으로 덮지 않고 받침부터 여리게 한다
+        loud = w[whole[w] >= np.percentile(whole[w[:40]], 60) - drop]
         if not len(loud):
             continue
-        at = loud[-1] * H - 0.004
+        at = min(loud[-1] * H - 0.004, t1 - 0.01)
         hz = float(_hz(np.interp(at - 0.02, np.arange(len(sung)) * H, sung)))
         i0, lag = int(at * sr), int(sr / hz)
         seconds = 0.3 if t1 > notes[-1].end - 0.6 else 0.15

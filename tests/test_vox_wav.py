@@ -237,6 +237,24 @@ def test_a_curve_that_misses_the_onset_does_not_drag_the_consonant(song_curve):
         assert got.kind == kind and abs(got.move - move) < 0.012
 
 
+@pytest.mark.parametrize(("lyric", "kept"), [("움", True), ("우", False)])
+def test_a_soft_ending_keeps_the_humming_final_consonant(lyric, kept):
+    """모음 뒤에 9dB 작고 어두운 받침 소리가 0.08초 있다. 여리게 끝내도 받침이 있는 음절에서는 그 소리가 남는다."""
+    t = np.arange(int(1.5 * SR)) / SR
+    low, high = np.sin(2 * np.pi * 220 * t), np.sin(2 * np.pi * 1320 * t)  # 받침에는 높은 배음이 없다
+    hum = np.clip((t - 0.92) / 0.01, 0, 1)
+    env = np.clip(np.minimum(t - 0.2, 1.0 - t) / 0.005, 0, 1)
+    y = 0.3 * env * 10 ** (-9 * hum / 20) * (low + (1 - hum) * high)
+    sung = np.full(int(1.5 / W.H) + 1, 57.0)
+    assert W.soften_ends(y, SR, [A.Note(0.2, 1.0, 57, lyric)], [lyric], [(0.2, 1.0)], sung, set()) == 1
+    x = y[int(0.95 * SR):int(0.99 * SR)] * np.hanning(int(0.99 * SR) - int(0.95 * SR))
+    power = abs(np.fft.rfft(x)) ** 2
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    bright = 10 * np.log10(power[abs(f - 1320) < 80].sum() / power[abs(f - 220) < 80].sum())
+    assert (bright < -20) == kept
+    assert np.sqrt(np.mean(y[int(1.25 * SR):] ** 2)) < 0.01  # 끝은 조용해진다
+
+
 def test_settle_keeps_slow_bends_and_steady_vibrato_but_not_lone_spikes():
     t = np.arange(300) * W.H
     bend = 0.15 * np.sin(2 * np.pi * 0.5 * t)
