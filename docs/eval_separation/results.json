@@ -1,0 +1,1425 @@
+{
+ "note": "음원, 가사, 파일 경로는 없다. 대역은 0-4, 4-8, 8-16kHz 순서. leak_db는 보컬이 쉬는 자리가 짧으면 null",
+ "checkpoint": {
+  "repo": "KimberleyJSN/melbandroformer",
+  "file": "MelBandRoformer.ckpt",
+  "bytes": 913106900,
+  "sha256": "87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e",
+  "license_on_card": "MIT"
+ },
+ "htdemucs_file": "955717e8-8726e21a.th",
+ "device": "리눅스 CPU, 2스레드씩 두 개를 함께",
+ "app_code": "bce75b1",
+ "cases": [
+  {
+   "case": "00",
+   "vocal": "dev02",
+   "backing": "jdev00#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.5,
+   "htdemucs": {
+    "si_sdr_db": 14.61,
+    "band_sdr_db": [14.69, 16.01, 12.94],
+    "lost_percent": [0.76, 0.5, 1.09],
+    "level_db": [-0.17, -0.16, -0.2],
+    "leak_db": -38.41,
+    "pitch_match": 0.8654,
+    "pitch_miss": 0.0412,
+    "pitch_false": 0.5045
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.75,
+    "band_sdr_db": [21.12, 19.35, 15.94],
+    "lost_percent": [0.19, 0.17, 0.53],
+    "level_db": [-0.07, -0.07, -0.1],
+    "leak_db": -51.16,
+    "pitch_match": 0.9327,
+    "pitch_miss": 0.0302,
+    "pitch_false": 0.2812
+   }
+  },
+  {
+   "case": "00",
+   "vocal": "dev02",
+   "backing": "jdev00#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.5,
+   "htdemucs": {
+    "si_sdr_db": 18.34,
+    "band_sdr_db": [18.35, 19.58, 15.97],
+    "lost_percent": [0.3, 0.16, 0.45],
+    "level_db": [-0.09, -0.09, -0.1],
+    "leak_db": -39.81,
+    "pitch_match": 0.8764,
+    "pitch_miss": 0.0659,
+    "pitch_false": 0.3259
+   },
+   "mel_roformer": {
+    "si_sdr_db": 24.15,
+    "band_sdr_db": [24.58, 22.37, 18.68],
+    "lost_percent": [0.07, 0.08, 0.2],
+    "level_db": [-0.03, -0.05, -0.04],
+    "leak_db": -47.63,
+    "pitch_match": 0.9382,
+    "pitch_miss": 0.0234,
+    "pitch_false": 0.2991
+   }
+  },
+  {
+   "case": "01",
+   "vocal": "dev04",
+   "backing": "jdev02#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 10.7,
+   "htdemucs": {
+    "si_sdr_db": 12.87,
+    "band_sdr_db": [13.18, 3.81, 8.29],
+    "lost_percent": [2.64, 24.9, 8.14],
+    "level_db": [-0.17, -2.52, -0.71],
+    "leak_db": -41.38,
+    "pitch_match": 0.8192,
+    "pitch_miss": 0.1178,
+    "pitch_false": 0.2487
+   },
+   "mel_roformer": {
+    "si_sdr_db": 18.05,
+    "band_sdr_db": [18.43, 4.54, 8.47],
+    "lost_percent": [0.3, 22.89, 7.42],
+    "level_db": [-0.06, -2.03, -0.69],
+    "leak_db": -37.11,
+    "pitch_match": 0.9302,
+    "pitch_miss": 0.0481,
+    "pitch_false": 0.3782
+   }
+  },
+  {
+   "case": "01",
+   "vocal": "dev04",
+   "backing": "jdev02#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 10.7,
+   "htdemucs": {
+    "si_sdr_db": 15.67,
+    "band_sdr_db": [15.92, 5.7, 9.32],
+    "lost_percent": [1.79, 9.16, 3.85],
+    "level_db": [-0.1, -1.62, -0.48],
+    "leak_db": -43.58,
+    "pitch_match": 0.873,
+    "pitch_miss": 0.0801,
+    "pitch_false": 0.1399
+   },
+   "mel_roformer": {
+    "si_sdr_db": 21.76,
+    "band_sdr_db": [22.34, 6.42, 9.52],
+    "lost_percent": [0.13, 8.05, 3.98],
+    "level_db": [-0.03, -1.26, -0.53],
+    "leak_db": -36.35,
+    "pitch_match": 0.9394,
+    "pitch_miss": 0.0526,
+    "pitch_false": 0.1969
+   }
+  },
+  {
+   "case": "02",
+   "vocal": "dev08",
+   "backing": "jdev04#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.0,
+   "htdemucs": {
+    "si_sdr_db": 15.86,
+    "band_sdr_db": [15.97, 10.17, 22.25],
+    "lost_percent": [0.37, 3.61, 0.0],
+    "level_db": [-0.06, -0.46, 0.09],
+    "leak_db": null,
+    "pitch_match": 0.9792,
+    "pitch_miss": 0.0111,
+    "pitch_false": 0.3611
+   },
+   "mel_roformer": {
+    "si_sdr_db": 22.89,
+    "band_sdr_db": [23.01, 11.01, 23.57],
+    "lost_percent": [0.04, 2.46, 0.0],
+    "level_db": [-0.06, -0.4, -0.02],
+    "leak_db": null,
+    "pitch_match": 0.9889,
+    "pitch_miss": 0.0028,
+    "pitch_false": 0.0944
+   }
+  },
+  {
+   "case": "02",
+   "vocal": "dev08",
+   "backing": "jdev04#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.0,
+   "htdemucs": {
+    "si_sdr_db": 19.93,
+    "band_sdr_db": [19.98, 13.13, 26.53],
+    "lost_percent": [0.05, 1.24, 0.0],
+    "level_db": [-0.04, -0.19, 0.06],
+    "leak_db": null,
+    "pitch_match": 0.9958,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.2278
+   },
+   "mel_roformer": {
+    "si_sdr_db": 26.62,
+    "band_sdr_db": [26.74, 14.21, 28.34],
+    "lost_percent": [0.02, 0.49, 0.0],
+    "level_db": [-0.03, -0.21, -0.0],
+    "leak_db": null,
+    "pitch_match": 0.9945,
+    "pitch_miss": 0.0028,
+    "pitch_false": 0.0778
+   }
+  },
+  {
+   "case": "03",
+   "vocal": "dev10",
+   "backing": "jseal00#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.2,
+   "htdemucs": {
+    "si_sdr_db": 12.09,
+    "band_sdr_db": [12.48, 3.31, 5.49],
+    "lost_percent": [0.96, 32.42, 10.78],
+    "level_db": [-0.24, -3.23, -1.72],
+    "leak_db": null,
+    "pitch_match": 0.9514,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.8671
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.23,
+    "band_sdr_db": [16.6, 4.39, 6.03],
+    "lost_percent": [0.58, 18.92, 8.32],
+    "level_db": [-0.16, -2.53, -1.45],
+    "leak_db": null,
+    "pitch_match": 0.9554,
+    "pitch_miss": 0.0171,
+    "pitch_false": 0.2342
+   }
+  },
+  {
+   "case": "03",
+   "vocal": "dev10",
+   "backing": "jseal00#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.2,
+   "htdemucs": {
+    "si_sdr_db": 16.3,
+    "band_sdr_db": [16.61, 5.58, 8.31],
+    "lost_percent": [0.28, 15.21, 2.03],
+    "level_db": [-0.12, -1.85, -0.71],
+    "leak_db": null,
+    "pitch_match": 0.9619,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.7089
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.97,
+    "band_sdr_db": [20.31, 6.8, 8.77],
+    "lost_percent": [0.25, 8.71, 1.88],
+    "level_db": [-0.08, -1.31, -0.72],
+    "leak_db": null,
+    "pitch_match": 0.9619,
+    "pitch_miss": 0.0184,
+    "pitch_false": 0.0949
+   }
+  },
+  {
+   "case": "04",
+   "vocal": "dev13",
+   "backing": "jseal02#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.2,
+   "htdemucs": {
+    "si_sdr_db": 13.51,
+    "band_sdr_db": [13.72, -0.91, 1.11],
+    "lost_percent": [0.69, 42.93, 21.66],
+    "level_db": [-0.26, -3.67, -5.5],
+    "leak_db": -38.35,
+    "pitch_match": 0.9697,
+    "pitch_miss": 0.0173,
+    "pitch_false": 0.6798
+   },
+   "mel_roformer": {
+    "si_sdr_db": 18.2,
+    "band_sdr_db": [18.29, 0.34, 1.27],
+    "lost_percent": [0.43, 47.91, 19.89],
+    "level_db": [-0.09, -10.72, -5.59],
+    "leak_db": -69.8,
+    "pitch_match": 0.9726,
+    "pitch_miss": 0.0043,
+    "pitch_false": 0.5439
+   }
+  },
+  {
+   "case": "04",
+   "vocal": "dev13",
+   "backing": "jseal02#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.2,
+   "htdemucs": {
+    "si_sdr_db": 18.57,
+    "band_sdr_db": [18.73, 0.13, 2.78],
+    "lost_percent": [0.21, 33.9, 6.84],
+    "level_db": [-0.05, -3.92, -2.66],
+    "leak_db": -42.76,
+    "pitch_match": 0.9856,
+    "pitch_miss": 0.0043,
+    "pitch_false": 0.5614
+   },
+   "mel_roformer": {
+    "si_sdr_db": 22.22,
+    "band_sdr_db": [22.31, 1.15, 2.81],
+    "lost_percent": [0.18, 28.2, 7.5],
+    "level_db": [-0.05, -5.51, -2.99],
+    "leak_db": -66.68,
+    "pitch_match": 0.9798,
+    "pitch_miss": 0.0043,
+    "pitch_false": 0.5088
+   }
+  },
+  {
+   "case": "05",
+   "vocal": "dev15",
+   "backing": "jseal04#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.6,
+   "htdemucs": {
+    "si_sdr_db": 15.82,
+    "band_sdr_db": [16.36, 2.09, 0.53],
+    "lost_percent": [0.48, 15.86, 27.82],
+    "level_db": [-0.3, 0.27, -1.62],
+    "leak_db": -38.58,
+    "pitch_match": 0.9332,
+    "pitch_miss": 0.0085,
+    "pitch_false": 0.4345
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.86,
+    "band_sdr_db": [20.43, 5.93, 2.65],
+    "lost_percent": [0.39, 14.82, 23.42],
+    "level_db": [-0.08, -1.42, -3.6],
+    "leak_db": -54.5,
+    "pitch_match": 0.9405,
+    "pitch_miss": 0.0304,
+    "pitch_false": 0.378
+   }
+  },
+  {
+   "case": "05",
+   "vocal": "dev15",
+   "backing": "jseal04#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.6,
+   "htdemucs": {
+    "si_sdr_db": 19.65,
+    "band_sdr_db": [20.34, 5.18, 2.35],
+    "lost_percent": [0.29, 10.04, 15.95],
+    "level_db": [-0.15, -0.19, -1.47],
+    "leak_db": -42.64,
+    "pitch_match": 0.9417,
+    "pitch_miss": 0.0316,
+    "pitch_false": 0.1548
+   },
+   "mel_roformer": {
+    "si_sdr_db": 22.72,
+    "band_sdr_db": [23.39, 8.01, 3.94],
+    "lost_percent": [0.21, 7.34, 12.1],
+    "level_db": [-0.04, -0.77, -2.26],
+    "leak_db": -66.06,
+    "pitch_match": 0.9465,
+    "pitch_miss": 0.0134,
+    "pitch_false": 0.4881
+   }
+  },
+  {
+   "case": "06",
+   "vocal": "dev18",
+   "backing": "jseal06#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.4,
+   "htdemucs": {
+    "si_sdr_db": 12.54,
+    "band_sdr_db": [12.8, 8.03, 11.2],
+    "lost_percent": [0.94, 8.09, 2.03],
+    "level_db": [-0.23, -0.8, -0.4],
+    "leak_db": null,
+    "pitch_match": 0.9574,
+    "pitch_miss": 0.0224,
+    "pitch_false": 0.7598
+   },
+   "mel_roformer": {
+    "si_sdr_db": 17.62,
+    "band_sdr_db": [17.79, 9.06, 11.61],
+    "lost_percent": [0.31, 5.44, 1.3],
+    "level_db": [-0.13, -0.66, -0.35],
+    "leak_db": null,
+    "pitch_match": 0.9521,
+    "pitch_miss": 0.0288,
+    "pitch_false": 0.2353
+   }
+  },
+  {
+   "case": "06",
+   "vocal": "dev18",
+   "backing": "jseal06#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.4,
+   "htdemucs": {
+    "si_sdr_db": 17.11,
+    "band_sdr_db": [17.24, 10.52, 13.86],
+    "lost_percent": [0.41, 3.44, 0.82],
+    "level_db": [-0.1, -0.47, -0.21],
+    "leak_db": null,
+    "pitch_match": 0.9595,
+    "pitch_miss": 0.0075,
+    "pitch_false": 0.7108
+   },
+   "mel_roformer": {
+    "si_sdr_db": 21.87,
+    "band_sdr_db": [21.98, 11.97, 14.64],
+    "lost_percent": [0.1, 1.51, 0.28],
+    "level_db": [-0.08, -0.33, -0.17],
+    "leak_db": null,
+    "pitch_match": 0.9595,
+    "pitch_miss": 0.0298,
+    "pitch_false": 0.1667
+   }
+  },
+  {
+   "case": "07",
+   "vocal": "dev25",
+   "backing": "jseal10#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 8.3,
+   "htdemucs": {
+    "si_sdr_db": 10.6,
+    "band_sdr_db": [11.05, 5.16, 5.42],
+    "lost_percent": [1.58, 13.67, 8.57],
+    "level_db": [-0.3, -1.29, -0.68],
+    "leak_db": null,
+    "pitch_match": 0.9649,
+    "pitch_miss": 0.0088,
+    "pitch_false": 0.4437
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.78,
+    "band_sdr_db": [17.07, 7.1, 8.13],
+    "lost_percent": [0.3, 7.85, 3.91],
+    "level_db": [-0.22, -1.05, -0.79],
+    "leak_db": null,
+    "pitch_match": 0.9722,
+    "pitch_miss": 0.0132,
+    "pitch_false": 0.1656
+   }
+  },
+  {
+   "case": "07",
+   "vocal": "dev25",
+   "backing": "jseal10#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 8.3,
+   "htdemucs": {
+    "si_sdr_db": 15.12,
+    "band_sdr_db": [15.38, 7.97, 8.48],
+    "lost_percent": [0.2, 4.89, 2.43],
+    "level_db": [-0.17, -0.61, -0.41],
+    "leak_db": null,
+    "pitch_match": 0.981,
+    "pitch_miss": 0.0117,
+    "pitch_false": 0.2119
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.53,
+    "band_sdr_db": [20.89, 9.8, 10.17],
+    "lost_percent": [0.12, 2.44, 1.38],
+    "level_db": [-0.08, -0.56, -0.48],
+    "leak_db": null,
+    "pitch_match": 0.9737,
+    "pitch_miss": 0.0102,
+    "pitch_false": 0.106
+   }
+  },
+  {
+   "case": "08",
+   "vocal": "dev28",
+   "backing": "jdev02#1",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.4,
+   "htdemucs": {
+    "si_sdr_db": 12.38,
+    "band_sdr_db": [12.87, 2.37, 1.31],
+    "lost_percent": [1.97, 42.17, 32.06],
+    "level_db": [-0.18, -3.59, -5.57],
+    "leak_db": null,
+    "pitch_match": 0.9362,
+    "pitch_miss": 0.0153,
+    "pitch_false": 0.5155
+   },
+   "mel_roformer": {
+    "si_sdr_db": 15.96,
+    "band_sdr_db": [16.37, 4.21, 2.29],
+    "lost_percent": [0.63, 20.34, 18.63],
+    "level_db": [-0.1, -2.09, -3.89],
+    "leak_db": null,
+    "pitch_match": 0.9646,
+    "pitch_miss": 0.0118,
+    "pitch_false": 0.7216
+   }
+  },
+  {
+   "case": "08",
+   "vocal": "dev28",
+   "backing": "jdev02#1",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.4,
+   "htdemucs": {
+    "si_sdr_db": 17.2,
+    "band_sdr_db": [17.76, 4.75, 2.69],
+    "lost_percent": [0.35, 17.76, 16.75],
+    "level_db": [-0.07, -1.53, -2.89],
+    "leak_db": null,
+    "pitch_match": 0.9787,
+    "pitch_miss": 0.0071,
+    "pitch_false": 0.3402
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.77,
+    "band_sdr_db": [20.15, 6.8, 4.08],
+    "lost_percent": [0.29, 7.32, 5.58],
+    "level_db": [-0.04, -0.99, -2.14],
+    "leak_db": null,
+    "pitch_match": 0.9835,
+    "pitch_miss": 0.0047,
+    "pitch_false": 0.7423
+   }
+  },
+  {
+   "case": "09",
+   "vocal": "ndev01",
+   "backing": "jseal00#1",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.3,
+   "htdemucs": {
+    "si_sdr_db": 11.74,
+    "band_sdr_db": [12.3, 2.28, 4.72],
+    "lost_percent": [1.6, 37.97, 10.91],
+    "level_db": [-0.19, -2.93, -1.46],
+    "leak_db": -23.2,
+    "pitch_match": 0.8465,
+    "pitch_miss": 0.0602,
+    "pitch_false": 0.5269
+   },
+   "mel_roformer": {
+    "si_sdr_db": 15.64,
+    "band_sdr_db": [16.38, 3.19, 5.41],
+    "lost_percent": [0.61, 31.3, 9.1],
+    "level_db": [-0.18, -2.75, -1.23],
+    "leak_db": -34.51,
+    "pitch_match": 0.889,
+    "pitch_miss": 0.046,
+    "pitch_false": 0.6452
+   }
+  },
+  {
+   "case": "09",
+   "vocal": "ndev01",
+   "backing": "jseal00#1",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.3,
+   "htdemucs": {
+    "si_sdr_db": 15.9,
+    "band_sdr_db": [16.45, 4.52, 7.81],
+    "lost_percent": [0.52, 19.14, 2.98],
+    "level_db": [-0.13, -1.68, -0.58],
+    "leak_db": -32.24,
+    "pitch_match": 0.8902,
+    "pitch_miss": 0.0779,
+    "pitch_false": 0.448
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.4,
+    "band_sdr_db": [20.26, 5.74, 8.32],
+    "lost_percent": [0.21, 11.17, 2.45],
+    "level_db": [-0.08, -1.28, -0.63],
+    "leak_db": -39.88,
+    "pitch_match": 0.8996,
+    "pitch_miss": 0.0366,
+    "pitch_false": 0.3154
+   }
+  },
+  {
+   "case": "10",
+   "vocal": "ndev03",
+   "backing": "jseal02#1",
+   "vocal_over_backing_db": -6,
+   "seconds": 8.6,
+   "htdemucs": {
+    "si_sdr_db": 10.68,
+    "band_sdr_db": [11.64, 0.82, 3.84],
+    "lost_percent": [2.76, 79.48, 23.06],
+    "level_db": [-0.31, -8.47, -2.27],
+    "leak_db": null,
+    "pitch_match": 0.9575,
+    "pitch_miss": 0.0027,
+    "pitch_false": 0.6415
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.71,
+    "band_sdr_db": [17.5, 6.72, 4.34],
+    "lost_percent": [0.4, 10.81, 19.79],
+    "level_db": [-0.1, -1.41, -2.36],
+    "leak_db": null,
+    "pitch_match": 0.9721,
+    "pitch_miss": 0.0066,
+    "pitch_false": 0.8208
+   }
+  },
+  {
+   "case": "10",
+   "vocal": "ndev03",
+   "backing": "jseal02#1",
+   "vocal_over_backing_db": 0,
+   "seconds": 8.6,
+   "htdemucs": {
+    "si_sdr_db": 14.36,
+    "band_sdr_db": [15.5, 2.49, 6.14],
+    "lost_percent": [0.92, 43.89, 9.9],
+    "level_db": [-0.14, -5.12, -1.17],
+    "leak_db": null,
+    "pitch_match": 0.9721,
+    "pitch_miss": 0.0053,
+    "pitch_false": 0.4434
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.45,
+    "band_sdr_db": [21.44, 9.36, 6.62],
+    "lost_percent": [0.2, 5.08, 7.72],
+    "level_db": [-0.03, -0.65, -1.35],
+    "leak_db": null,
+    "pitch_match": 0.9788,
+    "pitch_miss": 0.0066,
+    "pitch_false": 0.5755
+   }
+  },
+  {
+   "case": "11",
+   "vocal": "ndev05",
+   "backing": "jseal04#1",
+   "vocal_over_backing_db": -6,
+   "seconds": 13.1,
+   "htdemucs": {
+    "si_sdr_db": 11.73,
+    "band_sdr_db": [12.95, 2.55, 0.4],
+    "lost_percent": [1.81, 51.94, 56.95],
+    "level_db": [-0.34, -5.32, -14.88],
+    "leak_db": -31.62,
+    "pitch_match": 0.8806,
+    "pitch_miss": 0.063,
+    "pitch_false": 0.8058
+   },
+   "mel_roformer": {
+    "si_sdr_db": 17.36,
+    "band_sdr_db": [17.98, 10.49, 2.14],
+    "lost_percent": [0.26, 2.72, 17.35],
+    "level_db": [-0.15, -0.37, -4.56],
+    "leak_db": -46.32,
+    "pitch_match": 0.8985,
+    "pitch_miss": 0.0583,
+    "pitch_false": 0.5331
+   }
+  },
+  {
+   "case": "11",
+   "vocal": "ndev05",
+   "backing": "jseal04#1",
+   "vocal_over_backing_db": 0,
+   "seconds": 13.1,
+   "htdemucs": {
+    "si_sdr_db": 17.15,
+    "band_sdr_db": [17.75, 10.37, 3.09],
+    "lost_percent": [0.28, 3.24, 11.64],
+    "level_db": [-0.12, -0.53, -3.49],
+    "leak_db": -34.24,
+    "pitch_match": 0.8929,
+    "pitch_miss": 0.0498,
+    "pitch_false": 0.7769
+   },
+   "mel_roformer": {
+    "si_sdr_db": 21.37,
+    "band_sdr_db": [22.11, 13.99, 3.94],
+    "lost_percent": [0.07, 0.77, 4.11],
+    "level_db": [-0.07, -0.18, -2.56],
+    "leak_db": -49.28,
+    "pitch_match": 0.9013,
+    "pitch_miss": 0.0818,
+    "pitch_false": 0.438
+   }
+  },
+  {
+   "case": "12",
+   "vocal": "ndev07",
+   "backing": "jdev02#2",
+   "vocal_over_backing_db": -6,
+   "seconds": 10.0,
+   "htdemucs": {
+    "si_sdr_db": 10.08,
+    "band_sdr_db": [10.71, 0.33, 1.39],
+    "lost_percent": [2.42, 84.64, 45.29],
+    "level_db": [-0.15, -11.16, -5.34],
+    "leak_db": -30.66,
+    "pitch_match": 0.9331,
+    "pitch_miss": 0.0233,
+    "pitch_false": 0.4231
+   },
+   "mel_roformer": {
+    "si_sdr_db": 15.33,
+    "band_sdr_db": [16.03, 2.75, 1.96],
+    "lost_percent": [0.55, 32.77, 34.41],
+    "level_db": [-0.09, -3.79, -4.8],
+    "leak_db": -56.56,
+    "pitch_match": 0.9884,
+    "pitch_miss": 0.0029,
+    "pitch_false": 0.3205
+   }
+  },
+  {
+   "case": "12",
+   "vocal": "ndev07",
+   "backing": "jdev02#2",
+   "vocal_over_backing_db": 0,
+   "seconds": 10.0,
+   "htdemucs": {
+    "si_sdr_db": 14.13,
+    "band_sdr_db": [14.72, 2.08, 3.53],
+    "lost_percent": [1.02, 46.68, 13.76],
+    "level_db": [-0.1, -4.62, -1.83],
+    "leak_db": -34.88,
+    "pitch_match": 0.9448,
+    "pitch_miss": 0.0218,
+    "pitch_false": 0.3782
+   },
+   "mel_roformer": {
+    "si_sdr_db": 18.74,
+    "band_sdr_db": [19.57, 5.05, 4.13],
+    "lost_percent": [0.23, 12.73, 10.09],
+    "level_db": [-0.04, -1.8, -1.97],
+    "leak_db": -63.09,
+    "pitch_match": 0.9927,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.2468
+   }
+  },
+  {
+   "case": "13",
+   "vocal": "ndev10",
+   "backing": "jseal00#2",
+   "vocal_over_backing_db": -6,
+   "seconds": 8.9,
+   "htdemucs": {
+    "si_sdr_db": 14.76,
+    "band_sdr_db": [14.97, 16.07, 16.28],
+    "lost_percent": [0.49, 0.7, 0.13],
+    "level_db": [-0.21, -0.09, -0.04],
+    "leak_db": -39.76,
+    "pitch_match": 0.9502,
+    "pitch_miss": 0.0282,
+    "pitch_false": 0.3544
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.81,
+    "band_sdr_db": [20.96, 18.77, 18.93],
+    "lost_percent": [0.09, 0.25, 0.06],
+    "level_db": [-0.07, -0.08, -0.07],
+    "leak_db": -59.19,
+    "pitch_match": 0.9601,
+    "pitch_miss": 0.0282,
+    "pitch_false": 0.0456
+   }
+  },
+  {
+   "case": "13",
+   "vocal": "ndev10",
+   "backing": "jseal00#2",
+   "vocal_over_backing_db": 0,
+   "seconds": 8.9,
+   "htdemucs": {
+    "si_sdr_db": 18.65,
+    "band_sdr_db": [18.74, 19.67, 20.45],
+    "lost_percent": [0.12, 0.17, 0.01],
+    "level_db": [-0.09, -0.04, -0.01],
+    "leak_db": -46.91,
+    "pitch_match": 0.9618,
+    "pitch_miss": 0.0216,
+    "pitch_false": 0.3509
+   },
+   "mel_roformer": {
+    "si_sdr_db": 23.82,
+    "band_sdr_db": [23.96, 21.82, 22.63],
+    "lost_percent": [0.04, 0.07, 0.01],
+    "level_db": [-0.04, -0.04, -0.03],
+    "leak_db": -57.76,
+    "pitch_match": 0.9718,
+    "pitch_miss": 0.0216,
+    "pitch_false": 0.0105
+   }
+  },
+  {
+   "case": "14",
+   "vocal": "ndev15",
+   "backing": "jseal02#2",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.9,
+   "htdemucs": {
+    "si_sdr_db": 12.64,
+    "band_sdr_db": [12.87, 11.53, 22.47],
+    "lost_percent": [1.42, 0.73, 0.0],
+    "level_db": [-0.25, -0.19, 0.23],
+    "leak_db": -34.02,
+    "pitch_match": 0.9187,
+    "pitch_miss": 0.0194,
+    "pitch_false": 0.6262
+   },
+   "mel_roformer": {
+    "si_sdr_db": 18.92,
+    "band_sdr_db": [18.99, 14.65, 27.75],
+    "lost_percent": [0.16, 0.19, 0.0],
+    "level_db": [-0.08, -0.18, -0.01],
+    "leak_db": -51.08,
+    "pitch_match": 0.9252,
+    "pitch_miss": 0.0245,
+    "pitch_false": 0.3786
+   }
+  },
+  {
+   "case": "14",
+   "vocal": "ndev15",
+   "backing": "jseal02#2",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.9,
+   "htdemucs": {
+    "si_sdr_db": 16.72,
+    "band_sdr_db": [16.82, 14.91, 25.92],
+    "lost_percent": [0.22, 0.2, 0.0],
+    "level_db": [-0.12, -0.07, 0.14],
+    "leak_db": -37.38,
+    "pitch_match": 0.9316,
+    "pitch_miss": 0.0142,
+    "pitch_false": 0.4903
+   },
+   "mel_roformer": {
+    "si_sdr_db": 22.77,
+    "band_sdr_db": [22.81, 17.56, 28.99],
+    "lost_percent": [0.04, 0.05, 0.0],
+    "level_db": [-0.04, -0.09, -0.01],
+    "leak_db": -52.1,
+    "pitch_match": 0.9329,
+    "pitch_miss": 0.0168,
+    "pitch_false": 0.318
+   }
+  },
+  {
+   "case": "15",
+   "vocal": "ndev17",
+   "backing": "jseal04#2",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.5,
+   "htdemucs": {
+    "si_sdr_db": 12.98,
+    "band_sdr_db": [13.2, 2.16, 4.1],
+    "lost_percent": [2.32, 40.0, 8.41],
+    "level_db": [-0.34, -5.15, -2.2],
+    "leak_db": null,
+    "pitch_match": 0.9761,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.5604
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.51,
+    "band_sdr_db": [16.76, 2.8, 4.09],
+    "lost_percent": [0.81, 26.75, 7.44],
+    "level_db": [-0.23, -4.0, -2.23],
+    "leak_db": null,
+    "pitch_match": 0.9806,
+    "pitch_miss": 0.0068,
+    "pitch_false": 0.5092
+   }
+  },
+  {
+   "case": "15",
+   "vocal": "ndev17",
+   "backing": "jseal04#2",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.5,
+   "htdemucs": {
+    "si_sdr_db": 18.03,
+    "band_sdr_db": [18.38, 4.33, 6.24],
+    "lost_percent": [0.4, 16.02, 1.39],
+    "level_db": [-0.14, -2.4, -1.14],
+    "leak_db": null,
+    "pitch_match": 0.9875,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.5604
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.51,
+    "band_sdr_db": [19.69, 5.11, 6.26],
+    "lost_percent": [0.4, 8.02, 1.36],
+    "level_db": [-0.13, -1.76, -1.25],
+    "leak_db": null,
+    "pitch_match": 0.9829,
+    "pitch_miss": 0.0046,
+    "pitch_false": 0.3077
+   }
+  },
+  {
+   "case": "16",
+   "vocal": "ndev20",
+   "backing": "jdev00#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 10.5,
+   "htdemucs": {
+    "si_sdr_db": 8.33,
+    "band_sdr_db": [8.9, 4.77, 6.85],
+    "lost_percent": [4.88, 12.78, 2.42],
+    "level_db": [-0.88, -1.99, -0.83],
+    "leak_db": null,
+    "pitch_match": 0.9724,
+    "pitch_miss": 0.0048,
+    "pitch_false": 0.6018
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.18,
+    "band_sdr_db": [16.14, 6.86, 8.43],
+    "lost_percent": [0.32, 4.04, 1.64],
+    "level_db": [-0.36, -0.88, -0.66],
+    "leak_db": null,
+    "pitch_match": 0.982,
+    "pitch_miss": 0.0096,
+    "pitch_false": 0.4434
+   }
+  },
+  {
+   "case": "16",
+   "vocal": "ndev20",
+   "backing": "jdev00#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 10.5,
+   "htdemucs": {
+    "si_sdr_db": 12.0,
+    "band_sdr_db": [12.27, 6.56, 9.15],
+    "lost_percent": [0.98, 6.36, 1.13],
+    "level_db": [-0.26, -1.2, -0.41],
+    "leak_db": null,
+    "pitch_match": 0.9784,
+    "pitch_miss": 0.0012,
+    "pitch_false": 0.5973
+   },
+   "mel_roformer": {
+    "si_sdr_db": 21.26,
+    "band_sdr_db": [21.1, 8.62, 10.38],
+    "lost_percent": [0.08, 1.69, 0.91],
+    "level_db": [-0.18, -0.53, -0.41],
+    "leak_db": null,
+    "pitch_match": 0.9772,
+    "pitch_miss": 0.0144,
+    "pitch_false": 0.5113
+   }
+  },
+  {
+   "case": "17",
+   "vocal": "ndev22",
+   "backing": "jdev02#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 11.8,
+   "htdemucs": {
+    "si_sdr_db": 11.49,
+    "band_sdr_db": [11.91, 4.15, 7.33],
+    "lost_percent": [1.28, 28.22, 11.52],
+    "level_db": [-0.05, -1.34, -0.78],
+    "leak_db": null,
+    "pitch_match": 0.9168,
+    "pitch_miss": 0.0416,
+    "pitch_false": 0.0962
+   },
+   "mel_roformer": {
+    "si_sdr_db": 17.36,
+    "band_sdr_db": [17.75, 6.68, 7.89],
+    "lost_percent": [0.76, 16.76, 9.95],
+    "level_db": [-0.13, -1.23, -0.82],
+    "leak_db": null,
+    "pitch_match": 0.946,
+    "pitch_miss": 0.009,
+    "pitch_false": 0.6942
+   }
+  },
+  {
+   "case": "17",
+   "vocal": "ndev22",
+   "backing": "jdev02#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 11.8,
+   "htdemucs": {
+    "si_sdr_db": 16.68,
+    "band_sdr_db": [17.16, 6.12, 8.34],
+    "lost_percent": [0.61, 18.1, 6.63],
+    "level_db": [-0.07, -1.23, -0.62],
+    "leak_db": null,
+    "pitch_match": 0.9663,
+    "pitch_miss": 0.0112,
+    "pitch_false": 0.0962
+   },
+   "mel_roformer": {
+    "si_sdr_db": 21.11,
+    "band_sdr_db": [21.36, 10.39, 9.48],
+    "lost_percent": [0.27, 3.74, 3.47],
+    "level_db": [-0.06, -0.46, -0.53],
+    "leak_db": null,
+    "pitch_match": 0.9584,
+    "pitch_miss": 0.0135,
+    "pitch_false": 0.7216
+   }
+  },
+  {
+   "case": "18",
+   "vocal": "ndev24",
+   "backing": "jdev04#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 10.9,
+   "htdemucs": {
+    "si_sdr_db": 12.06,
+    "band_sdr_db": [12.25, 13.3, 24.28],
+    "lost_percent": [0.42, 1.65, 0.0],
+    "level_db": [-0.29, -0.15, 0.09],
+    "leak_db": null,
+    "pitch_match": 0.9846,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.5225
+   },
+   "mel_roformer": {
+    "si_sdr_db": 18.82,
+    "band_sdr_db": [18.72, 14.54, 26.47],
+    "lost_percent": [0.18, 0.63, 0.0],
+    "level_db": [-0.17, -0.19, -0.01],
+    "leak_db": null,
+    "pitch_match": 0.9835,
+    "pitch_miss": 0.0077,
+    "pitch_false": 0.0899
+   }
+  },
+  {
+   "case": "18",
+   "vocal": "ndev24",
+   "backing": "jdev04#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 10.9,
+   "htdemucs": {
+    "si_sdr_db": 16.45,
+    "band_sdr_db": [16.47, 16.28, 28.3],
+    "lost_percent": [0.18, 0.36, 0.0],
+    "level_db": [-0.07, -0.06, 0.07],
+    "leak_db": null,
+    "pitch_match": 0.989,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.4438
+   },
+   "mel_roformer": {
+    "si_sdr_db": 22.11,
+    "band_sdr_db": [21.87, 17.26, 31.1],
+    "lost_percent": [0.09, 0.22, 0.0],
+    "level_db": [-0.13, -0.1, 0.0],
+    "leak_db": null,
+    "pitch_match": 0.9846,
+    "pitch_miss": 0.0077,
+    "pitch_false": 0.1404
+   }
+  },
+  {
+   "case": "19",
+   "vocal": "ndev26",
+   "backing": "jseal00#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 9.4,
+   "htdemucs": {
+    "si_sdr_db": 10.94,
+    "band_sdr_db": [11.37, 4.04, 5.77],
+    "lost_percent": [1.42, 15.38, 7.36],
+    "level_db": [-0.56, -1.72, -0.75],
+    "leak_db": -28.75,
+    "pitch_match": 0.9443,
+    "pitch_miss": 0.0048,
+    "pitch_false": 0.3513
+   },
+   "mel_roformer": {
+    "si_sdr_db": 14.47,
+    "band_sdr_db": [14.43, 4.59, 6.59],
+    "lost_percent": [0.79, 14.2, 5.24],
+    "level_db": [-0.49, -1.69, -1.13],
+    "leak_db": -50.43,
+    "pitch_match": 0.957,
+    "pitch_miss": 0.0191,
+    "pitch_false": 0.2911
+   }
+  },
+  {
+   "case": "19",
+   "vocal": "ndev26",
+   "backing": "jseal00#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 9.4,
+   "htdemucs": {
+    "si_sdr_db": 15.61,
+    "band_sdr_db": [15.9, 5.91, 9.17],
+    "lost_percent": [0.37, 9.24, 1.03],
+    "level_db": [-0.23, -0.95, -0.28],
+    "leak_db": -39.07,
+    "pitch_match": 0.949,
+    "pitch_miss": 0.0175,
+    "pitch_false": 0.3006
+   },
+   "mel_roformer": {
+    "si_sdr_db": 17.3,
+    "band_sdr_db": [16.98, 6.81, 9.66],
+    "lost_percent": [0.4, 5.55, 0.81],
+    "level_db": [-0.29, -0.91, -0.42],
+    "leak_db": -48.28,
+    "pitch_match": 0.9729,
+    "pitch_miss": 0.0143,
+    "pitch_false": 0.4051
+   }
+  },
+  {
+   "case": "20",
+   "vocal": "ndev28",
+   "backing": "jseal02#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 8.0,
+   "htdemucs": {
+    "si_sdr_db": 11.0,
+    "band_sdr_db": [11.38, 0.63, 5.46],
+    "lost_percent": [2.06, 57.21, 4.89],
+    "level_db": [-0.25, -5.85, -1.24],
+    "leak_db": null,
+    "pitch_match": 0.9725,
+    "pitch_miss": 0.0129,
+    "pitch_false": 0.5243
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.43,
+    "band_sdr_db": [16.67, 1.68, 5.33],
+    "lost_percent": [0.44, 43.81, 5.55],
+    "level_db": [-0.13, -5.43, -1.44],
+    "leak_db": null,
+    "pitch_match": 0.979,
+    "pitch_miss": 0.0032,
+    "pitch_false": 0.6324
+   }
+  },
+  {
+   "case": "20",
+   "vocal": "ndev28",
+   "backing": "jseal02#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 8.0,
+   "htdemucs": {
+    "si_sdr_db": 16.52,
+    "band_sdr_db": [16.74, 1.69, 7.89],
+    "lost_percent": [0.32, 41.94, 2.05],
+    "level_db": [-0.06, -4.1, -0.66],
+    "leak_db": null,
+    "pitch_match": 0.9854,
+    "pitch_miss": 0.0,
+    "pitch_false": 0.6108
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.67,
+    "band_sdr_db": [20.89, 3.63, 7.99],
+    "lost_percent": [0.16, 18.13, 1.46],
+    "level_db": [-0.08, -2.85, -0.7],
+    "leak_db": null,
+    "pitch_match": 0.9903,
+    "pitch_miss": 0.0065,
+    "pitch_false": 0.4541
+   }
+  },
+  {
+   "case": "21",
+   "vocal": "ndev33",
+   "backing": "jseal04#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 12.2,
+   "htdemucs": {
+    "si_sdr_db": 14.23,
+    "band_sdr_db": [15.56, 1.44, -0.54],
+    "lost_percent": [0.94, 22.21, 19.38],
+    "level_db": [-0.19, 0.43, 0.56],
+    "leak_db": -45.23,
+    "pitch_match": 0.9715,
+    "pitch_miss": 0.0071,
+    "pitch_false": 0.1653
+   },
+   "mel_roformer": {
+    "si_sdr_db": 17.25,
+    "band_sdr_db": [18.01, 6.53, 3.33],
+    "lost_percent": [0.48, 11.73, 16.81],
+    "level_db": [-0.13, -1.26, -2.9],
+    "leak_db": -62.76,
+    "pitch_match": 0.9776,
+    "pitch_miss": 0.0051,
+    "pitch_false": 0.2331
+   }
+  },
+  {
+   "case": "21",
+   "vocal": "ndev33",
+   "backing": "jseal04#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 12.2,
+   "htdemucs": {
+    "si_sdr_db": 18.2,
+    "band_sdr_db": [19.25, 6.18, 2.73],
+    "lost_percent": [0.39, 5.34, 6.6],
+    "level_db": [-0.1, -0.15, -0.52],
+    "leak_db": -44.44,
+    "pitch_match": 0.9745,
+    "pitch_miss": 0.0092,
+    "pitch_false": 0.0975
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.32,
+    "band_sdr_db": [21.15, 9.33, 4.92],
+    "lost_percent": [0.25, 4.09, 7.62],
+    "level_db": [-0.07, -0.59, -1.82],
+    "leak_db": -57.98,
+    "pitch_match": 0.9817,
+    "pitch_miss": 0.0061,
+    "pitch_false": 0.178
+   }
+  },
+  {
+   "case": "22",
+   "vocal": "ndev38",
+   "backing": "jseal06#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 8.3,
+   "htdemucs": {
+    "si_sdr_db": 13.88,
+    "band_sdr_db": [14.22, 6.94, 7.39],
+    "lost_percent": [0.82, 9.54, 0.6],
+    "level_db": [-0.2, -0.95, -0.55],
+    "leak_db": null,
+    "pitch_match": 0.9579,
+    "pitch_miss": 0.0163,
+    "pitch_false": 0.3587
+   },
+   "mel_roformer": {
+    "si_sdr_db": 16.87,
+    "band_sdr_db": [17.21, 8.66, 8.06],
+    "lost_percent": [0.48, 3.91, 1.27],
+    "level_db": [-0.11, -0.67, -0.76],
+    "leak_db": null,
+    "pitch_match": 0.9878,
+    "pitch_miss": 0.0068,
+    "pitch_false": 0.3152
+   }
+  },
+  {
+   "case": "22",
+   "vocal": "ndev38",
+   "backing": "jseal06#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 8.3,
+   "htdemucs": {
+    "si_sdr_db": 18.26,
+    "band_sdr_db": [18.53, 10.5, 10.21],
+    "lost_percent": [0.24, 2.29, 0.08],
+    "level_db": [-0.07, -0.43, -0.33],
+    "leak_db": null,
+    "pitch_match": 0.9837,
+    "pitch_miss": 0.0068,
+    "pitch_false": 0.3804
+   },
+   "mel_roformer": {
+    "si_sdr_db": 20.58,
+    "band_sdr_db": [20.9, 11.96, 10.82],
+    "lost_percent": [0.15, 0.84, 0.11],
+    "level_db": [-0.05, -0.32, -0.42],
+    "leak_db": null,
+    "pitch_match": 0.9918,
+    "pitch_miss": 0.0054,
+    "pitch_false": 0.1522
+   }
+  },
+  {
+   "case": "23",
+   "vocal": "ndev40",
+   "backing": "jseal10#0",
+   "vocal_over_backing_db": -6,
+   "seconds": 13.8,
+   "htdemucs": {
+    "si_sdr_db": 13.3,
+    "band_sdr_db": [13.58, 6.58, 3.54],
+    "lost_percent": [1.32, 12.99, 7.99],
+    "level_db": [-0.2, -1.03, -0.33],
+    "leak_db": null,
+    "pitch_match": 0.9641,
+    "pitch_miss": 0.0083,
+    "pitch_false": 0.7821
+   },
+   "mel_roformer": {
+    "si_sdr_db": 15.29,
+    "band_sdr_db": [15.54, 7.19, 5.2],
+    "lost_percent": [0.75, 9.98, 10.18],
+    "level_db": [-0.09, -0.95, -1.31],
+    "leak_db": null,
+    "pitch_match": 0.9708,
+    "pitch_miss": 0.0075,
+    "pitch_false": 0.6145
+   }
+  },
+  {
+   "case": "23",
+   "vocal": "ndev40",
+   "backing": "jseal10#0",
+   "vocal_over_backing_db": 0,
+   "seconds": 13.8,
+   "htdemucs": {
+    "si_sdr_db": 16.55,
+    "band_sdr_db": [16.74, 9.5, 6.14],
+    "lost_percent": [0.55, 4.15, 3.36],
+    "level_db": [-0.11, -0.54, -0.32],
+    "leak_db": null,
+    "pitch_match": 0.9725,
+    "pitch_miss": 0.0083,
+    "pitch_false": 0.6034
+   },
+   "mel_roformer": {
+    "si_sdr_db": 19.35,
+    "band_sdr_db": [19.56, 10.16, 7.18],
+    "lost_percent": [0.24, 2.91, 4.35],
+    "level_db": [-0.04, -0.51, -0.85],
+    "leak_db": null,
+    "pitch_match": 0.9833,
+    "pitch_miss": 0.0075,
+    "pitch_false": 0.581
+   }
+  }
+ ],
+ "fill_holes_htdemucs": {
+  "htdemucs 그대로": {
+   "n": 48,
+   "si_sdr_db": 14.65,
+   "change_db": 0.0,
+   "worse_cases": 0,
+   "mel_error_db": 2.72,
+   "recovered_over_backing_db": null
+  },
+  "나누지 않은 혼합음": {
+   "n": 48,
+   "si_sdr_db": -3.95,
+   "change_db": -18.6,
+   "worse_cases": 48,
+   "mel_error_db": 15.73,
+   "recovered_over_backing_db": null
+  },
+  "정답 보컬을 구멍에": {
+   "n": 48,
+   "si_sdr_db": 16.43,
+   "change_db": 1.78,
+   "worse_cases": 0,
+   "mel_error_db": 1.64,
+   "recovered_over_backing_db": null
+  },
+  "이상적인 마스크를 구멍에": {
+   "n": 48,
+   "si_sdr_db": 15.5,
+   "change_db": 0.85,
+   "worse_cases": 0,
+   "mel_error_db": 2.17,
+   "recovered_over_backing_db": null
+  },
+  "이상적인 마스크를 모든 칸에": {
+   "n": 48,
+   "si_sdr_db": 14.65,
+   "change_db": 0.0,
+   "worse_cases": 25,
+   "mel_error_db": 1.64,
+   "recovered_over_backing_db": null
+  },
+  "시간, 짧은 구멍": {
+   "n": 48,
+   "si_sdr_db": 14.6,
+   "change_db": -0.05,
+   "worse_cases": 2,
+   "mel_error_db": 2.71,
+   "recovered_over_backing_db": -6.5
+  },
+  "배음과 시간, 짧은 구멍": {
+   "n": 48,
+   "si_sdr_db": 14.51,
+   "change_db": -0.14,
+   "worse_cases": 21,
+   "mel_error_db": 2.71,
+   "recovered_over_backing_db": -10.9
+  },
+  "주변 평균, 짧은 구멍": {
+   "n": 48,
+   "si_sdr_db": 14.41,
+   "change_db": -0.24,
+   "worse_cases": 42,
+   "mel_error_db": 2.72,
+   "recovered_over_backing_db": -14.8
+  },
+  "시간, 모든 구멍": {
+   "n": 48,
+   "si_sdr_db": 14.38,
+   "change_db": -0.27,
+   "worse_cases": 33,
+   "mel_error_db": 2.29,
+   "recovered_over_backing_db": -10.2
+  },
+  "배음과 시간, 모든 구멍": {
+   "n": 48,
+   "si_sdr_db": 13.96,
+   "change_db": -0.69,
+   "worse_cases": 43,
+   "mel_error_db": 2.26,
+   "recovered_over_backing_db": -11.4
+  },
+  "주변 평균, 모든 구멍": {
+   "n": 48,
+   "si_sdr_db": 13.79,
+   "change_db": -0.86,
+   "worse_cases": 46,
+   "mel_error_db": 2.49,
+   "recovered_over_backing_db": -14.6
+  },
+  "네 소리의 합과 원본의 차이를 되돌리기": {
+   "n": 48,
+   "si_sdr_db": 14.63,
+   "change_db": -0.02,
+   "worse_cases": 0,
+   "mel_error_db": 2.71,
+   "recovered_over_backing_db": null
+  },
+  "네 번 옮겨 평균 (0dB만)": {
+   "n": 24,
+   "si_sdr_db": 16.89,
+   "change_db": 0.09,
+   "worse_cases": 0,
+   "mel_error_db": 2.36,
+   "recovered_over_backing_db": null
+  },
+  "소리들의 비율로 다시 씌우기": {
+   "n": 48,
+   "si_sdr_db": 12.21,
+   "change_db": -2.44,
+   "worse_cases": 48,
+   "mel_error_db": 2.95,
+   "recovered_over_backing_db": null
+  }
+ }
+}

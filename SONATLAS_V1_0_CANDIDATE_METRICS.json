@@ -7202,7 +7202,7 @@
   "windows_recovery": "저장 도중 강제 종료를 실제 Windows에서 하지 않음. 42ff166에서 점검 묶음에 넣음",
   "windows_60min": "60분 곡과 60분 이어 쓰기. windows_all.bat --full",
   "windows_tests": "전체 시험. pytest가 없었음",
-  "windows_cuda": "가사 인식, htdemucs, M0TET, VESPA, RoFormer를 CUDA로 돌리지 않음. 가사 시간 맞추기는 돌림",
+  "windows_cuda": "가사 인식, M0TET, VESPA를 CUDA로 돌리지 않음. 가사 시간 맞추기는 돌림. htdemucs와 RoFormer는 앱 창이 아니라 스크립트로 180초 1곡의 분리만 돌림",
   "windows_asr": "Whisper 가중치와 openai-whisper가 없었음",
   "vram": "시간 맞추기의 최대값(1,392~1,610MB)만 있음. 다른 모델은 재지 않음",
   "speaker_playback": "실제 Windows의 소리 장치에서 2초가 2.04초 만에 나아간 것까지. 사람이 들은 답이 없음",

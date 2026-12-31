@@ -44,6 +44,8 @@
 
 **돌리지 못한 것.** 가사 인식(가중치와 openai-whisper가 없음), M0TET과 VESPA(가중치 폴더를 고르지 않음), RoFormer, '사람이 할 것' 일곱 가지. 디스크 가득 참, 다른 프로그램이 잡은 파일, '첫 성부의 GPU 메모리 부족'은 도구가 오류를 흉내 낸 것이라 실제로 일으킨 결과가 아니다.
 
+**나중에 더한 것(2026-12-31).** 이 묶음과 따로, 사용자가 자기 Windows PC에서 앱의 분리 함수를 부르는 스크립트를 돌렸다. CUDA로 180초를 RoFormer는 32초, htdemucs는 20초에 나눴다. 앱 창에서 누른 것이 아니고 결과 파일에 Windows 판과 GPU 이름이 없다. 그때의 점수는 정답을 잘못 골라 쓰지 않는다([까닭](../eval_separation/README.md#돌려-본-곳)).
+
 긴 음원의 값은 [stability.md](stability.md#실제-windows에서-잰-값)에 있다.
 
 결과 묶음에서 저장소에 남길 것은 [windows_real.py](windows_real.py)가 뽑는다. 숫자와 점검 이름만 옮기고 경로와 로그는 옮기지 않는다.

@@ -44,7 +44,7 @@ python docs/eval_v100/verdict.py
 | 리눅스 x64, Python 3.13, CPU | 소스 묶음 | 실제 창에서 확인 | 확인 | 60분까지 확인 | **지원** |
 | 실제 Windows 10 x64, Python 3.14, CPU | 소스 폴더에서 돌림. Setup.exe는 미실행 | 도구가 확인. 사람이 쓴 것은 아님 | 가사 시간 맞추기만 확인 | 30분까지 확인 | **일부 확인** |
 | 실제 Windows 11 x64 | 미실행 | 미실행 | 미실행 | 미실행 | 미확인 |
-| 같은 컴퓨터, RTX 3070 Ti 8GB (CUDA) | 소스 폴더에서 돌림. Setup.exe는 미실행 | 도구가 확인. 사람이 쓴 것은 아님 | 가사 시간 맞추기만 확인. 가사 인식, M0TET, VESPA, RoFormer는 미실행 | 30분까지 확인 | **일부 확인** |
+| 같은 컴퓨터, RTX 3070 Ti 8GB (CUDA) | 소스 폴더에서 돌림. Setup.exe는 미실행 | 도구가 확인. 사람이 쓴 것은 아님 | 가사 시간 맞추기 확인. htdemucs와 RoFormer는 앱 창이 아니라 스크립트로 180초 1곡의 분리만 확인(결과 파일에 GPU 이름이 없음. [비교](docs/eval_separation/README.md)). 가사 인식, M0TET, VESPA는 미실행 | 30분까지 확인 | **일부 확인** |
 | Wine 10 (실제 Windows 아님) | 새로, 덮어, 제거 확인 | 확인 | PyTorch가 CPU 정보를 읽다 죽어 못 함 | 18초 곡만 | 참고 |
 | Chromebook의 리눅스 | 소스 묶음은 확인 | 실제 Chromebook에서는 미실행 | 미실행 | 미실행 | 미확인 |
 

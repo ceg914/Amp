@@ -14,7 +14,7 @@ SONATLAS가 쓰는 코드, 가중치, 자료, 글꼴의 출처와 조건이다. 
 | Demucs htdemucs, htdemucs_6s | 보컬·악기 분리 | `adefossez/HTDemucs` 또는 Meta의 예전 저장소 | 저장소가 MIT. 가중치에 따로 적힌 조건은 찾지 못함 | 아니오. 물어보고 받음 | '분리 안 함', 외부 분리 결과 가져오기 |
 | Whisper tiny ~ large-v3 | 가사 받아 적기 | OpenAI | MIT | 아니오. 물어보고 받음 | 가사 직접 입력 |
 | Qwen3-ASR-0.6B | 받아 적기 (실험) | `Qwen/Qwen3-ASR-0.6B` | Apache-2.0 | 아니오. 사용자가 폴더를 고름 | Whisper |
-| Mel-Band RoFormer 체크포인트 | 보컬 분리 | 사용자가 고른 파일 | 파일마다 다름. **확인하지 않음** | 아니오 | Demucs |
+| Mel-Band RoFormer 체크포인트 | 보컬 분리 | 사용자가 고른 파일 | 파일마다 다름. 비교에 쓴 `KimberleyJSN/melbandroformer`는 모델 카드에 MIT로 적혀 있음. 나머지는 **확인하지 않음** | 아니오 | Demucs |
 | CREPE, FCPE | 피치 (실험) | torchcrepe, torchfcpe 패키지 안의 파일 | MIT (`amp/engine/dsp/LICENSE-pitch-models.txt`) | 아니오. 추가 기능으로 설치 | pYIN (librosa, 학습 가중치 없음) |
 
 제한이 있는 세 모델이 하나도 없어도 음원 열기, 분석(분리 안 함 또는 Demucs), 음표와 가사 편집, 저장, 다시 열기, 내보내기 일곱 형식이 된다. `tests/ui/test_no_models.py`가 확인한다.
