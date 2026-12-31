@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import bisect
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from amp.core import protect as PT
@@ -144,12 +144,24 @@ def _pair(o, f, ids) -> tuple[list[int | None], list[int | None]]:
     return owner, home
 
 
-def _lost(o: Sequence, f: Sequence, default_lyric: str) -> list[Change]:
+def _lyric_pieces(o: Sequence, f: Sequence, owner: Sequence[int | None], ids: Sequence[str] | None, lyric_ids: Collection[str], default_lyric: str) -> set[int]:
+    """기본 글자와 똑같이 적혔지만 진짜 가사인 파일 음표 번호.
+
+    음절이 여럿 붙은 음표('ma'+'a')를 음절마다 나누면 'a' 조각이 가사 없는 음표의 기본 글자와 같아진다. 원래 음표의 글자('maa')는 견주는 목록에 있으므로 조각도 있어야 한다.
+    원래 가사가 기본 글자뿐인 음표는 원래 쪽에서도 빼므로 넣지 않는다."""
+    if ids is None or len(ids) != len(f):
+        return set()
+    return {j for j, (x, i) in enumerate(zip(ids, owner, strict=True))
+            if x in lyric_ids and i is not None and plain_lyric(f[j][3]) == default_lyric != plain_lyric(o[i].lyric or "")}
+
+
+def _lost(o: Sequence, f: Sequence, default_lyric: str, pieces: Collection[int] = ()) -> list[Change]:
     """원래 가사 가운데 파일에 없는 글자를 음표별로.
 
-    순서를 지키면서 시각이 가까운 글자끼리 가장 많이 짝짓고, 짝이 없는 글자를 빠진 것으로 본다 (같은 가사가 되풀이돼도 자리를 헷갈리지 않는다)."""
+    순서를 지키면서 시각이 가까운 글자끼리 가장 많이 짝짓고, 짝이 없는 글자를 빠진 것으로 본다 (같은 가사가 되풀이돼도 자리를 헷갈리지 않는다).
+    가사가 default_lyric뿐인 음표는 가사 없는 음표와 가릴 수 없어 양쪽에서 뺀다. pieces: 글자가 같아도 빼지 않을 파일 음표 번호 (_lyric_pieces)."""
     src = [(c, i) for i, n in enumerate(o) if (t := plain_lyric(n.lyric or "")) != default_lyric for c in t]
-    dst = [(c, x[0]) for x in f if (t := plain_lyric(x[3])) != default_lyric for c in t]
+    dst = [(c, x[0]) for j, x in enumerate(f) if (t := plain_lyric(x[3])) != default_lyric or j in pieces for c in t]
     if [c for c, _i in src] == [c for c, _t in dst]:
         return []
     times = [t for _c, t in dst]
@@ -187,11 +199,11 @@ def _lost(o: Sequence, f: Sequence, default_lyric: str) -> list[Change]:
 
 def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], *, spans: Iterable[PT.Span] = (), log: Iterable[Change] = (),
             tol: float = 0.002, edit_level: str = "strict", flex_s: float = 0.0, lyrics: bool = True, default_lyric: str = "",
-            grid_limit: bool = False, ids: Sequence[str] | None = None) -> Diff:
+            grid_limit: bool = False, ids: Sequence[str] | None = None, lyric_ids: Collection[str] = ()) -> Diff:
     """original: ExportNote 목록 (정리 전, 조옮김 뒤). final: 파일을 다시 읽은 (시작, 끝, 음높이, 가사). log: 정리 엔진의 기록.
 
     tol: 틱 반올림 허용치(초). grid_limit: 형식 자체가 격자에 맞춰 적는다(MusicXML) — 차이를 고친 음표 위반으로 세지 않는다.
-    ids: 파일에 적은 순서(시작·음높이)대로 정리 뒤 음표의 id."""
+    ids: 파일에 적은 순서(시작·음높이)대로 정리 뒤 음표의 id. lyric_ids: 그 가운데 가사가 있는 음표. 나머지에 적힌 default_lyric은 작성기가 채운 글자다."""
     o = sorted(original, key=lambda n: (n.start, n.pitch))
     f = sorted(final)
     spans = tuple(spans)
@@ -257,7 +269,7 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
             if got.get(i, "") != want or (len(parts[i]) > 1 and want):
                 d.lyric_changes += 1
                 d.items.append(Change("lyric", n.start, n.end, (n.id,), f"'{want or '없음'}' → " + (" / ".join(f"'{plain_lyric(f[j][3]) or '이어짐'}'" for j in parts[i]) or "빠짐")))
-        d.lost_lyrics = _lost(o, f, default_lyric)
+        d.lost_lyrics = _lost(o, f, default_lyric, _lyric_pieces(o, f, owner, ids, lyric_ids, default_lyric))
     # 빈틈: 원래 비어 있던 자리가 메워진 길이
     io, if_ = _Intervals([(n.start, n.end) for n in o]), _Intervals([(s, e) for s, e, *_ in f])
     reach = 0.0

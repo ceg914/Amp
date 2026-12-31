@@ -119,3 +119,74 @@ def test_harmony_voice_without_links_is_reported_by_name():
         assert len(got) == len(v.lyrics.text.syllables), fmt
     assert LC.for_voices(p, "wav") == []
     assert any("연결되지 않은" in x or "음표가 없는" in x for x in LC.summary(LC.for_voices(p, "midi")))
+
+
+# --- USTX 기본 글자와 같은 가사 'a' ----------------------------------------------------------
+# USTX는 가사 없는 음표에 'a'를 적는다. 진짜 가사 'a'와 글자가 같아도 빠진 가사로 알리면 안 되고, 기본 글자를 가사로 세어 빠진 것을 가려도 안 된다.
+
+SPLIT = ExportOptions(synth=SynthPrep(method=GUIDED))
+
+
+def lyrics_in(f):
+    return [n[3] for n in sorted(f.tracks[0].notes)]
+
+
+def lost(f):
+    return [(c.text, c.note_ids) for c in f.diffs[0].lost_lyrics]
+
+
+@pytest.mark.parametrize("sing_as", ["text", "reading"])
+@pytest.mark.parametrize(("syl", "want"), [
+    ([("got", 1.0, ["a"]), ("a", 1.5, ["b"]), ("cat", 3.0, ["c"])], ["got", "a", "cat"]),  # 'a'가 혼자 한 음표
+    ([("ma", 1.0, ["a"]), ("a", 1.25, ["a"]), ("got", 1.5, ["b"]), ("cat", 3.0, ["c"])], ["ma", "a", "got", "cat"]),  # 뒤에 붙음
+    ([("got", 1.0, ["a"]), ("a", 1.5, ["b"]), ("cat", 1.75, ["b"]), ("ma", 3.0, ["c"])], ["got", "a", "cat", "ma"]),  # 앞에 붙음
+    ([("a", 1.0, ["a"]), ("a", 1.25, ["a"]), ("got", 1.5, ["b"]), ("cat", 3.0, ["c"])], ["a", "a", "got", "cat"]),  # 둘 다 'a'
+    ([("a", 1.0, ["a"]), ("got", 1.5, ["b"]), ("a", 1.75, ["b"]), ("cat", 3.0, ["c"])], ["a", "got", "a", "cat"]),  # 혼자인 것과 붙은 것이 이웃함
+    ([("ma", 1.0, ["a"]), ("a", 1.25, ["a"])], ["ma", "a", "a", "a"]),  # 뒤의 두 음표는 가사가 없어 기본 글자
+])
+def test_the_word_a_written_to_ustx_is_not_reported_as_lost(syl, want, sing_as):
+    p, o = make(NOTES, syl), replace(SPLIT, sing_as=sing_as)
+    f = ustx.build_file(p, o)
+    assert lyrics_in(f) == want
+    assert lost(f) == [] and LC.for_files([f]) == []
+    assert lost(F.build_midi(p, o)) == [] and lost(ufdata.build_file(p, o)) == []
+
+
+def test_default_letters_never_hide_lyrics_that_are_really_lost():
+    """'ma'와 'a'가 붙은 음표가 고친 음표에 가려 빠진다. 남은 음표들의 기본 글자 'a'가 가까이 있어도 'maa'가 모두 빠진 것으로 알린다."""
+    p = make([("a", 1.0, 1.5, 60), ("x", 1.0, 1.5, 67), ("b", 1.5, 2.0, 62), ("c", 3.0, 3.5, 64)],
+             [("ma", 1.0, ["a"]), ("a", 1.25, ["a"]), ("cat", 3.0, ["c"])], edited=("x",))
+    f = ustx.build_file(p, SPLIT)
+    assert lyrics_in(f) == ["a", "a", "cat"]  # x와 b의 기본 글자, c의 가사
+    assert lost(f) == [("maa", ("a",))] == lost(ufdata.build_file(p, SPLIT))
+    assert [(i.kind, i.text) for i in LC.for_files([f])] == [("file", "maa")]
+
+
+def test_a_default_letter_on_a_piece_of_a_split_note_is_not_a_lyric():
+    """b는 앞 음절 'got'을 이어 부르다 'cat'이 시작한다. 앞 음표와 멀어 이어 부르기를 못 쓰면 b의 첫 조각은 기본 글자다."""
+    p = make([("d", 1.8, 2.1, 60), ("x", 1.8, 2.1, 67), ("a", 1.0, 1.3, 60), ("b", 2.4, 3.2, 62)],
+             [("got", 1.0, ["a", "b"]), ("ma", 1.8, ["d"]), ("a", 1.95, ["d"]), ("cat", 2.8, ["b"])], edited=("x",))
+    f = ustx.build_file(p, SPLIT)
+    assert lyrics_in(f) == ["got", "a", "a", "cat"]  # got, x와 b 첫 조각의 기본 글자, cat
+    assert lost(f) == [("maa", ("d",))] == lost(ufdata.build_file(p, SPLIT))
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_ustx_and_ufdata_lose_the_same_english_lyrics(seed, monkeypatch):
+    """기본 글자가 없는 UFData를 기준으로 견준다. 두 형식은 정리한 음표가 같다."""
+    monkeypatch.setattr("tests.export_songs.SYL", ["a", "ma", "got", "a", "cat", "la", "a", "a", "the", "na", "a", "sun", "day", "a"])
+    p = song(seed)
+    f, g = ustx.build_file(p, SPLIT), ufdata.build_file(p, SPLIT)
+    assert any(len(n.syllable_ids) > 1 and "a" in n.lyric for n in pick_notes(p, SPLIT)[0])
+    assert lost(f) == lost(g)
+
+
+def test_harmony_voices_with_the_word_a(monkeypatch):
+    monkeypatch.setattr("tests.export_songs.SYL", ["a", "ma", "got", "a", "cat", "la", "a", "a", "the", "na", "a", "sun", "day", "a"])
+    reg, tempo, dur = region(2)
+    p = X.prepare(reg, tempo, X.HarmonyExportOptions(synth=SynthPrep(method=GUIDED)), dur)
+    files = {fmt: next(f for f in X.build_package(p, [fmt], individual=False) if f.fmt == fmt) for fmt in ("ustx", "ufdata")}
+    assert len(files["ustx"].diffs) == len(p.voices) > 1
+    assert any(len(n.syllable_ids) > 1 and "a" in n.lyric for v in p.voices for n in v.notes if n.lyric)
+    texts = {fmt: [[c.text for c in d.lost_lyrics] for d in f.diffs] for fmt, f in files.items()}
+    assert texts["ustx"] == texts["ufdata"]

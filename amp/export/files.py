@@ -46,7 +46,8 @@ def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], sy
     """파일을 다시 읽은 음표와 원래 음표를 견준다. notes·projects·logs·ids는 트랙마다 하나씩.
 
     보호 구간은 정리 방식과 상관없이 검사한다: 기존 방식으로 내보내도 확정한 호흡을 덮으면 알려 준다.
-    guard: 작성기에 넘긴 음표. 주면 잃는 음표·가사가 있는지 판정해 blocks에 적는다 (amp.export.guard)."""
+    guard: 작성기에 넘긴 음표. 주면 잃는 음표·가사가 있는지 판정해 blocks에 적는다 (amp.export.guard).
+    default_lyric과 똑같은 가사도 이 음표로 가린다: 넘긴 음표에 가사가 있으면 가사, 없으면 작성기가 채운 글자다."""
     if guard is not None:
         f = replace(f, blocks=tuple(G.judge(f, notes, projects, logs, synth, tm, default_lyric, guard)))
     if len(f.tracks) != len(notes):
@@ -54,11 +55,12 @@ def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], sy
     level = synth.edit_level if synth is not None and synth.guided else "legacy"
     tol = 1.05 * max(60.0 / bpm for _tk, bpm in tm.tempo_ticks()) / TICKS_PER_BEAT  # 1틱 (가장 느린 템포)
     out = []
-    for t, ns, p, log, final in zip(f.tracks, notes, projects, logs, ids or [None] * len(notes), strict=True):
+    given = guard.prepared if guard is not None else [()] * len(notes)
+    for t, ns, p, log, final, prepared in zip(f.tracks, notes, projects, logs, ids or [None] * len(notes), given, strict=True):
         spans = p.protect.spans if p.protect is not None else ()
         spans = PT.split_apply(spans, True, bool(synth and synth.guided and synth.protect_breath), bool(synth and synth.guided and synth.protect_phrase))
         out.append(compare(ns, t.notes, spans=spans, log=log, tol=tol, edit_level=level, flex_s=synth.flex_extend_s if synth else 0.0,
-                           default_lyric=default_lyric, grid_limit=grid_limit, ids=final))
+                           default_lyric=default_lyric, grid_limit=grid_limit, ids=final, lyric_ids={n.id for n in prepared if n.lyric}))
     tracks = tuple(Track(t.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in sorted(ns, key=lambda n: (n.start, n.pitch)))) for t, ns in zip(f.tracks, notes, strict=True))
     return replace(f, originals=tracks, diffs=tuple(out))
 
