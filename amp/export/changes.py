@@ -144,19 +144,25 @@ def _pair(o, f, ids) -> tuple[list[int | None], list[int | None]]:
     return owner, home
 
 
-def _lost_lyrics(o: Sequence, final: Sequence, owner: Sequence[int | None], ids: Sequence[str] | None, lyric_ids: Collection[str] | None, default_lyric: str) -> list[Change]:
-    """파일에 없는 가사. 작성기가 채운 기본 글자와 똑같은 가사(USTX의 'a')는 글자로 가릴 수 없어, 그 음표에 가사가 있었는지(lyric_ids)로 가린다.
+def _real_default(final: Sequence, ids: Sequence[str] | None, lyric_ids: Collection[str] | None, default_lyric: str) -> set[int] | None:
+    """작성기가 채운 기본 글자(USTX의 'a')와 똑같이 적혔지만 진짜 가사인 파일 음표 번호. 글자로는 가릴 수 없어 그 음표에 가사가 있었는지(lyric_ids)로 가린다.
+
+    기본 글자가 없는 형식이거나 어느 음표에 가사가 있었는지 모르면 None. 그때는 기본 글자와 같은 가사를 견주지 않는다."""
+    if not default_lyric or ids is None or lyric_ids is None or len(ids) != len(final):
+        return None
+    return {j for j, (x, n) in enumerate(zip(ids, final, strict=True)) if x in lyric_ids and plain_lyric(n[3]) == default_lyric}
+
+
+def _lost_lyrics(o: Sequence, f: Sequence, owner: Sequence[int | None], real: set[int] | None, default_lyric: str) -> list[Change]:
+    """파일에 없는 가사. real: _real_default의 결과 (f의 번호).
 
     - 음절이 여럿 붙은 음표('ma'+'a')에서 나뉜 'a': 원래 글자('maa')와 글자끼리 견준다 (_lost)
-    - 원래 가사가 'a'뿐인 음표: 그 음표가 가사를 지닌 채 파일에 있는지만 본다. 이웃의 'a'와 짝지어 빠진 것을 가리거나, 이웃의 경고를 바꾸지 않는다
-    어느 음표에 가사가 있었는지 모르면 기본 글자와 같은 가사는 견주지 않는다.
-    final은 파일에 적힌 순서 그대로 받는다. 시각으로 다시 정렬하면 1틱 안에 몰린 음표의 순서가 ids와 어긋난다."""
-    if not default_lyric or ids is None or lyric_ids is None or len(ids) != len(final):
-        return _lost(o, sorted(final), default_lyric)
+    - 원래 가사가 'a'뿐인 음표: 그 음표가 가사를 지닌 채 파일에 있는지만 본다. 이웃의 'a'와 짝지어 빠진 것을 가리거나, 이웃의 경고를 바꾸지 않는다"""
+    if real is None:
+        return _lost(o, f, default_lyric)
     alone = {i for i, n in enumerate(o) if plain_lyric(n.lyric or "") == default_lyric}
-    real = {j for j, (x, n) in enumerate(zip(ids, final, strict=True)) if x in lyric_ids and plain_lyric(n[3]) == default_lyric}
     there = {owner[j] for j in real}
-    out = _lost(o, final, default_lyric, {j for j in real if owner[j] not in alone})
+    out = _lost(o, f, default_lyric, {j for j in real if owner[j] not in alone})
     out += [Change("lyric", o[i].start, o[i].end, (o[i].id,), default_lyric) for i in sorted(alone - there)]
     return sorted(out, key=lambda c: c.start)
 
@@ -263,19 +269,21 @@ def compare(original: Sequence, final: Sequence[tuple[float, float, int, str]], 
             else:
                 d.edited_changed.append(n.id)
     if lyrics:
+        real = _real_default(final, ids, lyric_ids, default_lyric)
+        words = f if real is None else final  # 파일에 적힌 순서. 시각으로 다시 정렬하면 1틱 안에 몰린 음표의 순서가 ids와 어긋난다
         got: dict[int, str] = {}
-        for j, (_s, _e, _p, ly) in enumerate(f):
+        for j, (_s, _e, _p, ly) in enumerate(words):
             if owner[j] is not None:
                 t = plain_lyric(ly)
-                got[owner[j]] = got.get(owner[j], "") + ("" if t == default_lyric else t)
+                got[owner[j]] = got.get(owner[j], "") + ("" if t == default_lyric and j not in (real or ()) else t)
         for i, n in enumerate(o):
             want = plain_lyric(n.lyric or "")  # '+'(같은 단어의 다음 음절)처럼 이어 부르는 표기는 글자가 아니다
-            if want == default_lyric:
+            if want == default_lyric and real is None:
                 want = ""
             if got.get(i, "") != want or (len(parts[i]) > 1 and want):
                 d.lyric_changes += 1
-                d.items.append(Change("lyric", n.start, n.end, (n.id,), f"'{want or '없음'}' → " + (" / ".join(f"'{plain_lyric(f[j][3]) or '이어짐'}'" for j in parts[i]) or "빠짐")))
-        d.lost_lyrics = _lost_lyrics(o, final, owner, ids, lyric_ids, default_lyric)
+                d.items.append(Change("lyric", n.start, n.end, (n.id,), f"'{want or '없음'}' → " + (" / ".join(f"'{plain_lyric(words[j][3]) or '이어짐'}'" for j in parts[i]) or "빠짐")))
+        d.lost_lyrics = _lost_lyrics(o, words, owner, real, default_lyric)
     # 빈틈: 원래 비어 있던 자리가 메워진 길이
     io, if_ = _Intervals([(n.start, n.end) for n in o]), _Intervals([(s, e) for s, e, *_ in f])
     reach = 0.0

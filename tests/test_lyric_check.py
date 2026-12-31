@@ -254,3 +254,55 @@ def test_notes_starting_within_one_tick_do_not_mix_up_their_lyrics(synth):
     f = ustx.build_file(p, ExportOptions(synth=synth))
     assert [n[3] for n in f.tracks[0].notes] == ["a", "cat", "got", "a"]
     assert lost(f) == []
+
+
+# '가사 연결 변경 N개'도 같은 기준으로 센다. UFData는 기본 글자가 없어 기준이 된다.
+
+def changes(f):
+    """요약에 나오는 개수와, 음표마다 무엇이 바뀌었는지."""
+    d = f.diffs[0]
+    items = [(c.note_ids[0], c.text) for c in d.items if c.kind == "lyric"]
+    assert len(items) == d.lyric_changes and f"가사 연결 변경 {len(items)}개" in d.summary()
+    return items
+
+
+@pytest.mark.parametrize(("syl", "want"), [
+    ([("a", 1.0, ["a"]), ("got", 3.0, ["c"])], [("a", "'a' → 빠짐")]),  # 가까이에 기본 글자만 있음
+    ([("a", 1.0, ["a"]), ("a", 1.5, ["b"]), ("got", 3.0, ["c"])], [("a", "'a' → 빠짐")]),  # 옆 음표의 'a'는 그대로라 세지 않음
+    ([("a", 1.0, ["a"]), ("ma", 1.5, ["b"]), ("a", 1.75, ["b"])], [("a", "'a' → 빠짐"), ("b", "'maa' → 'ma' / 'a'")]),
+    ([("got", 1.0, ["a"]), ("a", 1.5, ["b"]), ("a", 3.0, ["c"])], [("a", "'got' → 빠짐")]),  # 'a'는 모두 그대로
+])
+def test_lyric_change_count_includes_the_word_a(syl, want):
+    p = make([*NOTES, ("x", 1.0, 1.5, 67)], syl, edited=("x",))
+    assert changes(ustx.build_file(p, SPLIT)) == want == changes(ufdata.build_file(p, SPLIT))
+
+
+def test_default_letters_and_kept_words_are_not_counted_as_lyric_changes():
+    p = make(NOTES, [("a", 1.0, ["a"]), ("got", 3.0, ["c"])])  # b는 가사가 없어 기본 글자
+    for o in (ExportOptions(), SPLIT, replace(SPLIT, lyrics=False), replace(SPLIT, sing_as="reading")):
+        assert changes(ustx.build_file(p, o)) == []
+
+
+def test_a_note_split_where_the_word_a_begins_is_counted_like_other_words():
+    """b는 앞 음절 'got'을 이어 부르다 다음 단어가 시작한다."""
+    for word in ("a", "cat"):
+        p = make([("a", 1.0, 1.5, 60), ("b", 1.5, 2.5, 62)], [("got", 1.0, ["a", "b"]), (word, 2.0, ["b"])])
+        got = [changes(ustx.build_file(p, SPLIT)), changes(ufdata.build_file(p, SPLIT))]
+        assert got[0] == got[1] == [("b", f"'{word}' → '이어짐' / '{word}'")]
+
+
+@pytest.mark.parametrize("synth", [None, SynthPrep(method=GUIDED)])
+def test_notes_starting_within_one_tick_are_not_counted_as_lyric_changes(synth):
+    p = make([("a", 1.0, 1.5, 67), ("b", 1.0002, 1.5, 60), ("c", 1.0004, 1.5, 55), ("d", 2.0, 2.5, 64)],
+             [("a", 1.0, ["a"]), ("cat", 1.0002, ["b"]), ("got", 1.0004, ["c"]), ("a", 2.0, ["d"])])
+    assert changes(ustx.build_file(p, ExportOptions(synth=synth))) == []
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_random_songs_count_the_same_lyric_changes_in_ustx_and_ufdata(seed, monkeypatch):
+    monkeypatch.setattr("tests.export_songs.SYL", ["a", "ma", "got", "a", "cat", "la", "a", "a", "the", "na", "a", "sun", "day", "a"])
+    p = song(seed)
+    p.score.replace_notes([], covered(p.score.notes(), 3))
+    got = changes(ustx.build_file(p, SPLIT))
+    assert any(t == "'a' → 빠짐" for _i, t in got)
+    assert got == changes(ufdata.build_file(p, SPLIT))
