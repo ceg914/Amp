@@ -7,13 +7,13 @@
 - `3457d72`: 가사 정렬 모델을 GPU에 올리는 도중에 메모리가 모자라면 'internal' 오류로 끝났고, 이제 CPU로 끝내고 알린다. 실제 Windows의 CUDA 결과를 읽다가 찾았다. 고친 것은 모의 시험으로만 확인했다. 실제 CUDA 결과는 고치기 전의 앱에서 나온 것이고, 그때 메모리 부족은 일어나지 않았다.
 - `bce75b1`: 음표를 고를 때마다 캐시 폴더를 모두 훑었고, 프로젝트를 열 때 분리 결과 목록을 10번 읽었다. 자세한 것은 [stability.md](stability.md#고를-때와-열-때-되풀이해-읽던-것)에 있다.
 
-긴 음원, 리눅스의 강제 종료, 내보내기의 비교, 구버전은 `12afa5c`의 값이다. 내보내기 코드는 그 뒤로 바뀌지 않았다. 메인 보컬의 분석은 `bce75b1`에서 합성 노래 하나로 0.8.5와 다시 견줬고 넷 모두 같았다. 그 사이에 바뀐 앱 코드는 첫 명령으로, 고정한 뒤에 바뀐 코드가 없는 것은 둘째 명령으로 확인한다.
+긴 음원, 리눅스의 강제 종료, 내보내기의 비교, 구버전은 `12afa5c`의 값이다. 내보내기 코드는 `420d1dd`까지 바뀌지 않았다. 메인 보컬의 분석은 `bce75b1`에서 합성 노래 하나로 0.8.5와 다시 견줬고 넷 모두 같았다. 그 사이에 바뀐 앱 코드는 첫 명령으로, 고정한 뒤에 바뀐 코드가 없는 것은 둘째 명령으로 확인한다. 배포물을 만든 뒤 `420d1dd` 다음 커밋부터는 내보내기 코드가 바뀌었고, 그 변경은 배포물에 없다([eval_vox_notes](../eval_vox_notes/README.md)).
 
 ```bash
-git diff --stat 12afa5c HEAD -- amp ':!amp/devtools' scripts ':!scripts/source_bundle.py' requirements.txt requirements-lyrics.txt requirements-dev.txt
+git diff --stat 12afa5c 420d1dd -- amp ':!amp/devtools' scripts ':!scripts/source_bundle.py' requirements.txt requirements-lyrics.txt requirements-dev.txt
 ```
 ```bash
-git diff --stat bce75b1 HEAD -- amp scripts installer tests requirements.txt requirements-lyrics.txt requirements-dev.txt
+git diff --stat bce75b1 420d1dd -- amp scripts installer tests requirements.txt requirements-lyrics.txt requirements-dev.txt
 ```
 
 고정하기까지 전체 시험을 여러 번 돌렸고, 그때마다 드물게 나는 실패를 하나씩 찾았다. 모두 원인을 고치고 처음부터 다시 돌렸다. 시험을 지우거나 한도를 바꾸지 않았다.

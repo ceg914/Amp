@@ -45,7 +45,8 @@ class GapNote(QWidget):
         return self.prep.isChecked() and s.guided and s.link == SP.LENGTH and min(s.legato_gap_s, s.other_gap_s) >= gaps.MAX_S
 
     def show_files(self, files) -> None:
-        g, joining = gaps.count(files), self._joining()
+        joining = self._joining()
+        g = gaps.count(files, joining)
         self.label.setText("⚠ " + g.text(joining) if g.many else "")
         self.button.setVisible(not joining)
         self.stretch.setVisible(joining)

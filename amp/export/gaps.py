@@ -29,15 +29,17 @@ class Gaps:
                    "VOX Factory 프리셋은 확정한 호흡·쉼표를 뺀 짧은 빈틈을 잇고, 가사가 들어가는 UFData로 저장합니다."))
 
 
-def count(files: Iterable) -> Gaps:
-    """MIDI·UFData 파일 가운데 빈틈이 가장 많은 것. 확정한 호흡·쉼표가 든 빈틈은 세지 않는다."""
+def count(files: Iterable, joining: bool = False) -> Gaps:
+    """MIDI·UFData 파일 가운데 빈틈이 가장 많은 것. 확정한 호흡·쉼표가 든 빈틈은 세지 않는다.
+
+    joining: 이미 짧은 빈틈을 모두 잇는 설정. 그때는 함께 지키기로 고른 호흡·프레이즈 후보도 일부러 남긴 것이므로 세지 않는다."""
     best = Gaps()
     for f in files:
         if f.fmt not in FORMATS:
             continue
         n = total = 0
         for i, t in enumerate(f.tracks):
-            keep = [s for s in (f.diffs[i].spans if i < len(f.diffs) else ()) if s.status == PT.CONFIRMED]
+            keep = [s for s in (f.diffs[i].spans if i < len(f.diffs) else ()) if joining or s.status == PT.CONFIRMED]
             ns = sorted(x[:2] for x in t.notes)
             total += len(ns)
             n += sum(1 for a, b in pairwise(ns) if MIN_S < b[0] - a[1] <= MAX_S + 1e-3 and not any(PT.overlap(a[1], b[0], s.start, s.end) > 0 for s in keep))

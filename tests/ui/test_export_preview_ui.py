@@ -422,6 +422,23 @@ def test_many_short_gaps_are_reported_with_the_preset_that_joins_them(qtbot, win
     assert len(ns) == 8 and all(abs(b[0] - a[1]) < 0.003 for a, b in pairwise(ns)) and not d.gaps.isVisibleTo(d)
 
 
+def test_gaps_kept_for_breath_candidates_are_not_blamed_on_edited_notes(qtbot, win):
+    """VOX Factory 프리셋에서 자동 호흡 후보도 지키면 그 빈틈은 일부러 남긴 것이다."""
+    d = opened(qtbot, win)
+    choose(d, P.VOX)
+    f = ready(qtbot, d)[0]
+    ns = tuple((0.5 * i, 0.5 * i + 0.4, 60, "") for i in range(10))
+    cand = tuple(replace(PT.new_span(0.5 * i + 0.4, 0.5 * i + 0.5), status=PT.CANDIDATE) for i in range(9))
+    f = replace(f, tracks=(Track("메인", ns),), diffs=(replace(f.diffs[0], spans=cand),))
+    d.gaps.show_files([f])
+    assert not d.gaps.isVisibleTo(d)
+    d.gaps.show_files([replace(f, diffs=(replace(f.diffs[0], spans=()),))])
+    assert d.gaps.isVisibleTo(d) and "직접 고친 음표" in d.gaps.label.text()
+    choose(d, P.NATURAL)  # 다른 프리셋에서는 후보 때문에 남은 빈틈도 끊기는 자리라 알린다
+    d.gaps.show_files([replace(f, fmt="midi")])
+    assert d.gaps.isVisibleTo(d) and "9곳" in d.gaps.label.text()
+
+
 def test_harmony_window_reports_short_gaps_too(qtbot, win):
     h = win.harmony
     h.add_region(result())
