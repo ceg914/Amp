@@ -2,6 +2,7 @@
 
 import copy
 from dataclasses import replace
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -209,6 +210,77 @@ def test_fit_moves_start_only_to_a_reliable_syllable_start():
     assert prep(p, s)[0][1][1] == 2.05  # 호흡 구간으로 들어가지 않는다
 
 
+B = replace(G, by_syllable=True, split_syllables=True, min_note_s=0.1, other_gap_s=0.3, link=LENGTH)
+
+
+def test_by_syllable_gathers_fragments_and_cuts_where_the_syllable_changes():
+    ns = [("a", 1.0, 1.06, 59), ("b", 1.06, 1.5, 60), ("c", 1.5, 1.57, 61), ("d", 1.57, 2.2, 60), ("e", 2.3, 2.7, 64)]
+    p = make(ns, [("가", 1.0, ["a", "b", "c", "d"]), ("나", 1.8, ["d"]), ("다", 2.3, ["e"])])
+    assert prep(p, B)[0] == [("a", 1.0, 1.8, 60), ("d", 1.8, 2.3, 60), ("e", 2.3, 2.7, 64)]
+    out, st, notes = prep(p, B)
+    assert [n.lyric for n in notes] == ["가", "나", "다"] and st.recut and "다시 잡음 (실험)" in " ".join(st.lines())
+    assert len(prep(p, replace(B, by_syllable=False))[0]) > 3
+    assert prep(p, replace(B, split_syllables=False))[0] == prep(p, replace(B, split_syllables=False, by_syllable=False))[0]
+
+
+def test_by_syllable_keeps_a_real_melisma_and_a_confirmed_one():
+    ns = [("a", 1.0, 1.4, 60), ("b", 1.4, 1.8, 62), ("c", 1.8, 1.88, 64)]
+    p = make(ns, [("가", 1.0, ["a", "b", "c"])])
+    out, _st, notes = prep(p, B)
+    assert out == [("a", 1.0, 1.4, 60), ("b", 1.4, 1.88, 62)] and [n.extend for n in notes] == [False, True]
+    sid = p.lyrics.text.syllables[0].id
+    p.lyrics = replace(p.lyrics, alignment=replace(p.lyrics.alignment, melisma={sid: MelismaDecision("melisma")}))
+    assert prep(p, B)[0] == ns  # 사용자가 멜리스마로 확정한 음절의 짧은 음은 합치지 않는다
+
+
+def test_by_syllable_does_not_touch_edited_notes_rests_or_unsure_syllables():
+    ns = [("a", 1.0, 1.5, 60), ("b", 1.5, 2.0, 62), ("c", 2.3, 2.8, 64)]
+    p = make(ns, [("가", 1.0, ["a"]), ("나", 1.7, ["b"]), ("다", 2.1, ["c"])], edited=["b"])
+    assert ("b", 1.5, 2.0, 62) in prep(p, B)[0]
+    p = make(ns, [("가", 1.0, ["a"]), ("나", 1.7, ["b"]), ("다", 2.1, ["c"])], spans=[PT.new_span(2.05, 2.25)])
+    out, _st, notes = prep(p, B)  # '가'가 1.7초까지 이어지며 높이가 바뀐다. '다'의 시각은 쉼표 안이라 음표를 앞당기지 않는다
+    assert out == [("a", 1.0, 1.5, 60), ("b", 1.5, 1.7, 62), ("b#2", 1.7, 2.0, 62), ("c", 2.3, 2.8, 64)]
+    assert [(n.lyric, n.extend) for n in notes] == [("가", False), (None, True), ("나", False), ("다", False)]
+    p = make(ns, [("가", 1.0, ["a"]), ("나", None, ["b"]), ("다", 2.3, ["c"])])
+    assert prep(p, B)[0] == prep(p, replace(B, by_syllable=False))[0]  # 시각이 없는 음절의 음표는 그대로
+    p = make(ns, [("가", 1.0, ["a"]), ("나", 1.52, ["b"]), ("다", 1.53, ["b"]), ("라", 2.3, ["c"])])
+    assert [n.lyric for n in prep(p, B)[2]] == ["가", "나", "다", "라"]  # 너무 가까운 음절은 예전처럼 나눈다
+
+
+def test_by_syllable_never_invents_a_note_for_an_undetected_syllable():
+    p = make([("a", 1.0, 1.5, 60), ("c", 3.0, 3.5, 64)], [("가", 1.0, ["a"]), ("나", 2.0, []), ("다", 3.0, ["c"])])
+    assert prep(p, B)[0] == [("a", 1.0, 1.5, 60), ("c", 3.0, 3.5, 64)]
+
+
+@pytest.mark.parametrize("seed", range(60))
+def test_by_syllable_on_random_dense_songs(seed):
+    """가사는 순서대로 모두 남고, 음표는 겹치지 않고, 고친 음표와 확정한 쉼표는 그대로다."""
+    r = np.random.default_rng(seed)
+    t, ns = 0.5, []
+    for i in range(60):
+        d = float(r.uniform(0.04, 0.6))
+        ns.append((f"n{i}", round(t, 3), round(t + d, 3), int(60 + r.integers(-3, 4))))
+        t += d + float(r.choice([0, 0, 0, 0.05, 0.2, 0.5]))
+    syl = []
+    for i, (nid, a, b, _p) in enumerate(ns):
+        for k in range(int(r.choice([0, 1, 1, 1, 2, 3]))):
+            x = a + (b - a) * k / 3 + float(r.normal(0, 0.08)) if r.random() < 0.93 else None
+            syl.append(("가나다라마바사"[int(r.integers(0, 7))], None if x is None else max(0.0, x), [n[0] for n in ns[i:i + (int(r.integers(1, 4)) if k == 0 else 1)]]))
+    edited = [n[0] for n in ns if r.random() < 0.08]
+    gaps = [(x[2], y[1]) for x, y in pairwise(ns) if y[1] - x[2] > 0.1]
+    spans = [PT.new_span(a + 0.02, b - 0.02) for a, b in gaps if r.random() < 0.4]
+    p = make(ns, syl, spans=spans, edited=edited, length=t + 1)
+    want = "".join(n.lyric or "" for n in pick_notes(p, ExportOptions())[0])
+    out, st, notes = prep(p, B)
+    assert "".join(n.lyric or "" for n in notes) == want
+    assert all(x.end <= y.start + 1e-6 for x, y in pairwise(notes)) and len({n.id for n in notes}) == len(notes)
+    assert {n.pitch for n in notes} <= {n[3] for n in ns}
+    for n in ns:
+        assert n[0] not in edited or any(o == n for o in out), n
+    assert all(covered([(n.start, n.end) for n in notes], s.start, s.end) < 0.002 for s in spans)
+    assert st.recut > 0
+
+
 def test_quantize_does_not_enter_protected_spans_or_move_edited_notes():
     s = replace(G, grid_beats=1.0, legato_gap_s=0.0)
     p = make([("a", 1.1, 1.4, 60), ("b", 1.66, 2.1, 62), ("c", 2.6, 3.1, 64)], spans=[PT.new_span(1.42, 1.62)], edited=["c"])
@@ -247,7 +319,7 @@ def random_prep(r):
     return SynthPrep(method=GUIDED, edit_level=[STRICT, FLEXIBLE][int(r.integers(0, 2))], link=["evidence", "same", LENGTH][int(r.integers(0, 3))],
                      min_note_s=float(r.choice([0, 0.08, 0.15])), legato_gap_s=float(r.choice([0, 0.2, 0.5])), other_gap_s=float(r.choice([0.06, 0.12, 0.3])),
                      split_syllables=bool(r.integers(0, 2)), split_edited=bool(r.integers(0, 2)), fit_syllables=bool(r.integers(0, 2)),
-                     grid_beats=float(r.choice([0, 0, 0.25, 0.5])), align_bars=bool(r.integers(0, 2)))
+                     grid_beats=float(r.choice([0, 0, 0.25, 0.5])), align_bars=bool(r.integers(0, 2)), by_syllable=bool(r.integers(0, 2)))
 
 
 def check_file(track, original, spans, s, log, tol):

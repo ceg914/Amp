@@ -100,12 +100,16 @@ class SynthPrepBox(QGroupBox):
                               "VOX Factory는 남는 음절을 다음 음표에 넣어 그 음표의 가사를 지웁니다.")
         self.split_edited = QCheckBox("고친 음표도 나누기")
         self.split_edited.setToolTip("켜지 않으면 직접 고친 음표는 음절이 여럿이어도 나누지 않고 확인할 것으로 알려 드립니다.")
+        self.by_syllable = QCheckBox("정렬된 음절에 맞춰 음표 다시 잡기 (실험)")
+        self.by_syllable.setToolTip("음높이가 바뀐 자리에서 잘린 조각을 음절 안에서 모으고, 음절이 바뀌는 자리에서 나눕니다. '가사 시간 맞추기'를 한 음절에만 씁니다. "
+                                    "검출한 음표가 없는 음절에는 음을 만들지 않고, 고친 음표와 확정한 호흡·쉼표는 그대로 둡니다. 음절 시각이 틀리면 음표도 따라 틀립니다.")
         v.addWidget(self.split)
         v.addWidget(self.split_edited)
+        v.addWidget(self.by_syllable)
         self.set_options(d)
         for sig in (self.toggled, self.gap.valueChanged, self.other.valueChanged, self.minimum.valueChanged, self.flex.valueChanged,
                     *(c.currentIndexChanged for c in (self.method, self.link, self.grid, self.level)),
-                    *(c.toggled for c in (self.bars, self.split, self.keep, self.fit, self.confirmed, self.breath, self.phrase, self.split_edited))):
+                    *(c.toggled for c in (self.bars, self.split, self.keep, self.fit, self.confirmed, self.breath, self.phrase, self.split_edited, self.by_syllable))):
             sig.connect(self._on_change)
         self.more.toggled.connect(lambda _on: self._sync())
         self._sync()
@@ -142,7 +146,9 @@ class SynthPrepBox(QGroupBox):
         self.form.labelForField(self.gap).setText("같은 음절 사이" if g else "빈틈 메우기")
         self.syllable_box.setEnabled(on)
         self.split_edited.setVisible(g)
-        self.split_edited.setEnabled(self.split.isChecked())
+        self.by_syllable.setVisible(g)
+        for c in (self.split_edited, self.by_syllable):
+            c.setEnabled(self.split.isChecked())
         for c in (self.confirmed, self.breath, self.phrase):
             c.setEnabled(g and on)
         c, b, p = getattr(self, "_counts", (0, 0, 0))
@@ -164,7 +170,8 @@ class SynthPrepBox(QGroupBox):
             return d  # 새 방식의 항목은 쓰지 않으므로 기본값으로 둔다
         return SP.replace(d, method=SP.GUIDED, edit_level=self.level.currentData(), link=self.link.currentData(), other_gap_s=self.other.value() / 1000.0,
                           flex_extend_s=self.flex.value() / 1000.0, protect_confirmed=self.confirmed.isChecked(), protect_breath=self.breath.isChecked(),
-                          protect_phrase=self.phrase.isChecked(), split_edited=self.split_edited.isChecked(), fit_syllables=self.fit.isChecked())
+                          protect_phrase=self.phrase.isChecked(), split_edited=self.split_edited.isChecked(), fit_syllables=self.fit.isChecked(),
+                          by_syllable=self.by_syllable.isChecked())
 
     def set_options(self, s: SynthPrep) -> None:
         for box, v in ((self.method, s.method), (self.grid, s.grid_beats), (self.level, s.edit_level), (self.link, s.link)):
@@ -173,5 +180,5 @@ class SynthPrepBox(QGroupBox):
             spin.setValue(round(v * 1000))
         for c, v in ((self.bars, s.align_bars), (self.split, s.split_syllables), (self.keep, s.keep_edited), (self.fit, s.fit_syllables),
                      (self.confirmed, s.protect_confirmed), (self.breath, s.protect_breath), (self.phrase, s.protect_phrase),
-                     (self.split_edited, s.split_edited)):
+                     (self.split_edited, s.split_edited), (self.by_syllable, s.by_syllable)):
             c.setChecked(v)

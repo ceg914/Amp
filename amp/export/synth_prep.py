@@ -61,6 +61,7 @@ class SynthPrep:
     protect_phrase: bool = False  # 프레이즈 경계 후보도 지킨다
     split_edited: bool = False  # 고친 음표도 음절마다 나눈다 (사용자가 허락할 때만)
     fit_syllables: bool = False  # 실험: 음표 시작을 정렬된 음절 시작까지 앞당긴다
+    by_syllable: bool = False  # 실험: 정렬된 음절을 단위로 음표를 다시 잡는다 (음절마다 나누기를 켰을 때만)
 
     @property
     def guided(self) -> bool:
@@ -85,6 +86,7 @@ class PrepStats:
     split: int = 0  # 음절마다 나눈 음표
     split_added: int = 0  # 나눠서 늘어난 음표
     split_equal: int = 0  # 음절 시각을 쓸 수 없어 같은 길이로 나눈 음표
+    recut: int = 0  # 음절 시각에 맞춰 음표를 다시 잡은 음절
     notes: list[str] = field(default_factory=list)
     log: list[Change] = field(default_factory=list)  # guided: 무엇을 왜 바꾸거나 그대로 뒀는지
 
@@ -105,6 +107,8 @@ class PrepStats:
         if self.split:
             how = f"음절 시각으로 {self.split - self.split_equal}개, 같은 길이로 {self.split_equal}개"
             out.append(f"음절이 둘 이상 붙은 음표 {self.split}개를 음절마다 나눔 (음표 {self.split_added}개 늘어남; {how})")
+        if self.recut:
+            out.append(f"음절 {self.recut}개의 음표를 음절 시각에 맞춰 다시 잡음 (실험)")
         if self.quantized:
             out.append("박 격자에 맞춤" + (f" (같은 칸이 돼 한 칸 밀린 음표 {self.pushed}개)" if self.pushed else ""))
         return out + self.notes

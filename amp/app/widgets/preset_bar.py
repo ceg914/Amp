@@ -94,6 +94,11 @@ class PresetBar(QWidget):
         self._put(p.apply(self._get()))
         self.show_state()
 
+    def use(self, pid: str) -> None:
+        p = next((x for x in self._all if x.id == pid), None)
+        if p is not None:
+            self.apply(p)
+
     # --- 프리셋 관리 -------------------------------------------------------------------
 
     def _preset_menu(self, m: QMenu) -> None:

@@ -19,6 +19,7 @@ from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.score_time import LossNote, ScoreTime
 from amp.app.widgets.sing_as import SingAs
 from amp.app.widgets.export_preview import ExportReview
+from amp.app.widgets.gap_note import GapNote
 from amp.app.widgets.harmony_panel import button, fill, hint, row_data, swatch, table
 from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.rows import pick_row
@@ -116,6 +117,8 @@ class HarmonyExportDialog(QDialog):
         self.presets = PresetBar(self.store, P.HARMONY, self.settings, self.set_settings)
         self.presets.message.connect(lambda t: self.state.setText(t))
         f.addRow(self.presets)
+        self.gaps = GapNote(self.presets, self.prep)
+        f.addRow(self.gaps)
         f.addRow("정리 방식", self.prep.method)
         lay.addWidget(box)
         box = QGroupBox("3 · 성부와 시간축")
@@ -441,6 +444,7 @@ class HarmonyExportDialog(QDialog):
         lost = sum(1 for i in self._issues() if i.lost)
         left = len(G.pending(files))
         self.loss.show_loss(max((f.loss for f in files if f.loss), key=lambda x: (len(x[0].rests), x[0].pulled_s), default=()))  # 가장 많이 잃는 파일
+        self.gaps.show_files(files)
         self.state.setText(f"파일 {len(files)}개 준비됨{skipped}" + (f" · 빠지는 가사 {lost}개" if lost else "") + (f" · 저장 전에 확인할 충돌 {left}곳" if left else "") + self.loss.brief())
         self._show_file()
         self._sync_buttons()

@@ -36,6 +36,7 @@ from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
 from amp.app.widgets.fold import renumber
+from amp.app.widgets.gap_note import GapNote
 from amp.app.widgets.harmony_panel import button, hint
 from amp.app.widgets.preset_bar import PresetBar
 from amp.app.widgets.score_time import LossNote, ScoreTime
@@ -190,10 +191,12 @@ class DataExportDialog(QDialog):
         form.addRow(self.about)
         lay.addWidget(box)
         box, form = section("2 · 프리셋")
-        self.presets = None
+        self.presets = self.gaps = None
         if self.ctl is not None:
             self.presets = PresetBar(self.ctl.store, P.SINGLE, self.settings, self.set_settings)
             form.addRow(self.presets)
+            self.gaps = GapNote(self.presets, self.prep)
+            form.addRow(self.gaps)
         form.addRow("정리 방식", self.prep.method)
         lay.addWidget(box)
         box, form = section("3 · 성부와 시간축")
@@ -487,6 +490,7 @@ class DataExportDialog(QDialog):
             self._consent, self._shown = G.consent(files, self._shown), None
         left = G.pending(files, self._consent)
         self.loss.show_loss(files[0].loss)
+        self.gaps.show_files(files)
         self.state.setText(f"준비됨 · {sum(len(f.data) for f in files) / 1024:.1f} KB" + (f" · 빠지는 가사 {lost}개" if lost else "")
                            + (f" · 저장 전에 확인할 충돌 {len(left)}곳" if left else "") + self.loss.brief())
         self.save.setEnabled(True)

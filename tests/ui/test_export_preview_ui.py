@@ -1,6 +1,8 @@
 """내보내기 미리보기·프리셋·프로젝트 설정·가사 경고 화면 (v0.7.4.2)."""
 
 import json
+from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -376,6 +378,64 @@ def test_advanced_settings_fold_but_stay_in_force(qtbot, win):
     assert not d.midi_encoding.isVisibleTo(d) and not d.lrc_words.isVisibleTo(d)
     fmt(d, "midi")
     assert d.midi_encoding.isVisibleTo(d) and d.extend_lyric.isVisibleTo(d)
+
+
+def test_by_syllable_is_off_until_chosen_and_is_saved_with_the_settings(qtbot, win):
+    d = opened(qtbot, win)
+    box = d.prep
+    assert not box.by_syllable.isVisibleTo(box.syllable_box)  # 기존 방식에는 없다
+    for p in P.builtins(P.SINGLE):
+        assert not p.apply(P.program_default(P.SINGLE)).synth.by_syllable
+    choose(d, P.VOX)
+    assert box.by_syllable.isVisibleTo(box.syllable_box) and not box.by_syllable.isChecked()
+    ready(qtbot, d)
+    box.by_syllable.setChecked(True)
+    assert d.files is None and ready(qtbot, d)[0].tracks and "바꾼 설정" in d.presets.about.text()
+    s = d.settings()
+    assert s.synth.by_syllable and P.values_from_dict(P.to_dict(s))["synth"].by_syllable
+    box.split.setChecked(False)
+    assert not box.by_syllable.isEnabled()
+    choose(d, P.VOX)
+    assert not box.by_syllable.isChecked()
+
+
+def test_many_short_gaps_are_reported_with_the_preset_that_joins_them(qtbot, win):
+    w = win
+    w.doc._push(list(w.doc.score.notes()), [Note(f"g{i}", 1.0 + 0.5 * i, 1.4 + 0.5 * i, 60 + i % 3) for i in range(8)], "빈틈")
+    d = opened(qtbot, w)
+    fmt(d, "midi")
+    choose(d, P.NATURAL)
+    ready(qtbot, d)
+    assert d.gaps.isVisibleTo(d) and "음표 8개 사이에 0.3초 이하 빈틈이 7곳" in d.gaps.label.text()
+    fmt(d, "ustx")
+    ready(qtbot, d)
+    assert not d.gaps.isVisibleTo(d)  # MIDI와 UFData에서만 알린다
+    fmt(d, "midi")
+    ready(qtbot, d)
+    d.gaps.button.click()
+    f = ready(qtbot, d)[0]
+    assert d.presets.current == P.VOX and f.fmt == "ufdata"
+    # 넣은 음표라 끝을 늘이지 않았다. 그 까닭을 알리고, 누르면 잇는다
+    assert d.gaps.isVisibleTo(d) and "직접 고친 음표" in d.gaps.label.text() and not d.gaps.button.isVisibleTo(d.gaps)
+    d.gaps.stretch.click()
+    ns = ready(qtbot, d)[0].tracks[0].notes
+    assert len(ns) == 8 and all(abs(b[0] - a[1]) < 0.003 for a, b in pairwise(ns)) and not d.gaps.isVisibleTo(d)
+
+
+def test_harmony_window_reports_short_gaps_too(qtbot, win):
+    h = win.harmony
+    h.add_region(result())
+    h.export_dialog()
+    d = h.export_dlg
+    ready(qtbot, d)
+    gap = lambda n: tuple((0.5 * i, 0.5 * i + 0.4, 60, "") for i in range(n))
+    f = next(f for f in d.files if f.fmt == "midi")
+    d.gaps.show_files([replace(f, tracks=(Track("성부", gap(10)),), diffs=())])
+    assert d.gaps.isVisibleTo(d) and "9곳" in d.gaps.label.text()
+    d.gaps.button.click()
+    assert d.presets.current == P.VOX and d.formats["ufdata"].isChecked() and d.prep.isChecked()
+    ready(qtbot, d)
+    assert not d.gaps.isVisibleTo(d)
 
 
 def test_analysis_lane_has_its_own_label(qtbot, win):

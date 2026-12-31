@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
 import numpy as np
@@ -45,6 +45,10 @@ REARTIC_UNVOICED_S = 0.04  # 두 음 사이가 이만큼 무성이면 다시 발
 MELISMA_NOTE_S = 0.06  # 이 길이 이상이고 높이가 이웃과 다른 이어 부르는 음은 짧아도 남긴다
 MIN_LEFT_S = 0.04  # 겹침을 풀거나 격자에 맞춘 뒤 남아야 하는 최소 길이
 FIT_MIN_S, FIT_MAX_S = 0.02, 0.12  # 실험: 음절 시작이 음표 시작보다 이만큼 앞일 때만 맞춘다
+# 실험: 음절을 단위로 음표를 다시 잡을 때
+RECUT_MIN_S, RECUT_SHARE = 0.12, 0.20  # 한 음절 안에서 이보다 짧은 음(초, 음절 길이에 대한 비율)은 옆의 긴 음에 합친다
+RECUT_NEAR_S = 0.30  # 음절 시작이 연결된 음표보다 이만큼 넘게 앞이면 그 음표는 건드리지 않는다. 앞에 다른 음절이 없으면 음표 시작도 이만큼까지 살린다
+RECUT_CHAIN_S = 0.06  # 음절이 끝난 뒤 이 안에 이어지는 음은 같은 음절로 본다
 
 
 @dataclass(frozen=True)
@@ -58,11 +62,12 @@ class Evidence:
     onset: np.ndarray | None = None
     melisma: frozenset[str] = frozenset()  # 사용자가 멜리스마로 확정한 음절
     reliable: frozenset[str] = frozenset()  # 시작 시각을 믿을 만한 음절 (사용자가 정했거나 정렬이 찾은 것)
+    ends: Mapping[str, float] = field(default_factory=dict)  # 음절 id → 정렬된 끝
 
     @classmethod
     def of(cls, project, s: SynthPrep) -> Evidence:
         ly, an = project.lyrics, project.analysis
-        syl, linked, mel, good = {}, {}, set(), set()
+        syl, linked, mel, good, ends = {}, {}, set(), set(), {}
         if ly is not None and not ly.is_empty:
             al = ly.alignment
             for sy in ly.text.syllables:
@@ -70,6 +75,8 @@ class Evidence:
                 syl[sy.id] = (sy.text, t.start)
                 if t.aligned and not t.stale and (t.user_edited or t.detected):
                     good.add(sy.id)
+                if t.end is not None:
+                    ends[sy.id] = t.end
                 for lk in al.links.get(sy.id, ()):
                     linked.setdefault(lk.note_id, []).append(sy.id)
             mel = {k for k, m in al.melisma.items() if m.kind == "melisma"}
@@ -77,7 +84,7 @@ class Evidence:
         curve = an.pitch_curve if an is not None else None
         onset = an.onset_envelope if an is not None else None
         return cls(syl, {k: tuple(v) for k, v in linked.items()}, spans, curve, onset if curve is not None and onset is not None and len(onset) == len(curve) else None,
-                   frozenset(mel), frozenset(good))
+                   frozenset(mel), frozenset(good), ends)
 
     def _frames(self, a: float, b: float) -> tuple[int, int]:
         c = self.curve
@@ -218,6 +225,112 @@ class _Prep:
                 a.end = b.start
                 out.append(b)
         return out
+
+    def by_syllable(self, ns: list[_G]) -> list[_G]:
+        """실험: 정렬된 음절을 단위로 음표를 다시 잡는다. 음높이가 바뀐 자리에서 잘린 조각을 음절 안에서 모으고, 음절이 바뀌는 자리에서 나눈다.
+
+        검출한 음표가 없는 음절에 음을 지어내지 않는다. 고친 음표와 음절 시각을 믿을 수 없는 음표는 그대로 두고 그 자리에 들어가지 않는다."""
+        syl, fixed = self.ev.syllables, set()
+        for n in ns:
+            t = [syl[i][1] if i in self.ev.reliable else None for i in n.src.syllable_ids]
+            if n.keep or None in t or any(not n.start - RECUT_NEAR_S <= x <= n.end - MIN_LEFT_S for x in t):
+                fixed.add(n.id)
+        while True:
+            runs: list[tuple[list[_G], float, float]] = []
+            lo, run = 0.0, []
+            for n in [*ns, None]:
+                if n is not None and n.id not in fixed:
+                    run.append(n)
+                    continue
+                runs.append((run, lo, math.inf if n is None else n.start))
+                lo, run = 0.0 if n is None else n.end, []
+            plans, bad = [], set()
+            for run, lo, hi in runs:
+                own = [(i, n) for n in run for i in n.src.syllable_ids]
+                at = [max(lo, syl[i][1]) for i, _n in own]
+                for k, (_i, n) in enumerate(own):
+                    nx = at[k + 1] if k + 1 < len(own) else hi
+                    if sum(PT.overlap(at[k], nx, x.start, x.end) for x in run) < MIN_LEFT_S - EPS:
+                        bad.add(n.id)  # 다음 음절과 너무 가깝거나 순서가 뒤집혔거나 부를 음표가 없다
+                plans.append((run, lo, hi, own, at))
+            if not bad:
+                break
+            fixed |= bad
+        out, used = [n for n in ns if n.id in fixed], {}
+        for run, lo, hi, own, at in plans:
+            out += self._recut(run, lo, hi, own, at, used) if own else run
+        return sorted(out, key=lambda n: n.start)
+
+    def _recut(self, run: list[_G], lo: float, hi: float, own: list[tuple[str, _G]], at: list[float], used: dict[str, int]) -> list[_G]:
+        def piece(src: _G, a: float, b: float, sid: str | None, cont: tuple[str, ...], like: _G) -> _G:
+            k = used[src.id] = used.get(src.id, 0) + 1
+            g = _G(replace(src.src, id=src.id if k == 1 else f"{src.id}#{k}", pitch=like.pitch, lyric=None if sid is None else self.ev.syllables[sid][0],
+                           extend=bool(cont), syllable_ids=() if sid is None else (sid,)), self.ev)
+            g.start, g.end, g.sids, g.cont = a, b, cont or (() if sid is None else (sid,)), cont
+            return g
+
+        free = lambda x, y, most: y - x <= EPS or (self.s.legato_gap_s > 0 and y - x <= most + EPS and self.ev.blocking(x, y) is None)
+        out: list[_G] = []
+        last = lo
+        for k, (sid, owner) in enumerate(own):
+            nx = at[k + 1] if k + 1 < len(own) else hi
+            a, end = max(at[k], last), max(self.ev.ends.get(sid, at[k]), at[k])
+            cov = [n for n in run if n.start < max(end, a + MIN_LEFT_S) and n.end > a and n.start < nx] or [owner]
+            tail = max(n.end for n in cov)
+            for n in run:
+                if tail - TOUCH_S <= n.start <= tail + RECUT_CHAIN_S and n.start < nx - MIN_LEFT_S:
+                    tail = max(tail, n.end)
+            tail = min(tail, nx)
+            head = cov[0].start
+            if last - EPS <= head < a and a - head <= RECUT_NEAR_S:
+                a = head  # 앞에 다른 음절이 없으면 검출한 시작부터
+            seg = [[max(a, n.start), min(tail, n.end), n] for n in run if min(tail, n.end) - max(a, n.start) > EPS]
+            if seg[0][0] > a and free(a, seg[0][0], RECUT_NEAR_S):
+                seg[0][0] = a
+            if min(end, nx) > seg[-1][1] and free(seg[-1][1], min(end, nx), RECUT_NEAR_S):
+                seg[-1][1] = min(end, nx)
+            for x, y in pairwise(seg):
+                if free(x[1], y[0], math.inf):
+                    x[1] = y[0]
+            was = len(seg)
+            lim = 0.0 if sid in self.ev.melisma else max(RECUT_MIN_S, RECUT_SHARE * (seg[-1][1] - seg[0][0]))
+            self._join(seg, lim)
+            src = [owner, *(x[2] for x in seg[1:])]
+            new = [piece(src[j], x[0], x[1], sid if j == 0 else None, () if j == 0 else (sid,), x[2]) for j, x in enumerate(seg)]
+            if was != len(new) or abs(new[0].start - owner.start) > EPS or abs(new[-1].end - owner.end) > EPS:
+                self.st.recut += 1
+                self.note("recut", new[0].start, new[-1].end, (owner.id,), f"'{new[0].lyric}' 음절에 맞춤")
+            out += new
+            last = new[-1].end
+        done = sorted((n.start, n.end) for n in out)
+        for n in run:  # 음절이 덮지 않은 나머지는 가사 없는 음으로 남긴다. 짧은 것은 다음 단계에서 이웃에 합친다
+            c, ranges = n.start, [x for x in done if x[1] > n.start and x[0] < n.end]
+            for x, y in [*ranges, (n.end, n.end)]:
+                if x - c > TOUCH_S:
+                    out.append(piece(n, c, x, None, n.cont if c == n.start else (), n))
+                c = max(c, y)
+            if n.id not in used:
+                self.st.absorbed += 1
+                self.note("absorbed", n.start, n.end, (n.id,), "같은 음절의 다른 음에 합침", n.dur)
+        return out
+
+    @staticmethod
+    def _join(seg: list[list], lim: float) -> None:
+        """한 음절의 음들: 같은 높이로 맞닿은 것은 하나로, lim보다 짧은 것은 맞닿은 이웃 가운데 긴 쪽에 합친다."""
+        while True:
+            for j in range(len(seg) - 1, 0, -1):
+                if seg[j][2].pitch == seg[j - 1][2].pitch and seg[j][0] - seg[j - 1][1] <= EPS:
+                    seg[j - 1][1] = seg.pop(j)[1]
+            cand = [(x[1] - x[0], j) for j, x in enumerate(seg) if x[1] - x[0] < lim - EPS]
+            for _d, j in sorted(cand):
+                near = [k for k in (j - 1, j + 1) if 0 <= k < len(seg) and max(seg[j][0], seg[k][0]) - min(seg[j][1], seg[k][1]) <= EPS]
+                if near:
+                    k = max(near, key=lambda k: seg[k][1] - seg[k][0])
+                    seg[k][0], seg[k][1] = min(seg[k][0], seg[j][0]), max(seg[k][1], seg[j][1])
+                    del seg[j]
+                    break
+            else:
+                return
 
     def drop(self, lose: _G, win: _G) -> None:
         self.st.dropped_same_start += 1
@@ -448,6 +561,8 @@ def prepare(notes: list[ExportNote], tempo, s: SynthPrep, ev: Evidence) -> tuple
     p.st.before = len(notes)
     p.conflicts(notes)
     ns = p.monophonic([_G(n, ev) for n in sorted(notes, key=lambda n: (n.start, n.pitch))])
+    if s.by_syllable and s.split_syllables:
+        ns = p.by_syllable(ns)
     ns = p.absorb(ns)
     ns = p.merge(ns)
     p.fill(ns)
