@@ -68,7 +68,7 @@ _CHOICES = {"fmt": SINGLE_FORMATS, "sing_as": tuple(sung.LABELS), "score_time": 
             "extend_ufdata": ("-", "+", ""), "extend_midi": ("-", "+", ""), "source": ("user", "auto", "reference"), "timeline": tuple(X.TIMELINE_LABELS),
             "guide_mode": tuple(VG.MODES), "timbre": tuple(VG.TIMBRES)}
 _MANY = {"formats": HARMONY_FORMATS, "csv_tables": (*CSV_TABLES, *X.CSV_EXTRA)}
-_SYNTH_CHOICES = {"method": tuple(SP.METHOD_LABELS), "edit_level": tuple(SP.LEVEL_LABELS), "link": tuple(SP.LINK_LABELS),
+_SYNTH_CHOICES = {"method": tuple(SP.METHOD_LABELS), "edit_level": tuple(SP.LEVEL_LABELS), "link": tuple(SP.LINK_LABELS), "join": tuple(SP.JOIN_LABELS),
                   "grid_beats": tuple(v for v, _l in SP.GRID_CHOICES)}
 _SYNTH_MAX = {"min_note_s": 0.3, "legato_gap_s": 1.0, "other_gap_s": 1.0, "flex_extend_s": 0.5}
 

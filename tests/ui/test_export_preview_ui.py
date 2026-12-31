@@ -399,6 +399,26 @@ def test_by_syllable_is_off_until_chosen_and_is_saved_with_the_settings(qtbot, w
     assert not box.by_syllable.isChecked()
 
 
+def test_join_choice_is_off_until_chosen_and_is_saved_with_the_settings(qtbot, win):
+    d = opened(qtbot, win)
+    box = d.prep
+    assert not box.join_row.isVisibleTo(box.syllable_box)  # 기존 방식에는 없다
+    for kind in (P.SINGLE, P.HARMONY):
+        assert all(p.apply(P.program_default(kind)).synth.join == "off" for p in P.builtins(kind))
+    choose(d, P.VOX)
+    ready(qtbot, d)
+    assert box.join_row.isVisibleTo(box.syllable_box) and box.join.currentData() == "off"
+    box.join.setCurrentIndex(box.join.findData("one"))
+    assert d.files is None and ready(qtbot, d)[0].tracks and "바꾼 설정" in d.presets.about.text()
+    s = d.settings()
+    assert s.synth.join == "one" and P.values_from_dict(P.to_dict(s))["synth"].join == "one"
+    assert P.synth_from_dict({"join": "모름"}).join == "off"
+    d.set_settings(s)
+    assert box.join.currentData() == "one"
+    choose(d, P.VOX)
+    assert box.join.currentData() == "off"
+
+
 def test_many_short_gaps_are_reported_with_the_preset_that_joins_them(qtbot, win):
     w = win
     w.doc._push(list(w.doc.score.notes()), [Note(f"g{i}", 1.0 + 0.5 * i, 1.4 + 0.5 * i, 60 + i % 3) for i in range(8)], "빈틈")

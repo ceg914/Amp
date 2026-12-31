@@ -38,6 +38,8 @@ METHOD_LABELS = {LEGACY: "기존 방식 (0.7.4.1)", GUIDED: "음절·호흡을 �
 STRICT, FLEXIBLE = "strict", "flexible"
 LEVEL_LABELS = {STRICT: "Strict: 시작·끝·높이 모두 그대로", FLEXIBLE: "Flexible: 끝만 조금 늘어날 수 있음", LEGACY: "Legacy: 기존 방식"}
 EVIDENCE, SAME, LENGTH = "evidence", "same", "length"
+JOIN_OFF, JOIN_SHORT, JOIN_ONE = "off", "short", "one"
+JOIN_LABELS = {JOIN_OFF: "그대로", JOIN_SHORT: "짧은 조각만 합치기 (실험)", JOIN_ONE: "음절마다 음표 하나 (실험)"}
 LINK_LABELS = {EVIDENCE: "소리가 이어질 때만", SAME: "같은 음절은 언제나, 다른 음절은 소리가 이어질 때만", LENGTH: "길이만 보고 모두"}
 GRID_CHOICES = ((0.0, "맞추지 않음"), (0.25, "16분음표"), (0.125, "32분음표"), (0.5, "8분음표"))
 
@@ -62,6 +64,7 @@ class SynthPrep:
     split_edited: bool = False  # 고친 음표도 음절마다 나눈다 (사용자가 허락할 때만)
     fit_syllables: bool = False  # 실험: 음표 시작을 정렬된 음절 시작까지 앞당긴다
     by_syllable: bool = False  # 실험: 정렬된 음절을 단위로 음표를 다시 잡는다 (음절마다 나누기를 켰을 때만)
+    join: str = JOIN_OFF  # 실험: 한 음절이 여러 음표로 쪼개졌을 때. off / short: 짧은 조각만 합친다 / one: 음절마다 하나로
 
     @property
     def guided(self) -> bool:
@@ -87,6 +90,7 @@ class PrepStats:
     split_added: int = 0  # 나눠서 늘어난 음표
     split_equal: int = 0  # 음절 시각을 쓸 수 없어 같은 길이로 나눈 음표
     recut: int = 0  # 음절 시각에 맞춰 음표를 다시 잡은 음절
+    joined: int = 0  # 같은 음절의 긴 음에 합친 조각
     notes: list[str] = field(default_factory=list)
     log: list[Change] = field(default_factory=list)  # guided: 무엇을 왜 바꾸거나 그대로 뒀는지
 
@@ -109,6 +113,8 @@ class PrepStats:
             out.append(f"음절이 둘 이상 붙은 음표 {self.split}개를 음절마다 나눔 (음표 {self.split_added}개 늘어남; {how})")
         if self.recut:
             out.append(f"음절 {self.recut}개의 음표를 음절 시각에 맞춰 다시 잡음 (실험)")
+        if self.joined:
+            out.append(f"한 음절이 쪼개진 조각 {self.joined}개를 그 음절의 긴 음에 합침 (실험)")
         if self.quantized:
             out.append("박 격자에 맞춤" + (f" (같은 칸이 돼 한 칸 밀린 음표 {self.pushed}개)" if self.pushed else ""))
         return out + self.notes

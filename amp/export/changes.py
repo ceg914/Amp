@@ -17,7 +17,7 @@ KINDS: dict[str, tuple[str, str]] = {  # 종류 → (묶음, 이름)
     "absorbed": (CHANGED, "짧은 조각을 이웃에 합침"), "merged": (CHANGED, "이어진 음표 합침"), "gap_filled": (CHANGED, "빈틈 메움"),
     "trimmed": (CHANGED, "겹친 끝을 줄임"), "shifted": (CHANGED, "시작을 옮김"), "dropped": (CHANGED, "음표를 뺌"),
     "split": (CHANGED, "음절마다 나눔"), "quantized": (CHANGED, "격자에 맞춤"), "fitted": (CHANGED, "음절 시작에 맞춤 (실험)"),
-    "recut": (CHANGED, "음절에 맞춰 다시 잡음 (실험)"), "length": (CHANGED, "길이가 바뀜"), "moved": (CHANGED, "시작이 바뀜"), "deleted": (CHANGED, "음표가 빠짐"), "lyric": (CHANGED, "가사가 바뀜"),
+    "recut": (CHANGED, "음절에 맞춰 다시 잡음 (실험)"), "joined": (CHANGED, "한 음절의 조각을 합침 (실험)"), "length": (CHANGED, "길이가 바뀜"), "moved": (CHANGED, "시작이 바뀜"), "deleted": (CHANGED, "음표가 빠짐"), "lyric": (CHANGED, "가사가 바뀜"),
     "pitch": (CHANGED, "음높이가 바뀜"), "added": (CHANGED, "음표가 늘어남"),
     "kept_breath": (KEPT, "호흡을 지킴"), "kept_rest": (KEPT, "쉼표를 지킴"), "kept_phrase": (KEPT, "프레이즈 경계를 지킴"),
     "kept_custom": (KEPT, "보호 구간을 지킴"), "kept_edited": (KEPT, "고친 음표를 지킴"), "kept_melisma": (KEPT, "멜리스마 음을 남김"),

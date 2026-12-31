@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QSpinBox, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QSpinBox, QToolButton, QVBoxLayout, QWidget
 
 from amp.export import synth_prep as SP
 from amp.export.synth_prep import GRID_CHOICES, SynthPrep
@@ -106,9 +106,19 @@ class SynthPrepBox(QGroupBox):
         v.addWidget(self.split)
         v.addWidget(self.split_edited)
         v.addWidget(self.by_syllable)
+        self.join_row = QWidget()
+        h = QHBoxLayout(self.join_row)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.join = _combo(SP.JOIN_LABELS.items())
+        self.join.setToolTip("음을 끌어올리거나 떨며 부르면 한 음절이 짧은 음표 여러 개로 쪼개집니다. 그 조각을 같은 음절의 긴 음에 합치고 가사도 그 음에 적습니다.\n"
+                             "짧은 조각만: 150ms보다 짧거나, 음절 길이의 1/3이 안 되는 200ms 미만의 음. 음절마다 하나: 이어 부르는 음도 모두 합칩니다.\n"
+                             "한 옥타브 이상 뛰는 음, 고친 음표, 멜리스마로 확정한 음절은 그대로 둡니다.")
+        h.addWidget(QLabel("한 음절 안의 조각"))
+        h.addWidget(self.join, 1)
+        v.addWidget(self.join_row)
         self.set_options(d)
         for sig in (self.toggled, self.gap.valueChanged, self.other.valueChanged, self.minimum.valueChanged, self.flex.valueChanged,
-                    *(c.currentIndexChanged for c in (self.method, self.link, self.grid, self.level)),
+                    *(c.currentIndexChanged for c in (self.method, self.link, self.grid, self.level, self.join)),
                     *(c.toggled for c in (self.bars, self.split, self.keep, self.fit, self.confirmed, self.breath, self.phrase, self.split_edited, self.by_syllable))):
             sig.connect(self._on_change)
         self.more.toggled.connect(lambda _on: self._sync())
@@ -147,6 +157,7 @@ class SynthPrepBox(QGroupBox):
         self.syllable_box.setEnabled(on)
         self.split_edited.setVisible(g)
         self.by_syllable.setVisible(g)
+        self.join_row.setVisible(g)
         for c in (self.split_edited, self.by_syllable):
             c.setEnabled(self.split.isChecked())
         for c in (self.confirmed, self.breath, self.phrase):
@@ -171,10 +182,10 @@ class SynthPrepBox(QGroupBox):
         return SP.replace(d, method=SP.GUIDED, edit_level=self.level.currentData(), link=self.link.currentData(), other_gap_s=self.other.value() / 1000.0,
                           flex_extend_s=self.flex.value() / 1000.0, protect_confirmed=self.confirmed.isChecked(), protect_breath=self.breath.isChecked(),
                           protect_phrase=self.phrase.isChecked(), split_edited=self.split_edited.isChecked(), fit_syllables=self.fit.isChecked(),
-                          by_syllable=self.by_syllable.isChecked())
+                          by_syllable=self.by_syllable.isChecked(), join=self.join.currentData())
 
     def set_options(self, s: SynthPrep) -> None:
-        for box, v in ((self.method, s.method), (self.grid, s.grid_beats), (self.level, s.edit_level), (self.link, s.link)):
+        for box, v in ((self.method, s.method), (self.grid, s.grid_beats), (self.level, s.edit_level), (self.link, s.link), (self.join, s.join)):
             box.setCurrentIndex(max(0, box.findData(v)))
         for spin, v in ((self.gap, s.legato_gap_s), (self.other, s.other_gap_s), (self.minimum, s.min_note_s), (self.flex, s.flex_extend_s)):
             spin.setValue(round(v * 1000))

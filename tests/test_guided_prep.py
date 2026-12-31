@@ -18,6 +18,10 @@ from amp.export.guided import Evidence, prepare
 from amp.export.synth_prep import (
     FLEXIBLE,
     GUIDED,
+    JOIN_LABELS,
+    JOIN_OFF,
+    JOIN_ONE,
+    JOIN_SHORT,
     LENGTH,
     STRICT,
     SynthPrep,
@@ -281,6 +285,74 @@ def test_by_syllable_on_random_dense_songs(seed):
     assert st.recut > 0
 
 
+J = replace(G, min_note_s=0.1, other_gap_s=0.3, link=LENGTH, split_syllables=True)
+
+
+def test_join_puts_the_lyric_on_the_long_note_of_the_syllable():
+    """아래에서 끌어올려 부르면 가사가 짧은 첫 음에 붙고 본음은 '-'가 된다. 그 조각을 본음에 합친다."""
+    ns = [("a", 1.0, 1.08, 56), ("b", 1.08, 1.5, 64), ("c", 1.5, 1.58, 66), ("d", 1.58, 1.9, 64), ("e", 1.9, 2.4, 67)]
+    p = make(ns, [("가", 1.0, ["a", "b", "c", "d"]), ("나", 1.9, ["e"])])
+    assert [(n.pitch, n.lyric) for n in prep(p, J)[2]] == [(56, "가"), (64, None), (66, None), (64, None), (67, "나")]
+    for how in (JOIN_SHORT, JOIN_ONE):
+        out, st, notes = prep(p, replace(J, join=how))
+        assert out == [("a", 1.0, 1.9, 64), ("e", 1.9, 2.4, 67)] and [n.lyric for n in notes] == ["가", "나"]
+        assert st.joined == 3 and "조각 3개" in " ".join(st.lines()) and [c.kind for c in st.log] == ["joined"]
+
+
+def test_join_short_keeps_a_sung_melisma_and_one_does_not():
+    ns = [("a", 1.0, 1.4, 60), ("b", 1.4, 1.8, 62), ("c", 1.8, 1.94, 64), ("d", 1.94, 3.0, 65)]
+    p = make(ns, [("가", 1.0, ["a", "b", "c", "d"])])
+    out, _st, notes = prep(p, replace(J, join=JOIN_SHORT))
+    assert out == [("a", 1.0, 1.4, 60), ("b", 1.4, 1.8, 62), ("d", 1.8, 3.0, 65)] and [n.extend for n in notes] == [False, True, True]
+    assert prep(p, replace(J, join=JOIN_ONE))[0] == [("a", 1.0, 3.0, 65)]
+
+
+def test_join_leaves_leaps_edits_rests_and_confirmed_melismas_alone():
+    ns = [("a", 1.0, 1.08, 67), ("b", 1.08, 1.6, 54), ("c", 1.6, 2.0, 55)]
+    syl = [("가", 1.0, ["a", "b"]), ("나", 1.6, ["c"])]
+    one = replace(J, join=JOIN_ONE)
+    assert prep(make(ns, syl), one)[0] == ns  # 옥타브 넘게 뛰면 어느 쪽이 맞는지 모른다
+    ns = [("a", 1.0, 1.08, 60), ("b", 1.08, 1.6, 64), ("c", 1.6, 2.0, 65)]
+    for i in "ab":
+        assert prep(make(ns, syl, edited=[i]), one)[0] == ns
+    p = make(ns, syl)
+    p.lyrics = replace(p.lyrics, alignment=replace(p.lyrics.alignment, melisma={p.lyrics.text.syllables[0].id: MelismaDecision("melisma")}))
+    assert prep(p, one)[0] == ns
+    ns = [("a", 1.0, 1.08, 60), ("b", 1.3, 1.6, 64), ("c", 1.6, 2.0, 65)]
+    assert prep(make(ns, syl, spans=[PT.new_span(1.1, 1.28)]), one)[0] == ns  # 확정한 쉼표를 건너 합치지 않는다
+    p = make(ns, [("가", 1.0, ["a"]), ("나", 1.6, ["c"])])
+    assert [n[0] for n in prep(p, one)[0]] == ["a", "b", "c"]  # 가사가 연결되지 않은 음표는 어느 음절인지 모른다
+
+
+@pytest.mark.parametrize("how", (JOIN_SHORT, JOIN_ONE))
+@pytest.mark.parametrize("seed", range(40))
+def test_join_on_random_songs(seed, how):
+    """가사와 노래하는 시간은 그대로이고, 남은 음의 높이는 그 자리에서 부르던 높이다. 고친 음표는 바뀌지 않는다."""
+    r = np.random.default_rng(1000 + seed)
+    t, ns, syl = 0.5, [], []
+    for i in range(80):
+        d = float(r.choice([0.05, 0.08, 0.12, 0.2, 0.35, 0.9])) + float(r.uniform(0, 0.03))
+        ns.append((f"n{i}", round(t, 3), round(t + d, 3), int(60 + r.choice([-13, -3, -1, 0, 1, 2, 5]))))
+        if i == 0 or r.random() < 0.45:
+            syl.append(("가나다라마바사"[int(r.integers(0, 7))], t, [f"n{i}"]))
+        elif r.random() < 0.95:
+            syl[-1][2].append(f"n{i}")
+        t += d + float(r.choice([0, 0, 0, 0, 0.05, 0.5]))
+    edited = [n[0] for n in ns if r.random() < 0.08]
+    p = make(ns, syl, edited=edited, length=t + 1)
+    base, _st, before = prep(p, J)
+    out, st, notes = prep(p, replace(J, join=how))
+    assert [n.lyric for n in notes if n.lyric] == [n.lyric for n in before if n.lyric]
+    assert [n.start for n in notes if n.lyric] == [n.start for n in before if n.lyric]
+    assert len(before) - len(notes) == st.joined > 0 and all(x.end <= y.start + 1e-6 for x, y in pairwise(notes))
+    assert abs(sum(n.end - n.start for n in notes) - sum(n.end - n.start for n in before)) < 1e-6
+    for n in notes:
+        assert any(b.pitch == n.pitch and b.start < n.end and b.end > n.start for b in before)
+    for n in ns:
+        assert n[0] not in edited or any(o == n for o in out) == any(o == n for o in base)
+    assert prep(p, replace(J, join=JOIN_OFF))[0] == base
+
+
 def test_quantize_does_not_enter_protected_spans_or_move_edited_notes():
     s = replace(G, grid_beats=1.0, legato_gap_s=0.0)
     p = make([("a", 1.1, 1.4, 60), ("b", 1.66, 2.1, 62), ("c", 2.6, 3.1, 64)], spans=[PT.new_span(1.42, 1.62)], edited=["c"])
@@ -319,7 +391,8 @@ def random_prep(r):
     return SynthPrep(method=GUIDED, edit_level=[STRICT, FLEXIBLE][int(r.integers(0, 2))], link=["evidence", "same", LENGTH][int(r.integers(0, 3))],
                      min_note_s=float(r.choice([0, 0.08, 0.15])), legato_gap_s=float(r.choice([0, 0.2, 0.5])), other_gap_s=float(r.choice([0.06, 0.12, 0.3])),
                      split_syllables=bool(r.integers(0, 2)), split_edited=bool(r.integers(0, 2)), fit_syllables=bool(r.integers(0, 2)),
-                     grid_beats=float(r.choice([0, 0, 0.25, 0.5])), align_bars=bool(r.integers(0, 2)), by_syllable=bool(r.integers(0, 2)))
+                     grid_beats=float(r.choice([0, 0, 0.25, 0.5])), align_bars=bool(r.integers(0, 2)), by_syllable=bool(r.integers(0, 2)),
+                     join=list(JOIN_LABELS)[int(r.integers(0, 3))])
 
 
 def check_file(track, original, spans, s, log, tol):

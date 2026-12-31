@@ -160,6 +160,6 @@ windows_all.bat --device cuda
 | `SONATLAS-0.9.9-RC1-chromebook-linux.tar.gz` | 소스 묶음, 리눅스와 Chromebook용 | |
 | `SHA256SUMS.txt` | 세 파일의 해시 | |
 
-이 파일들을 만든 뒤 저장소의 내보내기 코드를 바꿨습니다: 짧은 빈틈 알림과 음절 맞춤 실험 설정([docs/eval_vox_notes](docs/eval_vox_notes/README.md)). 위 파일에는 들어 있지 않습니다.
+이 파일들을 만든 뒤 저장소의 내보내기 코드를 바꿨습니다: 짧은 빈틈 알림과 음절 맞춤·조각 합치기 실험 설정([docs/eval_vox_notes](docs/eval_vox_notes/README.md)). 위 파일에는 들어 있지 않습니다.
 
 설치 파일의 SHA-256은 `83d5033db0ad213dc8a6985a5175ff51f61997d0127e5ff9d57268fa5cb109f3`입니다. 먼저 전한 `17578945…`와 `73979f76…`은 앞의 파일이니 쓰지 않습니다. 소스 묶음은 커밋할 때마다 파일의 시각이 달라져 해시를 여기에 적지 않습니다. `SHA256SUMS.txt`에 있습니다.

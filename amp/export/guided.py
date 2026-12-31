@@ -27,6 +27,8 @@ from amp.export.synth_prep import (
     EDITED_STATUS,
     EVIDENCE,
     FLEXIBLE,
+    JOIN_ONE,
+    JOIN_SHORT,
     LEGACY,
     LENGTH,
     STRICT,
@@ -49,6 +51,9 @@ FIT_MIN_S, FIT_MAX_S = 0.02, 0.12  # 실험: 음절 시작이 음표 시작보�
 RECUT_MIN_S, RECUT_SHARE = 0.12, 0.20  # 한 음절 안에서 이보다 짧은 음(초, 음절 길이에 대한 비율)은 옆의 긴 음에 합친다
 RECUT_NEAR_S = 0.30  # 음절 시작이 연결된 음표보다 이만큼 넘게 앞이면 그 음표는 건드리지 않는다. 앞에 다른 음절이 없으면 음표 시작도 이만큼까지 살린다
 RECUT_CHAIN_S = 0.06  # 음절이 끝난 뒤 이 안에 이어지는 음은 같은 음절로 본다
+# 실험: 한 음절이 쪼개진 조각을 합칠 때
+JOIN_MIN_S, JOIN_MAX_S, JOIN_SHARE = 0.15, 0.20, 0.33  # 음절 길이의 JOIN_SHARE보다 짧으면 합친다. 그 한도는 JOIN_MIN_S~JOIN_MAX_S
+JOIN_JUMP = 12  # 이만큼(반음) 이상 뛰는 음끼리는 합치지 않는다. 어느 쪽이 잘못 잡힌 음인지 알 수 없다
 
 
 @dataclass(frozen=True)
@@ -315,15 +320,16 @@ class _Prep:
         return out
 
     @staticmethod
-    def _join(seg: list[list], lim: float) -> None:
-        """한 음절의 음들: 같은 높이로 맞닿은 것은 하나로, lim보다 짧은 것은 맞닿은 이웃 가운데 긴 쪽에 합친다."""
+    def _join(seg: list[list], lim: float, jump: float = math.inf) -> None:
+        """한 음절의 음들: 같은 높이로 맞닿은 것은 하나로, lim보다 짧은 것은 맞닿은 이웃 가운데 긴 쪽에 합친다. jump 반음 이상 떨어진 이웃에는 합치지 않는다."""
         while True:
             for j in range(len(seg) - 1, 0, -1):
                 if seg[j][2].pitch == seg[j - 1][2].pitch and seg[j][0] - seg[j - 1][1] <= EPS:
                     seg[j - 1][1] = seg.pop(j)[1]
             cand = [(x[1] - x[0], j) for j, x in enumerate(seg) if x[1] - x[0] < lim - EPS]
             for _d, j in sorted(cand):
-                near = [k for k in (j - 1, j + 1) if 0 <= k < len(seg) and max(seg[j][0], seg[k][0]) - min(seg[j][1], seg[k][1]) <= EPS]
+                near = [k for k in (j - 1, j + 1) if 0 <= k < len(seg) and max(seg[j][0], seg[k][0]) - min(seg[j][1], seg[k][1]) <= EPS
+                        and abs(seg[k][2].pitch - seg[j][2].pitch) < jump]
                 if near:
                     k = max(near, key=lambda k: seg[k][1] - seg[k][0])
                     seg[k][0], seg[k][1] = min(seg[k][0], seg[j][0]), max(seg[k][1], seg[j][1])
@@ -471,6 +477,37 @@ class _Prep:
             self.note("split", n.start, n.end, (n.id,), f"'{n.lyric}' → {len(pieces)}조각 ({how})")
         return out
 
+    def gather(self, ns: list[_G]) -> list[_G]:
+        """실험: 한 음절이 쪼개진 음표들에서 짧은 조각을 긴 음에 합친다. 가사는 남은 첫 음표에 적는다.
+
+        맞닿은 음표만 본다. 고친 음표, 멜리스마로 확정한 음절, 음절이 둘 이상 붙은 음표는 건드리지 않는다."""
+        out: list[_G] = []
+        gone: set[str] = set()
+        i = 0
+        while i < len(ns):
+            own, j = ns[i], i + 1
+            ids = own.src.syllable_ids
+            if len(ids) == 1 and not own.keep and ids[0] not in self.ev.melisma:
+                while j < len(ns) and not ns[j].keep and not ns[j].src.syllable_ids and ids[0] in ns[j].cont and ns[j].start - ns[j - 1].end <= EPS:
+                    j += 1
+            run, i = ns[i:j], j
+            seg = [[n.start, n.end, n] for n in run]
+            self._join(seg, math.inf if self.s.join == JOIN_ONE else min(JOIN_MAX_S, max(JOIN_MIN_S, JOIN_SHARE * (run[-1].end - own.start))), JOIN_JUMP)
+            if len(seg) == len(run):
+                out += run
+                continue
+            left = {id(x[2]) for x in seg[1:]}
+            gone.update(n.id for n in run[1:] if id(n) not in left)
+            self.st.joined += len(run) - len(seg)
+            self.note("joined", own.start, run[-1].end, [n.id for n in run], f"{len(run)}조각 → {len(seg)}개")
+            own.src = replace(own.src, pitch=seg[0][2].pitch)
+            own.pitch, seg[0][2] = own.src.pitch, own
+            for a, b, n in seg:
+                n.start, n.end = a, b
+                out.append(n)
+        self.log[:] = [c for c in self.log if c.kind != "kept_melisma" or not gone & set(c.note_ids)]  # 앞에서 남긴다고 적었지만 여기서 합친 것
+        return out
+
     def fit(self, ns: list[_G]) -> None:
         """실험: 정렬이 찾은 음절 시작이 음표 시작(유성음이 잡힌 때)보다 조금 앞이면 음표를 거기서 시작하게 한다.
         자음이 어디서 끝나고 모음이 어디서 시작하는지는 정하지 않는다."""
@@ -568,6 +605,8 @@ def prepare(notes: list[ExportNote], tempo, s: SynthPrep, ev: Evidence) -> tuple
     p.fill(ns)
     if s.split_syllables:
         ns = p.split(ns)
+    if s.join in (JOIN_SHORT, JOIN_ONE):
+        ns = p.gather(ns)
     if s.fit_syllables:
         p.fit(ns)
     if s.grid_beats > 0:
