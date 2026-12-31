@@ -25,6 +25,7 @@ LATE = 0.028  # VOX 소리가 악보보다 늦는 만큼. 곡 하나에서 잰 �
 EXTEND = ("", "-", "+", "+~", "ー")
 PHRASE_GAP_S = 2.5  # 이보다 오래 쉬면 VOX가 따로 놓았을 수 있는 덩어리로 본다
 MOVE_MAX_S = 0.12  # 둘레의 음절과 이보다 더 다르게 옮겨야 하면 잘못 잰 것으로 본다
+CHANGE_MAX_S = 0.06  # 음절은 제때인데 음높이만 늦게 바뀐 곳이 있다. 높이는 뒤에서 다시 맞추므로 소리까지 옮기지 않는다
 RESTART_LATE_S = 0.02  # 피치 곡선은 목소리가 시작한 뒤에 값이 생긴다. 어림한 값이다
 COMFORT = 71  # VOX 목소리 하나에서 이보다 높은 긴 음이 거칠었다
 LOWER_MAX = 5
@@ -310,8 +311,9 @@ def shifts(score: Sequence[Note], ref: Sequence[Note], pairs, fit: Fit, m: np.nd
         if prev is not None and joined(prev, n) and abs(n.pitch - prev.pitch) >= 2:
             lo, hi = prev.pitch + fit.up, n.pitch + fit.up
             a, b = crossing(m, n.start + LATE, lo, hi), crossing(curve, r.start, lo, hi)
-            if a is not None and b is not None:
-                kind, move = "change", b - (a - fit.offset) + LATE
+            got = b - (a - fit.offset) + LATE if a is not None and b is not None else None
+            if got is not None and abs(got - move) <= CHANGE_MAX_S:
+                kind, move = "change", got
         a, b = restart(m, n.start + LATE), restart(curve, r.start)
         if a is not None and b is not None:  # 자음 뒤에서는 음이 바뀌는 순간이 자음에 가려진다
             kind, move = "restart", b - RESTART_LATE_S - (a - fit.offset) + LATE

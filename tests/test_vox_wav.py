@@ -18,7 +18,7 @@ from amp.export.files import write_single
 from tests.conftest import note
 
 # 노래 시각의 가락: 두 절(사이에 5초 쉼). 0.03초쯤 빈 자리는 무성 자음
-SONG = [(1.03, 1.42, 64), (1.42, 1.93, 67), (1.96, 2.38, 69), (2.38, 3.51, 71), (3.55, 3.97, 67), (3.97, 4.95, 64),
+SONG = [(1.03, 1.42, 61), (1.42, 1.93, 66), (1.96, 2.38, 63), (2.38, 3.51, 70), (3.55, 3.97, 65), (3.97, 4.95, 60),
         (10.02, 10.44, 62), (10.44, 10.91, 66), (10.94, 11.47, 69), (11.47, 12.61, 72), (12.61, 13.02, 69), (13.05, 14.2, 65)]
 TOTAL = 16.0
 
@@ -96,7 +96,7 @@ def test_keeping_the_score_time_when_asked(song_curve):
     got = W.polish(voice(sung), SR, score_of(sung), score_of(SONG), song_curve, follow=False)
     m = W.pitch_of(got.samples, got.sample_rate)
     assert got.report.shifts == []
-    assert abs(A.crossing(m, sung[1][0], 64, 67) - sung[1][0]) < 0.045  # 소리가 악보보다 늦는 몫(LATE)을 당긴다
+    assert abs(A.crossing(m, sung[1][0], SONG[0][2], SONG[1][2]) - sung[1][0]) < 0.045  # 소리가 악보보다 늦는 몫(LATE)을 당긴다
     assert max(abs(semis(m, a, b) - k) for a, b, k in sung) < 0.12
 
 
@@ -160,7 +160,7 @@ def test_file_round_trip_with_the_first_beat_on_a_bar_line(tmp_path):
     x, sr = sf.read(out)
     m = W.pitch_of(x, sr)
     assert max(abs(semis(m, a, b) - k) for a, b, k in SONG) < 0.12
-    assert abs(A.crossing(m, 1.42, 64, 67) - 1.42) < 0.02
+    assert abs(A.crossing(m, 1.42, SONG[0][2], SONG[1][2]) - 1.42) < 0.02
     assert open(wav, "rb").read() == before and [(n.id, n.start, n.end, n.pitch) for n in p.score.notes()] == notes
     with pytest.raises(RenderError, match="위에는 저장하지 않습니다"):
         W.run(p, wav, path, wav)
@@ -208,6 +208,18 @@ def test_pairs_keep_order_when_syllables_are_missing_or_closer_than_the_slip():
     ref = [A.Note(t, t + 0.15, 60 + i % 3, x) for i, (t, x) in enumerate(zip((1.0, 1.17, 1.34, 1.5, 2.4), "가나다라마"))]
     score = [A.Note(n.start - 0.1, n.end - 0.1, n.pitch, n.lyric) for i, n in enumerate(ref) if i != 2]
     assert A.pair(score, ref, A.Fit(0.0, 0, 1.0)) == [(0, 0), (1, 1), (2, 3), (3, 4)]
+
+
+def test_a_late_pitch_change_does_not_drag_the_syllable(song_curve):
+    """음절은 제때 부르고 음높이만 130ms 늦게 바꾼 소리. 높이는 뒤에서 맞추므로 소리는 옮기지 않는다. 30ms 늦은 것은 함께 옮긴다."""
+    notes = score_of(SONG)
+    pairs, fit = [(i, i) for i in range(len(notes))], A.Fit(0.0, 0, 1.0)
+    for slip, kind, move in ((0.13, "note", 0.0), (0.03, "change", -0.03)):
+        m = np.roll(song_curve, round(A.LATE / W.H))
+        i = round((SONG[1][0] + A.LATE) / W.H)
+        m[i - 6:i + 40] = np.where(np.arange(-6, 40) * W.H < slip, SONG[0][2], SONG[1][2])
+        got = A.shifts(notes, notes, pairs, fit, m, song_curve)[1]
+        assert got.kind == kind and abs(got.move - move) < 0.012
 
 
 def test_settle_keeps_slow_bends_and_steady_vibrato_but_not_lone_spikes():

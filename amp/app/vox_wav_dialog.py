@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QCheckBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.harmony_panel import button, hint
@@ -128,6 +128,20 @@ class VoxWavDialog(QDialog):
         if path:
             line.setText(path)
 
+    def _save_as(self, title: str, name: str, kinds: str) -> str:
+        """저장할 자리. 고르지 않으면 빈 글자."""
+        path, _ = QFileDialog.getSaveFileName(self, title, os.path.join(self.folder, name), kinds)
+        ext = os.path.splitext(name)[1]
+        if not path or path.lower().endswith(ext):
+            return path
+        path += ext  # 저장 창은 확장자를 뺀 이름으로만 물었다
+        if os.path.exists(path):
+            ans = QMessageBox.question(self, "덮어쓰기", f"{os.path.basename(path)}이(가) 이미 있습니다. 덮어쓸까요?")
+            if ans != QMessageBox.StandardButton.Yes:
+                self.state.setText("저장하지 않았습니다.")
+                return ""
+        return path
+
     def _sync(self, *_a) -> None:
         idle = self._handle is None
         self.make.setEnabled(idle and any(True for _ in self.w.doc.score.notes()))
@@ -177,10 +191,9 @@ class VoxWavDialog(QDialog):
         if self._moved_on():
             return
         n = self.lower.value()
-        path, _ = QFileDialog.getSaveFileName(self, "VOX Factory에 넣을 악보", os.path.join(self.folder, f"{SCORE_NAME}{f'_-{n}' if n else ''}.ufdata"), "UFData (*.ufdata)")
+        path = self._save_as("VOX Factory에 넣을 악보", f"{SCORE_NAME}{f'_-{n}' if n else ''}.ufdata", "UFData (*.ufdata)")
         if not path:
             return
-        path += "" if path.lower().endswith(".ufdata") else ".ufdata"
         project, name, _d, _g = self.ctl.inputs()
         opts = W.score_options(n)
 
@@ -220,10 +233,9 @@ class VoxWavDialog(QDialog):
             if not os.path.isfile(p):
                 self.state.setText(f"{what} 파일을 찾을 수 없습니다: {p}")
                 return
-        out, _ = QFileDialog.getSaveFileName(self, "다듬은 WAV", os.path.join(self.folder, Path(wav).stem + "_다듬음.wav"), "WAV (*.wav)")
+        out = self._save_as("다듬은 WAV", Path(wav).stem + "_다듬음.wav", "WAV (*.wav)")
         if not out:
             return
-        out += "" if out.lower().endswith(".wav") else ".wav"
         project, _name, _d, _g = self.ctl.inputs()
 
         def done(rep: W.Report) -> None:

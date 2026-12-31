@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 import soundfile as sf
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from amp.app.vox_wav_dialog import VoxWavDialog
 from amp.core.model import AnalysisResult, PitchCurve
@@ -89,6 +89,23 @@ def test_failures_and_cancel_leave_no_file(qtbot, window, song, tmp_path, monkey
     with qtbot.waitSignal(h.ended, timeout=60_000):
         dlg.close_button.click()
     assert not out.exists() and w.errors == []
+
+
+def test_a_name_without_the_suffix_asks_before_overwriting(qtbot, window, song, tmp_path, monkeypatch):
+    """저장 창은 '악보'가 있는지만 물었다. 실제로 쓰는 '악보.ufdata'가 이미 있으면 여기서 다시 묻는다."""
+    dlg = opened(qtbot, window, song)
+    there = tmp_path / "악보.ufdata"
+    there.write_text("먼저 있던 파일", encoding="utf-8")
+    answer(monkeypatch, tmp_path / "악보")
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
+    dlg.make.click()
+    assert len(asked) == 1 and "악보.ufdata" in asked[0] and dlg._handle is None
+    assert there.read_text(encoding="utf-8") == "먼저 있던 파일" and "저장하지 않았습니다" in dlg.state.text()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    dlg.make.click()
+    qtbot.waitUntil(lambda: dlg._handle is None and "저장했습니다" in dlg.state.text(), timeout=20_000)
+    assert len(A.read_score(there)) == len(SONG)
 
 
 def test_another_project_is_not_mixed_in(qtbot, window, song):
