@@ -55,12 +55,13 @@ def compared(f: OutFile, notes: list[list], projects: list, logs: list[list], sy
     level = synth.edit_level if synth is not None and synth.guided else "legacy"
     tol = 1.05 * max(60.0 / bpm for _tk, bpm in tm.tempo_ticks()) / TICKS_PER_BEAT  # 1틱 (가장 느린 템포)
     out = []
-    given = guard.prepared if guard is not None else [()] * len(notes)
+    given = guard.prepared if guard is not None else [None] * len(notes)
     for t, ns, p, log, final, prepared in zip(f.tracks, notes, projects, logs, ids or [None] * len(notes), given, strict=True):
         spans = p.protect.spans if p.protect is not None else ()
         spans = PT.split_apply(spans, True, bool(synth and synth.guided and synth.protect_breath), bool(synth and synth.guided and synth.protect_phrase))
+        worded = {n.id for n in prepared if n.lyric} if prepared is not None else None
         out.append(compare(ns, t.notes, spans=spans, log=log, tol=tol, edit_level=level, flex_s=synth.flex_extend_s if synth else 0.0,
-                           default_lyric=default_lyric, grid_limit=grid_limit, ids=final, lyric_ids={n.id for n in prepared if n.lyric}))
+                           default_lyric=default_lyric, grid_limit=grid_limit, ids=final, lyric_ids=worded))
     tracks = tuple(Track(t.name, tuple((n.start, n.end, n.pitch, n.lyric or "") for n in sorted(ns, key=lambda n: (n.start, n.pitch)))) for t, ns in zip(f.tracks, notes, strict=True))
     return replace(f, originals=tracks, diffs=tuple(out))
 

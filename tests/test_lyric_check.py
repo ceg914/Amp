@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from amp.core.model import Note
 from amp.export import formats as F
 from amp.export import harmony_export as X
 from amp.export import lyric_check as LC
@@ -190,3 +191,66 @@ def test_harmony_voices_with_the_word_a(monkeypatch):
     assert any(len(n.syllable_ids) > 1 and "a" in n.lyric for v in p.voices for n in v.notes if n.lyric)
     texts = {fmt: [[c.text for c in d.lost_lyrics] for d in f.diffs] for fmt, f in files.items()}
     assert texts["ustx"] == texts["ufdata"]
+
+
+# 가사가 'a'뿐인 음표가 정말 빠진 경우. 고친 음표(x, y)와 같은 때 시작하면 자동 음표는 파일에 들어가지 않는다.
+
+@pytest.mark.parametrize(("syl", "written", "gone"), [
+    ([("a", 1.0, ["a"]), ("got", 3.0, ["c"])], ["a", "a", "got"], [("a", ("a",))]),  # 가까이에 기본 글자만 있음
+    ([("a", 1.0, ["a"]), ("a", 1.5, ["b"]), ("got", 3.0, ["c"])], ["a", "a", "got"], [("a", ("a",))]),  # 바로 옆 'a'는 제대로 적힘
+    ([("a", 1.0, ["a"]), ("ma", 1.5, ["b"]), ("a", 1.75, ["b"]), ("got", 3.0, ["c"])], ["a", "ma", "a", "got"], [("a", ("a",))]),  # 옆 음표에서 나뉜 'a'
+    ([("cat", 1.0, ["a"]), ("a", 1.5, ["b"]), ("got", 3.0, ["c"])], ["a", "a", "got"], [("cat", ("a",))]),  # 'a'는 남고 다른 가사가 빠짐
+])
+def test_the_word_a_that_is_really_lost_is_reported(syl, written, gone):
+    p = make([*NOTES, ("x", 1.0, 1.5, 67)], syl, edited=("x",))
+    f = ustx.build_file(p, SPLIT)
+    assert lyrics_in(f) == written
+    assert lost(f) == gone == lost(ufdata.build_file(p, SPLIT))
+    assert [(i.kind, i.text, i.note_ids) for i in LC.for_files([f])] == [("file", *g) for g in gone]
+    assert lost(ustx.build_file(p, replace(SPLIT, lyrics=False))) == []
+
+
+def test_a_and_its_neighbour_lost_together_are_both_reported():
+    p = make([*NOTES, ("x", 1.0, 1.5, 67), ("y", 1.5, 2.0, 69)], [("a", 1.0, ["a"]), ("cat", 1.5, ["b"]), ("a", 3.0, ["c"])], edited=("x", "y"))
+    assert lost(ustx.build_file(p, SPLIT)) == [("a", ("a",)), ("cat", ("b",))]
+
+
+def covered(notes, every):
+    """자동 음표 몇 개를 고친 음표로 가린다 (같은 때 시작, 7반음 위)."""
+    return [Note(f"x{i}", n.start, n.end, n.pitch + 7) for i, n in enumerate(notes) if i % every == 0]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_random_songs_report_exactly_the_a_notes_that_were_left_out(seed, monkeypatch):
+    monkeypatch.setattr("tests.export_songs.SYL", ["a", "ma", "got", "a", "cat", "la", "a", "a", "the", "na", "a", "sun", "day", "a"])
+    p = song(seed)
+    p.score.replace_notes([], covered(p.score.notes(), 3))
+    f = ustx.build_file(p, SPLIT)
+    kept = {n.id for n in f.report.prepared}
+    alone = [n.id for n in pick_notes(p, SPLIT)[0] if n.lyric == "a"]
+    want = [i for i in alone if i not in kept]
+    assert want and len(want) < len(alone)
+    assert [ids[0] for _t, ids in lost(f) if ids[0] in alone] == want
+    letters = lambda x: sorted("".join(t for t, _ids in lost(x)))
+    assert letters(f) == letters(ufdata.build_file(p, SPLIT))
+
+
+def test_each_harmony_voice_reports_its_own_lost_a(monkeypatch):
+    monkeypatch.setattr("tests.export_songs.SYL", ["a"] * 14)
+    reg, tempo, dur = region(2)
+    v = reg.voices[1]
+    reg = reg.with_voice(replace(v, notes=tuple(sorted((*v.notes, *covered(v.notes, 3)), key=lambda n: n.start))))
+    p = X.prepare(reg, tempo, X.HarmonyExportOptions(synth=SynthPrep(method=GUIDED)), dur)
+    files = {fmt: next(f for f in X.build_package(p, [fmt], individual=False) if f.fmt == fmt) for fmt in ("ustx", "ufdata")}
+    texts = {fmt: ["".join(c.text for c in d.lost_lyrics) for d in f.diffs] for fmt, f in files.items()}
+    assert texts["ustx"] == texts["ufdata"] and texts["ustx"][1] and not texts["ustx"][0]
+
+
+@pytest.mark.parametrize("synth", [None, SynthPrep(method=GUIDED)])
+def test_notes_starting_within_one_tick_do_not_mix_up_their_lyrics(synth):
+    """시작이 1틱 안에 몰린 음표는 파일에서 길이와 높이 순서로 다시 놓일 수 있다. 가사 'a'와 이웃 가사를 바꿔 보면 안 된다."""
+    p = make([("a", 1.0, 1.5, 67), ("b", 1.0002, 1.5, 60), ("c", 1.0004, 1.5, 55), ("d", 2.0, 2.5, 64)],
+             [("a", 1.0, ["a"]), ("cat", 1.0002, ["b"]), ("got", 1.0004, ["c"]), ("a", 2.0, ["d"])])
+    f = ustx.build_file(p, ExportOptions(synth=synth))
+    assert [n[3] for n in f.tracks[0].notes] == ["a", "cat", "got", "a"]
+    assert lost(f) == []
