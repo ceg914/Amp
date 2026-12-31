@@ -31,6 +31,10 @@ class AnalysisTimeout(AnalysisError):
     code = "timeout"
 
 
+class RenderError(AmpError):
+    """합성 프로그램에서 받은 소리를 프로젝트와 맞출 수 없을 때 (악보가 다르거나 소리가 비었음)."""
+
+
 class StorageError(AmpError):
     """파일을 쓰거나 읽지 못했을 때 (디스크 부족, 권한, 잠김 등)."""
 

@@ -222,6 +222,8 @@ MIDI·UFData는 단일 보컬과 같은 <b>보컬 합성용 정리</b>(한 음�
 <li><b>음표에 적는 가사</b>(v0.7.6)를 '발음대로'로 바꾸면 USTX·UFData·MIDI·MusicXML에 소리 나는 대로 적습니다. 처음 값은 원문 그대로이고 프로젝트의 원문은 바뀌지 않습니다.</li>
 <li>비브라토는 고를 때만 넣습니다. MusicXML에는 넣을 자리가 없어 빠지고, 그 사실이 변경 사항에 나옵니다.</li>
 <li>MIDI·UFData가 받는 프로그램에서 같은 소리를 낸다는 뜻은 아닙니다. 짧은 구간을 먼저 불러와 들어 보세요.</li>
+<li><b>VOX Factory 악보·WAV 다듬기</b>(실험): 넣을 악보를 저장해 VOX Factory에서 노래를 만들고, 받은 WAV를 고르면 이 프로젝트의 박자와 음높이에 맞춘 새 WAV를 저장합니다.
+한 곡을 들으며 맞춘 기능입니다. 받은 WAV와 견줘 듣고 쓰세요.</li>
 </ul>
 <h3>저장하면 잃는 것이 있을 때 (v0.7.4.3)</h3>
 <ul>
@@ -623,6 +625,7 @@ class MainWindow(QMainWindow):
         self.menu_export = m
         m.addAction(self.act_export)
         m.addAction(self.exporter.act)
+        m.addAction(self.exporter.act_vox)
         m.addAction(self.act_analysis_export)
         m.addSeparator()
         m.addAction(self.act_bass_gp5)

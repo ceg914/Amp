@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app.export_settings import ExportSettingsStore
+from amp.app.vox_wav_dialog import VoxWavDialog
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
 from amp.app.widgets.export_preview import ExportReview
@@ -605,6 +606,10 @@ class ExportController(QObject):
         self.act = QAction("보컬 채보·가사 내보내기 (메인 보컬 한 성부)…", window)
         self.act.setToolTip("USTX·UFData·MIDI·MusicXML·JSON·CSV·LRC. 화음 성부는 들어가지 않습니다")
         self.act.triggered.connect(self.dialog)
+        self.act_vox = QAction("VOX Factory 악보·WAV 다듬기 (실험)…", window)
+        self.act_vox.setToolTip("VOX Factory에 넣을 악보를 만들고, 받은 노래 WAV를 이 프로젝트의 박자와 음높이에 맞춥니다")
+        self.act_vox.triggered.connect(self.vox_dialog)
+        self.vox: VoxWavDialog | None = None
         self.last_report = None
         self.store = ExportSettingsStore(window)
         self.dlg: DataExportDialog | None = None
@@ -671,9 +676,25 @@ class ExportController(QObject):
         dlg.finished.connect(lambda _c: setattr(self, "dlg", None))
         dlg.show()
 
+    def vox_dialog(self) -> None:
+        w = self.w
+        folder = w.session.folder
+        if folder is None:
+            w.statusBar().showMessage("프로젝트를 먼저 여세요.", 4000)
+            return
+        if self.vox is not None:
+            self.vox.raise_()
+            self.vox.activateWindow()
+            return
+        folder.paths.exports.mkdir(parents=True, exist_ok=True)
+        dlg = self.vox = VoxWavDialog(self, str(folder.paths.exports), w)
+        dlg.finished.connect(lambda _c: setattr(self, "vox", None))
+        dlg.show()
+
     def close_dialog(self) -> None:
-        if self.dlg is not None:
-            self.dlg.reject()
+        for d in (self.dlg, self.vox):
+            if d is not None:
+                d.reject()
 
     def export(self, kind: str, path: str, opts: ExportOptions):
         """창 없이 바로 만들어 저장한다."""
