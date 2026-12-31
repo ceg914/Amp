@@ -25,7 +25,7 @@ LATE = 0.028  # VOX 소리가 악보보다 늦는 만큼. 곡 하나에서 잰 �
 EXTEND = ("", "-", "+", "+~", "ー")
 PHRASE_GAP_S = 2.5  # 이보다 오래 쉬면 VOX가 따로 놓았을 수 있는 덩어리로 본다
 MOVE_MAX_S = 0.12  # 둘레의 음절과 이보다 더 다르게 옮겨야 하면 잘못 잰 것으로 본다
-CHANGE_MAX_S = 0.06  # 음절은 제때인데 음높이만 늦게 바뀐 곳이 있다. 높이는 뒤에서 다시 맞추므로 소리까지 옮기지 않는다
+TRUST_S = 0.06  # 피치 곡선으로 잰 값이 음절 시각과 이보다 더 다르면 음절 시각을 따른다 (shifts의 설명)
 RESTART_LATE_S = 0.02  # 피치 곡선은 목소리가 시작한 뒤에 값이 생긴다. 어림한 값이다
 COMFORT = 71  # VOX 목소리 하나에서 이보다 높은 긴 음이 거칠었다
 LOWER_MAX = 5
@@ -301,29 +301,41 @@ class Shift:
 
 
 def shifts(score: Sequence[Note], ref: Sequence[Note], pairs, fit: Fit, m: np.ndarray, curve: np.ndarray) -> list[Shift]:
-    """음절마다 소리를 얼마나 옮겨야 노래와 맞는지. m: 놓은 소리의 음높이(악보 시각, 노래 높이로), curve: 노래의 음높이(노래 시각)."""
+    """음절마다 소리를 얼마나 옮겨야 노래와 맞는지. m: 놓은 소리의 음높이(악보 시각, 노래 높이로), curve: 노래의 음높이(노래 시각).
+
+    피치 곡선은 음절 시각에서 TRUST_S 안에 있을 때만 믿는다. 곡선이 첫머리를 놓치면 목소리가 100ms 넘게 늦게 시작한 것처럼 보이고,
+    그대로 따르면 앞 모음이 자음 자리까지 늘어나 자음이 앞 음에 묻힌다. 음절은 제때인데 음높이만 늦게 바뀐 곳도 있다. 높이는 뒤에서 다시 맞춘다."""
     out: list[Shift] = []
+    plains: list[float] = []
     for i, j in pairs:
         n, r = score[i], ref[j]
         base = n.start - fit.offset
         prev = score[i - 1] if i else None
         kind, move = "note", r.start - base
+        plain = move
         if prev is not None and joined(prev, n) and abs(n.pitch - prev.pitch) >= 2:
             lo, hi = prev.pitch + fit.up, n.pitch + fit.up
             a, b = crossing(m, n.start + LATE, lo, hi), crossing(curve, r.start, lo, hi)
             got = b - (a - fit.offset) + LATE if a is not None and b is not None else None
-            if got is not None and abs(got - move) <= CHANGE_MAX_S:
+            if got is not None and abs(got - plain) <= TRUST_S:
                 kind, move = "change", got
         a, b = restart(m, n.start + LATE), restart(curve, r.start)
-        if a is not None and b is not None:  # 자음 뒤에서는 음이 바뀌는 순간이 자음에 가려진다
-            kind, move = "restart", b - RESTART_LATE_S - (a - fit.offset) + LATE
+        got = b - RESTART_LATE_S - (a - fit.offset) + LATE if a is not None and b is not None else None
+        if got is not None and abs(got - plain) <= TRUST_S:  # 자음 뒤에서는 음이 바뀌는 순간이 자음에 가려진다
+            kind, move = "restart", got
         out.append(Shift(base, move, kind, n.start - prev.end if prev is not None else 1.0))
+        plains.append(plain)
     v = np.array([s.move for s in out])
     if len(v) < 5:
         return out
     pad = np.pad(v, 4, mode="reflect")
     mid = np.array([np.median(pad[i:i + 9]) for i in range(len(v))])
-    return [s if abs(s.move - c) <= MOVE_MAX_S else replace(s, move=float(c), kind="near") for s, c in zip(out, mid)]
+    for i, (s, plain, c) in enumerate(zip(out, plains, mid)):
+        if abs(s.move - c) <= MOVE_MAX_S:
+            continue
+        ok = abs(plain - c) <= MOVE_MAX_S
+        out[i] = replace(s, move=plain if ok else float(c), kind="note" if ok else "near")
+    return out
 
 
 def time_map(moves: Sequence[Shift], fit: Fit, total: float) -> TimeMap:

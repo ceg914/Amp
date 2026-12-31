@@ -222,6 +222,21 @@ def test_a_late_pitch_change_does_not_drag_the_syllable(song_curve):
         assert got.kind == kind and abs(got.move - move) < 0.012
 
 
+def test_a_curve_that_misses_the_onset_does_not_drag_the_consonant(song_curve):
+    """피치 곡선이 음절의 첫머리 130ms를 놓쳤다. 가수가 늦게 들어온 것으로 읽고 소리를 옮기면 자음이 앞 음에 묻힌다."""
+    notes = score_of(SONG)
+    pairs, fit = [(i, i) for i in range(len(notes))], A.Fit(0.0, 0, 1.0)
+    # 앞이 비어 있는 음: 목소리가 다시 시작하는 때로 잰다
+    k = next(i for i in range(2, len(SONG)) if SONG[i][0] - SONG[i - 1][1] > 0.02 and SONG[i][0] < 9)
+    m = np.roll(song_curve, round(A.LATE / W.H))
+    for lost, kind, move in ((0.13, "note", 0.0), (0.04, "restart", 0.04 - A.RESTART_LATE_S)):
+        curve = song_curve.copy()
+        a = round(SONG[k][0] / W.H)
+        curve[a - 12:a + round(lost / W.H)] = np.nan
+        got = A.shifts(notes, notes, pairs, fit, m, curve)[k]
+        assert got.kind == kind and abs(got.move - move) < 0.012
+
+
 def test_settle_keeps_slow_bends_and_steady_vibrato_but_not_lone_spikes():
     t = np.arange(300) * W.H
     bend = 0.15 * np.sin(2 * np.pi * 0.5 * t)
