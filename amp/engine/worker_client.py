@@ -46,6 +46,12 @@ ERROR_HINTS = {
     "killed": "메모리 부족이나 외부 요인으로 분석 프로세스가 강제 종료되었을 수 있습니다. 다른 프로그램을 닫거나 "
               "처리 장치를 CPU로 바꿔 다시 시도하세요. 완성되지 않은 결과는 저장하지 않았습니다.",
 }
+# 명령마다 다른 안내. 같은 오류라도 고칠 자리가 다르다
+COMMAND_HINTS = {
+    "dereverb": {"missing_dependency": "",  # 메시지에 설치 방법이 들어 있다
+                 "model_file": "리버브 제거 모델 파일(.ckpt)을 다시 고르세요. 받다가 끊긴 파일일 수도 있습니다.",
+                 "model_config": "모델과 함께 받은 .yaml 파일은 .ckpt와 같은 폴더에 두면 알아서 찾습니다."},
+}
 # Windows 예외 종료 코드 (접근 위반, 스택 오버런, 메모리 부족 등)
 _WINDOWS_CRASH_CODES = {0xC0000005, 0xC0000409, 0xC0000017, 0xC00000FD, 0xC0000374}
 # 잘못된 주소를 읽어 죽은 경우 (POSIX SIGSEGV, Windows 접근 위반). numba 캐시가 어긋났을 때 이렇게 끝난다
@@ -55,8 +61,8 @@ _JIT_COMMANDS = {"pitch", "pitch_region", "tempo"}
 
 
 class WorkerError(AnalysisError):
-    def __init__(self, code: str, message: str, detail: str = "") -> None:
-        hint = ERROR_HINTS.get(code, "")
+    def __init__(self, code: str, message: str, detail: str = "", command: str = "") -> None:
+        hint = COMMAND_HINTS.get(command, {}).get(code, ERROR_HINTS.get(code, ""))
         super().__init__(f"{message}\n{hint}".strip())
         self.code = code
         self.detail = detail
@@ -201,7 +207,7 @@ def _run_once(
     if error is not None:
         log.error("분석 프로세스 오류 (명령 %s, 코드 %s): %s\n%s", command, error.get("code"), error.get("message"),
                   error.get("detail", ""))
-        raise WorkerError(str(error.get("code", "internal")), str(error.get("message", "")), str(error.get("detail", "")))
+        raise WorkerError(str(error.get("code", "internal")), str(error.get("message", "")), str(error.get("detail", "")), command)
     if result is None or proc.returncode != 0:
         tail = "\n".join(stderr_tail)[-2000:]
         code = proc.returncode

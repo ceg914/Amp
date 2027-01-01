@@ -127,13 +127,17 @@ def test_wrong_model_and_protected_places_are_explained(qtbot, window, song, tmp
     assert "찾을 수 없습니다" in d.state.text() and d._handle is None
     stem = w.session.track_path("vocals")
     before = stem.read_bytes()
-    for model, out, text in ((ckpt(tmp_path / "MelBandRoformer.ckpt"), tmp_path / "a.wav", "리버브 제거 모델인지"),
+    broken = tmp_path / "끊긴 파일.ckpt"
+    broken.write_bytes(b"x")
+    for model, out, text in ((str(broken), tmp_path / "a.wav", "리버브 제거 모델 파일(.ckpt)을 다시 고르세요"),
+                             (ckpt(tmp_path / "MelBandRoformer.ckpt"), tmp_path / "a.wav", "리버브 제거 모델인지"),
                              (ckpt(tmp_path / "dereverb_small.ckpt"), stem, "분리 결과가 있는 자리")):
         d.model.setText(model)
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, _o=str(out), **k: (_o, ""))
         d.run_button.click()
         qtbot.waitUntil(lambda: d._handle is None, timeout=60_000)
         assert text in d.state.text(), d.state.text()
+        assert "보컬 분리" not in d.state.text()  # 고칠 자리는 이 창이다. 분석 설정으로 보내지 않는다
     assert stem.read_bytes() == before and not (tmp_path / "a.wav").exists()
     assert w.errors == [] and w.session.dereverb_file() == ""  # 안 되는 모델은 기억하지 않는다
 

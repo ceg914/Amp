@@ -44,7 +44,7 @@ def check_outputs(checkpoint: str, config: str, names: list, sha256: str) -> lis
         raise R.RoformerError("model_config", f"리버브 제거 모델이 아닙니다 (이 모델이 내는 소리: {', '.join(map(str, names))}).")
     if len(names) == 1 and (sha256[:16] in KNOWN or re.search(r"de-?_?reverb|no_?reverb", os.path.basename(checkpoint).lower())):
         return ["noreverb"]
-    raise R.RoformerError("model_config", "리버브 제거 모델인지 알 수 없습니다. 모델과 함께 받은 .yaml 파일을 같은 폴더에 두고 다시 고르세요.")
+    raise R.RoformerError("model_config", "리버브 제거 모델인지 알 수 없습니다.")
 
 
 def dry_vocals(wav: np.ndarray, checkpoint: str, config: str, device: str, report, cpu_fallback: bool = True) -> tuple[np.ndarray, dict]:
