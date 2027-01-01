@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -49,6 +50,7 @@ RECENT_KEY = "projects/recent"
 ROOT_KEY = "projects/root"
 VESPA_DIRS = {"transcriber": "harmony/vespa_transcriber_dir", "head": "harmony/vespa_head_dir"}  # 성부 음원 분리 모델의 두 폴더 (v0.7.5). linear와 따로 둔다
 M0TET_DIR = "harmony/m0tet_dir"  # 받아 둔 M0TET 폴더. 이 PC의 설정에만 두고 프로젝트에는 적지 않는다
+DEREVERB_FILE = "separation/dereverb"  # 사용자가 받아 둔 리버브 제거 모델 (.ckpt). 이 PC의 설정에만 둔다
 MAX_RECENT = 10
 
 
@@ -573,6 +575,40 @@ class ProjectSession(QObject):
                                        progress, token, device, names, app_data_dir("numba"), source, allow_download=allowed)
 
         handle = self._submit("악기 소리 분리", job)
+        self._track_analysis(handle)
+        return handle
+
+    def dereverb_file(self) -> str:
+        return str(self.settings.value(DEREVERB_FILE, "") or "")
+
+    def set_dereverb_file(self, path: str) -> None:
+        if path:
+            self.settings.setValue(DEREVERB_FILE, path)
+        else:
+            self.settings.remove(DEREVERB_FILE)
+
+    def run_dereverb(self, checkpoint: str, out: str, device: str = "auto", tidy: bool = True) -> TaskHandle | None:
+        """보컬에서 리버브를 지운 소리를 out에 따로 쓴다 (실험). 분리 결과·분석·재생 트랙은 바꾸지 않는다.
+
+        실패는 부른 창이 알린다. 다 쓴 뒤에야 out으로 옮기므로 취소하거나 실패하면 있던 파일이 그대로다."""
+        src = self.track_path("vocals")
+        if self.busy or src is None:
+            return None
+        args = {"input": str(src), "checkpoint": checkpoint, "device": device, "tidy": tidy, "no_vocal": [list(r) for r in self.mask_ranges]}
+        keep = [self.folder.paths.stems, *([self.original.path] if self.original and self.original.path else [])]
+
+        def job(progress, token):
+            dst = Path(out).resolve()
+            if any(dst == Path(k).resolve() or Path(k).resolve() in dst.parents for k in keep):
+                raise AnalysisError("원본이나 분리 결과가 있는 자리에는 저장하지 않습니다. 다른 폴더를 고르세요.")
+            with tempfile.TemporaryDirectory(prefix=".sonatlas-", dir=dst.parent) as tmp:
+                wav = os.path.join(tmp, "vocals.wav")
+                info = run_worker("dereverb", {**args, "out": wav}, progress, token)
+                token.raise_if_cancelled()
+                os.replace(wav, dst)
+            return {**info, "path": out}
+
+        handle = self.runner.submit("리버브 제거", job)
         self._track_analysis(handle)
         return handle
 
@@ -1164,7 +1200,7 @@ class ProjectSession(QObject):
 
         path = app_data_dir(R.FILE_NAME)
         return R.RegistryContext(models_dir=app_data_dir("models"), roformer_files=dict(self.model_files or {}),
-                                 m0tet_dir=self.m0tet_dir(), vespa_dirs=self.vespa_dirs(), lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
+                                 m0tet_dir=self.m0tet_dir(), vespa_dirs=self.vespa_dirs(), dereverb_file=self.dereverb_file(), lite=lite_mode(), hash_cache=R.load_hash_cache(path)), path
 
     def model_registry(self, hash_files: bool = False, save: bool = True) -> list:
         """모델 등록 정보를 살펴(필요하면 해시 계산) 앱 데이터 폴더의 model_registry.json에 적는다.

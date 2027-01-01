@@ -224,6 +224,8 @@ MIDI·UFData는 단일 보컬과 같은 <b>보컬 합성용 정리</b>(한 음�
 <li>MIDI·UFData가 받는 프로그램에서 같은 소리를 낸다는 뜻은 아닙니다. 짧은 구간을 먼저 불러와 들어 보세요.</li>
 <li><b>VOX Factory 악보·WAV 다듬기</b>(실험): 넣을 악보를 저장해 VOX Factory에서 노래를 만들고, 받은 WAV를 고르면 이 프로젝트의 박자와 음높이에 맞춘 새 WAV를 저장합니다.
 한 곡을 들으며 맞춘 기능입니다. 받은 WAV와 견줘 듣고 쓰세요.</li>
+<li><b>보컬 리버브 제거</b>(실험): 분리한 보컬에서 울림과 뒤에 깔린 코러스를 줄인 새 WAV를 저장하고, 지우기 전과 번갈아 듣습니다. 모델 파일(913MB)은 직접 받아서 고릅니다.
+프로젝트의 보컬과 음표는 바뀌지 않습니다. 같은 음으로 겹쳐 부른 코러스는 남습니다. 한 곡으로만 확인했습니다.</li>
 </ul>
 <h3>저장하면 잃는 것이 있을 때 (v0.7.4.3)</h3>
 <ul>
@@ -626,6 +628,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_export)
         m.addAction(self.exporter.act)
         m.addAction(self.exporter.act_vox)
+        m.addAction(self.exporter.act_dry)
         m.addAction(self.act_analysis_export)
         m.addSeparator()
         m.addAction(self.act_bass_gp5)
@@ -1935,7 +1938,7 @@ class MainWindow(QMainWindow):
 
     def _apply_lite(self) -> None:
         """가벼운 모드 (크롬북 등): 메모리·디스크를 많이 쓰는 기능의 메뉴·단추를 숨긴다. 프로젝트 형식은 같다."""
-        for a in (self.model_compare.act_mode, self.model_compare.act_run, self.model_compare.act_ab,
+        for a in (self.model_compare.act_mode, self.model_compare.act_run, self.model_compare.act_ab, self.exporter.act_dry,
                   self.hybrid.act_mode, self.act_probe, self._compare_tb, self._hybrid_tb):
             a.setVisible(False)
         installed = separation_installed()

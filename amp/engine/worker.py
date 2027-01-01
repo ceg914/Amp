@@ -628,6 +628,31 @@ def cmd_check_model(args: dict) -> dict:
             "identity": roformer.file_identity(args["checkpoint"])}
 
 
+def cmd_dereverb(args: dict) -> dict:
+    """보컬 리버브 제거 (실험): input의 보컬에서 울림을 지워 out에 24비트 WAV로 쓴다. input은 읽기만 한다."""
+    import importlib.util
+
+    from amp.core.install_hints import script
+    from amp.engine.dsp import roformer
+    from amp.engine.dsp.separation import SeparationError
+
+    if importlib.util.find_spec("torch") is None:
+        raise SeparationError("missing_dependency", f"PyTorch가 설치되어 있지 않습니다. {script('separation')}을 실행하세요.")
+    from amp.engine.dsp.dereverb import clean
+
+    audio = _load(args["input"])
+    _progress(0.01, "보컬 읽음")
+    try:
+        y, info = clean(audio.samples, audio.sample_rate, args["checkpoint"], str(args.get("config") or ""), args.get("device", "auto"),
+                        _progress, bool(args.get("cpu_fallback", True)), bool(args.get("tidy", True)),
+                        [tuple(r) for r in args.get("no_vocal") or ()])
+    except roformer.RoformerError as e:
+        raise SeparationError(e.code, str(e)) from e
+    _write_wav(args["out"], y, audio.sample_rate)
+    info.update(frames=audio.frames, sample_rate=audio.sample_rate, versions=_versions())
+    return info
+
+
 def cmd_probe(args: dict) -> dict:
     from amp.engine.dsp.separation import probe
 
@@ -638,7 +663,7 @@ COMMANDS = {"separate": cmd_separate, "pitch": cmd_pitch, "pitch_region": cmd_pi
             "pitch_model": cmd_pitch_model, "multipitch": cmd_multipitch, "harmony_region": cmd_harmony_region, "harmony_links": cmd_harmony_links,
             "harmony_separate": cmd_harmony_separate,
             "acoustic_features": cmd_acoustic_features, "tempo": cmd_tempo, "probe": cmd_probe,
-            "check_model": cmd_check_model, "asr": cmd_asr,
+            "check_model": cmd_check_model, "dereverb": cmd_dereverb, "asr": cmd_asr,
             "emissions": cmd_emissions, "ctc_align": cmd_ctc_align}
 
 

@@ -525,9 +525,11 @@ def demix(model_fn: Callable, mix: np.ndarray, chunk_size: int, num_overlap: int
     return est.numpy()
 
 
-def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
-        report: Callable[[float, str], None], cpu_fallback: bool = True) -> tuple[np.ndarray, dict]:
-    """44.1kHz (2, frames) → (보컬 (2, frames), 정보). 반주는 호출한 쪽에서 원본 − 보컬로 만든다."""
+def infer(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str, report: Callable[[float, str], None],
+          cpu_fallback: bool = True, what: str = "보컬 분리", check: Callable | None = None) -> tuple[np.ndarray, list, np.ndarray, dict]:
+    """44.1kHz (2, frames) → (모델이 낸 소리 (출력 수, 채널, frames), 출력 이름들, 모델에 넣은 소리, 정보).
+
+    what: 진행·오류 글에 쓰는 이름. check(cfg, names, info): 오래 걸리는 계산 전에 모델이 맞는지 보고, 쓸 출력 이름들을 돌려준다."""
     import torch
 
     from amp.engine.dsp.separation import choose_device
@@ -543,6 +545,8 @@ def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
             "checkpoint_sha256": sha256_file(checkpoint), "config": os.path.basename(config_path) if config_path else "",
             "roformer": {k: v for k, v in cfg.to_dict().items() if k not in ("instruments",)},
             "outputs": names, "params": int(sum(p.numel() for p in model.parameters()))}
+    if check is not None:
+        names = info["outputs"] = check(cfg, names, info)
     channels = 2 if cfg.stereo else 1
     mix = wav if channels == 2 else wav.mean(axis=0, keepdims=True)
 
@@ -554,7 +558,7 @@ def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
                 return m(part[None].to(dev))[0].float().cpu()
 
         return demix(fn, mix, cfg.chunk_size, cfg.num_overlap,
-                     lambda f, msg: report(0.05 + 0.95 * f, msg), f"보컬 분리 중 (RoFormer · {dev.upper()})")
+                     lambda f, msg: report(0.05 + 0.95 * f, msg), f"{what} 중 (RoFormer · {dev.upper()})")
 
     try:
         est = go(actual)
@@ -563,7 +567,7 @@ def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
         if not oom:
             raise
         if actual != "cuda":
-            raise RoformerError("oom", "메모리가 부족해 보컬 분리를 마치지 못했습니다. 다른 프로그램을 닫고 다시 시도하세요.") from e
+            raise RoformerError("oom", f"메모리가 부족해 {what}를 마치지 못했습니다. 다른 프로그램을 닫고 다시 시도하세요.") from e
         if not cpu_fallback:
             from amp.engine.dsp.separation import OOM_GPU_MESSAGE
 
@@ -573,6 +577,13 @@ def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
         info["note"] = "GPU 메모리가 부족해 CPU로 다시 실행했습니다."
         report(0.05, "GPU 메모리 부족 — CPU로 다시 실행")
         est = go("cpu")
+    return est, names, mix, info
+
+
+def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
+        report: Callable[[float, str], None], cpu_fallback: bool = True) -> tuple[np.ndarray, dict]:
+    """44.1kHz (2, frames) → (보컬 (2, frames), 정보). 반주는 호출한 쪽에서 원본 − 보컬로 만든다."""
+    est, names, mix, info = infer(wav, checkpoint, config_path, device, report, cpu_fallback)
     if "vocals" in names:
         vocals = est[names.index("vocals")]
     elif len(names) == 1:  # 반주(또는 다른 악기)를 내는 모델: 보컬 = 원본 − 출력
@@ -580,6 +591,6 @@ def run(wav: np.ndarray, checkpoint: str, config_path: str | None, device: str,
         info["vocals_from"] = f"원본 − {names[0]}"
     else:
         raise RoformerError("model_config", f"이 모델의 출력({', '.join(names)})에 보컬이 없습니다.")
-    if channels == 1:
+    if mix.shape[0] == 1:
         vocals = np.repeat(vocals, 2, axis=0)
     return vocals.astype(np.float32), info

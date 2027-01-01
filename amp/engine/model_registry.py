@@ -70,6 +70,10 @@ CATALOG: dict[str, ModelInfo] = {m.model_id: m for m in (
     ModelInfo("mel_roformer", "Mel-Band RoFormer", "separation", ("vocals",), ("torch",), ("torch",), ("cpu", "cuda"),
               weights="사용자가 고른 체크포인트 파일", weights_license="사용자 파일 (확인하지 않음)", install_hint="separation",
               code_license="MIT (옮긴 구현, amp/engine/dsp/LICENSE-roformer.txt)"),
+    ModelInfo("dereverb", "보컬 리버브 제거 (Mel-Band RoFormer)", "dereverb", ("vocal_dereverb",), ("torch",), ("torch",), ("cpu", "cuda"),
+              weights="사용자가 받아 둔 체크포인트 파일 (이 프로그램은 내려받거나 함께 배포하지 않음)", experimental=True,
+              weights_license="사용자 파일 (확인하지 않음). 확인에 쓴 anvuew/dereverb_mel_band_roformer는 모델 카드에 GPL-3.0", install_hint="separation",
+              code_license="MIT (옮긴 구현, amp/engine/dsp/LICENSE-roformer.txt)"),
     ModelInfo("whisper", "OpenAI Whisper", "asr", ("lyrics_recognition",), ("openai-whisper", "torch"),
               ("whisper", "torch"), ("cpu", "cuda"), weights="처음 쓸 때 앱 모델 폴더에 내려받음", install_hint="lyrics"),
     ModelInfo("mms_fa", "MMS 강제 정렬 (wav2vec2)", "alignment", ("lyrics_alignment",), ("torch",), ("torch",),
@@ -154,6 +158,7 @@ class RegistryContext:
     torch_hub_dir: str = ""  # 비우면 TORCH_HOME 또는 ~/.cache/torch 아래 hub
     m0tet_dir: str = ""  # 사용자가 고른 M0TET 폴더 (v0.7.4.3)
     vespa_dirs: dict = field(default_factory=dict)  # 성부 음원 분리용 두 폴더 {"transcriber", "head"} (v0.7.5)
+    dereverb_file: str = ""  # 사용자가 고른 리버브 제거 모델 (.ckpt)
     lite: bool = False
     hash_cache: dict = field(default_factory=dict)  # 경로 → {"size", "mtime_ns", "sha256"} (저장해 둔 해시)
 
@@ -305,6 +310,13 @@ def _status(info: ModelInfo, ctx: RegistryContext, find_spec, hash_files: bool, 
             sha = cached_sha256(ck, ctx, hash_files)
             if known and sha and known != sha:
                 st.state, st.reason = INVALID, "체크포인트 내용이 처음 고를 때와 다릅니다."
+    elif info.model_id == "dereverb":
+        if not ctx.dereverb_file:
+            st.state, st.reason = FILE_MISSING, "모델 파일을 고르지 않았습니다. 내보내기 > 보컬 리버브 제거에서 고릅니다."
+        elif not os.path.isfile(ctx.dereverb_file):
+            st.state, st.reason, st.path = FILE_MISSING, f"모델 파일이 없습니다: {ctx.dereverb_file}", ctx.dereverb_file
+        else:
+            files, st.state = [Path(ctx.dereverb_file)], AVAILABLE
     elif info.model_id == "whisper":
         d = Path(ctx.models_dir) / "whisper" if ctx.models_dir else None
         files = sorted(d.glob("*.pt")) if d is not None and d.is_dir() else []

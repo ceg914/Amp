@@ -30,6 +30,7 @@ from amp.engine import model_registry as R
 from amp.engine import profiles as P
 
 TYPE_LABELS = {"separation": "분리", "pitch": "피치", "asr": "가사 인식", "alignment": "정렬", "pronunciation": "발음 자료", "harmony": "화음",
+               "dereverb": "울림 제거",
                "voice_separation": "성부 분리"}
 # 폴더를 고르는 모델: id → (단추에 쓰는 이름, 고를 폴더의 설명)
 FOLDERS = {"m0tet": ("M0TET 폴더", "linear 폴더 또는 그 위 폴더"), "vespa_transcriber": ("PQ-STFT 폴더", "solbon1212/m0tet의 맨 위 파일 3개가 든 폴더"),

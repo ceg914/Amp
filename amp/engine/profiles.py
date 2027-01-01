@@ -42,6 +42,7 @@ FEATURES: dict[str, Feature] = {f.feature_id: f for f in (
     Feature("phonation", "발성·음향 지표", LITE, depends=("mono_pitch",)),
     Feature("boundaries", "발성 경계", LITE, depends=("mono_pitch",)),
     Feature("separation", "보컬 분리", STANDARD, SEPARATION_MODELS),
+    Feature("vocal_dereverb", "보컬 리버브 제거", STANDARD, ("dereverb",), experimental=True, depends=("separation",)),
     Feature("lyrics_recognition", "가사 인식", STANDARD, ("whisper",), depends=("separation",)),
     Feature("lyrics_alignment", "가사 정렬", STANDARD, ("mms_fa",), depends=("separation",)),
     Feature("external_pitch", "외부 피치 모델", ADVANCED, EXTERNAL_PITCH_MODELS, experimental=True,

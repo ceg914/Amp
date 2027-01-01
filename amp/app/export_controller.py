@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from amp.app.export_settings import ExportSettingsStore
+from amp.app.dereverb_dialog import DereverbDialog
 from amp.app.vox_wav_dialog import VoxWavDialog
 from amp.app.widgets import export_guard as GW
 from amp.app.widgets import lyric_warning as LW
@@ -610,6 +611,11 @@ class ExportController(QObject):
         self.act_vox.setToolTip("VOX Factory에 넣을 악보를 만들고, 받은 노래 WAV를 이 프로젝트의 박자와 음높이에 맞춥니다")
         self.act_vox.triggered.connect(self.vox_dialog)
         self.vox: VoxWavDialog | None = None
+        self.act_dry = QAction("보컬 리버브 제거 (실험)…", window)
+        self.act_dry.setToolTip("분리한 보컬에서 울림을 지운 WAV를 따로 저장합니다. 모델 파일은 직접 받아서 고릅니다")
+        self.act_dry.triggered.connect(self.dry_dialog)
+        self.dry: DereverbDialog | None = None
+        self.dry_files: dict[str, str] = {}  # 프로젝트 폴더 → 이번 실행에서 마지막으로 만든 파일
         self.last_report = None
         self.store = ExportSettingsStore(window)
         self.dlg: DataExportDialog | None = None
@@ -691,10 +697,27 @@ class ExportController(QObject):
         dlg.finished.connect(lambda _c: setattr(self, "vox", None))
         dlg.show()
 
+    def dry_dialog(self) -> None:
+        w = self.w
+        folder = w.session.folder
+        if folder is None:
+            w.statusBar().showMessage("프로젝트를 먼저 여세요.", 4000)
+            return
+        if self.dry is not None:
+            self.dry.raise_()
+            self.dry.activateWindow()
+            return
+        folder.paths.exports.mkdir(parents=True, exist_ok=True)
+        dlg = self.dry = DereverbDialog(self, str(folder.paths.exports), self.dry_files.get(str(folder.root), ""), w)
+        dlg.finished.connect(lambda _c: setattr(self, "dry", None))
+        dlg.show()
+
     def close_dialog(self) -> None:
         for d in (self.dlg, self.vox):
             if d is not None:
                 d.reject()
+        if self.dry is not None:
+            self.dry.shut()
 
     def export(self, kind: str, path: str, opts: ExportOptions):
         """창 없이 바로 만들어 저장한다."""

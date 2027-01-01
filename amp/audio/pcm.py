@@ -174,7 +174,7 @@ class PcmMixer:
             s = dict(new[name])
             if ch.get("gain") is not None:
                 s["gain"] = float(max(0.0, ch["gain"]))
-            for k in ("mute", "solo"):
+            for k in ("mute", "solo", "only"):
                 if ch.get(k) is not None:
                     s[k] = bool(ch[k])
             new[name] = s
@@ -189,7 +189,7 @@ class PcmMixer:
             return False
         conv = PcmConverter(samples, self.in_rate, first.out_rate, first.out_channels, self.sample_format)
         st = {"gain": 1.0, "mute": False, "solo": False, **(state or {})}
-        self.state = {**self.state, name: {"gain": float(st["gain"]), "mute": bool(st["mute"]), "solo": bool(st["solo"]), **({"over": True} if st.get("over") else {})}}
+        self.state = {**self.state, name: {"gain": float(st["gain"]), "mute": bool(st["mute"]), "solo": bool(st["solo"]), **{k: True for k in ("over", "only") if st.get(k)}}}
         self._converters = {**self._converters, name: conv}
         return True
 
@@ -201,6 +201,9 @@ class PcmMixer:
 
     def audible(self) -> list[tuple[str, float]]:
         state = self.state
+        only = [n for n, s in state.items() if s.get("only")]
+        if only:  # 견줘 듣기: 사용자의 솔로·음소거를 바꾸지 않고 이 트랙들만 들린다
+            return [(n, state[n]["gain"]) for n in only if state[n]["gain"] > 0]
         solo = [n for n, s in state.items() if s["solo"]]
         names = solo + [n for n, s in state.items() if s.get("over") and not s["mute"] and n not in solo] if solo else [n for n, s in state.items() if not s["mute"]]
         return [(n, state[n]["gain"]) for n in names if state[n]["gain"] > 0]
