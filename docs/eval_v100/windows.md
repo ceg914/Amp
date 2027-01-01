@@ -110,7 +110,7 @@ windows_all.bat
 windows_check.bat --snapshot 앞.json --project "D:\노래\시험 프로젝트 사본"
 ```
 
-SONATLAS-0.9.9-RC1-Setup.exe를 실행해 덮어 설치한 뒤 견준다. 하나라도 달라지면 실패로 적는다.
+새 Setup.exe를 실행해 덮어 설치한 뒤 견준다. 하나라도 달라지면 실패로 적는다.
 
 ```bash
 windows_check.bat --compare 앞.json --project "D:\노래\시험 프로젝트 사본"
