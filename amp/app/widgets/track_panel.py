@@ -229,6 +229,7 @@ class TrackPanel(QWidget):
         lay.addLayout(head)
         # 트랙 줄은 스크롤 영역에 둔다 (악기 트랙까지 여덟 줄이면 창 높이를 넘을 수 있다)
         holder = QWidget()
+        holder.setObjectName("panel")  # 스크롤 안쪽은 창 바탕색으로 칠해진다. 이름을 주어 패널과 같은 색이 되게 한다
         rows_lay = QVBoxLayout(holder)
         rows_lay.setContentsMargins(0, 0, 0, 0)
         rows_lay.setSpacing(8)

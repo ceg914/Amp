@@ -667,3 +667,18 @@ def test_open_and_close_without_changes_writes_nothing(qtbot, make_window, song)
     qtbot.waitUntil(lambda: w5._opened is not None, timeout=20_000)
     assert w5.current_time() == pytest.approx(0.25, abs=0.01)
     assert [n.pitch for n in w5.doc.score.notes()] == [64]
+
+
+def test_track_rows_sit_on_the_panel_color(qtbot):
+    """트랙 줄 뒤의 스크롤 영역이 패널과 같은 색이다. 창 바탕색으로 칠해져 '원본·분리 트랙'부터 검은 상자로 보였다."""
+    from amp.app.theme import stylesheet
+    from amp.app.theme import tokens as T
+    from amp.app.widgets.track_panel import TrackPanel
+
+    tp = TrackPanel()
+    qtbot.addWidget(tp)
+    tp.setStyleSheet(stylesheet())
+    tp.resize(260, 800)
+    tp.show()
+    holder = tp.rows["original"].parentWidget()
+    assert holder.grab().toImage().pixelColor(holder.width() // 2, 2).name() == T.BG_PANEL.lower()
