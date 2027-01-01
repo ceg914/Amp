@@ -44,6 +44,7 @@ class PianoRollView(QGraphicsView):
     editFailed = Signal(str)
     selectionInfoChanged = Signal(str)
     hoverInfoChanged = Signal(str)  # 마우스 위치의 음높이·시간
+    hoverYChanged = Signal(float)  # 마우스의 세로 위치 (뷰포트 px). 벗어나면 -1. 건반이 그 줄의 음 이름을 띄운다
     noVocalRangeRequested = Signal(float, float)  # 선택 음표 구간 (시작초, 끝초)
     notePreviewRequested = Signal(int)  # 음표를 누르거나 위아래로 옮길 때 그 음높이를 들려준다
     harmonyRequested = Signal(float, float)  # v0.7.4 이 구간 화음 분석 (시작초, 끝초)
@@ -259,6 +260,7 @@ class PianoRollView(QGraphicsView):
             self._emit_hover(event.position())
             super().mouseMoveEvent(event)
             return
+        self.hoverYChanged.emit(event.position().y())
         moved = event.position() - self._press_view
         if abs(moved.x()) < DRAG_THRESHOLD_PX and abs(moved.y()) < DRAG_THRESHOLD_PX and self._pending is None:
             return
@@ -337,9 +339,14 @@ class PianoRollView(QGraphicsView):
             if item is not None:
                 item.sync()
 
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self.hoverYChanged.emit(-1.0)
+        super().leaveEvent(event)
+
     def _emit_hover(self, view_pos) -> None:
         from amp.core.pitch import midi_to_hz, note_name
 
+        self.hoverYChanged.emit(view_pos.y())
         sp = self.mapToScene(view_pos.toPoint())
         t = max(0.0, self.mapper.x_to_time(sp.x()))
         p = self.mapper.y_to_pitch(sp.y())

@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from amp.app.document import ProjectDocument
@@ -165,3 +165,27 @@ def test_low_confidence_pitch_drawn_faint_not_hidden(qtbot):
 
     item.paint(painter, QStyleOptionGraphicsItem())
     painter.end()
+
+
+def test_keyboard_names_the_key_under_the_cursor(setup, qtbot):
+    from amp.app.widgets.keyboard import PianoKeyboard
+
+    _, view = setup
+    keys = PianoKeyboard(view, view.mapper)
+    qtbot.addWidget(keys)
+    keys.resize(keys.width(), view.height())
+    keys.show()
+    assert keys.hover_pitch() is None
+    plain = keys.grab().toImage()
+    QTest.mouseMove(keys, QPoint(10, vpos(view, 0, 58).y()))
+    assert keys.hover_pitch() == 58 and keys.grab().toImage() != plain
+    QTest.mouseMove(view.viewport(), vpos(view, 2.7, 65))  # 피아노 롤 위에서도 그 줄의 건반을 가리킨다
+    assert keys.hover_pitch() == 65
+    view.verticalScrollBar().setValue(view.verticalScrollBar().value() + round(view.mapper.row_height))  # 마우스는 그대로
+    assert keys.hover_pitch() == 64
+    QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=vpos(view, 1.5, 60))
+    QTest.mouseMove(view.viewport(), vpos(view, 1.5, 63))  # 음표를 끌 때도 따라간다
+    assert keys.hover_pitch() == 63
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=vpos(view, 1.5, 63))
+    view.leaveEvent(QEvent(QEvent.Type.Leave))
+    assert keys.hover_pitch() is None
