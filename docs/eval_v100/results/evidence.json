@@ -118,24 +118,24 @@
    "id": "windows_install",
    "what": "실제 Windows에서 설치, 덮어 설치, 제거",
    "env": "실제 Windows",
-   "status": "미실행",
-   "detail": "아직 하지 않음. 2026-12-30의 세 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음",
+   "status": "부분",
+   "detail": "Setup.exe(커밋 87d9869)로 설치한 판이 실제 Windows 10에서 돌아감. 덮어 설치의 앞뒤를 견준 결과는 받지 못했고 제거는 하지 않음",
    "source": "docs/eval_v100/windows.md"
   },
   {
    "id": "windows_recovery",
    "what": "실제 Windows에서 강제 종료와 복구",
    "env": "실제 Windows",
-   "status": "미실행",
-   "detail": "아직 하지 않음. 2026-12-30의 세 번은 강제 종료 시험이 없는 도구로 돌림. 42ff166에서 넣음",
-   "source": "docs/eval_v100/windows.md"
+   "status": "통과",
+   "detail": "설치한 판에서 저장 도중 30번, 자동 저장 도중 30번 강제 종료(TerminateProcess). 모두 다시 열렸고 어긋난 것 0. 커밋 87d9869",
+   "source": "docs/eval_v100/results/windows_real.json"
   },
   {
    "id": "windows_cuda",
    "what": "실제 CUDA에서 분리, 정렬, 메모리 부족",
    "env": "실제 CUDA",
    "status": "부분",
-   "detail": "RTX 3070 Ti. 가사 시간 맞추기, 취소 뒤 다시 실행, 장치 전환, 프록시를 막은 실행은 통과. 메모리 부족은 일어나지 않아 확인하지 못함(점검은 실패로 적힘). 분리, 가사 인식은 미실행",
+   "detail": "RTX 3070 Ti. 가사 시간 맞추기와 turbo 인식, 취소 뒤 다시 실행, 장치 전환, 프록시를 막은 실행은 통과. 할당 한도를 낮추면 CPU로 넘어가 끝나지만 알림까지는 확인하지 못함(점검은 실패로 적힘. 도구를 고침). 앱에서의 분리는 미실행",
    "source": "docs/eval_v100/results/windows_real.json"
   },
   {
@@ -143,7 +143,7 @@
    "what": "실제 Windows에서 기능, 저장 실패, 소리 재생, 가사 시간 맞추기 (CPU)",
    "env": "실제 Windows",
    "status": "부분",
-   "detail": "통과 30, 건너뜀 4, 미실행 18, 실패 1. 실패는 점검 도구의 결함(openai-whisper가 없으면 멈춤)이고 고침. 소스 폴더에서 돌림",
+   "detail": "설치한 판에서 통과 31, 건너뜀 4, 미실행 18, 실패 1. 실패는 점검 도구의 결함이고 고침. 다시 돌리지는 않음",
    "source": "docs/eval_v100/results/windows_real.json"
   },
   {
@@ -151,7 +151,7 @@
    "what": "실제 Windows에서 18초, 5분, 30분 곡, 열고 닫기 30번, 10분 이어서 쓰기",
    "env": "실제 Windows",
    "status": "부분",
-   "detail": "두 번 모두 끝까지. 앱 오류 0, 닫은 뒤 잡고 있는 파일 0, 음표 그대로. 60분 곡과 60분 이어 쓰기는 미실행. 프로젝트를 열 때의 화면 멈춤이 리눅스보다 김(최대 927ms). 10분 이어 쓰기에서 1,421ms 멈춤이 한 번, 까닭을 모름",
+   "detail": "세 번 모두 끝까지. 앱 오류 0, 닫은 뒤 잡고 있는 파일 0, 음표 그대로. 60분 곡과 60분 이어 쓰기는 미실행. 여닫기 30번에 0.4초 넘는 멈춤이 21번에서 0번으로 줄어듦(소리를 끄고 잼)",
    "source": "docs/eval_v100/results/windows_real.json"
   },
   {

@@ -2219,6 +2219,874 @@
     "sound_device": true
    },
    "kill": null
+  },
+  {
+   "version": "0.9.9 RC1",
+   "plan": "normal",
+   "started": "2027-01-02T00:27:14+09:00",
+   "minutes": 23.4,
+   "python": "3.13.17",
+   "system": {
+    "system": "Windows",
+    "release": "10",
+    "build": "10.0.19045",
+    "cpus": 12,
+    "wine": false,
+    "install": "Setup.exe로 설치",
+    "device": "cuda",
+    "gpu": {
+     "name": "NVIDIA GeForce RTX 3070 Ti",
+     "driver": "621.47",
+     "total_mb": "8192",
+     "torch": "2.16.0+cu132",
+     "cuda": true
+    }
+   },
+   "steps": [
+    {
+     "name": "진단",
+     "code": 1,
+     "seconds": 453.4
+    },
+    {
+     "name": "긴 음원과 오래 쓰기",
+     "code": 0,
+     "seconds": 769.6
+    },
+    {
+     "name": "강제 종료와 복구",
+     "code": 0,
+     "seconds": 181.8
+    },
+    {
+     "name": "시험",
+     "code": null,
+     "why": "이 판에는 tests 폴더가 없습니다. 소스 묶음에서 돌리면 함께 합니다"
+    }
+   ],
+   "checks": {
+    "통과": [
+     {
+      "part": "features",
+      "name": "프로젝트 만들기·다시 열기"
+     },
+     {
+      "part": "features",
+      "name": "피치 pYIN"
+     },
+     {
+      "part": "features",
+      "name": "비브라토·호흡 분석"
+     },
+     {
+      "part": "features",
+      "name": "반주가 남은 소리의 호흡"
+     },
+     {
+      "part": "features",
+      "name": "분석 저장·다시 열기"
+     },
+     {
+      "part": "features",
+      "name": "화음 구간 분석 (2성부)"
+     },
+     {
+      "part": "features",
+      "name": "화음 저장·다시 열기"
+     },
+     {
+      "part": "features",
+      "name": "화음 성부 내보내기"
+     },
+     {
+      "part": "features",
+      "name": "합성 프로그램용 내보내기 (음절마다 음표)"
+     },
+     {
+      "part": "features",
+      "name": "호흡·고친 음표 보호 (0.7.4.2)"
+     },
+     {
+      "part": "features",
+      "name": "내보내기 프리셋과 프로젝트 설정 (0.7.4.2)"
+     },
+     {
+      "part": "features",
+      "name": "비브라토 내보내기 (0.7.4.2)"
+     },
+     {
+      "part": "features",
+      "name": "겹친 고친 음표의 저장 차단 (0.7.4.3)"
+     },
+     {
+      "part": "features",
+      "name": "화음 보호 구간 복구 (0.7.4.3)"
+     },
+     {
+      "part": "features",
+      "name": "교차 경로 비교와 결과 비교 (0.7.4.3, 실험)"
+     },
+     {
+      "part": "features",
+      "name": "성부 연결 경고와 구간 교환 (0.7.4.5)"
+     },
+     {
+      "part": "separation_check",
+      "name": "저장본에서 고친 음표 되찾기 (꾸민 프로젝트)"
+     },
+     {
+      "part": "separation_check",
+      "name": "기존 PyTorch와 RoFormer 체크포인트"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "둘째 성부에서 취소한 뒤 다시 실행 (CUDA)"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "첫 성부의 GPU 메모리 부족 (CUDA)",
+      "how": "모의"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "초안 저장과 다시 열기 (CUDA)"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "경계 검토 (모델 없음, CUDA)"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "가중치가 없을 때 받지 않고 멈춤"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "모델 없이 직접 입력·연결·저장·내보내기"
+     },
+     {
+      "part": "install_check",
+      "name": "한글·공백 경로의 프로젝트"
+     },
+     {
+      "part": "install_check",
+      "name": "디스크가 가득 찬 저장",
+      "how": "모의"
+     },
+     {
+      "part": "install_check",
+      "name": "다른 프로그램이 파일을 잡고 있는 저장",
+      "how": "모의"
+     },
+     {
+      "part": "install_check",
+      "name": "쓸 수 없는 폴더·파일에 저장"
+     },
+     {
+      "part": "install_check",
+      "name": "손상된 모델 파일"
+     },
+     {
+      "part": "install_check",
+      "name": "바깥 연결 없이 실행 (CUDA)",
+      "detail": "인식 13.9초. 프록시를 닫힌 자리로 돌림. 랜선을 뽑은 확인은 아님"
+     },
+     {
+      "part": "install_check",
+      "name": "장치 전환 CPU → CUDA → CPU → CUDA",
+      "detail": "CPU 22.7초 → CUDA 14.0초/1655.1MB → CPU 22.5초 → CUDA 13.7초/1655.1MB. 끝난 뒤 GPU 사용량 -17MB"
+     }
+    ],
+    "건너뜀": [
+     {
+      "part": "features",
+      "name": "피치 FCPE"
+     },
+     {
+      "part": "features",
+      "name": "피치 CREPE full"
+     },
+     {
+      "part": "features",
+      "name": "피치 CREPE tiny"
+     },
+     {
+      "part": "features",
+      "name": "피치 교차 검증"
+     }
+    ],
+    "미실행": [
+     {
+      "part": "features",
+      "name": "화음 M0TET"
+     },
+     {
+      "part": "features",
+      "name": "RoFormer 분리 (로컬 모델 파일)"
+     },
+     {
+      "part": "features",
+      "name": "사용자 프로젝트 복사본 열기"
+     },
+     {
+      "part": "features",
+      "name": "소리 재생"
+     },
+     {
+      "part": "separation_check",
+      "name": "CUDA 점검 전체"
+     },
+     {
+      "part": "separation_check",
+      "name": "0.7.5.1 위에 덮어 설치한 뒤 기존 프로젝트와 모델 폴더 설정이 그대로인지"
+     },
+     {
+      "part": "separation_check",
+      "name": "분리한 성부를 실제 스피커로 듣기, 솔로·음소거·구간 반복·합산 전환"
+     },
+     {
+      "part": "separation_check",
+      "name": "30초가 넘는 구간을 분리해 이은 자리의 딱 소리를 듣고, 경계 보정본(B)과 같은 자리에서 견주기"
+     },
+     {
+      "part": "separation_check",
+      "name": "실제 노래의 보컬에서 성부가 섞이거나 뒤바뀐 자리 들어 보기"
+     },
+     {
+      "part": "separation_check",
+      "name": "내보낸 WAV를 다른 프로그램에서 열기"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "0.7.5.2 위에 덮어 설치한 뒤 기존 프로젝트의 가사·발음·잠금이 그대로인지"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "실제 노래에서 성부를 고르고 '이 소리 듣기'로 맞는 성부인지 확인하기"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "인식 초안의 줄을 눌러 반복해 들으며 고르기, 실행 취소와 다시 실행"
+     },
+     {
+      "part": "lyrics_check",
+      "name": "발음대로 내보낸 USTX·UFData를 OpenUtau와 VOX Factory에서 열기"
+     },
+     {
+      "part": "install_check",
+      "name": "GPU 메모리 부족 뒤 다시 실행"
+     },
+     {
+      "part": "install_check",
+      "name": "새로 설치"
+     },
+     {
+      "part": "install_check",
+      "name": "0.7.6 위에 덮어 설치"
+     },
+     {
+      "part": "install_check",
+      "name": "스피커로 듣기"
+     }
+    ],
+    "실패": [
+     {
+      "part": "install_check",
+      "name": "GPU 할당 한도를 낮춘 메모리 부족 뒤 다시 실행",
+      "detail": "한도 400MB: 메모리 부족으로 알리지 않음: cpu에서 끝까지 돎",
+      "how": "모의"
+     }
+    ]
+   },
+   "lyrics_time": [
+    {
+     "device": "cuda",
+     "seconds": 10,
+     "job": "인식",
+     "first_s": 12.95,
+     "again_s": {
+      "median": 13.635,
+      "min": 13.352,
+      "max": 14.132,
+      "n": 3
+     },
+     "cache_hit_s": {
+      "median": 0.092,
+      "min": 0.091,
+      "max": 0.104,
+      "n": 3
+     },
+     "two_s": 26.93,
+     "used_device": "cuda",
+     "ram_peak_mb": 2262.6,
+     "vram_allocated_mb": 1655.1,
+     "vram_reserved_mb": 1820.0
+    },
+    {
+     "device": "cuda",
+     "seconds": 10,
+     "job": "시간 맞추기",
+     "first_s": 8.02,
+     "again_s": {
+      "median": 7.891,
+      "min": 7.827,
+      "max": 7.918,
+      "n": 3
+     },
+     "cache_hit_s": {
+      "median": 0.423,
+      "min": 0.419,
+      "max": 0.431,
+      "n": 3
+     },
+     "two_s": 15.93,
+     "used_device": "cuda",
+     "ram_peak_mb": 3062.3,
+     "vram_allocated_mb": 1392.4,
+     "vram_reserved_mb": 1404.0
+    },
+    {
+     "device": "cuda",
+     "seconds": 30,
+     "job": "인식",
+     "first_s": 14.22,
+     "again_s": {
+      "median": 14.093,
+      "min": 13.873,
+      "max": 14.315,
+      "n": 3
+     },
+     "cache_hit_s": {
+      "median": 0.25,
+      "min": 0.242,
+      "max": 0.277,
+      "n": 3
+     },
+     "two_s": 28.23,
+     "used_device": "cuda",
+     "ram_peak_mb": 2265.0,
+     "vram_allocated_mb": 1655.1,
+     "vram_reserved_mb": 1820.0
+    },
+    {
+     "device": "cuda",
+     "seconds": 30,
+     "job": "시간 맞추기",
+     "first_s": 8.39,
+     "again_s": {
+      "median": 8.246,
+      "min": 8.221,
+      "max": 8.388,
+      "n": 3
+     },
+     "cache_hit_s": {
+      "median": 0.697,
+      "min": 0.692,
+      "max": 0.702,
+      "n": 3
+     },
+     "two_s": 16.24,
+     "used_device": "cuda",
+     "ram_peak_mb": 3063.3,
+     "vram_allocated_mb": 1610.4,
+     "vram_reserved_mb": 1638.0
+    }
+   ],
+   "songs": [
+    {
+     "minutes": 0.3,
+     "notes": 34,
+     "create_ms": 153.2,
+     "import_stems_s": 0.3,
+     "seek_ms": {
+      "p50": 2.8,
+      "p95": 3.6,
+      "max": 3.7
+     },
+     "edits_restored": true,
+     "save": {
+      "ok": true,
+      "ms": 16.0
+     },
+     "autosave_ms": 5.4,
+     "ui_create": {
+      "n": 7,
+      "p50_ms": 4.0,
+      "p95_ms": 47.1,
+      "p99_ms": 57.3,
+      "max_ms": 59.9,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_stems": {
+      "n": 17,
+      "p50_ms": 5.9,
+      "p95_ms": 7.6,
+      "p99_ms": 7.8,
+      "max_ms": 7.8,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_notes": {
+      "n": 32,
+      "p50_ms": 5.8,
+      "p95_ms": 12.4,
+      "p99_ms": 18.1,
+      "max_ms": 20.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_seek": {
+      "n": 38,
+      "p50_ms": 4.0,
+      "p95_ms": 10.6,
+      "p99_ms": 15.2,
+      "max_ms": 17.9,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_zoom": {
+      "n": 215,
+      "p50_ms": 4.8,
+      "p95_ms": 17.1,
+      "p99_ms": 18.9,
+      "max_ms": 20.9,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_edit": {
+      "n": 20,
+      "p50_ms": 0.6,
+      "p95_ms": 5.2,
+      "p99_ms": 5.5,
+      "max_ms": 5.6,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_save": {
+      "n": 1,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "p99_ms": 0.0,
+      "max_ms": 0.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_cancel": {
+      "n": 543,
+      "p50_ms": 5.7,
+      "p95_ms": 10.6,
+      "p99_ms": 21.0,
+      "max_ms": 43.3,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_analysis": {
+      "n": 1351,
+      "p50_ms": 5.9,
+      "p95_ms": 6.2,
+      "p99_ms": 7.0,
+      "max_ms": 21.1,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_again": {
+      "n": 183,
+      "p50_ms": 5.6,
+      "p95_ms": 11.0,
+      "p99_ms": 16.7,
+      "max_ms": 20.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "cancel_ms": [
+      84.5,
+      20.9,
+      88.6,
+      93.1,
+      7.3,
+      8.1,
+      6.4,
+      7.6,
+      9.5
+     ],
+     "peak_mb": 435.8,
+     "after_close_mb": 387.5,
+     "files_held": 0
+    },
+    {
+     "minutes": 5.0,
+     "notes": 598,
+     "create_ms": 422.8,
+     "import_stems_s": 2.3,
+     "seek_ms": {
+      "p50": 5.9,
+      "p95": 15.7,
+      "max": 16.2
+     },
+     "edits_restored": true,
+     "save": {
+      "ok": true,
+      "ms": 16.5
+     },
+     "autosave_ms": 6.6,
+     "ui_create": {
+      "n": 25,
+      "p50_ms": 5.9,
+      "p95_ms": 16.0,
+      "p99_ms": 38.8,
+      "max_ms": 45.5,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_stems": {
+      "n": 144,
+      "p50_ms": 5.9,
+      "p95_ms": 7.0,
+      "p99_ms": 12.5,
+      "max_ms": 22.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_notes": {
+      "n": 32,
+      "p50_ms": 5.7,
+      "p95_ms": 6.8,
+      "p99_ms": 43.9,
+      "max_ms": 60.3,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_seek": {
+      "n": 40,
+      "p50_ms": 4.7,
+      "p95_ms": 11.1,
+      "p99_ms": 12.1,
+      "max_ms": 12.4,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_zoom": {
+      "n": 219,
+      "p50_ms": 2.0,
+      "p95_ms": 17.3,
+      "p99_ms": 20.8,
+      "max_ms": 24.1,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_edit": {
+      "n": 10,
+      "p50_ms": 21.7,
+      "p95_ms": 22.9,
+      "p99_ms": 23.1,
+      "max_ms": 23.1,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_save": {
+      "n": 1,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "p99_ms": 0.0,
+      "max_ms": 0.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_cancel": {
+      "n": 550,
+      "p50_ms": 5.6,
+      "p95_ms": 6.7,
+      "p99_ms": 20.9,
+      "max_ms": 54.9,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_analysis": {
+      "n": 1879,
+      "p50_ms": 5.9,
+      "p95_ms": 6.2,
+      "p99_ms": 7.0,
+      "max_ms": 52.6,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_again": {
+      "n": 302,
+      "p50_ms": 5.8,
+      "p95_ms": 12.4,
+      "p99_ms": 20.9,
+      "max_ms": 38.7,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "cancel_ms": [
+      42.4,
+      42.4,
+      92.3,
+      120.0,
+      43.7,
+      28.3,
+      32.6,
+      16.8,
+      21.3
+     ],
+     "peak_mb": 1031.8,
+     "after_close_mb": 403.8,
+     "files_held": 0
+    },
+    {
+     "minutes": 30.0,
+     "notes": 3598,
+     "create_ms": 1887.5,
+     "import_stems_s": 11.7,
+     "seek_ms": {
+      "p50": 26.5,
+      "p95": 29.8,
+      "max": 35.7
+     },
+     "edits_restored": true,
+     "save": {
+      "ok": true,
+      "ms": 28.9
+     },
+     "autosave_ms": 16.2,
+     "ui_create": {
+      "n": 117,
+      "p50_ms": 5.9,
+      "p95_ms": 6.6,
+      "p99_ms": 27.2,
+      "max_ms": 50.1,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_stems": {
+      "n": 737,
+      "p50_ms": 5.9,
+      "p95_ms": 6.8,
+      "p99_ms": 13.8,
+      "max_ms": 92.3,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_notes": {
+      "n": 28,
+      "p50_ms": 5.8,
+      "p95_ms": 20.9,
+      "p99_ms": 182.4,
+      "max_ms": 242.1,
+      "over_100ms": 1,
+      "over_400ms": 0
+     },
+     "ui_seek": {
+      "n": 48,
+      "p50_ms": 7.1,
+      "p95_ms": 23.2,
+      "p99_ms": 26.8,
+      "max_ms": 26.9,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_zoom": {
+      "n": 207,
+      "p50_ms": 1.9,
+      "p95_ms": 16.1,
+      "p99_ms": 40.7,
+      "max_ms": 82.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_edit": {
+      "n": 10,
+      "p50_ms": 74.8,
+      "p95_ms": 83.0,
+      "p99_ms": 84.4,
+      "max_ms": 84.8,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_save": {
+      "n": 1,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "p99_ms": 0.0,
+      "max_ms": 0.0,
+      "over_100ms": 0,
+      "over_400ms": 0
+     },
+     "ui_cancel": {
+      "n": 538,
+      "p50_ms": 5.8,
+      "p95_ms": 9.0,
+      "p99_ms": 72.0,
+      "max_ms": 149.6,
+      "over_100ms": 4,
+      "over_400ms": 0
+     },
+     "cancel_ms": [
+      54.3,
+      386.0,
+      155.2,
+      201.7
+     ],
+     "peak_mb": 4066.6,
+     "after_close_mb": 372.5,
+     "files_held": 0
+    }
+   ],
+   "reopen": {
+    "times": 30,
+    "ui": {
+     "n": 1954,
+     "p50_ms": 5.9,
+     "p95_ms": 20.4,
+     "p99_ms": 118.6,
+     "max_ms": 199.7,
+     "over_100ms": 30,
+     "over_400ms": 0
+    },
+    "files_held": 0,
+    "rss_mb": {
+     "first": 339.0,
+     "last": 336.7,
+     "per_open": -0.123
+    },
+    "threads": {
+     "first": 28,
+     "last": 28,
+     "per_open": 0.0
+    },
+    "children": {
+     "first": 1,
+     "last": 1,
+     "per_open": -0.0
+    },
+    "handles": {
+     "first": 1743,
+     "last": 1743,
+     "per_open": -0.0
+    },
+    "open_ms": [
+     223.1,
+     722.0,
+     155.3,
+     709.0,
+     146.7,
+     695.4,
+     150.8,
+     709.0,
+     155.7,
+     704.8,
+     147.9,
+     707.0,
+     145.0,
+     651.5,
+     163.1,
+     738.6,
+     149.4,
+     724.1,
+     153.6,
+     711.3,
+     152.3,
+     691.7,
+     158.7,
+     720.0,
+     148.9,
+     713.4,
+     155.9,
+     688.9,
+     157.4,
+     715.0
+    ]
+   },
+   "soak": {
+    "asked_min": 10.0,
+    "done_min": 10.05,
+    "actions": {
+     "seek": 38,
+     "zoom": 38,
+     "edit": 38,
+     "scroll": 38,
+     "loop": 38,
+     "track": 37,
+     "panel": 37,
+     "save": 1
+    },
+    "windows_10min": [
+     {
+      "n": 37980,
+      "p50_ms": 5.7,
+      "p95_ms": 10.4,
+      "p99_ms": 20.9,
+      "max_ms": 106.2,
+      "over_100ms": 3,
+      "over_400ms": 0
+     }
+    ],
+    "seek_ms": {
+     "n": 38,
+     "p95": 20.3,
+     "max": 24.8
+    },
+    "notes_unchanged": true,
+    "rss_mb": {
+     "points": 40,
+     "dropped_s": 150.2,
+     "per_hour": 88.1,
+     "first_median": 2240.9,
+     "last_median": 2248.3,
+     "max": 2249.1
+    },
+    "threads": {
+     "points": 40,
+     "dropped_s": 150.2,
+     "per_hour": 37.03,
+     "first_median": 30.0,
+     "last_median": 35.0,
+     "max": 38.0
+    },
+    "handles": {
+     "points": 40,
+     "dropped_s": 150.2,
+     "per_hour": 1096.8,
+     "first_median": 1756.0,
+     "last_median": 1847.0,
+     "max": 1865.0
+    },
+    "children_max": 2,
+    "cancel_ms": [
+     184.2
+    ],
+    "slow": 0
+   },
+   "long_run": {
+    "failed": 0,
+    "app_errors": 0,
+    "sound_device": false
+   },
+   "kill": {
+    "schema": "sonatlas.kill_check",
+    "version": "0.9.9 RC1",
+    "how": "TerminateProcess",
+    "kinds": {
+     "save": {
+      "trials": 30,
+      "found": {
+       "쓰던 것": 15,
+       "마지막으로 마친 것": 15
+      },
+      "bad": []
+     },
+     "autosave": {
+      "trials": 30,
+      "found": {
+       "마지막으로 마친 것": 28,
+       "자동 저장 전": 1,
+       "쓰던 것": 1
+      },
+      "bad": []
+     }
+    }
+   }
   }
  ]
 }

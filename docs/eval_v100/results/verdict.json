@@ -70,10 +70,10 @@
     },
     {
      "condition": "실제 지원 Windows에서 설치와 복구",
-     "state": "미확인",
+     "state": "미충족",
      "why": [
-      "windows_install: 미실행. 아직 하지 않음. 2026-12-30의 세 번은 소스 폴더에서 돌린 것이고 Setup.exe를 쓰지 않음",
-      "windows_recovery: 미실행. 아직 하지 않음. 2026-12-30의 세 번은 강제 종료 시험이 없는 도구로 돌림. 42ff166에서 넣음"
+      "windows_install: 실제 Windows 부분. Setup.exe(커밋 87d9869)로 설치한 판이 실제 Windows 10에서 돌아감. 덮어 설치의 앞뒤를 견준 결과는 받지 못했고 제거는 하지 않음",
+      "windows_recovery: 실제 Windows 통과. 설치한 판에서 저장 도중 30번, 자동 저장 도중 30번 강제 종료(TerminateProcess). 모두 다시 열렸고 어긋난 것 0. 커밋 87d9869"
      ]
     },
     {
