@@ -24,6 +24,7 @@ amp/
 │   ├── worker_client.py        작업 프로세스 실행·진행률·취소·오류 코드 → 한국어 메시지
 │   ├── dsp/separation.py       Demucs htdemucs·Mel-Band RoFormer 실행, 시간 정렬, GPU→CPU 재시도
 │   ├── dsp/roformer.py         Mel-Band RoFormer 추론(MIT 구현을 torch만으로 옮김), 체크포인트 안전 읽기·구조 추론, 조각 추론
+│   ├── dsp/dereverb.py         분리한 보컬의 울림 지우기(실험): 리버브 제거 RoFormer 실행, 모델 종류 검사, 길게 남은 소리 지우기
 │   ├── dsp/pitch.py            librosa pYIN (16kHz, 100fps, 30초 청크) + 온셋(32ms 창)·RMS(64ms·20ms)
 │   ├── dsp/tempo.py            BPM 추정, 2배·절반 후보, 박 간격 직선 보정
 │   ├── pitch_post.py           에너지·틈 게이트, 옥타브·튐 보정, 재발음 지표
@@ -99,6 +100,7 @@ amp/
     ├── review_controller.py    STEP 5 검토 탭 (다른 기능이 넣는 extra_items 포함)
     ├── compare_controller.py   STEP 5 '악보 비교' 탭 (참조 악보 가져오기·정렬·음정 비교)
     ├── export_controller.py    STEP 5 채보·가사 내보내기 대화상자
+    ├── dereverb_dialog.py      보컬 리버브 제거 창(실험): 모델 파일 고르기, 만들기·취소, 지우기 전과 번갈아 듣기
     ├── vocal_precision_controller.py · voice_controller.py  v0.7.0 노래 분석 → 보컬 정밀 (피치 모델·다중 보컬·음향 분석)
     ├── acoustics_controller.py v0.7.0 음향 분석 탭 (비브라토·호흡·발성·경계), 측정 비브라토 구간을 멜리스마 판정에 넘김
     ├── pron_dictionary_dialog.py  v0.7.0 프로젝트 발음 사전 창 (가져오기·내보내기)
@@ -254,6 +256,7 @@ run.bat, install_separation.bat, install_lyrics.bat   Windows 실행·설치
 | `test_transcription.py` | 단계 재사용·캐시 끄기·강제 재분리·원본 변경 무효화·취소 정리·음표만 재검출, 실제 작업 프로세스, 비브라토 곡 × 민감도 3단계, 실제 htdemucs(`AMP_TEST_DEMUCS=1`) |
 | `test_worker_and_stems.py` | 작업 프로세스 길이·지연 0, 취소, 오류 코드, 무음 입력, stems.json 검증(해시·크기·손상) |
 | `test_roformer.py` | RoFormer 이식: 출력 길이, 마스크 1이면 입력 복원, 회전 인코딩 = 복소수 회전, 멜 대역 덮기, 파라미터 이름 형태(참조 구현과 같음), 체크포인트 감싸기·접두어, 옛 형식(게이트·출력 정규화 없음), 모노 모델, 코드 객체가 든 파일 거부, 손상·다른 모델 파일, STFT 불일치 → .yaml 요구, 조각 추론 항등성, 분리 결과 합 = 원본, 작업 프로세스 확인 명령, 파이프라인 재사용·모델 파일 변경 시 재분리 |
+| `test_dereverb.py` | 보컬 리버브 제거: 남은 소리만 지우고 짧은 꼬리와 마른 보컬은 그대로, 다른 종류의 모델 거부, 길이·노래 안 하는 구간, 취소·실패 때 원래 파일 보존 (무작위 가중치) |
 | `test_stem_import.py` | 외부 분리 결과: 같은 파일·앞 무음·앞 잘림 보정(샘플 단위), 48kHz·모노, 원본 − 보컬, 다른 곡·길이 차이 거부, 음량 변경 경고, stems.json 기록, 분석이 분리를 건너뛰고 가져온 보컬 사용 |
 | `test_project_folder.py` | SONATLAS 요구 1~12: 생성(복사·연결), 중복 이름, stems 저장, WAV/MP3·일괄 내보내기, 저장·재열기, 폴더 이동, 재연결, 다른 이름으로 저장, 캐시 삭제 후 보존, 저장 실패 시 기존 파일 보존, 손상 파일 .bak 복구, 한글·특수문자 경로, 마이그레이션, .ampproj 변환 |
 | `test_cache_settings_merge.py` | 캐시 원자성·한글 경로, 설정 프리셋, 재분석 병합 규칙(요구 7) |

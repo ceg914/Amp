@@ -1,6 +1,6 @@
 # 보컬 분리 모델 비교: htdemucs와 Mel-Band RoFormer
 
-2026-12-31에 쟀습니다. 앱 코드는 0.9.9 RC1(`bce75b1`) 그대로이고, 이 비교 때문에 바꾼 코드는 없습니다. 규칙은 [rules.md](rules.md), 건마다의 값은 [results.json](results.json)에 있습니다.
+2026-12-31에 쟀습니다. 앱 코드는 0.9.9 RC1(`bce75b1`) 그대로이고, 이 비교 때문에 바꾼 코드는 없습니다. 규칙은 [rules.md](rules.md), 건마다의 값은 [results.json](results.json)에 있습니다. 분리한 보컬의 울림을 지우는 기능은 [dereverb.md](dereverb.md)에 따로 적었습니다.
 
 ## 결과
 
