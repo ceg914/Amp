@@ -194,10 +194,11 @@ class DereverbDialog(QDialog):
 
         def finished(info: dict) -> None:
             self._stop_listening()
-            self._after = None
-            self.saved = self.ctl.dry_files[str(s.folder.root)] = out
+            self._after = self._reading = None
+            self.saved = self.ctl.dry_files[str(s.folder.root)] = info["path"]
             s.set_dereverb_file(model)
-            over("\n".join(x for x in (f"저장했습니다: {out}", silenced_text(info.get("silenced")), str(info.get("note") or "")) if x))
+            moved_to = "있던 파일을 바꿀 수 없어 다른 이름으로 저장했습니다 (다른 프로그램이 열어 둔 것 같습니다)" if info.get("moved") else "저장했습니다"
+            over("\n".join(x for x in (f"{moved_to}: {self.saved}", silenced_text(info.get("silenced")), str(info.get("note") or "")) if x))
 
         h.progress.connect(moved)
         h.finished.connect(lambda info: self._handle is h and finished(info))

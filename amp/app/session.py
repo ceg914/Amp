@@ -590,7 +590,8 @@ class ProjectSession(QObject):
     def run_dereverb(self, checkpoint: str, out: str, device: str = "auto", tidy: bool = True) -> TaskHandle | None:
         """보컬에서 리버브를 지운 소리를 out에 따로 쓴다 (실험). 분리 결과·분석·재생 트랙은 바꾸지 않는다.
 
-        실패는 부른 창이 알린다. 다 쓴 뒤에야 out으로 옮기므로 취소하거나 실패하면 있던 파일이 그대로다."""
+        실패는 부른 창이 알린다. 다 쓴 뒤에야 out으로 옮기므로 취소하거나 실패하면 있던 파일이 그대로다.
+        오래 걸린 결과를 버리지 않게, 있던 파일을 바꿀 수 없으면(다른 프로그램이 열어 둠) 옆에 다른 이름으로 둔다. 쓴 자리는 path로 알린다."""
         src = self.track_path("vocals")
         if self.busy or src is None:
             return None
@@ -605,7 +606,14 @@ class ProjectSession(QObject):
                 wav = os.path.join(tmp, "vocals.wav")
                 info = run_worker("dereverb", {**args, "out": wav}, progress, token)
                 token.raise_if_cancelled()
-                os.replace(wav, dst)
+                try:
+                    os.replace(wav, dst)
+                except OSError:
+                    if not dst.exists():
+                        raise
+                    free = next(p for p in (dst.with_name(f"{dst.stem} ({n}){dst.suffix}") for n in range(2, 10_000)) if not p.exists())
+                    os.replace(wav, free)
+                    return {**info, "path": str(free), "moved": True}
             return {**info, "path": out}
 
         handle = self.runner.submit("리버브 제거", job)

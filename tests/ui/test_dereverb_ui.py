@@ -94,6 +94,31 @@ def test_cancel_asks_first_and_keeps_the_old_file(qtbot, window, song, tmp_path,
     assert not [n for n in os.listdir(tmp_path) if n.startswith(".sonatlas-")]
 
 
+def test_a_locked_file_does_not_throw_the_result_away(qtbot, window, song, tmp_path, monkeypatch):
+    """Windows에서 있던 파일을 다른 프로그램이 열어 두면 바꿔 쓸 수 없다. 오래 걸린 결과는 다른 이름으로 남긴다."""
+    w = window
+    d = opened(qtbot, w, song, tmp_path)
+    d.model.setText(ckpt(tmp_path / "dereverb_small.ckpt"))
+    out, second = tmp_path / "dry.wav", tmp_path / "dry (2).wav"
+    out.write_bytes(b"old")
+    second.write_bytes(b"mine")
+    real = os.replace
+
+    def replace(a, b, **k):
+        if str(b) == str(out):
+            raise PermissionError(13, "다른 프로세스가 파일을 사용 중")
+        return real(a, b, **k)
+
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    d.run_button.click()
+    qtbot.waitUntil(lambda: d._handle is None, timeout=120_000)
+    third = tmp_path / "dry (3).wav"
+    assert str(third) in d.state.text() and "다른 이름으로" in d.state.text() and d.saved == str(third)
+    assert out.read_bytes() == b"old" and second.read_bytes() == b"mine" and sf.info(str(third)).frames == w.session.track_audio("vocals").frames
+    assert not [n for n in os.listdir(tmp_path) if n.startswith(".sonatlas-")] and w.errors == []
+
+
 def test_wrong_model_and_protected_places_are_explained(qtbot, window, song, tmp_path, monkeypatch):
     w = window
     d = opened(qtbot, w, song, tmp_path)
