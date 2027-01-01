@@ -15,6 +15,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,20 +42,21 @@ sys.stdin.read()
 
 
 def where(d) -> tuple[str, str]:
-    """작업이 실제로 돈 장치와 알림. 인식은 장치를 바로 적고 시간 맞추기는 정렬 모델의 정보에 적는다."""
+    """작업이 실제로 돈 장치와 알림. 인식은 장치를 바로 적고 알림은 초안의 경고에, 시간 맞추기는 둘 다 정렬 모델의 정보에 적는다."""
     a = d.info.get("aligner_info") or {}
-    return str(d.info.get("device") or a.get("device") or ""), str(a.get("note") or "")
+    return str(d.info.get("device") or a.get("device") or ""), " ".join(x for x in (str(a.get("note") or ""), *getattr(d, "warnings", ())) if x)
 
 
-def shortage(kind: str, code: str, device: str, note: str) -> tuple[str, str]:
-    """GPU 메모리를 모자라게 하고 돌린 결과 → (상태, 말). 앱이 정한 대로인지 본다: 인식은 멈추고 알리며, 시간 맞추기는 CPU로 끝내고 알린다."""
+def shortage(kind: str, code: str, device: str, note: str, light: bool = False) -> tuple[str, str]:
+    """GPU 메모리를 모자라게 하고 돌린 결과 → (상태, 말). 앱이 정한 대로인지 본다: 시간 맞추기와 가벼운 인식 모델(turbo까지)은 CPU로 끝내고 알린다.
+    무거운 인식 모델(medium, large-v3)은 CPU로 넘기지 않고 멈추고 알린다. light: 인식에 쓴 모델이 가벼운 것인가."""
     if code == "oom_gpu":
         return OK, "메모리 부족을 알리고 멈춤"
     if code:
         return FAIL, f"메모리 부족으로 알리지 않음: {code}"
     if device == "cuda":  # 확인하지 못한 것이지 통과나 실패가 아니다
         return NOT_RUN, "메모리 부족이 일어나지 않음. CUDA에서 끝까지 돎"
-    if device == "cpu" and kind == "시간 맞추기" and "메모리가 부족" in note:
+    if device == "cpu" and (kind == "시간 맞추기" or light) and re.search(r"메모리(?:\([^)]*\))?가 부족", note):
         return OK, "메모리 부족을 알리고 CPU로 끝냄"
     return FAIL, f"메모리 부족으로 알리지 않음: {device or '장치를 알 수 없음'}에서 끝까지 돎"
 
@@ -296,15 +298,19 @@ class InstallCheck(Check):
 
     def short(self, work: Path, name: str, how: str, label: str, squeeze) -> None:
         """GPU 메모리를 모자라게 하고 돌린 뒤, 풀고 다시 돌린다. 다시 돌린 것은 CUDA에서 끝나야 한다."""
+        from amp.lyrics.asr import HEAVY_MODELS
+
         t = time.perf_counter()
         try:
             with squeeze as left:
                 try:
-                    kind, _sec, _info, d = self._job(work, "cuda", label)
+                    kind, _sec, info, d = self._job(work, "cuda", label)
                     code, (ran, note) = "", where(d)
                 except Exception as e:  # noqa: BLE001
-                    kind, code, ran, note = "", _failure(e)["error"], "", ""
-            status, said = shortage(kind, code, ran, note)
+                    kind, code, ran, note, info = "", _failure(e)["error"], "", "", {}
+            status, said = shortage(kind, code, ran, note, kind == "인식" and self.model not in HEAVY_MODELS)
+            if status == NOT_RUN and info.get("gpu_free_before_bytes"):  # Windows에서는 다른 프로세스가 차지한 것이 여기에 보이지 않을 수 있다
+                said += f". 시작할 때 PyTorch가 본 빈 자리 {info['gpu_free_before_bytes'] / 2**20:.0f}MB"
             if status == OK:
                 _kind, sec, _info, d = self._job(work, "cuda", f"{label} 뒤")
                 if (ran := where(d)[0]) != "cuda":

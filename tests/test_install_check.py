@@ -48,6 +48,31 @@ def test_a_gpu_shortage_is_judged_by_what_the_app_should_do():
         assert IC.shortage(*args)[0] == want, args
 
 
+def test_a_light_recognizer_may_finish_on_the_cpu_if_it_says_so(tmp_path, monkeypatch):
+    """turbo는 GPU 메모리가 모자라면 CPU로 끝내고 초안의 경고로 알린다(asr._transcribe). 도구가 그 경고를 읽지 않아 실제 CUDA에서 실패로 적었다 (2027-01-02).
+    알리지 않고 CPU로 넘어간 것과, CPU로 넘기지 않기로 한 무거운 모델이 넘어간 것은 그대로 실패다."""
+    low, full = "GPU 여유 메모리(0.4GB)가 부족해 CPU로 인식합니다.", "GPU 메모리가 부족해 CPU로 다시 인식했습니다 (시간이 더 걸립니다)."
+    slow = "GPU(CUDA)를 쓸 수 없어 CPU로 인식합니다."
+    for model, warn, back, want in (("turbo", (full,), "cuda", IC.OK), ("turbo", (low, "다른 경고"), "cuda", IC.OK), ("turbo", (), "cuda", IC.FAIL), ("turbo", (slow,), "cuda", IC.FAIL),
+                                    ("large-v3", (full,), "cuda", IC.FAIL), ("turbo", (full,), "cpu", IC.FAIL)):
+        ran = iter((("cpu", warn), (back, ())))
+
+        def job(work, device, name, ran=ran, **k):
+            where, said = next(ran)
+            return "인식", 1.0, {}, SimpleNamespace(info={"device": where}, warnings=said)
+        c = IC.InstallCheck("", "", model, {"asr": True, "mms": True}, ("cuda",), lambda *a: None)
+        monkeypatch.setattr(c, "_job", job)
+        c.short(tmp_path, "한도", IC.MOCK, "한도", IC.capped(8192))
+        assert c.checks[0]["status"] == want, (model, warn, back, c.checks)
+
+
+def test_no_shortage_says_how_much_memory_was_seen(tmp_path, monkeypatch):
+    c = IC.InstallCheck("", "", "turbo", {"asr": True, "mms": True}, ("cuda",), lambda *a: None)
+    monkeypatch.setattr(c, "_job", lambda *a, **k: ("인식", 1.0, {"gpu_free_before_bytes": 7000 * 2**20}, SimpleNamespace(info={"device": "cuda"}, warnings=())))
+    c.short(tmp_path, "부족", IC.REAL, "부족", IC.capped(8192))
+    assert c.checks[0]["status"] == IC.NOT_RUN and c.checks[0]["detail"].endswith("PyTorch가 본 빈 자리 7000MB"), c.checks
+
+
 def test_after_a_shortage_the_next_run_must_be_on_the_gpu(tmp_path, monkeypatch):
     """모의: 작업을 꾸민다. 모자랄 때 무엇을 했는지와, 비운 뒤에 정말 CUDA에서 돌았는지를 함께 본다."""
     monkeypatch.delenv("PYTORCH_CUDA_ALLOC_CONF", raising=False)
