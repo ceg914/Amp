@@ -7,6 +7,9 @@ v0.6.6: 분리한 악기 소리(드럼·베이스·기타·피아노·나머지)
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
@@ -57,6 +60,30 @@ def _tool(name: str, tip: str, checkable: bool = False) -> QToolButton:
     return b
 
 
+def breakable(text: str) -> str:
+    """빈칸 없이 긴 경로와 파일 이름에 보이지 않는 줄바꿈 자리를 넣는다. 구분 기호 뒤에 먼저 넣고, 그래도 긴 토막은 글자마다 넣는다."""
+    def cut(m: re.Match) -> str:
+        parts = re.findall(r"[^\\/_.\-]*[\\/_.\-]+|[^\\/_.\-]+", m[0])
+        return "\u200b".join(p if len(p) <= 12 else "".join(c if unicodedata.category(c)[0] == "M" else "\u200b" + c for c in p) for p in parts)
+    return re.sub(r"\S{13,}", cut, unicodedata.normalize("NFC", text))  # macOS에서 온 이름은 자모가 나뉘어 있다
+
+
+class PathLabel(QLabel):
+    """긴 경로가 들어와도 패널보다 넓어지지 않는 글. Windows 경로는 \\에서 줄이 바뀌지 않아, 패널 내용이 밀리고 단추가 잘렸다."""
+
+    def __init__(self, text: str = "") -> None:
+        super().__init__()
+        self.setWordWrap(True)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self._text = text
+        super().setText(breakable(text))
+
+    def text(self) -> str:
+        return self._text
+
+
 class TrackRow(QFrame):
     soloToggled = Signal(str, bool)
     muteToggled = Signal(str, bool)
@@ -75,9 +102,8 @@ class TrackRow(QFrame):
 
         title = QLabel(ROW_LABELS[name])
         title.setObjectName("panelTitle")
-        self.info = QLabel()
+        self.info = PathLabel()
         self.info.setProperty("role", "secondary")
-        self.info.setWordWrap(True)
         self.status = QLabel()
         self.status.setProperty("role", "secondary")
 
@@ -185,12 +211,10 @@ class TrackPanel(QWidget):
         super().__init__(parent)
         self.setObjectName("panel")
         self.setMinimumWidth(240)
-        self.project_name = QLabel("프로젝트 없음")
+        self.project_name = PathLabel("프로젝트 없음")
         self.project_name.setObjectName("panelTitle")
-        self.project_name.setWordWrap(True)
-        self.project_info = QLabel("오디오를 열면 프로젝트 폴더가 만들어집니다.")
+        self.project_info = PathLabel("오디오를 열면 프로젝트 폴더가 만들어집니다.")
         self.project_info.setProperty("role", "secondary")
-        self.project_info.setWordWrap(True)
         self.original_state = QLabel()
         self.original_state.setWordWrap(True)
         self.open_folder = QToolButton()

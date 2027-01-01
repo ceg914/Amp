@@ -682,3 +682,24 @@ def test_track_rows_sit_on_the_panel_color(qtbot):
     tp.show()
     holder = tp.rows["original"].parentWidget()
     assert holder.grab().toImage().pixelColor(holder.width() // 2, 2).name() == T.BG_PANEL.lower()
+
+
+def test_a_long_windows_path_does_not_push_the_left_panel(window):
+    """Windows 경로는 \\에서 줄이 바뀌지 않아 글이 패널보다 넓어졌고, 트랙 줄과 단추의 오른쪽이 잘렸다."""
+    from PySide6.QtTest import QTest
+
+    from amp.app.widgets.track_panel import breakable
+
+    tp = window.tracks
+    window.resize(1500, 900)
+    window.show()
+    window.splitter.setSizes([tp.minimumWidth(), 900, 380])
+    path = "…\\somebody\\Documents\\MyMusicProjects\\노래제목하나둘셋"
+    tp.project_info.setText(path + "\n원본: 프로젝트에 복사 · 노래.wav")
+    tp.project_name.setText("빈칸_없이_아주_길게_지은_프로젝트이름입니다정말로길어요")
+    tp.rows["vocals"].set_available(True, "아주긴파일이름을빈칸없이붙여쓴노래의보컬트랙.wav", "✓ 가져옴", "ok")
+    QTest.qWait(50)
+    for w in (tp.rows["original"], tp.mute_all, tp.open_folder):
+        assert w.mapTo(tp, w.rect().topRight()).x() < tp.width() - 5
+    assert path in tp.project_info.text() and "아주긴파일이름을" in tp.rows["vocals"].info.text()  # 읽으면 원래 글 그대로
+    assert breakable("짧은 이름.wav") == "짧은 이름.wav" and "\u200b" in breakable(path) and breakable(path).replace("\u200b", "") == path
